@@ -2,8 +2,13 @@
 label: ask
 title: ask｜提問前不查舊判決
 description: 現在：fankeel-ask 只在問「為什麼」時要求先跑 why.js，沒有規定提問前查同主題舊判決。 缺什麼：寫任何 brief 前都跑 why.js --files，中英叫法寫成一個群組，結果寫進 related:，沒查到寫 related: none 加用過的詞。 不補會怎樣：同主題的先前判決只能靠人工想起來列，這份判決的 brief 就是人工列了六份。
-state: ready
+state: done
 group: 舊決定查找
+done:
+  at: 2026-11-27
+  sha: 72c359567
+  disposition: done
+  session: d6c0d3de-5efe-476e-b96c-26443c430ed2
 ---
 
 **這條是索引，不是規格。** 規格是判決 [2026-11-26-qmd-local-search](../judgements/2026-11-26-qmd-local-search.md) 的原文，實作前整份讀完；這裡與判決有出入時以判決為準。
@@ -29,3 +34,11 @@ group: 舊決定查找
 - 翻盤條件（:100-101）：`missed:` 記滿 8 筆、其中 5 筆以上是任一叫法加 `related:` 也救不到的換句話說 → 改成有上限試驗（這是替 11-25 semantic-dedup-rules「靠意思比對的一側長到數百條」那條翻盤條件補的量尺，:233），範圍、八題、贏的門檻、算輸條件與撤除六步照判決 §八 :259-287；why.js 掃一次超過 5 秒 → 在 fankeel 內做字面索引；QMD 上游修好中文多詞查詢與 Windows 被擋並寫明支援 Windows → 試驗可提前。
 
 完成條件：（判決 :252）skill 文字測試鎖住這條規則；下一份 brief 帶 `related:` 行。
+
+## 完成紀錄
+
+/fankeel-ask 每份 brief 前先查舊判決。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-d6c0d3de)
+
+- commit c5aadd9f5
+- commit ec908e3a6
+- commit 72c359567

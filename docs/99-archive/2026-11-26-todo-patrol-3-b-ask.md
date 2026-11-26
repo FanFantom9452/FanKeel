@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: task-20261126T144538
 date: 2026-11-26
 ---
@@ -146,7 +146,7 @@ node --test tests/judge-missed.test.js tests/inflight-text.test.js tests/fanout-
 **Files:**
 - Modify: `skills/fankeel-ask/SKILL.md` — a `**Earlier judgements, before every brief.**` paragraph in step 1, and a `**3c. Count \`missed:\`.**` paragraph after 3b, before step 4
 - Read: `scripts/why.js` — group A's `--files` and comma alias forms, named in the text, not changed
-- Read: `docs/90-agent/plans/2026-11-26-todo-patrol-index.md` — `## 共用介面`, the shapes the text must match
+- Read: `docs/90-agent/plans/2026-11-26-todo-patrol-3-index.md` — `## 共用介面`, the shapes the text must match
 - Test: `tests/why-skills.test.js`
 
 **Interfaces:**

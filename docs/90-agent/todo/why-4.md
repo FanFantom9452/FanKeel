@@ -2,8 +2,13 @@
 label: why
 title: why.js｜沒有依檔案彙整的排序
 description: 現在：why.js 逐行列命中，最新在前、上限 20 列。 缺什麼：--files 一個檔一列，依命中群組數、標題或 pick: 行是否命中、命中行數排序。 不補會怎樣：常見詞的答案頁被擠出前 20 列，曾排到第 26 筆。
-state: ready
+state: done
 group: 舊決定查找
+done:
+  at: 2026-11-27
+  sha: ec908e3a6
+  disposition: done
+  session: d6c0d3de-5efe-476e-b96c-26443c430ed2
 ---
 
 **這條是索引，不是規格。** 規格是判決 [2026-11-26-qmd-local-search](../judgements/2026-11-26-qmd-local-search.md) 的原文，實作前整份讀完；這裡與判決有出入時以判決為準。
@@ -29,3 +34,10 @@ group: 舊決定查找
 - 翻盤條件（:100-101）：`missed:` 記滿 8 筆、其中 5 筆以上是任一叫法加 `related:` 也救不到的換句話說 → 改成有上限試驗（這是替 11-25 semantic-dedup-rules「靠意思比對的一側長到數百條」那條翻盤條件補的量尺，:233），範圍、八題、贏的門檻、算輸條件與撤除六步照判決 §八 :259-287；why.js 掃一次超過 5 秒 → 在 fankeel 內做字面索引；QMD 上游修好中文多詞查詢與 Windows 被擋並寫明支援 Windows → 試驗可提前。
 
 完成條件：（判決 :250）新測試裡標題含該詞的舊頁排在只順口提到一次的新頁前面；實跑 `why.js graphify --files`，前五列含 10-22 的三份 graphify 與 understand-anything 判決。
+
+## 完成紀錄
+
+why.js --files 依檔案排序，列出引用它的判決。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-d6c0d3de)
+
+- commit fb46a3d4e
+- commit ec908e3a6

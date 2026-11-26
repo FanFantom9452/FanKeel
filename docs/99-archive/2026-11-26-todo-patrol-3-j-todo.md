@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: task-20261126T144538
 date: 2026-11-26
 ---
@@ -14,7 +14,7 @@ date: 2026-11-26
 
 ## Global Constraints
 
-- 只動本組 owns 的 9 個條目檔（index `2026-11-26-todo-patrol-index.md:48`）；test-19 由 I 組這輪建好並關掉，agent-4、audit-1、build-17、chartroom-1 在 cf4e5fd27 已蓋 2026-11-26，都不在本組；`scripts/todo.js`、`lib/todo.js`、`scripts/todo-check.js` 只讀。
+- 只動本組 owns 的 9 個條目檔（index `2026-11-26-todo-patrol-3-index.md:48`）；test-19 由 I 組這輪建好並關掉，agent-4、audit-1、build-17、chartroom-1 在 cf4e5fd27 已蓋 2026-11-26，都不在本組；`scripts/todo.js`、`lib/todo.js`、`scripts/todo-check.js` 只讀。
 - 四種 state 的定義照 `docs/90-agent/reference/todo.md:74-79`：`blocked` 等「一個 session 查得到的東西：日期、別的工作、上游版本」，timing 是 `on: MM-DD`、`after: <work>` 或 `upstream: <release>`；`watch` 等「只有碰到的人才知道的事件」，timing 是 `if: <event>`（`lib/todo.js:600` 的 `TIMING_KINDS`）。
 - group 最多 28 欄、CJK 算兩欄（`lib/todo.js:647-648`）；stamp 寫 `YYYY-MM-DD`（`lib/todo.js:654`）；同 group 同 timing 的條目列在同一個 `### <group>` 下（`docs/90-agent/reference/todo.md:81-82`），所以同一批驗收的條目 group 與 timing 要一字不差。
 - `amend --append` 只在 body 後加一段 `YYYY-MM-DD <text>`，不改舊字（`lib/todo.js:657-661`）；它會拒絕帶進樹裡沒有的路徑、符號或引用行（`scripts/todo.js:213-221`），所以 append 文字不放 backtick 路徑。

@@ -2,9 +2,14 @@
 label: foreign-model
 title: 外部模型量測｜只認 Claude
 description: 現在：bench 的 arm 寫死 Claude 模型名，沒有 transcript 的執行算錯誤。 缺什麼：一條不靠 transcript 的 runner 分支，讓自架模型在固定題庫上跑，照 n/n 規則判乾淨。 不補會怎樣：沒辦法用證據決定哪件工作可以從 shadow 升到 on。
-state: ready
+state: done
 link: lib/bench.js
 group: 外部模型實驗
+done:
+  at: 2026-11-27
+  sha: 41e0dfed2
+  disposition: done
+  session: d6c0d3de-5efe-476e-b96c-26443c430ed2
 ---
 
 來源：判決 2026-11-25-other-model-experiment.md 第 3 節「怎麼量」，2026-11-25-other-cli-subscription.md 第 5 節改成 runner 分支。使用者 2026-11-25 說：「不然留在 WATCH 因為 GEMINI 現在不允許接入 然後 CODEX 風評現在沒有很好 開源的東西我玩玩而已 可以做做看 反正 PROFILE 關閉就好」。
@@ -20,3 +25,9 @@ group: 外部模型實驗
 2026-11-25 判決：[2026-11-25-other-model-experiment](../judgements/2026-11-25-other-model-experiment.md)、[2026-11-25-other-cli-subscription](../judgements/2026-11-25-other-cli-subscription.md) 使用者原話（2026-11-25）：「不然留在 WATCH 因為 GEMINI 現在不允許接入 然後 CODEX 風評現在沒有很好 開源的東西我玩玩而已 可以做做看 反正 PROFILE 關閉就好」
 
 2026-11-25 冷讀補充（2026-11-25）： - 改哪幾行：lib/bench.js:537 的 ROLE_ARMS、:743 的判定、scripts/bench.js:416 的 --arms 檢查、:255-257 沒 transcript 就記錯的那段（other-cli-subscription.md:209）。這種 arm 沒有金額。判決原寫 foreign arm 走 ctx.env（other-model-experiment.md:171），後一份判決改成 runner 分支，以後者為準。 - 三件候選工作都要題庫：安全初篩先量，TODO 重複初查、規則段落成對判斷之後（other-model-experiment.md:154）。bench/review-planted 也許能沿用，還沒開過（:171）。reader 12 題乘 5 輪的那 60 次是給「另一個 Claude 帳號」的，已取消。 - shadow 做法：外部模型照跑、輸出存起來，事後和 reviewer 確認的結果比，漏一條記一筆（:172）。foreign.tasks 的名字要過了這裡才加進名單（:149）。 - 翻盤條件：27B 模型在每件候選工作都過不了 n/n，就只留開關與傳輸層，不放行任何工作（:76）。 - 依序一題一題跑、被額度擋下算無效不算失敗，那是 Codex arm 的規則（other-cli-subscription.md:210），Codex 觀望中，見 foreign-model-4。
+
+## 完成紀錄
+
+bench 的 security-screen 有埋好答案的題庫給外部模型那一臂。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-d6c0d3de)
+
+- commit 41e0dfed2

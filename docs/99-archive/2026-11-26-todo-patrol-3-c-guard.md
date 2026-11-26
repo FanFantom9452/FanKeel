@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: task-20261126T144538
 date: 2026-11-26
 ---
@@ -12,7 +12,7 @@ date: 2026-11-26
 **Spec:** [survey.md](../records/task-20261126T144538/survey.md)
 **Planned at:** cf4e5fd27
 
-Index: [2026-11-26-todo-patrol-index.md](2026-11-26-todo-patrol-index.md), row C guard. User answers carried (survey-answer.md and the index): 「guard 當掉 → 只有 guard 擋下」 (guard-22), 「規則去重 → 標為刻意保留」 (dedup-1).
+Index: [2026-11-26-todo-patrol-3-index.md](2026-11-26-todo-patrol-3-index.md), row C guard. User answers carried (survey-answer.md and the index): 「guard 當掉 → 只有 guard 擋下」 (guard-22), 「規則去重 → 標為刻意保留」 (dedup-1).
 
 Checked before writing, at cf4e5fd27:
 - `onFailure: "block"` for command and HTTP hooks was added in Claude Code **2.1.295** (`~/.claude/cache/changelog.md:3250`: "Added `onFailure: "block"` for command and HTTP hooks: a hook that can't start, times out, or exits with an unexpected code blocks the action instead of letting it through"); 2.1.317 added it for Agent SDK callbacks (:2069), 2.1.328 for `mcp_tool` hooks (:575), and 2.1.329 made Code Mode honour it (:546).

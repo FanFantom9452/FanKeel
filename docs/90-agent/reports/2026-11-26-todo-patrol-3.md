@@ -7,7 +7,7 @@ last_verified: 2026-11-27
 
 一句話：這輪排了 19 條 TODO，分成 10 組、25 個 task，做完 28 項 build 工作（含審查後的修正），關掉 15 條，9 條移出 Ready，3 條只做一半留著。I 組的三次完整 suite 因為機器忙沒跑成，「測試｜整套太慢，等閒時重量」留著。
 
-計畫在 `docs/90-agent/plans/2026-11-26-todo-patrol-index.md`，全部直接在 main 上落地，版本 0.261.0。從 plan gate 起交棒，之後每站自動選 Recommended。verify 退回 build 一次，修了 why.js 兩個沒人用的匯出和 fankeel-ask 超過大小上限（`ec908e3a6`）。
+計畫在 `docs/99-archive/2026-11-26-todo-patrol-3-index.md`，全部直接在 main 上落地，版本 0.261.0，測試修正 0.261.1。從 plan gate 起交棒，之後每站自動選 Recommended。verify 退回 build 一次，修了 why.js 兩個沒人用的匯出和 fankeel-ask 超過大小上限（`ec908e3a6`）。
 
 ## 做了什麼
 

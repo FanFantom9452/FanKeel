@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: task-20261126T144538
 date: 2026-11-26
 ---
@@ -18,7 +18,7 @@ date: 2026-11-26
 - Not borrowed (judgement :228): no `--json`, no `--min-score`, no score threshold; no synonym table this round (:174, user answer :312).
 - Four-space indent, `'use strict';`, single quotes, as in `scripts/why.js` and `scripts/judge.js`.
 - The default output of `why.js` (no `--files`) stays byte-for-byte what `format()` prints today for a query with no comma and no judgement path (共用介面 row `why.js --files`: "default output (no flag) is unchanged"); every existing test in `tests/why.test.js` and `tests/judge.test.js` keeps passing unchanged.
-- 共用介面 shapes this group produces, copied exactly from docs/90-agent/plans/2026-11-26-todo-patrol-index.md:
+- 共用介面 shapes this group produces, copied exactly from docs/90-agent/plans/2026-11-26-todo-patrol-3-index.md:
   - `node scripts/why.js <term>[,<alias>...] [<term>...]` — commas join aliases into one group; a hit needs any alias of every group; `git log` side runs `--all-match` with one `-E --grep '(a\|b)'` per group.
   - `node scripts/why.js --files <groups...>` prints one line per file, `<path>  <groups hit>/<groups>  <title-or-pick hit: y\|n>  <lines>  <date>`, sorted by those four columns in that order, descending.
   - a judgement file's header may carry `related: <path>[, <path>...]` or `related: none (<terms tried>)`; `scripts/judge.js` HEADER accepts it and `record` copies it into frontmatter as `related:`.

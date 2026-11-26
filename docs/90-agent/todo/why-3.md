@@ -2,8 +2,13 @@
 label: why
 title: why.js｜多個詞要全部命中
 description: 現在：why.js 的多個詞要全部命中（commit 側 git log --all-match），同一件事的中英叫法只能挑一種打。 缺什麼：用 a,b 表示任一叫法命中就算、群組之間仍全部命中。 不補會怎樣：寫成另一種叫法的舊決定搜不到，漏找 4 例裡有 2 例就是這樣。
-state: ready
+state: done
 group: 舊決定查找
+done:
+  at: 2026-11-27
+  sha: cd0024890
+  disposition: done
+  session: d6c0d3de-5efe-476e-b96c-26443c430ed2
 ---
 
 **這條是索引，不是規格。** 規格是判決 [2026-11-26-qmd-local-search](../judgements/2026-11-26-qmd-local-search.md) 的原文，實作前整份讀完；這裡與判決有出入時以判決為準。
@@ -29,3 +34,9 @@ group: 舊決定查找
 - 翻盤條件（:100-101）：`missed:` 記滿 8 筆、其中 5 筆以上是任一叫法加 `related:` 也救不到的換句話說 → 改成有上限試驗（這是替 11-25 semantic-dedup-rules「靠意思比對的一側長到數百條」那條翻盤條件補的量尺，:233），範圍、八題、贏的門檻、算輸條件與撤除六步照判決 §八 :259-287；why.js 掃一次超過 5 秒 → 在 fankeel 內做字面索引；QMD 上游修好中文多詞查詢與 Windows 被擋並寫明支援 Windows → 試驗可提前。
 
 完成條件：（判決 :249）新測試裡兩頁分別只含「搜尋」與 search，`why.js search,搜尋` 兩頁都中、`why.js search 搜尋` 都不中；實跑 `why.js grep,rgignore 範圍,限制,scope --files`，`docs/90-agent/todo/guard-17.md` 出現在結果裡。
+
+## 完成紀錄
+
+why.js 收逗號連起的同義詞組，每組都要命中才算。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-d6c0d3de)
+
+- commit cd0024890

@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: task-20261126T144538
 date: 2026-11-26
 ---
@@ -74,7 +74,7 @@ In `tests/pane-picks-tab.test.js`, write:
 
 ```js
 'use strict';
-// pane-36 (docs/90-agent/plans/2026-11-26-todo-patrol-f-pane.md Task 1): survey's picks are the TODO tab's while survey
+// pane-36 (docs/90-agent/plans/2026-11-26-todo-patrol-3-f-pane.md Task 1): survey's picks are the TODO tab's while survey
 // holds its gate and the tasks tab's after it, with done marks, until the plan has tasks; the TODO tab keeps every
 // other group and is the press of the overview's TODO block.
 const test = require('node:test');
