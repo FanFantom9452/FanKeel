@@ -180,6 +180,34 @@ function writePage(file) {
     });
 }
 
+// ask-6 (judgement 2026-11-25-orca-parallel-agents.md:210): a batch is every
+// judgement in this bucket that one session filed for one task, read off each
+// file's frontmatter — ask-5's batch is one session, one open, one record per
+// brief. From the second on, record redraws one page listing them all, so it
+// is whole once the batch's last judgement is recorded. It sits in batches/
+// under the bucket, named after the batch's first judgement, so the bucket
+// itself still holds one .md and one .html per judgement.
+function batchOf(dir, session, task) {
+    return fs.readdirSync(dir).filter((f) => f.endsWith('.md')).map((f) => {
+        const file = path.join(dir, f);
+        return { file, fm: docs.frontmatter(fs.readFileSync(file, 'utf8')) || {} };
+    }).filter((j) => j.fm.agent === 'fankeel-judge' && j.fm.session === session && (j.fm.task || '') === task)
+        .sort((a, b) => String(a.fm.judged || '').localeCompare(String(b.fm.judged || '')) || a.file.localeCompare(b.file))
+        .map((j) => j.file);
+}
+
+function writeBatch(dir, session, task) {
+    const files = batchOf(dir, session, task);
+    if (files.length < 2) return null;
+    const out = path.join(dir, 'batches', path.basename(files[0], '.md') + '.html');
+    const cards = files.map((f) => page.cardOf(fs.readFileSync(f, 'utf8'),
+        posix(path.relative(path.dirname(out), f.replace(/\.md$/, '.html')))));
+    const title = '這批判決：' + cards.length + ' 題（' + path.basename(files[0]).slice(0, 10) + '）';
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, page.batchPageOf(cards, { title, stationCss: fs.readFileSync(STATION_CSS, 'utf8') }));
+    return out;
+}
+
 // The page's fixed address on the station: its origin from serve.json when a
 // station is recorded, else the route alone. The route is relative to the
 // registry root, the base lib/gatepage.js serves from; a page outside that
@@ -359,6 +387,9 @@ function record(opts) {
         lines.push('html: ' + out);
         const where = stationUrl(root, opts.session, mine.configDir, out);
         if (where) lines.push('station: ' + where);
+        // ask-6: the frontmatter wrote task as JSON.stringify; docs.frontmatter strips its quotes.
+        const batch = writeBatch(dir, opts.session, JSON.stringify(mine.task || '').slice(1, -1));
+        if (batch) lines.push('batch: ' + batch);
         lines.push('');
         lines.push(...replyBlock({ question: firstLine(brief), model, file, projectRoot, out, where, plain }));
         return lines.join('\n');
@@ -464,4 +495,4 @@ function main(argv) {
 // `images` 沒有圖時回 ''，而共用介面說那時什麼都不印，連空行也不印。
 if (require.main === module) Promise.resolve(main(process.argv.slice(2))).then((out) => { if (out) process.stdout.write(out + '\n'); });
 
-module.exports = { firstLine, freePath, indexRow, answerFromTranscript, sourcesOf, supersede, supersedeProblem };
+module.exports = { firstLine, freePath, indexRow, answerFromTranscript, sourcesOf, supersede, supersedeProblem, batchOf, writeBatch };
