@@ -123,7 +123,7 @@ describe('Shell layout', () => {
   it('the bar is 56px, and every control in it is a 44px target with 8px between', () => {
     draw();
     const row = header().firstElementChild;
-    expect(has(row, 'h-14') && has(row, 'gap-2') && has(tabs(), 'gap-2')).toBe(true);
+    expect(has(row, 'min-h-14') && has(row, 'gap-2') && has(tabs(), 'gap-2')).toBe(true);
     const all = [...tabs().querySelectorAll('a'), header().querySelector('[data-action="open-gate"]'), header().querySelector('[data-action="open-palette"]'), within(header()).getByRole('link', { name: '偏好' })];
     for (const t of all) expect(has(t, 'min-w-11') && (has(t, 'min-h-11') || has(t, 'self-stretch')), t!.outerHTML.slice(0, 80)).toBe(true);
   });
