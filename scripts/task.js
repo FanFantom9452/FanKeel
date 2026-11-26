@@ -672,6 +672,24 @@ function cmdStart(root, opts) {
             + NL + 'No repeats, and land last if it is there at all.');
     }
 
+    // A TODO id another live (or handed-off) session already linked is refused
+    // here, before any entry or worktree exists; every held id is named at once
+    // so a patrol can rerun with the rest. Two starts in the same instant both
+    // pass: accepted, no lock.
+    if (opts.todo && opts.todo.length && opts.force !== true) {
+        const held = require('../lib/todoholders.js').todoHolders(root, id, live.liveConfigDir());
+        const byHolder = new Map();
+        for (const t of opts.todo) {
+            if (!held[t]) continue;
+            if (!byHolder.has(held[t].sessionId)) byHolder.set(held[t].sessionId, { task: held[t].task, ids: [] });
+            byHolder.get(held[t].sessionId).ids.push(t);
+        }
+        if (byHolder.size) {
+            fail('refused: ' + [...byHolder].map(([sid, h]) => h.ids.join(', ') + ' held by live session '
+                + sid.slice(0, 8) + ' (' + h.task + ')').join('; ') + '. Drop them, or --force.');
+        }
+    }
+
     const stamp = now();
     const data = {
         task: String(opts.task).replace(/\s+/g, ' ').trim(),
@@ -2516,6 +2534,8 @@ const USAGE = [
     '                                    stood down included, newest first',
     '  start --task "..." [--project <dir>] [--route "survey,build,verify"]',
     '                                    begin, at the first stage of the route',
+    '                                    --todo <id> (repeatable) is refused while another live',
+    '                                    session holds that id; --force starts anyway',
     '  task "..."                        a new task here: clears claims, notes and next',
     '  stage <name> [--render <file>]    move along the route; leaving build with no plan,',
     '                                    a page change needs the render reviewer\'s return',
