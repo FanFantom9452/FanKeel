@@ -17,6 +17,8 @@ stamp: 2026-11-19
 
 2026-11-18 TODO 全表盤點 survey：RH 只有 AGENTS.md 與 CLAUDE.md，環境一直沒備妥。使用者說 RH 那個先刪、先拿本地 Trovara 測試，所以跑一週的專案改回本機的 Trovara（F:/ymlab/SBIR/ProjectWorkspace/Trovara），RH 的 clone、Lumos X、Remote X、Datapath 與 NAS 同步不再是開始的條件，條目改為 ready。做法與完成條件照第一段：一週內 Trovara 的任務都走 fankeel，一週後跑 --breakdowns，寫出四個數字的報告。
 
-2026-11-19 TODO 全表盤點（第二輪）survey：使用者選了「今天開始」，一週試跑從 2026-11-19 起算，條目由 ready 改為 blocked，等到 11-26。那天在這個 repo 跑 node scripts/sessions.js --breakdowns --project F--ymlab-SBIR-ProjectWorkspace-Trovara --since 2026-11-19（--project 是 .claude/projects 底下的資料夾名），把 verify 退回 build、沒到 land 就停下、hook 拒絕、hook 逾時或出錯四個數字與每筆的 session id 寫進 docs/90-agent/reports/2026-11-26-foreign-week.md，再看 hookErrors 陣列裡一項長什麼樣。
+2026-11-19 TODO 全表盤點（第二輪）survey：使用者選了「今天開始」，一週試跑從 2026-11-19 起算，條目由 ready 改為 blocked，等到 11-26。那天在這個 repo 跑 node scripts/sessions.js --breakdowns --project F--ymlab-SBIR-ProjectWorkspace --since 2026-11-19（--project 是 .claude/projects 底下的資料夾名），把 verify 退回 build、沒到 land 就停下、hook 拒絕、hook 逾時或出錯四個數字與每筆的 session id 寫進 docs/90-agent/reports/2026-11-26-trovara-trial.md，再看 hookErrors 陣列裡一項長什麼樣。
 
-完成條件：docs/90-agent/reports/2026-11-26-foreign-week.md 寫出四個數字與每筆的 session id，結論一句說這套設計在 Trovara 上崩了幾次、哪一種最多。
+完成條件：docs/90-agent/reports/2026-11-26-trovara-trial.md 寫出四個數字與每筆的 session id，結論一句說這套設計在 Trovara 上崩了幾次、哪一種最多。
+
+2026-11-26 TODO 全表盤點 plan：Trovara 的 transcript 在 `projects/F--ymlab-SBIR-ProjectWorkspace`（session 的 cwd 是 ProjectWorkspace，不是 Trovara 子目錄），上面的 `--project` 已改；報告檔名改為 2026-11-26-trovara-trial.md。
