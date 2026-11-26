@@ -62,6 +62,16 @@ version bump where the project releases per change.
    and dashes. It holds the question, its options, the background, the paths
    to read, what counts as an answer, and the answer's shape.
 
+   **Earlier judgements, before every brief.** Before writing any brief, run
+   `node <plugin>/scripts/why.js --files <中文叫法>,<english name> [<group>...]`
+   — each argument is one group, commas join the names one topic goes by in
+   either language, and a file is listed only when every group hits. Each
+   judgement or decision page it lists that bears on the question goes on one
+   header line of the brief, right after `sources:` where there is one:
+   `related: <path>, <path>`. When none bears on it, write
+   `related: none (<terms tried>)`, the groups exactly as passed. `judge.js
+   record` copies the line into the record's frontmatter as `related:`.
+
    **Pasted images.** Once `<n>-<slug>` is set, and before the brief, run
    `node <plugin>/scripts/judge.js images --session <id> --out .fankeel/build/ask/<n>-<slug>`.
    It prints two lines per image the user pasted — its path, then
@@ -187,6 +197,12 @@ version bump where the project releases per change.
    Question — and run this skill again; `照 pick:` carries on with the pick;
    `先不做` leaves the stage as it was; `追問也在分支外 — 照回答處理` means
    follow the person's answer as given, no further follow-up.
+
+   **3c. Count `missed:`.** When the filed record has a line opening
+   `missed:` (the judge writes one per earlier page its brief missed), run
+   `git grep -c "^missed:" -- <judgements bucket>` and add up the counts. At
+   8 or more, open a TODO with `todo.js new --from <the judgement that waits on the count>`
+   to rejudge it — in this repository docs/90-agent/judgements/2026-11-26-qmd-local-search.md.
 
 4. **Say what the stage accepted, in one line, and carry on.** Name the file
    the record landed in. At the next gate, option one's description names it
