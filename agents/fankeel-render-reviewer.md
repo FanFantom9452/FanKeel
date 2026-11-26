@@ -38,7 +38,7 @@ return which of these was missing. Where the brief also names the user map
 naming both spellings.
 
 The brief also names design.md. Read its flow table — the table right after
-`## Use`, `| # | role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block | done when |`,
+`## Use`, `| # | role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block | done when | scenes |`,
 rows `F1`, `F2`… — before any shot: it is what the Walkthrough walks. No
 design.md, or one with no flow table, is said on the top line too.
 

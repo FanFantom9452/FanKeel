@@ -99,7 +99,7 @@ it and the guide's Operate rules before anything is drawn; if it says `none`,
 write the roles from the
 requirement and mark them `assumed` so the gate can correct them. Right after
 `## Use` comes the flow table
-`| # | role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block | done when |`:
+`| # | role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block | done when | scenes |` ([scenes](scenes/README.md)):
 one row per flow the requirement names — not only each role's most frequent
 one — numbered `F1`, `F2`… in `#`, with `done when` saying what the screen
 shows once the flow worked (target: one click; the task's control marked
@@ -151,9 +151,9 @@ Dispatch it as `subagent_type: fankeel:fankeel-mockup` with no model — the age
 file pins `opus`, the floor — unless `design.mockup` names another. Visual
 design does not take `dispatch.floor`.
 Before writing the prompt, run `node <plugin>/scripts/design-traits.js
---project <dir> [--surface operate|persuade|read|experience] [--motion] [--saas] [--nature <list>] [--phone]`
+--project <dir> [--surface operate|persuade|read|experience] [--motion] [--saas] [--nature <list>] [--phone] [--scene <list>]`
 (`--surface` from the approach's mode, `--phone` whenever the `mockup:` line says `phone <width>`, `--motion` when it changes motion,
-`--saas` only where users.md has no `nature:`) and
+`--saas` only where users.md has no `nature:`, `--scene` from the scenes column) and
 copy each line's module path into the prompt, after [design-guide.md](design-guide.md).
 The mockup agent dispatches its own reviews (its agent file says how):
 one `fankeel:fankeel-reviewer` per module
