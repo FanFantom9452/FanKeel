@@ -2,7 +2,12 @@
 label: guard
 title: guard｜find -name 放行全碟
 description: 現在：帶 -name 或 -path 的 find / 被當成範圍已縮小而放行。缺什麼：從根目錄起、沒有 -maxdepth 就擋。不補會怎樣：孤兒 find 掃整顆碟，機器卡好幾小時。
-state: ready
+state: done
+done:
+  at: 2026-11-26
+  sha: cf55fcef3
+  disposition: done
+  session: 3d70308b-ebda-4f6c-91b8-aa67dfe2def8
 ---
 
 來源：2026-11-25 使用者反映遠端桌面又卡了，session 12404e2d 在 TODO 全表盤點第五輪的 verify 期間查到原因。紀錄在 C:\Users\user\.claude\fankeel\stall\find-52488-20261125.md。
@@ -29,3 +34,9 @@ state: ready
 - 測試：`find / -name x`、`find /c -path '*y*'`、`find ~ -name x` 要擋；`find . -name x`、`find station-ui/src -name '*.tsx'`、`find / -maxdepth 2 -name x` 要放行。
 
 完成條件：`tests/` 有一支測試證明 `find / -name x`、`find / -path '*a*' -name b`、`find /c -name x` 被 `recursiveSearchReason` 擋下，`find . -name x` 與 `find / -maxdepth 2 -name x` 放行；而且下一次 `/fankeel-stall` 的快照裡沒有 `find /` 開頭的孤兒程序。
+
+## 完成紀錄
+
+全碟 find 的擋法早已落地，這輪 reader、implementer、verifier 三個 agent 檔補上不從磁碟根目錄搜尋那句。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-3d70308b)
+
+- commit cf55fcef3

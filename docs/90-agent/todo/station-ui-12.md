@@ -8,3 +8,5 @@ state: ready
 來源：land stage, task-20261119T011018, .fankeel/build/task-20261119T011018/verify.md；commits 9deeda8a8..018c5a304（B）、1e2d621d3..e0f9ab4c0（C）、a4daac610（F，`station-ui/src/components/Shell.tsx:109`）、5d5724292（bundle）
 要做成：plugin update 並重啟 station 後重拍 28888：Projects 與 Sessions 44px 點擊區、Docs 搜尋輸入查詢字、header Fankeel 在 640 與 1280 寬、Sessions stale 卡時長；有 finding 就修。
 完成條件：render reviewer 對上述每一列在新 bundle 上回 ship（或 finding 已另立 TODO），結果記在本條。
+
+2026-11-26 2026-11-26 TODO 全表盤點：還在等，條件不變。

@@ -2,9 +2,14 @@
 label: ask
 title: ask｜一批判決沒有對照頁
 description: 現在：每份判決各有一頁 md 與 html，同批研究的 N 份結論要逐頁打開才看得完。 缺什麼：同批 N 份判決的對照頁，每題一張卡（題目、pick、白話）連到全文。 不補會怎樣：一次收多題做好後，結論還是散在 N 頁，使用者看不出這批研究整體說了什麼。
-state: ready
+state: done
 group: 多線研究
 timing: after: ask-5 落地
+done:
+  at: 2026-11-26
+  sha: eb7a9b4c2
+  disposition: done
+  session: 3d70308b-ebda-4f6c-91b8-aa67dfe2def8
 ---
 
 **這條是索引，不是規格。** 規格是判決 [2026-11-25-orca-parallel-agents](../judgements/2026-11-25-orca-parallel-agents.md) 的原文（:210），實作前整份讀完；依賴 [ask-5](ask-5.md) 的批次形狀。
@@ -36,3 +41,11 @@ timing: after: ask-5 落地
 - 相關的已知坑（:227）：判官扇出項目多時，`fanout.js write --items -` 的 heredoc 約 8,000–13,000 字元被截斷；N 題同批時扇出更長，design 要一併處理或另開 TODO。
 
 完成條件：3 題批次後 judge.js 印出一條批次頁路徑，頁上 3 張卡的 pick 與各判決檔的 pick: 行逐字相同；一支 node --test 鎖住這件事。
+
+## 完成紀錄
+
+一批 /fankeel-ask 判決記完最後一題時，judge.js 寫出一頁並排對照，每列連到各自的判決頁。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-3d70308b)
+
+- commit 84b2776c4
+- commit eb7a9b4c2
+- commit 6663d47af

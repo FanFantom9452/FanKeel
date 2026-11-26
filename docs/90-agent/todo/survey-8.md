@@ -8,3 +8,5 @@ state: ready
 來源：task-20261121T201432 design 階段，2026-11-23；Trovara（F:/ymlab/SBIR/ProjectWorkspace, task-20261123T050413）盤點只給 F:/ymlab/SBIR/ProjectWorkspace/.fankeel/build/task-20261123T050413/survey.md；`lib/stages.js:871`
 要做成：盤點 survey gate 一律附 station gate 頁網址（桌面與手機），頁上列這輪要帶的 TODO，每條可點開看那一條。使用者原話：「紀錄到 TODO 像是這種 TODO 全表盤點的 每次都會這樣 就是只有一個 MD 應該是要跳到 STATION GATE 畫面看看 這次要做哪些 TODO 然後可以 CLICK 方便查看這樣」。每次盤點都會發生。
 完成條件：跑一次 TODO 全表盤點，survey gate 前印出 station gate 頁網址，頁上列出這輪要做的每條 TODO，點了能打開那一條
+
+2026-11-26 2026-11-26 TODO 全表盤點：還在等，條件不變。

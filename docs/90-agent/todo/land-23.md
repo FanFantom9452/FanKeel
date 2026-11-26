@@ -26,3 +26,5 @@ timing: after: board 存資料、Mermaid 顯示（task-20261125T045906）落地
 完成條件：schema 檔存在且有測試逐欄檢查；新 land 的卡有圖、有證據節、有設計重來次數，station 首屏只顯示 schema 標為預設的節；down 結束的任務也有卡；使用者在一張真卡上核可過格式。
 
 2026-11-25 2026-11-25 使用者答：「驗證 2000 個 PR」指的是 docs/90-agent/judgements/2026-11-15-all-code-is-slop-pyramid.md（Lauren Tan 金字塔）；開工時機選「等 board 圖落地再開」，design 站先畫卡片樣子再問。
+
+2026-11-26 2026-11-26 TODO 全表盤點 land：格式表（docs/90-agent/reference/task-card.md，有測試對 lib/taskcard.js）與 down／land clean 在沒有 land 紀錄時也寫卡（標 land: not recorded）已做完，commit 0d660d71e、6a29a5121、3b1027570。這條只剩四件：架構圖、依風險分級的證據段、design 重做幾次、使用者核可一張真的卡；完成條件改為這四件都做完，時機不變（等架構圖那個任務）。

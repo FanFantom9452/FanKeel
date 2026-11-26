@@ -42,3 +42,5 @@ link: scripts/memory-check.js
   https://www.agentcrew.cc/blog/posts/zh/harness-slim-down-36/
   ）
 - 開這條時：「照判決開 TODO」
+
+2026-11-26 2026-11-26 TODO 全表盤點：段落清單跳過 import 區塊（0dd1bd4c2），slimmer 加了記憶對外掛的三分類步驟（19712dab6），13 對已標為刻意。剩一對沒點頭：design skill 與 implementer 的「不必新建、用現有的」那段（配對 284f688613），要使用者確認是刻意保留才標；條目不關。

@@ -2,7 +2,12 @@
 label: land
 title: land｜自己開的程序沒收
 description: 現在：收工只關命令列含 worktree 或 scratch 的 node。缺什麼：照啟動帳收整棵程序樹，含瀏覽器與背景 shell。不補會怎樣：測試與無頭 Chrome 卡好幾小時。
-state: ready
+state: done
+done:
+  at: 2026-11-26
+  sha: 33e62e270
+  disposition: done
+  session: 3d70308b-ebda-4f6c-91b8-aa67dfe2def8
 ---
 
 來源：2026-11-25 Trovara 的 session（projectworkspace-68，任務 session 1552c7fd）收工後，范董請它轉問：「收工時自動把 agent 自己啟動過的程序關掉」這件事做到哪。fankeel session 12404e2d 查了 `scripts/land.js` 之後回覆，並把缺口記在這裡。
@@ -35,3 +40,9 @@ state: ready
 2026-11-25 更正 2026-11-25：上面「11-25 再查時兩支都已經不在」是錯的。tasklist 一次下兩個 /FI 是 AND，所以查不到；用 Get-CimInstance 重查，54096 → 50576 → chrome 34176（另有 7 支 chrome 子程序）都還在跑，54096 的父程序是 1964。
 
 2026-11-25 2026-11-25 結束：54096 → 50576 → chrome 34176 與 7 支子程序，由 projectworkspace-68 依范董同意用 taskkill /T 全部結束，fankeel-budget-chrome 的 chrome 剩 0 支。同一時間，build 第二輪的 stage agent（a8652a493af8216fa）才回報結束，前後跑了約 9.6 小時，那個測試很可能就是它派出去的 subagent 開的。
+
+## 完成紀錄
+
+task.js down 與沒有 worktree 的 land 也會收掉自己開的程序樹，各有測試。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-3d70308b)
+
+- commit 33e62e270

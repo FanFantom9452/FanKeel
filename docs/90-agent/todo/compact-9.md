@@ -44,3 +44,5 @@ fankeel 現在：hooks/compact.ts:48-57 的保留清單只有 session、task、s
 - tool-use-memory-cookbook 不採用（記憶檔會被讀回情境、是注入的路徑，這點是推論，未驗）。
 - 五件都沒有既有 TODO：判決的讀者查了 760 筆，最接近的是 compact-3（done，只要求指令提到 context.md）、reader-1（done，只管讀者引用）、audit-13（done，只管被拒的不重提）。
 - 判決另從別的領域借了兩個做法，這次不開 TODO：醫院交班的接班者覆述（I-PASS 最後一步），是第 1 名的檢查端，壓縮後主控用三行覆述階段、下一步、最後一次使用者糾正，hook 拿去對 registry，不符就重新注入，現在有沒有類似檢查沒驗；臨床試驗的預先登記，改 skill 前寫明哪一案應由 fail 轉 pass，第一個修改是 evals.md 加一節、eval.js 的比對加 `--expect <case>=pass`。
+
+2026-11-26 2026-11-26 TODO 全表盤點：hooks/compact.ts 的保留清單加了使用者糾正、失敗的做法與空間不足時的保留順序（52b84350b），tests/compact.test.js 先紅後綠。磁碟上 99 份濃縮摘要都是 Claude Code 內建的自動濃縮，還沒有一份確定來自這個 hook，所以 instructions 是疊加還是取代仍沒量到；等下一次走 hook 的濃縮再核對，條目不關。

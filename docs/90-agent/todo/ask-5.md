@@ -2,8 +2,13 @@
 label: ask
 title: ask｜一次只收一題
 description: 現在：/fankeel-ask 規定一次一題（fankeel-ask SKILL.md:36），使用者要同時研究 N 個題目就得開 N 個對話，結論各自寫 Judgements 表、各自升版。 缺什麼：一則訊息收 N 題或一張清單，每題各開 brief、N 個判官同時跑、主對話逐份 judge.js record、最後一次 commit 一次升版（調度台）。 不補會怎樣：多線研究只能開多個對話，索引表與版號由多個寫手同時改，重演 11-07、11-10 的升版事故。
-state: ready
+state: done
 group: 多線研究
+done:
+  at: 2026-11-26
+  sha: 84d6e0a04
+  disposition: done
+  session: 3d70308b-ebda-4f6c-91b8-aa67dfe2def8
 ---
 
 **這條是索引，不是規格。** 規格是判決 [2026-11-25-orca-parallel-agents](../judgements/2026-11-25-orca-parallel-agents.md) 的原文，實作前整份讀完；這裡與判決有出入時以判決為準。
@@ -33,3 +38,9 @@ group: 多線研究
 - 相關的已知坑（:227）：判官扇出項目多時，`fanout.js write --items -` 的 heredoc 約 8,000–13,000 字元被截斷；N 題同批時扇出更長，design 要一併處理或另開 TODO。
 
 完成條件：一則訊息貼 3 個不相干網址，docs/90-agent/judgements/ 多 3 份 md 與 html、Judgements 表多 3 列、git log 只多一組 docs commit 加一次升版；一支 node --test 鎖住「N 份 brief 得 N 列」。
+
+## 完成紀錄
+
+ask 一次可以收多題，早已落地，這輪盤點確認後關檔。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-3d70308b)
+
+- commit 84d6e0a04

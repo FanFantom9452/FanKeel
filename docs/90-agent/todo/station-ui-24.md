@@ -22,3 +22,5 @@ verify 第三輪留下的缺口：
 - 正式 station（28888）的 TODO 頁一次都沒驗過。對它拍唯讀 render 被權限擋下，要使用者批准。
 
 完成條件：render reviewer 對 f-gate-survey、m-gate-sheet、m-ask、m-ask-multi、m-session 回 `disposition: ship`，上面四份 plan 的 ledger 全部記完成；「盤點 gate｜只給 md 無頁」「手機 /m 離開列｜305 寬破版」「station 新 bundle｜沒重拍」都關掉；然後在「ask 截圖｜事後查不回」「Pane｜Desktop 實機沒點過」「Pane｜遠端 chip 沒反應」「k-ready 計畫｜第三項沒做」「station｜等版面重新設計任務」也都關掉之後，跑 `node scripts/archive.js docs/90-agent/plans/2026-11-24-todo-patrol-5-*.md`，把這一輪剩下的 plan、notes、design 與 index 一起封存。
+
+2026-11-26 2026-11-26 TODO 全表盤點：還在等，條件不變。

@@ -2,8 +2,13 @@
 label: eval
 title: 評測｜不問哪裡難用
 description: 現在：skill 評測只記每案過或不過，沒問剛用完腳本的代理人哪個指令或參數要用猜的。缺什麼：評測結尾的 feedback 段，存進紀錄但不計分。不補會怎樣：腳本和指示裡讓代理人卡住的地方，要等事後回顧才偶然發現。
-state: ready
+state: done
 link: docs/90-agent/reference/claude-cookbook.md
+done:
+  at: 2026-11-26
+  sha: 7008ed0ac
+  disposition: done
+  session: 3d70308b-ebda-4f6c-91b8-aa67dfe2def8
 ---
 
 來源：[判決 2026-11-25-claude-cookbook-borrow](../judgements/2026-11-25-claude-cookbook-borrow.md)（pick：收錄五篇），[收錄頁](../reference/claude-cookbook.md) 第 4 名，文章 https://platform.claude.com/cookbook/tool-evaluation-tool-evaluation。
@@ -33,3 +38,9 @@ fankeel 現在：lib/eval.js:134-141 只判 pass 或 fail；docs/90-agent/refere
 - tool-use-memory-cookbook 不採用（記憶檔會被讀回情境、是注入的路徑，這點是推論，未驗）。
 - 五件都沒有既有 TODO：判決的讀者查了 760 筆，最接近的是 compact-3（done，只要求指令提到 context.md）、reader-1（done，只管讀者引用）、audit-13（done，只管被拒的不重提）。
 - 判決另從別的領域借了兩個做法，這次不開 TODO：醫院交班的接班者覆述（I-PASS 最後一步），是第 1 名的檢查端，壓縮後主控用三行覆述階段、下一步、最後一次使用者糾正，hook 拿去對 registry，不符就重新注入，現在有沒有類似檢查沒驗；臨床試驗的預先登記，改 skill 前寫明哪一案應由 fail 轉 pass，第一個修改是 evals.md 加一節、eval.js 的比對加 `--expect <case>=pass`。
+
+## 完成紀錄
+
+評測會問哪裡難用，早已落地，這輪盤點確認後關檔。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-3d70308b)
+
+- commit 7008ed0ac
