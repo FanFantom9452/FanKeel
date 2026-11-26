@@ -85,5 +85,140 @@
       "date": "2026-11-18",
       "why": "預答 Go to Land，這次不套用"
     }
+  ],
+  "judged": [
+    {
+      "key": "7de0ffeeee",
+      "a": "skills/fankeel/SKILL.md:141",
+      "b": "skills/fankeel-survey/SKILL.md:295",
+      "why": "deliberate: the Class/Route table is copied into skills/fankeel and skills/fankeel-survey because each is read alone; tests/route.test.js:246-282 holds every copy to lib/stages.js CLASSES",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "84a8755715",
+      "a": "agents/fankeel-judge.md:69",
+      "b": "agents/fankeel-verifier.md:59",
+      "why": "deliberate: the context.md paragraph is in each agent file because a dispatched agent reads only its own file",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "93b129ebc4",
+      "a": "agents/fankeel-reviewer.md:313",
+      "b": "agents/fankeel-verifier.md:59",
+      "why": "deliberate: the context.md paragraph is in each agent file because a dispatched agent reads only its own file",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "a5eb9a107c",
+      "a": "agents/fankeel-judge.md:69",
+      "b": "agents/fankeel-reviewer.md:313",
+      "why": "deliberate: the context.md paragraph is in each agent file because a dispatched agent reads only its own file",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "12ae63253f",
+      "a": "agents/fankeel-judge.md:69",
+      "b": "agents/fankeel-reader.md:88",
+      "why": "deliberate: the context.md paragraph, reworded for the reader, is in each agent file because a dispatched agent reads only its own file",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "87af4d91c4",
+      "a": "agents/fankeel-reader.md:88",
+      "b": "agents/fankeel-reviewer.md:313",
+      "why": "deliberate: the context.md paragraph, reworded for the reader, is in each agent file because a dispatched agent reads only its own file",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "cdb7485134",
+      "a": "agents/fankeel-reader.md:88",
+      "b": "agents/fankeel-verifier.md:59",
+      "why": "deliberate: the context.md paragraph, reworded for the reader, is in each agent file because a dispatched agent reads only its own file",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "c9b33a40f6",
+      "a": "agents/fankeel-implementer.md:24",
+      "b": "agents/fankeel-writer.md:24",
+      "why": "deliberate: the implementer's copy adds --root <main tree> for its worktree; each agent reads only its own file",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "b0fe65606e",
+      "a": "agents/fankeel-retro.md:120",
+      "b": "agents/fankeel-slimmer.md:101",
+      "why": "deliberate: the rejected.js filter/add protocol is said per agent with its own --agent value; each agent reads only its own file",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "dfa4dd1c53",
+      "a": "agents/fankeel-reader.md:69",
+      "b": "agents/fankeel-researcher.md:83",
+      "why": "deliberate: 'say plainly what you could not check' closes each read-only agent's return contract; each agent reads only its own file",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "0464cdc0d2",
+      "a": "skills/fankeel-build/SKILL.md:32",
+      "b": "skills/fankeel-plan/SKILL.md:31",
+      "why": "only related: the one-line rationale link every stage skill carries, each to its own page",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "2b2b193bae",
+      "a": "skills/fankeel-audit/SKILL.md:39",
+      "b": "skills/fankeel-build/SKILL.md:32",
+      "why": "only related: the one-line rationale link every stage skill carries, each to its own page",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "8c626413d7",
+      "a": "skills/fankeel-audit/SKILL.md:39",
+      "b": "skills/fankeel-plan/SKILL.md:31",
+      "why": "only related: the one-line rationale link every stage skill carries, each to its own page",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "86a5f416e9",
+      "a": "agents/fankeel-reader.md:53",
+      "b": "agents/fankeel-verifier.md:37",
+      "why": "deliberate: the no-walk-from-a-root rule is in each agent file with its own way to find a file, because a dispatched agent reads only its own file",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "cf81bd5cc9",
+      "a": "agents/fankeel-implementer.md:30",
+      "b": "agents/fankeel-verifier.md:37",
+      "why": "deliberate: the no-walk-from-a-root rule is in each agent file with its own way to find a file, because a dispatched agent reads only its own file",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "699344bd69",
+      "a": "agents/fankeel-render-reviewer.md:25",
+      "b": "agents/fankeel-verifier.md:37",
+      "why": "deliberate: the no-walk-from-a-root rule is in each agent file with its own way to find a file, because a dispatched agent reads only its own file",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "9f011027fc",
+      "a": "agents/fankeel-implementer.md:30",
+      "b": "agents/fankeel-reader.md:53",
+      "why": "deliberate: the no-walk-from-a-root rule is in each agent file with its own way to find a file, because a dispatched agent reads only its own file",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "7a11959a35",
+      "a": "agents/fankeel-reader.md:53",
+      "b": "agents/fankeel-render-reviewer.md:25",
+      "why": "deliberate: the no-walk-from-a-root rule is in each agent file with its own way to find a file, because a dispatched agent reads only its own file",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "52e877d163",
+      "a": "agents/fankeel-implementer.md:30",
+      "b": "agents/fankeel-render-reviewer.md:25",
+      "why": "deliberate: the no-walk-from-a-root rule is in each agent file with its own way to find a file, because a dispatched agent reads only its own file",
+      "date": "2026-11-26"
+    }
   ]
 }

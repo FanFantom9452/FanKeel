@@ -354,9 +354,9 @@ test('paragraphs reads no module specifier as rule text: require, import and exp
     "const fs = require('node:fs');",
     "const { readObject } = require('../lib/json.js');",
     "const registry = require('../lib/registry.js');",
-    "import { str, list, width, cut, WIDE, DIM, minutes, bar, pct } from './pane-bar.ts'",
-    "import type { Paint } from './pane-bar.ts'",
     "export { say } from './pane-lang.ts'",
+    "import { str, list } from '../lib/station/panes/shared/rendering/pane-bar-with-a-long-module-path.ts'",
+    "import type { Paint } from '../lib/station/panes/shared/rendering/pane-paint-with-a-long-module-path.ts'",
     "const msg = 'The return cap was reached: the agent stopped before its report, ' +",
     "    'so read its transcript rather than dispatching it again.';",
   ].join('\n');
@@ -433,4 +433,19 @@ test('an invalid --threshold is refused with exit 2 naming the flag', () => {
     assert.match(out.text, /--threshold/, bad);
   }
   assert.equal(main(['--root', root, '--rules', '--threshold', '0.5']).code, 0);
+});
+
+// dedup-1 item 5: one memory at a time against the plugin, three labels.
+test('the slimmer compares each memory with the plugin and labels it absorbed, overridden or wrong', () => {
+  const { proposals } = require('../scripts/rejected.js');
+  const text = fs.readFileSync(path.join(__dirname, '..', 'agents', 'fankeel-slimmer.md'), 'utf8').replace(/\s+/g, ' ');
+  const job = text.slice(text.indexOf('## Job'), text.indexOf('## Return'));
+  const ret = text.slice(text.indexOf('## Return'), text.indexOf('## Refuse'));
+  assert.match(job, /compare each memory file with the plugin, one entry at a time/);
+  for (const label of ['`absorbed`', '`overridden`', '`wrong`']) assert.ok(job.includes(label), label);
+  assert.ok(job.includes('`needs approval: delete <path> — absorbed by <path:line>`'), 'absorbed shape');
+  assert.ok(ret.includes('`overrides: <path> — <path:line>`'), 'overrides shape');
+  assert.ok(ret.includes('`plugin wrong: <path:line> — <path>`'), 'plugin wrong shape');
+  const got = proposals('needs approval: delete memory/url-own-line.md — absorbed by skills/fankeel/SKILL.md:300');
+  assert.deepEqual(got.map((p) => [p.kind, p.target]), [['delete', 'memory/url-own-line.md']]);
 });

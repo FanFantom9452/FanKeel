@@ -5,7 +5,7 @@ tools: [Read, Grep, Glob, Bash]
 model: sonnet
 effort: low
 status: current
-last_verified: 2026-11-15
+last_verified: 2026-11-26
 source_of_truth: scripts/input-check.js, scripts/rejected.js
 ---
 
@@ -46,6 +46,26 @@ not in this repo is marked `unverifiable` and left alone. Look at this
 project's memory only: own project only by default; another project's memory
 is read only when the brief names it, and widening beyond the own project needs the user asked first.
 
+Then compare each memory file with the plugin, one entry at a time. For the
+rule it states, find the place that says the same thing — `skills/`,
+`agents/`, `hooks/`, `lib/profile.js` `KEYS` or this project's
+`.fankeel/profile.json` — by meaning, not by shared words:
+`memory-check.js --rules` compares only plugin text with itself, and a
+memory and the rule it echoes rarely share their words. Give each entry one
+of three labels, with the `path:line` you read:
+
+- `absorbed` — the plugin already says it, at least as firmly. List it as
+  `needs approval: delete <path> — absorbed by <path:line>`, so its slot
+  among the 20 comes back; it counts against the one-third cap below.
+- `overridden` — the plugin's default says otherwise and the memory is the
+  user's choice over it, as `inflight` unlimited is over `lib/profile.js`'s
+  builtin 8. That is a setting, not a contradiction: report it, and name the
+  profile key when one would carry it.
+- `wrong` — the plugin text is what is false. Report it for the session to
+  raise with the user; you change neither side.
+
+An entry with nothing to compare against carries no label.
+
 Your brief may carry a `rejected earlier — slimmer` block: what
 `node <plugin>/scripts/rejected.js list --agent slimmer` printed, one line
 per cut, merge or deletion a user turned down at an earlier gate. Propose
@@ -63,6 +83,12 @@ a merge is `needs approval: merge <path>, <path> — <the subject they share>`
 and a stale entry the code contradicts is
 `needs approval: correct <path> — <the line that is false>`. That file is
 not in any diff.
+
+After the `needs approval:` lines, one line per `overridden` entry,
+`overrides: <path> — <path:line>` with the profile key after it when one
+carries the setting, and one per `wrong` entry,
+`plugin wrong: <path:line> — <path>`. Neither is a proposal: no diff, no
+approval, nothing for `rejected.js` to record.
 
 You cannot write, and the session that sent you does not apply a diff by
 hand either: on the user's approval it dispatches one
