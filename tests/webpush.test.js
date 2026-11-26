@@ -155,4 +155,16 @@ test('the stored push.json parses and keeps the VAPID private key from group and
     assert.equal(fs.statSync(file).mode & 0o077, 0);
 });
 
+test('the VAPID private key file is created 0600, not tightened afterwards', { skip: process.platform === 'win32' }, () => {
+    const cfg = machine(true);
+    const real = fs.chmodSync;
+    fs.chmodSync = () => {};
+    try {
+        webpush.vapid(cfg);
+    } finally {
+        fs.chmodSync = real;
+    }
+    assert.equal(fs.statSync(path.join(cfg, 'fankeel', 'push.json')).mode & 0o077, 0);
+});
+
 module.exports = { decrypt };
