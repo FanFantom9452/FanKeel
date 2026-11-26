@@ -19,7 +19,7 @@ date: 2026-11-27
 | `shortOf(question: string, short?: string) → string` | D | C | lib/gateflow.js；`short` 有值就回它；否則取最後一個「，」之後到結尾「？」之前，沒有「，」取 `|` 之後；結果超過 20 字截成 19 字加「…」 |
 | view `"render":"mermaid"` | D | C | lib/board.js 的 `renderBoard(text)` 遇到 root view 帶 `"render":"mermaid"` 時，把該 view 轉成 Mermaid `flowchart TB` 文字，在 Node 以 vm 載入 assets/station/vendor/pele.js 出 SVG；失敗時照一般 view 畫同一份 board |
 | `NAME`、`listBoards(dir)` | — | C | lib/board.js 現有匯出，C 讀不改 |
-| plan 總覽組節點標籤 | C | B | 兩行：`name` + 換行 + `N 個 task・先做｜等 X｜最後`；B 的測資 tests/fixtures/plan-11-groups.board 用同一形狀量 ≤760px，單行標籤約 880px 會超標 |
+| plan 總覽組節點標籤 | C | B | 兩行：`name` + 換行 + `N 個・先做｜等 X｜最後`（實作改為 N 個・mark，因 detail 讓節點多 44px，原寫法 835px 超過 760）；B 的測資 tests/fixtures/plan-11-groups.board 用同一形狀量 ≤760px，單行標籤約 880px 會超標 |
 | `lib/planindex.js` | A | C | A 改寫 `parseIndex`（形狀見第一列），其他匯出不變；C 只 require 讀 |
 | `lib/gateflow.js` | D | C | 新檔，匯出 `flowBoard`、`shortOf`（形狀見上） |
 | `lib/board.js` | D | B, C | D 加 `"render":"mermaid"` view 與 pele 出圖；`renderBoard`、`renderViews`、`checkBoard`、`listBoards`、`NAME` 簽名不變，另加匯出 `toMermaid`、`pele`；`renderViews` 同樣走 pele；B 只拿它驗測資 |

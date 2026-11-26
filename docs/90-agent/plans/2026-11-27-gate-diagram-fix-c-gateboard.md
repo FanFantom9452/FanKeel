@@ -31,7 +31,7 @@ date: 2026-11-27
 - `detail` 指到排在後面才出現的 view、frame 裡沒有子節點時 chartroom 驗不驗得過 — Task 1 — 測試直接對產出跑 `checkBoard`，空 frame 一律放一個「沒有」節點。
 - 真實 task-20261126T085711 的 plan index 已被同名新任務覆蓋（設計 §1 的問題），plan.md 點名的 index 不存在 — Task 1 — 真實資料只用於 build.md、verify.md；plan 用測試自建的 index，並另驗 index 不存在時 `boardFor` 回 `null`。
 - gate-write.js 原本只處理有 inflight mark 的寫入；plan 站常是 session 自己寫 plan.md — Task 2 — 畫圖放在 `ownMark` 檢查之前，測試用沒有 `agent_id` 的 payload。
-- 總覽標籤若是單行長句（`name：N 個 task（mark）`），每排 4 個仍約 880px，超過 760（B 組 notes 第 2 條）— Task 1 — 標籤兩行：第一行 `name`，第二行 `N 個 task・先做／等 X／最後`，照 B 的 tests/fixtures/plan-11-groups.board；另加 11 組總覽經 `renderBoard` 寬 ≤ 760 的測試。這個測試靠 B 組的每排 4 個折行，所以本組除了 A、D 也依賴 B，B 未 land 前它會失敗（寬度破千）。B land 後仍超過時，先看總覽多出的 `legend` 文字節點是否多佔一格，回報 parent，不改 B 的 layout。
+- 總覽標籤若是單行長句（`name：N 個 task（mark）`），每排 4 個仍約 880px，超過 760（B 組 notes 第 2 條）— Task 1 — 標籤兩行：第一行 `name`，第二行 `N 個・先做／等 X／最後`，照 B 的 tests/fixtures/plan-11-groups.board；另加 11 組總覽經 `renderBoard` 寬 ≤ 760 的測試。這個測試靠 B 組的每排 4 個折行，所以本組除了 A、D 也依賴 B，B 未 land 前它會失敗（寬度破千）。B land 後仍超過時，先看總覽多出的 `legend` 文字節點是否多佔一格，回報 parent，不改 B 的 layout。
 - worktree 裡沒有 `station-ui/node_modules`（2026-11-27 查過不存在）— Task 3 — 先查 `station-ui/node_modules/.bin/vite`，沒有就 `npm --prefix station-ui ci`（照 lockfile，不加套件）。
 
 ## Task 1: lib/gateboard.js 從報告畫出三種關卡圖
@@ -150,10 +150,10 @@ test('plan gate: one node per group, its task count and order mark, edges along 
   assert.equal(recs[0].root, 'plan');
   const top = recs.filter((r) => r.node && r.in === 'plan' && r.node.startsWith('g-'));
   assert.deepEqual(top.map((r) => r.label), [
-    'A 發版\n2 個 task・先做 ●',
-    'E1 Web Push 程式庫\n2 個 task・先做',
-    'E2 站台推播\n1 個 task・等 E1',
-    'B 補拍畫面\n1 個 task・最後',
+    'A 發版\n2 個・先做 ●',
+    'E1 Web Push 程式庫\n2 個・先做',
+    'E2 站台推播\n1 個・等 E1',
+    'B 補拍畫面\n1 個・最後',
   ]);
   assert.equal(top[0].stroke, ORANGE);
   assert.equal(top[1].stroke, undefined);

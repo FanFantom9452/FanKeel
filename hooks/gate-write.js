@@ -18,7 +18,9 @@
 // Same two rules as every other hook here: exit 0 on every path, and cost
 // nothing for a session, or a write, this is not about. Silent unless the
 // file just written is THIS session's own current-stage handoff path, and
-// what is in it is an invalid `json gate` block.
+// what is in it is an invalid `json gate` block. On that same path match it
+// also redraws or removes the stage's gate.board through `drawBoard`, before
+// the in-flight mark check, and writes no output for that.
 
 const registry = require('../lib/registry.js');
 const { targetOf } = require('../lib/guard.js');
