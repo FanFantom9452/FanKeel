@@ -2,8 +2,11 @@
 label: compact
 title: 濃縮｜不保留使用者糾正
 description: 現在：對話濃縮時只保留任務編號、階段和檔案路徑，使用者中途糾正過的話、失敗過的做法沒列在保留清單裡。缺什麼：保留清單和優先順序，以及先量一次摘要實際留下什麼。不補會怎樣：長任務濃縮後忘了使用者講過的話，又走回被否決的做法。
-state: ready
+state: watch
 link: docs/90-agent/reference/claude-cookbook.md
+group: 濃縮實測
+timing: if: 下一次由 compact hook 觸發的對話濃縮
+stamp: 2026-11-26
 ---
 
 來源：[判決 2026-11-25-claude-cookbook-borrow](../judgements/2026-11-25-claude-cookbook-borrow.md)（pick：收錄五篇，先做這筆），[收錄頁](../reference/claude-cookbook.md) 第 1 名，文章 https://platform.claude.com/cookbook/misc-session-memory-compaction。
@@ -46,3 +49,5 @@ fankeel 現在：hooks/compact.ts:48-57 的保留清單只有 session、task、s
 - 判決另從別的領域借了兩個做法，這次不開 TODO：醫院交班的接班者覆述（I-PASS 最後一步），是第 1 名的檢查端，壓縮後主控用三行覆述階段、下一步、最後一次使用者糾正，hook 拿去對 registry，不符就重新注入，現在有沒有類似檢查沒驗；臨床試驗的預先登記，改 skill 前寫明哪一案應由 fail 轉 pass，第一個修改是 evals.md 加一節、eval.js 的比對加 `--expect <case>=pass`。
 
 2026-11-26 2026-11-26 TODO 全表盤點：hooks/compact.ts 的保留清單加了使用者糾正、失敗的做法與空間不足時的保留順序（52b84350b），tests/compact.test.js 先紅後綠。磁碟上 99 份濃縮摘要都是 Claude Code 內建的自動濃縮，還沒有一份確定來自這個 hook，所以 instructions 是疊加還是取代仍沒量到；等下一次走 hook 的濃縮再核對，條目不關。
+
+2026-11-26 TODO 全表盤點（task-20261126T144538）：保留使用者糾正的規則與測試都已在，只剩看一次真的濃縮留下了什麼，從 Ready 移到 Watch。碰到那次濃縮的 session 照完成條件寫實測紀錄後關掉這條。

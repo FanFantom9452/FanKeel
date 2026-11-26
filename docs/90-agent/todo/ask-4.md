@@ -2,7 +2,10 @@
 label: ask
 title: ask 截圖｜事後查不回
 description: 現在：/fankeel-ask 貼的截圖只以 base64 存在 Claude Code 的 transcript，判官看不到，判決、判決頁、retro 都沒有圖。 缺什麼：判決 108 定的 judge.images 設定（ask／local／git，預設每張問）、judge.js 抽圖與複製、判決頁與手機頁顯示圖、brief 的文字描述規則。 不補會怎樣：transcript 被清或換電腦後，帶圖提問的判決就失去它判斷時依據的畫面。
-state: ready
+state: watch
+group: ask 截圖實機驗收
+timing: if: 使用者用 /fankeel-ask 貼真截圖，judge.images 的 ask、local、git 三種值各試一次
+stamp: 2026-11-26
 ---
 
 **這條是索引，不是規格。** 規格是兩份判決的原文，實作前兩份都要整份讀完；這裡的清單和判決有出入時，以判決為準，並回頭改這條。
@@ -66,3 +69,5 @@ state: ready
 完成條件：第 0 步有實測紀錄；A1-A14 在 verify 的證據表各有一列，寫出對應的測試或實跑輸出，並對回判決行號；用一張真的截圖跑一次 `/fankeel-ask`，`judge.images` 三個值各跑一次，判決頁在電腦與手機上都看得到進 git 的那張圖。
 
 2026-11-26 2026-11-26 TODO 全表盤點：還在等，條件不變。
+
+2026-11-26 TODO 全表盤點（task-20261126T144538）：判決 107、108 的 A1 到 A14 都已落地，只剩實機驗收，從 Ready 移到 Watch。碰到的人照完成條件記下三種值的實測結果後關掉這條。
