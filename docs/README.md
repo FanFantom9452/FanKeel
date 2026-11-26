@@ -1109,6 +1109,9 @@ is corrected by the next one, not by rewriting this.
 | 重問：三種 AFFiNE 式的圖（白板、心智圖、Mermaid 流程圖）各在哪種 gate 幫使用者看懂——拿真實 session 套進去 | [90-agent/judgements/2026-11-26-gate-diagram-explain-rejudge.md](90-agent/judgements/2026-11-26-gate-diagram-explain-rejudge.md) — *judged 2026-11-26, fable 5.2* |
 | Threads @pan93412：AI 濫用 useEffect、寫不需要寫的程式 — fankeel 用不用得到？ | [90-agent/judgements/2026-11-26-threads-useeffect-taste.md](90-agent/judgements/2026-11-26-threads-useeffect-taste.md) — *judged 2026-11-26, fable 5.2* |
 | 1 — 全部前端設計提煉總整：每份來源去了哪裡、design 站怎麼依場景挑規則、規則怎麼分門別類 | [90-agent/judgements/2026-11-26-design-extract-census.md](90-agent/judgements/2026-11-26-design-extract-census.md) — *judged 2026-11-26, fable 5.2* |
+| 離開時，會跳權限詢問的工具呼叫要不要改成「直接拒絕、這一輪繼續」 | [90-agent/judgements/2026-11-26-away-deny-instead-of-prompting.md](90-agent/judgements/2026-11-26-away-deny-instead-of-prompting.md) — *judged 2026-11-26, fable 5.2* |
+| 設計提煉裡和現有規則相反的 9 條，每條怎麼定案 | [90-agent/judgements/2026-11-26-nine-contrary-rules.md](90-agent/judgements/2026-11-26-nine-contrary-rules.md) — *judged 2026-11-26, fable 5.2* |
+| 只講單一元件的設計規格，參考檔放哪、寫程式時怎麼查到 | [90-agent/judgements/2026-11-26-component-spec-home.md](90-agent/judgements/2026-11-26-component-spec-home.md) — *judged 2026-11-26, fable 5.2* |
 
 ## The five scanners
 
