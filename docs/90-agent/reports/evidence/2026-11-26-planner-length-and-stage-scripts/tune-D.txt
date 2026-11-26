@@ -1,0 +1,7 @@
+Index: F:/ymlab/fankeel/docs/90-agent/plans/2026-11-26-todo-patrol-index.md
+Your row: H tune (spec §8; owns `scripts/tune.js`, `tests/tune-done-block.test.js`, `.fankeel/suite.json`, `lib/suite.js`, `lib/lenses.js`, `scripts/suite.js`, `agents/fankeel-retro.md`, `tests/ban-task-layer.test.js`; depends on none).
+Spec: F:/ymlab/fankeel/docs/90-agent/plans/2026-11-26-todo-patrol-design.md, §8.
+Plan path: F:/ymlab/fankeel/.fankeel/build/plbench/tune-D@RUN@.md
+Notes: entries docs/90-agent/todo/tune-11.md, verify-11.md (only its three open items). Return your one line.
+
+Length budget: an implementer reads this plan with the spec and the tree open. In each step, show only the code that is new or changed — no unchanged surrounding code, no copy of an existing function or test file. Do not restate the spec or the TODO entries in prose; cite them by path:line. At most one sentence of why per task. Aim for the whole plan under 12,000 characters; the plan rules (header, Global Constraints, Risks, Files, Interfaces, Dispatch, code in every step, Coverage) still apply.

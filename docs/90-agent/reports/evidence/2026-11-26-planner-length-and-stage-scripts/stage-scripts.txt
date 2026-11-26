@@ -1,0 +1,16 @@
+stage | units | total | scripted calls | collapsible (runs >=2) | top scripts
+main | 438 | $1819 | $337 (18.5%) | $41 (2.3%) | task.js 1808, await.js 1317, commit.js 915, ledger.js 336, git add 282, todo.js 198
+brain:build | 555 | $530 | $75 (14.2%) | $8 (1.4%) | ledger.js 861, git status 219, lenses.js 205, suite.js 145, git rev-parse 137, todo.js 96
+brain:plan | 27 | $104 | $14 (13.9%) | $1 (0.6%) | ledger.js 58, task.js 25, map.js 24, gate-check.js 14, git log 4, git rev-parse 3
+brain:verify | 229 | $99 | $15 (15.0%) | $2 (1.8%) | suite.js 153, git log 76, docs-check.js 56, gate-check.js 46, git status 43, lenses.js 29
+brain:survey | 168 | $84 | $11 (12.7%) | $1 (1.7%) | todo.js 91, survey.js 73, task.js 47, context.js 44, git log 28, map.js 24
+brain:land | 34 | $19 | $4 (21.2%) | $1 (6.1%) | suite.js 38, record.js 30, task.js 14, todo.js 13, git status 12, todo-check.js 10
+brain:design | 16 | $14 | $1 (5.1%) | $0 (0.9%) | gate-check.js 15, task.js 8, todo.js 4, git diff --stat 2, tune.js 1, context.js 1
+brain:audit | 13 | $6 | $1 (11.9%) | $0 (2.5%) | docs-check.js 11, gate-check.js 5, context.js 2, todo.js 2, git log 1, docs-audit.js 1
+brain:? | 3 | $0 | $0 (0.0%) | $0 (0.0%) | 
+
+cost of scripted calls by script (main, brain:build, brain:survey):
+main task.js $112, await.js $50, commit.js $45, ledger.js $18, git add $13, orient.js $13
+brain:build ledger.js $31, git status $13, git rev-parse $8, git log $4, suite.js $4, lenses.js $3
+brain:survey todo.js $3, survey.js $2, map.js $1, task.js $1, context.js $1, git log $1
+brain:verify suite.js $5, git log $3, git status $1, docs-check.js $1, git rev-parse $1, gate-check.js $1

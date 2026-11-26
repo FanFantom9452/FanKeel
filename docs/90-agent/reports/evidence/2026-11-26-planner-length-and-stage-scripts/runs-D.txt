@@ -1,0 +1,20 @@
+card-D1 29 $1.31 199s cr 966470 cw 97288 out 17017 | .fankeel/build/plbench/card-D1.md — 3 tasks — lint: 24 on a copy without the `**Planned at
+card-D2 19 $1.08 180s cr 655783 cw 77758 out 16304 | .fankeel/build/plbench/card-D2.md — 3 tasks — lint: 23, all other-group - **Lint:** the 2
+memory-D1 16 $0.81 140s cr 438499 cw 63846 out 10799 | F:/ymlab/fankeel/.fankeel/build/plbench/memory-D1.md — 2 tasks — lint: 23, all other-group
+memory-D2 16 $0.80 132s cr 365391 cw 63327 out 11047 | .fankeel/build/plbench/memory-D2.md — 2 tasks — lint: 23, all other-group — notes: .fankee
+tune-D1 22 $1.63 199s cr 1002849 cw 135021 out 17590 | .fankeel/build/plbench/tune-D1.md — 3 tasks — lint: 23, all other-group The 23 findings a
+tune-D2 28 $1.86 233s cr 1260283 cw 142425 out 23607 | .fankeel/build/plbench/tune-D2.md — 3 tasks — lint: 23, all other-group
+ 35711 card-A1.md
+ 35219 card-A2.md
+ 21943 card-D1.md
+ 21301 card-D2.md
+ 15678 memory-A1.md
+ 13299 memory-A2.md
+ 10041 memory-D1.md
+  9784 memory-D2.md
+ 37660 tune-A1.md
+ 40976 tune-A2.md
+ 21399 tune-D1.md
+ 16721 tune-D2.md
+
+[exited with code 0]
