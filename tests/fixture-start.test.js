@@ -24,6 +24,9 @@ test('port 0 serves on a port the system picked', async () => {
         assert.ok(port > 0);
         const r = await fetch('http://127.0.0.1:' + port + '/station/station-data.js');
         assert.equal(r.status, 200);
+        // .fankeel/render.json f-gate-board shoots this board; the gate page draws the one named `gate` first.
+        const g = await fetch('http://127.0.0.1:' + port + '/station/board/f0c05000-0000-4000-8000-000000000015/gate.json');
+        assert.equal(g.status, 200, 'GATEBOARD serves gate.board');
     } finally {
         child.kill();
     }
