@@ -1,0 +1,5 @@
+Index: F:/ymlab/fankeel/docs/90-agent/plans/2026-11-26-todo-patrol-index.md
+Your row: H tune (spec §8; owns `scripts/tune.js`, `tests/tune-done-block.test.js`, `.fankeel/suite.json`, `lib/suite.js`, `lib/lenses.js`, `scripts/suite.js`, `agents/fankeel-retro.md`, `tests/ban-task-layer.test.js`; depends on none).
+Spec: F:/ymlab/fankeel/docs/90-agent/plans/2026-11-26-todo-patrol-design.md, §8.
+Plan path: F:/ymlab/fankeel/.fankeel/build/plbench/tune-A@RUN@.md
+Notes: entries docs/90-agent/todo/tune-11.md, verify-11.md (only its three open items). Return your one line.

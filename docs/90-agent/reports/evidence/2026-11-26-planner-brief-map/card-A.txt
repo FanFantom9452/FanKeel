@@ -1,0 +1,5 @@
+Index: F:/ymlab/fankeel/docs/90-agent/plans/2026-11-26-todo-patrol-index.md
+Your row: D card (spec §4; owns `docs/90-agent/reference/task-card.md`, `tests/task-card-schema.test.js`, `lib/taskcard.js`, `scripts/task.js`, `scripts/land.js`, `tests/down-card.test.js`, `tests/land-reap-down.test.js`; depends on none; reads `lib/reap.js` per 共用介面).
+Spec: F:/ymlab/fankeel/docs/90-agent/plans/2026-11-26-todo-patrol-design.md, §4.
+Plan path: F:/ymlab/fankeel/.fankeel/build/plbench/card-A@RUN@.md
+Notes: scripts/task.js is 2570 lines — Modify with a line range. Entry files: docs/90-agent/todo/land-23.md (only schema + down-card bug this round), land-21.md. Return your one line.

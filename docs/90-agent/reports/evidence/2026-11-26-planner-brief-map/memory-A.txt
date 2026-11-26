@@ -1,0 +1,5 @@
+Index: F:/ymlab/fankeel/docs/90-agent/plans/2026-11-26-todo-patrol-index.md
+Your row: F memory (spec §6; owns `hooks/compact.ts`, `tests/compact.test.js`, `scripts/memory-check.js`, `tests/memory-check.test.js`, `agents/fankeel-slimmer.md`, `skills/fankeel/SKILL.md`, `skills/fankeel-survey/SKILL.md`; depends on none).
+Spec: F:/ymlab/fankeel/docs/90-agent/plans/2026-11-26-todo-patrol-design.md, §6.
+Plan path: F:/ymlab/fankeel/.fankeel/build/plbench/memory-A@RUN@.md
+Notes: entries docs/90-agent/todo/compact-9.md, dedup-1.md. A duplicate pair in a file you do not own is marked judged, not edited. Return your one line.

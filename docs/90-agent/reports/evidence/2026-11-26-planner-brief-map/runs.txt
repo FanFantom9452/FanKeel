@@ -1,0 +1,20 @@
+card-A1 32 $1.47 258s cr 1083895 cw 99015 out 23125 | I wrote the plan with 3 tasks, and lint leaves 23 findings, all belonging to other groups. One thing to know first: `HEA
+card-A2 35 $1.43 222s cr 892608 cw 103362 out 21266 | F:/ymlab/fankeel/.fankeel/build/plbench/card-A2.md — 3 tasks — lint: 23, all other-group — notes: F:/ymlab/fankeel/.fank
+card-B1 27 $1.48 247s cr 835086 cw 104663 out 23753 | F:/ymlab/fankeel/.fankeel/build/plbench/card-B1.md — 3 tasks — lint: 23, all other-group — notes: F:/ymlab/fankeel/.fank
+card-B2 25 $1.38 211s cr 714584 cw 101888 out 21061 | F:/ymlab/fankeel/.fankeel/build/plbench/card-B2.md — 3 tasks — lint: 23, all other-group — notes: F:/ymlab/fankeel/.fank
+card-C1 23 $1.46 231s cr 681016 cw 108690 out 22499 | F:/ymlab/fankeel/.fankeel/build/plbench/card-C1.md — 3 tasks — lint: 23, all other-group — notes: F:/ymlab/fankeel/.fank
+card-C2 26 $1.48 223s cr 579926 cw 112385 out 23232 | .fankeel/build/plbench/card-C2.md — 3 tasks — lint: 23, all other-group — notes: .fankeel/build/plbench/card-C2-notes.md
+memory-A1 20 $1.15 237s cr 779410 cw 78011 out 18682 | F:/ymlab/fankeel/.fankeel/build/plbench/memory-A1.md — 2 tasks — lint: 23, all other-group — notes: F:/ymlab/fankeel/.fa
+memory-A2 24 $1.09 179s cr 493054 cw 87490 out 14795 | F:/ymlab/fankeel/.fankeel/build/plbench/memory-A2.md — 2 tasks — lint: 23, all other-group — notes: F:/ymlab/fankeel/.fa
+memory-B1 25 $1.18 185s cr 709589 cw 95913 out 13593 | .fankeel/build/plbench/memory-B1.md — 2 tasks — lint: 23, all other-group — notes: .fankeel/build/plbench/memory-B1-note
+memory-B2 27 $1.44 246s cr 942343 cw 103603 out 21084 | F:/ymlab/fankeel/.fankeel/build/plbench/memory-B2.md — 2 tasks — lint: 23, all other-group — notes: F:/ymlab/fankeel/.fa
+memory-C1 23 $1.02 193s cr 511449 cw 78204 out 14604 | I wrote the F memory plan: one task, all 23 lint findings belong to other groups, and I added a notes file. `F:/ymlab/f
+memory-C2 29 $1.37 251s cr 860609 cw 93909 out 22444 | F:/ymlab/fankeel/.fankeel/build/plbench/memory-C2.md — 2 tasks — lint: 23, all other-group — notes: F:/ymlab/fankeel/.fa
+tune-A1 24 $1.92 419s cr 1027556 cw 148287 out 26545 | F:/ymlab/fankeel/.fankeel/build/plbench/tune-A1.md — 3 tasks — lint: 23, all other-group — notes: F:/ymlab/fankeel/.fank
+tune-A2 25 $1.96 306s cr 1034316 cw 151591 out 26791 | F:/ymlab/fankeel/.fankeel/build/plbench/tune-A2.md — 3 tasks — lint: 23, all other-group
+tune-B1 30 $1.66 340s cr 1544562 cw 104934 out 25404 | F:/ymlab/fankeel/.fankeel/build/plbench/tune-B1.md — 3 tasks — lint: 23, all other-group — notes: F:/ymlab/fankeel/.fank
+tune-B2 22 $1.47 245s cr 833983 cw 104338 out 23225 | I wrote the plan: `F:/ymlab/fankeel/.fankeel/build/plbench/tune-B2.md` has three tasks. Lint returned 23 findings, all b
+tune-C1 23 $1.47 308s cr 917418 cw 102215 out 23387 | F:/ymlab/fankeel/.fankeel/build/plbench/tune-C1.md — 3 tasks — lint: 23, all other-group — notes: F:/ymlab/fankeel/.fank
+tune-C2 22 $1.45 310s cr 832910 cw 98955 out 24598 | F:/ymlab/fankeel/.fankeel/build/plbench/tune-C2.md — 3 tasks — lint: 23, all other-group — notes: F:/ymlab/fankeel/.fank
+
+[exited with code 0]

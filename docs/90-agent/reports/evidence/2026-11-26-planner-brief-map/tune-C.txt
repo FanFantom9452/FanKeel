@@ -1,0 +1,450 @@
+Index: F:/ymlab/fankeel/docs/90-agent/plans/2026-11-26-todo-patrol-index.md
+Your row: H tune (spec §8; owns `scripts/tune.js`, `tests/tune-done-block.test.js`, `.fankeel/suite.json`, `lib/suite.js`, `lib/lenses.js`, `scripts/suite.js`, `agents/fankeel-retro.md`, `tests/ban-task-layer.test.js`; depends on none).
+Spec: F:/ymlab/fankeel/docs/90-agent/plans/2026-11-26-todo-patrol-design.md, §8.
+Plan path: F:/ymlab/fankeel/.fankeel/build/plbench/tune-C@RUN@.md
+Notes: entries docs/90-agent/todo/tune-11.md, verify-11.md (only its three open items). Return your one line.
+
+## Project map (node scripts/map.js → .fankeel/map.md, HEAD 12b8deac8)
+
+---
+status: generated
+source_of_truth: generated-by scripts/map.js
+---
+
+# fankeel — map
+
+Generated. Do not edit; re-run `node scripts/map.js` instead.
+generated at HEAD 12b8deac8
+
+read first: README.md
+
+| 想知道 | 頁面 |
+|---|---|
+| 一件真實任務逐段怎麼走（詳細設計） | [design.md](docs/01-guide/design.md) |
+| 同一件任務畫成一頁 | [seven-stages.html](docs/01-guide/seven-stages.html) |
+| 從安裝到走完第一條路線 | [開始使用](docs/01-guide/getting-started.md) |
+| 七段、三種類別、指令 | [概念](docs/01-guide/concepts.md) |
+| 全部文件 | [docs/README.md](docs/README.md) |
+| 開發與測試 | [development.md](docs/01-guide/development.md)、[CONTRIBUTING.md](CONTRIBUTING.md) |
+
+filing: index: docs/README.md
+  docs/90-agent/reports/evidence — fixture
+  docs/90-agent/judgements — report
+  docs/90-agent/reference — reference
+  docs/90-agent/records — report
+  docs/90-agent/reports — report
+  docs/02-architecture — reference
+  docs/90-agent/plans — plan
+  docs/90-agent/todo — todo
+  docs/03-decisions — decision
+  .fankeel/verify — reference
+  docs/99-archive — archive
+  .claude/agents — reference
+  tests/fixtures — data (raw data, not documents)
+  docs/01-guide — reference
+  lib/chartroom — reference
+  agents — reference
+  skills — reference
+  bench — fixture
+  evals — fixture
+  docs — reference
+
+tree — 50 rows from docs/02-architecture/layout.md, under What lives where
+  ├── .claude-plugin/    plugin.json — the skills, the agents, every hook and its timeout — and marketplace.json
+  ├── .fankeel/          this repository's own settings: docs.json files each page, profile.json answers gates, .gitignore; and, generated and ignored, .fankeel/s
+  ├── agents/            every subagent the stages dispatch, one file each — reader, reviewer, verifier, judge, fixer, brain, implementer, mover, mutator, writer,
+  ├── assets/            station/, what the old station page left that something still reads: station.css (scripts/judge.js), quota-share.js (lib/station.js, scri
+  ├── bench/             the fixed inputs and two-sided controls scripts/bench.js runs: add-feature/, fix-bug/ and review-planted/, the whole tasks `run` compares
+  ├── docs/              reference pages by audience: 01-guide/, 02-architecture/, 03-decisions/, and 90-agent/ (reference/, plans/, reports/, judgements/) with 9
+  ├── evals/             behaviour eval cases, one directory each, graded by scripts/eval.js with claude -p
+  ├── hooks/             every hook Claude Code runs; each reads stdin, exits 0 on every path and leaves the work to lib/. Nine are not rowed below: agent-end.js 
+  │   ├── inject.js      UserPromptSubmit: the block on every prompt, the init block on /fankeel, the badge
+  │   ├── resume.js      PostToolUse on AskUserQuestion: the stage's rules again once a gate is answered
+  │   ├── gate.js        PreToolUse on AskUserQuestion: stamps when a gate opened, so the wait can be timed; on a stage gate that matches the report's, or that it
+  │   ├── guard.js       PreToolUse on writes, shells and subagent dispatches: the scope guard, read-only agents kept read-only, no fankeel-brain for a stage stag
+  │   ├── touch.js       PostToolUse on Edit, Write, NotebookEdit: the files this task touched
+  │   ├── brief.js       SubagentStart: what a subagent is told about the task it was sent from
+  │   ├── carry.js       SessionStart on clear or fork: offers the task a /clear left behind
+  │   ├── compact.ts     not a command hook: an engine module that hooks/mod.ts, declared in hooks/hooks.json, registers, compacting the main session at the profi
+  │   └── leave.js       SessionEnd: how the session ended and what it spent, the station rewritten, render browsers left over 15 minutes reaped, and its .fankeel
+  ├── lib/               the logic, as functions tested directly; nothing here reaches into scripts/ or hooks/
+  │   ├── registry.js    one entry per session under .fankeel/sessions/, written by rename so no read is torn; ended ones may sit on the shelf (shelf.js)
+  │   ├── stages.js      the seven stages, the three classes and their routes, every stage's rules and output shape
+  │   ├── render.js      the injected blocks: every prompt, after a gate, on /fankeel, when a task is renamed, for a subagent, after /clear
+  │   ├── live.js        which sessions are running, read from Claude Code's own sessions/<pid>.json; overlap.js is which of them have touched the same files
+  │   ├── guard.js       the scope guard's answer to an edit in another live session's files: nothing, ask or deny
+  │   ├── badge.js       the statusline word and lead line TokenBar draws
+  │   ├── docs.js        docs.json: buckets, roles, and which pages may be out of date
+  │   ├── onboard.js     the three cheap onboarding checks task.js start runs on a task's project
+  │   ├── sensitive.js   the words in .fankeel/sensitive.txt, found in what a commit carries; zip.js is a ZIP container by hand — STORED on write, STORED or DEFLA
+  │   ├── station.js     the station's model: finding every registry, the rows, the data and detail scripts; detail.js takes one session apart, cached by its file
+  │   ├── usage.js       what a transcript spent: requests, models, agents and every dispatch; session-cost.js is one session's spend with no registry entry, the 
+  │   ├── plantasks.js   a plan's tasks, and which of them may run at once
+  │   ├── handoff.js     a stage agent's report and the user's answer, under .fankeel/build/task-<started>/; upstream.js is what a handoff is checked against: sou
+  │   └── profile.js     the project and machine profile: the standing answers to a gate
+  ├── scripts/           the command line, thin wrappers over lib/. Five are not rowed below: map.js (writes .fankeel/map.md), layout.js (prints the half of this 
+  │   ├── task.js        start a task, move its stage, note, pause, stand it down
+  │   ├── orient.js      what is under this directory, before /fankeel asks anything
+  │   ├── onboard.js     prints the onboarding checks, pass or fail; --full adds docs-check and drift
+  │   ├── ledger.js      the build ledger: init, complete, groups, lint, brief
+  │   ├── station.js     writes the station page, or serves it live; board.js checks a .board before it is handed on, weekly.js is the weekly report's command lin
+  │   ├── docs-check.js  every reference in the documents still resolves
+  │   ├── docs-audit.js  which pages stopped being true, and which two disagree; upstream.js compares a product against the judgements and the user's words it cam
+  │   ├── todo-check.js  whether the TODO entries are still an index
+  │   └── version.js     the release number, in every place that carries it
+  ├── skills/            one directory per skill — fankeel, one per stage, ask, audit, explain, init, phone, retro-all, station, upgrade — and registry.json
+  ├── station-ui/        station v2's React + Vite source; its build is committed under assets/station-v2/, and the release clone leaves this directory out
+  ├── tests/             node --test, one file per module or behaviour; tmp.js is where every scratch directory comes from
+  ├── CONTRIBUTING.md    the rules a change to fankeel keeps; it stands in for CLAUDE.md and AGENTS.md, which this repository does not have
+  ├── NOTICE.md          third-party licence notices for the copied icons (Lucide/Feather), which must ship with every copy
+  ├── README.md          what fankeel is, how to install it, and where to start reading
+  ├── knip.json          knip's entry and ignore lists, used to find unused files and exports
+  └── package.json       name, version (version.js keeps it in step), MIT licence, and the test, test:fast and clean scripts
+
+orientation:
+
+most required:
+  tests/tmp.js — required by 717
+  lib/registry.js — required by 335
+  lib/handoff.js — required by 130
+  lib/profile.js — required by 123
+  lib/stages.js — required by 122
+
+largest:
+  docs/99-archive/2026-09-11-backlog-all.md — 9206 lines
+  station-ui/package-lock.json — 7822 lines
+  docs/99-archive/2026-10-21-station-redesign.md — 5969 lines
+  docs/99-archive/2026-10-21-station-focus.md — 5517 lines
+  docs/99-archive/2026-08-24-observed-scope-implementation.md — 5392 lines
+
+directories:
+  tests -> lib  1382
+  scripts -> lib  396
+  tests -> scripts  340
+  hooks -> lib  134
+  tests -> assets  16
+  docs -> lib  3
+  tests -> bench  3
+  bench -> lib  2
+  tests -> docs  2
+  tests -> hooks  2
+  hooks -> scripts  1
+  lib -> assets  1
+  lib -> scripts  1
+  scripts -> assets  1
+
+reading order — most required first:
+  1. lib/registry.js  (required by 335)
+  2. lib/handoff.js  (required by 130)
+  3. lib/profile.js  (required by 123)
+  4. lib/stages.js  (required by 122)
+  5. scripts/station.js  (required by 89)
+  6. lib/station.js  (required by 71)
+  7. lib/guard.js  (required by 70)
+  8. lib/render.js  (required by 64)
+  9. lib/docs.js  (required by 60)
+  10. lib/live.js  (required by 44)
+  11. lib/usage.js  (required by 42)
+  12. lib/todo.js  (required by 41)
+  13. lib/tracked.js  (required by 39)
+  14. lib/json.js  (required by 38)
+  15. lib/suite.js  (required by 34)
+  16. lib/prices.js  (required by 32)
+  17. lib/plain.js  (required by 31)
+  18. lib/plantasks.js  (required by 31)
+  19. lib/detail.js  (required by 28)
+  20. lib/board.js  (required by 23)
+  21. lib/phone.js  (required by 23)
+  22. scripts/docs-check.js  (required by 23)
+  23. lib/context.js  (required by 21)
+  24. lib/shots.js  (required by 21)
+  25. scripts/suite.js  (required by 21)
+  ... and 233 more, not listed
+
+import cycles:
+  lib/handoff.js <-> lib/plain.js <-> lib/todo.js
+  lib/live.js <-> lib/registry.js <-> lib/shelf.js
+  lib/profile.js <-> lib/stages.js
+
+documents: 3589 markdown files — 1437 current, 65 planned, 887 retired, 1 generated, 1199 undeclared
+
+planned, not built — 65:
+  bench/add-feature/src/docs/plans/2026-01-01-truncate-design.md
+  bench/add-feature/src/docs/plans/2026-01-01-truncate.md
+  docs/90-agent/plans/2026-11-03-patrol-a-worktree.md
+  docs/90-agent/plans/2026-11-03-patrol-index.md
+  docs/90-agent/plans/2026-11-16-handover-land-a-land.md
+  docs/90-agent/plans/2026-11-16-handover-land-b-guard.md
+  docs/90-agent/plans/2026-11-16-handover-land-c-text.md
+  docs/90-agent/plans/2026-11-16-handover-land-d-guide.md
+  docs/90-agent/plans/2026-11-16-handover-land-index.md
+  docs/90-agent/plans/2026-11-19-dispatch-measures-a-measure.md
+  docs/90-agent/plans/2026-11-19-dispatch-measures-b-gates.md
+  docs/90-agent/plans/2026-11-19-dispatch-measures-c-guard.md
+  docs/90-agent/plans/2026-11-19-dispatch-measures-d-docs.md
+  docs/90-agent/plans/2026-11-19-dispatch-measures-design.md
+  docs/90-agent/plans/2026-11-19-dispatch-measures-index.md
+  docs/90-agent/plans/2026-11-19-station-redesign-design.md
+  docs/90-agent/plans/2026-11-19-station-redesign-index.md
+  docs/90-agent/plans/2026-11-19-station-redesign-k-ready.md
+  docs/90-agent/plans/2026-11-19-station-redesign-l-bundle.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-2-index.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-2-n-close-out.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-3-index.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-d-shell-cleanup.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-f-bundle-render.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-g-scripts.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-h-docs.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-index.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-k-syntax-colour.md
+  docs/90-agent/plans/2026-11-22-todo-patrol-4-a-phone-poll.md
+  docs/90-agent/plans/2026-11-22-todo-patrol-4-b-render.md
+  ... and 35 more, not listed
+
+retired, do not follow — 887:
+  docs/99-archive — 887, the whole archive bucket
+
+undeclared — 1199, dated by git rather than by anyone reading them:
+  .fankeel/prose.md
+  docs/90-agent/judgements/2026-09-10-exception-cases.md
+  docs/90-agent/judgements/2026-09-10-pattern-skill.md
+  docs/90-agent/judgements/2026-09-10-resume-assertion.md
+  docs/90-agent/judgements/2026-09-10-section-loading.md
+  docs/90-agent/judgements/2026-09-10-shell-whitelist.md
+  docs/90-agent/judgements/2026-09-10-total-budget.md
+  docs/90-agent/judgements/2026-09-10-verifier-agent.md
+  docs/90-agent/judgements/2026-09-11-todo-split.md
+  docs/90-agent/judgements/2026-10-10-workflow-gaps.md
+  docs/90-agent/judgements/2026-10-11-pane-content.md
+  docs/90-agent/judgements/2026-10-11-pane-right.md
+  docs/90-agent/judgements/2026-10-12-compact-before-build.md
+  docs/90-agent/judgements/2026-10-12-deleted-desktop-session.md
+  docs/90-agent/judgements/2026-10-12-pane-band-redesign.md
+  docs/90-agent/judgements/2026-10-12-pane-rail-dup.md
+  docs/90-agent/judgements/2026-10-12-tune-intuitive.md
+  docs/90-agent/judgements/2026-10-15-agent-effort-usage-render.md
+  docs/90-agent/judgements/2026-10-15-route-dots-breathe.md
+  docs/90-agent/judgements/2026-10-16-desktop-task-list.md
+  docs/90-agent/judgements/2026-10-16-pane-background-tasks.md
+  docs/90-agent/judgements/2026-10-16-pane-station-link.md
+  docs/90-agent/judgements/2026-10-17-pane-tasks-size.md
+  docs/90-agent/judgements/2026-10-18-cursor-plugins-pstack.md
+  docs/90-agent/judgements/2026-10-18-gate-report-fields.md
+  docs/90-agent/judgements/2026-10-18-main-session-cost.md
+  docs/90-agent/judgements/2026-10-18-plan-parallelism.md
+  docs/90-agent/judgements/2026-10-18-tencentdb-agent-memory.md
+  docs/90-agent/judgements/2026-10-19-chartroom-mermaid-station.md
+  docs/90-agent/judgements/2026-10-19-explain-output-formats.md
+  ... and 1169 more, not listed
+
+
+## Where to read (outline generated by the plan stage)
+
+Spec §8: docs/90-agent/plans/2026-11-26-todo-patrol-design.md:87-91
+
+scripts/tune.js — 704 lines
+  :37 const WAIT_TIMEOUT_SEC = 3600;
+  :39 const STATE = path.resolve('.fankeel', 'build', 'tune');
+  :40 const QUEUE = path.join(STATE, 'queue.jsonl');
+  :41 const SERVE = path.join(STATE, 'serve.json');
+  :42 const STATE_REL = path.relative(process.cwd(), STATE).replace(/\\/g, '/');
+  :43 const OVERLAY = path.join(__dirname, '..', 'assets', 'tune', 'overlay.js');
+  :44 const TYPES = {
+  :49 function die(msg, code) {
+  :54 function append(row) {
+  :59 function requests() {
+  :69 function resolveInside(root, rel) {
+  :80 function forward(req, res, upstream) {
+  :108 function forwardUpgrade(req, socket, head, upstream) {
+  :132 function send(res, status, type, body) {
+  :142 const MARK_TYPES = ['pen', 'line', 'arrow', 'rect', 'ellipse', 'step', 'text'];
+  :143 function marksOf(v) {
+  :166 function pairOf(v) {
+  :170 function serve(dir, port, live, upstream) {
+  :355 function wait(timeoutSec) {
+  :383 function liveOf() {
+  :388 function rel(p) {
+  :392 function bytesOf(p) {
+  :400 function hashOf(bytes) {
+  :405 function headBytes(p) {
+  :415 function dirtyPaths(src) {
+  :424 function takeSnapshot(id, src) {
+  :443 function compare(snap, src) {
+  :457 function restore(id, snap, paths) {
+  :476 function notify(event, then) {
+  :486 function settle(r, ok, touched, message, then) {
+  :501 function settleAll(rs, ok, touched, message) {
+  :509 function rangesOf(html, name) {
+  :517 function closeOf(html, at) {
+  :538 function keepBlocks(before, after, names) {
+  :561 function done(ids) {
+  :604 function drop(id) {
+  :616 function doneLive(r, live) {
+  :657 function liveArgs(values, proxied) {
+  :671 function serveArgs(dir, values) {
+  :685 function main() {
+
+tests/tune-done-block.test.js — 129 lines
+  :16 const CLI = path.join(__dirname, '..', 'scripts', 'tune.js');
+  :17 const PAGE = [
+  :34 function scene(reqs) {
+  :53 const EDITED = PAGE.replace('<p>q1</p>', '<p>Q1</p>').replace('<p>foot</p>', '<p>FOOT</p>'
+  :55 test('tune-11: two nested taken requests, one edit, one done settles both and the page kee
+  :65 test('tune-11: done on one of them alone is refused while the other is taken, and the page
+  :76 test('tune-11: once the outer request is done, the inner one alone counts its edit as chec
+  :87 test('tune-11: a page unchanged since wait is not reported done, and the request stays tak
+  :96 test('tune-11: a rejection puts back only the block outside, and the edit inside stands', 
+  :107 test('tune-11: markup outside every block is put back too, the edit inside stands', () => 
+  :116 test('ids on two pages are refused before anything is read', () => {
+
+.fankeel/suite.json — 26 lines
+
+
+lib/suite.js — 770 lines
+  :28 const NODE_TEST = /\bnode\s+--test\b/;
+  :36 function scanLeaves(text) {
+  :60 function failedLeaves(text) {
+  :65 function failedBlocks(text) {
+  :72 function aliveOthers(root, selfId, now = Date.now()) {
+  :84 function halveFor(n, others, cpus = os.availableParallelism()) {
+  :93 function redOwners(root, tree, text, selfId, now = Date.now()) {
+  :119 function parseTap(text) {
+  :125 function headOf(dir) {
+  :131 function sameRepo(a, b) {
+  :142 function treeFor(root, data, projectRoot) {
+  :150 function testCommand(projectRoot, name = 'test') {
+  :164 const DOCS_TAG = '@docs';
+  :166 function skipDocs(command) {
+  :176 const TIERS = ['daily', 'nightly', 'task', 'docs'];
+  :178 function declared(tree) {
+  :213 function parseCoverage(tap) {
+  :231 function coverageFlags(files) {
+  :237 function coverageFiles(claims) {
+  :245 function concurrencyFor(value, cpus = os.availableParallelism()) {
+  :254 function concurrencyDeclared(tree, cpus = os.availableParallelism()) {
+  :266 const FILETIMES = pathToFileURL(path.join(__dirname, 'filetimes.js')).href;
+  :267 const SLOWEST_KEPT = 10;
+  :271 function reporterFlags(dest, concurrency) {
+  :278 function slowestOf(dest, tree) {
+  :296 function runSuite(projectRoot, command, extraEnv = {}, { lock = null, coverage = null, con
+  :327 const RETRY_FILES = 10;
+  :329 function retryTargets(result, tree) {
+  :345 function retryTarget(result, tree) {
+  :351 function fileCommand(command, files) {
+  :360 function runFiles(tree, command, files, extraEnv = {}, opts = {}, run = runSuite) {
+  :387 function retryOnce(tree, result, extraEnv, opts, run = runSuite) {
+  :409 function runDeclared(tree, tier, entries, extraEnv = {}, opts = {}, run = runSuite) {
+  :436 const TASK_TIMEOUT_MS = 180000;
+  :437 const TIMEOUT_MARK = 'fankeel-task: timed out';
+  :438 const TAIL_LINES = 40;
+  :439 const FIX_AT_CAUSE = '修根本原因，不要關掉檢查';
+  :442 function taskTimeout(env = process.env) {
+  :455 function runTaskEntry(tree, entry, timeout = taskTimeout()) {
+  :469 function touches(dir, files) {
+
+lib/lenses.js — 351 lines
+  :21 const SILENT_FAILURE = /\bcatch\b|\bexcept\b|\.catch\(|\|\|/;
+  :22 const COMMENT = /^(\/\/|#|\/\*|\*)/;
+  :26 function addedLines(diffText) {
+  :36 function lensesFor(diffText) {
+  :57 const SOURCE = ['*.js', '*.cjs', '*.mjs', '*.ts', '*.tsx'];
+  :58 const SOURCE_EXT = /\.(js|cjs|mjs|ts|tsx)$/;
+  :59 const SPECIFIER = /(?:require\(|\bfrom\s+|\bimport\s*\(?\s*)['"](\.[^'"]*)['"]/g;
+  :61 function escapeRe(s) {
+  :65 function callersOf(root, file) {
+  :89 function blastFor(root, files, threshold) {
+  :134 const JS_FILE = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/i;
+  :135 const PY_FILE = /\.pyi?$/i;
+  :136 const JS_DIRECTIVE = /(\/\/|\/\*+)\s*(eslint-disable-next-line|eslint-disable-line|eslint-
+  :137 const ESLINT_REASON = /\s-{2,}\s/;
+  :138 const PY_DIRECTIVES = [
+  :149 const CONFIG_BASE = /^(?:eslint\.config\.[^/]+|\.eslintrc(?:\.[^/]+)?|tsconfig[^/]*\.json|
+  :150 const SUITE_FILE = '.fankeel/suite.json';
+  :151 const HUNK = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+  :155 function oneLine(rule, reason) {
+  :160 function eslintHit(directive, rest) {
+  :172 function tsHit(directive, rest) {
+  :182 function jsHits(text) {
+  :195 function codesOf(text) {
+  :203 function pyHits(text) {
+  :223 function hitsOn(file, text) {
+  :230 function diffPath(text, prefix) {
+  :239 function plainPath(p) {
+  :243 function isCheckConfig(file) {
+  :255 function droppedBans(beforeText, afterText) {
+  :282 function suppressionsFor(diffText, opts) {
+  :343 function suppressionLines(found) {
+  :350 module.exports = { lensesFor, addedLines, callersOf, blastFor, suppressionsFor, suppressio
+
+scripts/suite.js — 739 lines
+  :107 function waitLine(h, file, stuck, now = Date.now()) {
+  :116 const DAILY = '.fankeel/suite.json daily';
+  :123 function withLock(owner, fn) {
+  :136 function lineOf(result) {
+  :148 const STALL_MIN = 3;
+  :149 const TIMED_OUT = /\bETIMEDOUT\b/;
+  :150 const STALL_SNAP_MS = 60000;
+  :151 const TOP_N = 3;
+  :156 function redBlocks(text) {
+  :180 function stallOf(result) {
+  :192 function busiestNow(tree, run = spawnSync) {
+  :216 function stallLine(stall, busy) {
+  :226 const WAIT_MS = 8.5 * 60 * 1000;
+  :227 const WAIT_GRACE_MS = 60 * 1000;
+  :228 const WAIT_POLL_MS = 1000;
+  :231 function shaIn(tree, given) {
+  :242 function waitForRun(values, root, data, tree) {
+  :275 function declaredOnly(values, tier) {
+  :292 function nightly(values) {
+  :298 function ownerLines(root, tree, file, result, selfId, ranIn) {
+  :314 function browserProblem(env) {
+  :324 function preflight(values, data, tree) {
+  :339 function commitIn(tree, given) {
+  :347 const BASE_NAMES = 10;
+  :351 function inCleanTree(tree, sha, prep, fn) {
+  :375 function revertMine(dir, session, started) {
+  :392 const SHARED_INDEX = ['TODO.md', 'docs/README.md'];
+  :399 function uncommittedClaims(tree, data, alive = []) {
+  :430 function baselineRun(values, root, data, tree) {
+  :464 function gitOut(dir, args) {
+  :480 function taskSetup(values) {
+  :497 const NO_TIER = () => ({ text: 'task-check: no task tier', ok: true });
+  :511 function taskBaseline(values) {
+  :531 function namedFor(planText, n) {
+  :539 const SUITE_JSON = '.fankeel/suite.json';
+  :545 function tierAt(tree, sha) {
+  :558 function dirtyFor(tree, entries, skipDir) {
+  :575 function taskCheck(values) {
+  :632 function main(argv) {
+  :738 module.exports = { main, waitLine, browserProblem, stallOf, stallLine, busiestNow, uncommi
+
+agents/fankeel-retro.md — 150 lines
+  :17 ## Job
+  :76 ## Facets
+  :94 ## Not on this machine
+  :103 ## Return
+  :135 ## Refuse
+
+tests/ban-task-layer.test.js — 118 lines
+  :18 const REPO = path.resolve(__dirname, '..');
+  :19 const BAN = path.join(REPO, 'scripts', 'ban-check.js');
+  :25 const ROWS = [
+  :29 const RUN = 'node "' + BAN.replace(/\\/g, '/') + '"';
+  :30 const TIER = [{ dir: '.', run: RUN }];
+  :31 const WHY = 'every call moved into writeAtomic';
+  :33 const FILE = '.fankeel/suite.json';
+  :35 test('droppedBans: a row gone from bans is a ban-row block; one retired with a reason is l
+  :47 test('droppedBans: no file before drops nothing; a file deleted or not parsing after drops
+  :53 const PLAN = [
+  :59 const LIB = 'fs.renameSync(t, f);\nfunction writeSession(r, i, d) {}\n';
+  :63 function repo() {
+  :85 test('a range that drops a bans row is task-check: red, though the task names .fankeel/sui
+  :95 test('the same drop with its reason under retired passes, and the reason is listed', () =>
+  :105 test('verify-11 要做 2: fankeel declares its task tier, one entry that runs the ban table', 
+  :110 test('verify-11 要做 3: the retro may return one bans row as a hunk, and never one that take
+
+docs/90-agent/todo/tune-11.md — 11 lines
+
+
+docs/90-agent/todo/verify-11.md — 99 lines
+  :58 ## 判決細節逐節補齊（docs/90-agent/judgements/2026-11-25-slop-four-slogans.md）

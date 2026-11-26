@@ -1,0 +1,238 @@
+Index: F:/ymlab/fankeel/docs/90-agent/plans/2026-11-26-todo-patrol-index.md
+Your row: F memory (spec §6; owns `hooks/compact.ts`, `tests/compact.test.js`, `scripts/memory-check.js`, `tests/memory-check.test.js`, `agents/fankeel-slimmer.md`, `skills/fankeel/SKILL.md`, `skills/fankeel-survey/SKILL.md`; depends on none).
+Spec: F:/ymlab/fankeel/docs/90-agent/plans/2026-11-26-todo-patrol-design.md, §6.
+Plan path: F:/ymlab/fankeel/.fankeel/build/plbench/memory-B@RUN@.md
+Notes: entries docs/90-agent/todo/compact-9.md, dedup-1.md. A duplicate pair in a file you do not own is marked judged, not edited. Return your one line.
+
+## Project map (node scripts/map.js → .fankeel/map.md, HEAD 12b8deac8)
+
+---
+status: generated
+source_of_truth: generated-by scripts/map.js
+---
+
+# fankeel — map
+
+Generated. Do not edit; re-run `node scripts/map.js` instead.
+generated at HEAD 12b8deac8
+
+read first: README.md
+
+| 想知道 | 頁面 |
+|---|---|
+| 一件真實任務逐段怎麼走（詳細設計） | [design.md](docs/01-guide/design.md) |
+| 同一件任務畫成一頁 | [seven-stages.html](docs/01-guide/seven-stages.html) |
+| 從安裝到走完第一條路線 | [開始使用](docs/01-guide/getting-started.md) |
+| 七段、三種類別、指令 | [概念](docs/01-guide/concepts.md) |
+| 全部文件 | [docs/README.md](docs/README.md) |
+| 開發與測試 | [development.md](docs/01-guide/development.md)、[CONTRIBUTING.md](CONTRIBUTING.md) |
+
+filing: index: docs/README.md
+  docs/90-agent/reports/evidence — fixture
+  docs/90-agent/judgements — report
+  docs/90-agent/reference — reference
+  docs/90-agent/records — report
+  docs/90-agent/reports — report
+  docs/02-architecture — reference
+  docs/90-agent/plans — plan
+  docs/90-agent/todo — todo
+  docs/03-decisions — decision
+  .fankeel/verify — reference
+  docs/99-archive — archive
+  .claude/agents — reference
+  tests/fixtures — data (raw data, not documents)
+  docs/01-guide — reference
+  lib/chartroom — reference
+  agents — reference
+  skills — reference
+  bench — fixture
+  evals — fixture
+  docs — reference
+
+tree — 50 rows from docs/02-architecture/layout.md, under What lives where
+  ├── .claude-plugin/    plugin.json — the skills, the agents, every hook and its timeout — and marketplace.json
+  ├── .fankeel/          this repository's own settings: docs.json files each page, profile.json answers gates, .gitignore; and, generated and ignored, .fankeel/s
+  ├── agents/            every subagent the stages dispatch, one file each — reader, reviewer, verifier, judge, fixer, brain, implementer, mover, mutator, writer,
+  ├── assets/            station/, what the old station page left that something still reads: station.css (scripts/judge.js), quota-share.js (lib/station.js, scri
+  ├── bench/             the fixed inputs and two-sided controls scripts/bench.js runs: add-feature/, fix-bug/ and review-planted/, the whole tasks `run` compares
+  ├── docs/              reference pages by audience: 01-guide/, 02-architecture/, 03-decisions/, and 90-agent/ (reference/, plans/, reports/, judgements/) with 9
+  ├── evals/             behaviour eval cases, one directory each, graded by scripts/eval.js with claude -p
+  ├── hooks/             every hook Claude Code runs; each reads stdin, exits 0 on every path and leaves the work to lib/. Nine are not rowed below: agent-end.js 
+  │   ├── inject.js      UserPromptSubmit: the block on every prompt, the init block on /fankeel, the badge
+  │   ├── resume.js      PostToolUse on AskUserQuestion: the stage's rules again once a gate is answered
+  │   ├── gate.js        PreToolUse on AskUserQuestion: stamps when a gate opened, so the wait can be timed; on a stage gate that matches the report's, or that it
+  │   ├── guard.js       PreToolUse on writes, shells and subagent dispatches: the scope guard, read-only agents kept read-only, no fankeel-brain for a stage stag
+  │   ├── touch.js       PostToolUse on Edit, Write, NotebookEdit: the files this task touched
+  │   ├── brief.js       SubagentStart: what a subagent is told about the task it was sent from
+  │   ├── carry.js       SessionStart on clear or fork: offers the task a /clear left behind
+  │   ├── compact.ts     not a command hook: an engine module that hooks/mod.ts, declared in hooks/hooks.json, registers, compacting the main session at the profi
+  │   └── leave.js       SessionEnd: how the session ended and what it spent, the station rewritten, render browsers left over 15 minutes reaped, and its .fankeel
+  ├── lib/               the logic, as functions tested directly; nothing here reaches into scripts/ or hooks/
+  │   ├── registry.js    one entry per session under .fankeel/sessions/, written by rename so no read is torn; ended ones may sit on the shelf (shelf.js)
+  │   ├── stages.js      the seven stages, the three classes and their routes, every stage's rules and output shape
+  │   ├── render.js      the injected blocks: every prompt, after a gate, on /fankeel, when a task is renamed, for a subagent, after /clear
+  │   ├── live.js        which sessions are running, read from Claude Code's own sessions/<pid>.json; overlap.js is which of them have touched the same files
+  │   ├── guard.js       the scope guard's answer to an edit in another live session's files: nothing, ask or deny
+  │   ├── badge.js       the statusline word and lead line TokenBar draws
+  │   ├── docs.js        docs.json: buckets, roles, and which pages may be out of date
+  │   ├── onboard.js     the three cheap onboarding checks task.js start runs on a task's project
+  │   ├── sensitive.js   the words in .fankeel/sensitive.txt, found in what a commit carries; zip.js is a ZIP container by hand — STORED on write, STORED or DEFLA
+  │   ├── station.js     the station's model: finding every registry, the rows, the data and detail scripts; detail.js takes one session apart, cached by its file
+  │   ├── usage.js       what a transcript spent: requests, models, agents and every dispatch; session-cost.js is one session's spend with no registry entry, the 
+  │   ├── plantasks.js   a plan's tasks, and which of them may run at once
+  │   ├── handoff.js     a stage agent's report and the user's answer, under .fankeel/build/task-<started>/; upstream.js is what a handoff is checked against: sou
+  │   └── profile.js     the project and machine profile: the standing answers to a gate
+  ├── scripts/           the command line, thin wrappers over lib/. Five are not rowed below: map.js (writes .fankeel/map.md), layout.js (prints the half of this 
+  │   ├── task.js        start a task, move its stage, note, pause, stand it down
+  │   ├── orient.js      what is under this directory, before /fankeel asks anything
+  │   ├── onboard.js     prints the onboarding checks, pass or fail; --full adds docs-check and drift
+  │   ├── ledger.js      the build ledger: init, complete, groups, lint, brief
+  │   ├── station.js     writes the station page, or serves it live; board.js checks a .board before it is handed on, weekly.js is the weekly report's command lin
+  │   ├── docs-check.js  every reference in the documents still resolves
+  │   ├── docs-audit.js  which pages stopped being true, and which two disagree; upstream.js compares a product against the judgements and the user's words it cam
+  │   ├── todo-check.js  whether the TODO entries are still an index
+  │   └── version.js     the release number, in every place that carries it
+  ├── skills/            one directory per skill — fankeel, one per stage, ask, audit, explain, init, phone, retro-all, station, upgrade — and registry.json
+  ├── station-ui/        station v2's React + Vite source; its build is committed under assets/station-v2/, and the release clone leaves this directory out
+  ├── tests/             node --test, one file per module or behaviour; tmp.js is where every scratch directory comes from
+  ├── CONTRIBUTING.md    the rules a change to fankeel keeps; it stands in for CLAUDE.md and AGENTS.md, which this repository does not have
+  ├── NOTICE.md          third-party licence notices for the copied icons (Lucide/Feather), which must ship with every copy
+  ├── README.md          what fankeel is, how to install it, and where to start reading
+  ├── knip.json          knip's entry and ignore lists, used to find unused files and exports
+  └── package.json       name, version (version.js keeps it in step), MIT licence, and the test, test:fast and clean scripts
+
+orientation:
+
+most required:
+  tests/tmp.js — required by 717
+  lib/registry.js — required by 335
+  lib/handoff.js — required by 130
+  lib/profile.js — required by 123
+  lib/stages.js — required by 122
+
+largest:
+  docs/99-archive/2026-09-11-backlog-all.md — 9206 lines
+  station-ui/package-lock.json — 7822 lines
+  docs/99-archive/2026-10-21-station-redesign.md — 5969 lines
+  docs/99-archive/2026-10-21-station-focus.md — 5517 lines
+  docs/99-archive/2026-08-24-observed-scope-implementation.md — 5392 lines
+
+directories:
+  tests -> lib  1382
+  scripts -> lib  396
+  tests -> scripts  340
+  hooks -> lib  134
+  tests -> assets  16
+  docs -> lib  3
+  tests -> bench  3
+  bench -> lib  2
+  tests -> docs  2
+  tests -> hooks  2
+  hooks -> scripts  1
+  lib -> assets  1
+  lib -> scripts  1
+  scripts -> assets  1
+
+reading order — most required first:
+  1. lib/registry.js  (required by 335)
+  2. lib/handoff.js  (required by 130)
+  3. lib/profile.js  (required by 123)
+  4. lib/stages.js  (required by 122)
+  5. scripts/station.js  (required by 89)
+  6. lib/station.js  (required by 71)
+  7. lib/guard.js  (required by 70)
+  8. lib/render.js  (required by 64)
+  9. lib/docs.js  (required by 60)
+  10. lib/live.js  (required by 44)
+  11. lib/usage.js  (required by 42)
+  12. lib/todo.js  (required by 41)
+  13. lib/tracked.js  (required by 39)
+  14. lib/json.js  (required by 38)
+  15. lib/suite.js  (required by 34)
+  16. lib/prices.js  (required by 32)
+  17. lib/plain.js  (required by 31)
+  18. lib/plantasks.js  (required by 31)
+  19. lib/detail.js  (required by 28)
+  20. lib/board.js  (required by 23)
+  21. lib/phone.js  (required by 23)
+  22. scripts/docs-check.js  (required by 23)
+  23. lib/context.js  (required by 21)
+  24. lib/shots.js  (required by 21)
+  25. scripts/suite.js  (required by 21)
+  ... and 233 more, not listed
+
+import cycles:
+  lib/handoff.js <-> lib/plain.js <-> lib/todo.js
+  lib/live.js <-> lib/registry.js <-> lib/shelf.js
+  lib/profile.js <-> lib/stages.js
+
+documents: 3589 markdown files — 1437 current, 65 planned, 887 retired, 1 generated, 1199 undeclared
+
+planned, not built — 65:
+  bench/add-feature/src/docs/plans/2026-01-01-truncate-design.md
+  bench/add-feature/src/docs/plans/2026-01-01-truncate.md
+  docs/90-agent/plans/2026-11-03-patrol-a-worktree.md
+  docs/90-agent/plans/2026-11-03-patrol-index.md
+  docs/90-agent/plans/2026-11-16-handover-land-a-land.md
+  docs/90-agent/plans/2026-11-16-handover-land-b-guard.md
+  docs/90-agent/plans/2026-11-16-handover-land-c-text.md
+  docs/90-agent/plans/2026-11-16-handover-land-d-guide.md
+  docs/90-agent/plans/2026-11-16-handover-land-index.md
+  docs/90-agent/plans/2026-11-19-dispatch-measures-a-measure.md
+  docs/90-agent/plans/2026-11-19-dispatch-measures-b-gates.md
+  docs/90-agent/plans/2026-11-19-dispatch-measures-c-guard.md
+  docs/90-agent/plans/2026-11-19-dispatch-measures-d-docs.md
+  docs/90-agent/plans/2026-11-19-dispatch-measures-design.md
+  docs/90-agent/plans/2026-11-19-dispatch-measures-index.md
+  docs/90-agent/plans/2026-11-19-station-redesign-design.md
+  docs/90-agent/plans/2026-11-19-station-redesign-index.md
+  docs/90-agent/plans/2026-11-19-station-redesign-k-ready.md
+  docs/90-agent/plans/2026-11-19-station-redesign-l-bundle.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-2-index.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-2-n-close-out.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-3-index.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-d-shell-cleanup.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-f-bundle-render.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-g-scripts.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-h-docs.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-index.md
+  docs/90-agent/plans/2026-11-21-todo-patrol-k-syntax-colour.md
+  docs/90-agent/plans/2026-11-22-todo-patrol-4-a-phone-poll.md
+  docs/90-agent/plans/2026-11-22-todo-patrol-4-b-render.md
+  ... and 35 more, not listed
+
+retired, do not follow — 887:
+  docs/99-archive — 887, the whole archive bucket
+
+undeclared — 1199, dated by git rather than by anyone reading them:
+  .fankeel/prose.md
+  docs/90-agent/judgements/2026-09-10-exception-cases.md
+  docs/90-agent/judgements/2026-09-10-pattern-skill.md
+  docs/90-agent/judgements/2026-09-10-resume-assertion.md
+  docs/90-agent/judgements/2026-09-10-section-loading.md
+  docs/90-agent/judgements/2026-09-10-shell-whitelist.md
+  docs/90-agent/judgements/2026-09-10-total-budget.md
+  docs/90-agent/judgements/2026-09-10-verifier-agent.md
+  docs/90-agent/judgements/2026-09-11-todo-split.md
+  docs/90-agent/judgements/2026-10-10-workflow-gaps.md
+  docs/90-agent/judgements/2026-10-11-pane-content.md
+  docs/90-agent/judgements/2026-10-11-pane-right.md
+  docs/90-agent/judgements/2026-10-12-compact-before-build.md
+  docs/90-agent/judgements/2026-10-12-deleted-desktop-session.md
+  docs/90-agent/judgements/2026-10-12-pane-band-redesign.md
+  docs/90-agent/judgements/2026-10-12-pane-rail-dup.md
+  docs/90-agent/judgements/2026-10-12-tune-intuitive.md
+  docs/90-agent/judgements/2026-10-15-agent-effort-usage-render.md
+  docs/90-agent/judgements/2026-10-15-route-dots-breathe.md
+  docs/90-agent/judgements/2026-10-16-desktop-task-list.md
+  docs/90-agent/judgements/2026-10-16-pane-background-tasks.md
+  docs/90-agent/judgements/2026-10-16-pane-station-link.md
+  docs/90-agent/judgements/2026-10-17-pane-tasks-size.md
+  docs/90-agent/judgements/2026-10-18-cursor-plugins-pstack.md
+  docs/90-agent/judgements/2026-10-18-gate-report-fields.md
+  docs/90-agent/judgements/2026-10-18-main-session-cost.md
+  docs/90-agent/judgements/2026-10-18-plan-parallelism.md
+  docs/90-agent/judgements/2026-10-18-tencentdb-agent-memory.md
+  docs/90-agent/judgements/2026-10-19-chartroom-mermaid-station.md
+  docs/90-agent/judgements/2026-10-19-explain-output-formats.md
+  ... and 1169 more, not listed
