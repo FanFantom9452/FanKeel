@@ -7,7 +7,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
 const docsearch = require('../lib/docsearch.js');
-const { why, format, whyAcross } = require('../scripts/why.js');
+const { why, format, whyAcross, groupsOf } = require('../scripts/why.js');
 
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'why.js');
 const TASK = 'task-20260105T010101';
@@ -268,4 +268,40 @@ test('the command reads the list beside the registry it finds from --project', (
     const out = execFileSync(process.execPath, [SCRIPT, 'pane-12', '--project', reg, '--projects'], { encoding: 'utf8' });
     assert.match(out, /決策 {2}beta {2}docs\/decisions\/2026-02-01-pane\.md:3 {2}pane-12 came back here\./);
     assert.match(out, /決策 {2}alpha {2}docs\/decisions\/2026-01-02-pick-colour\.md:4 {2}Because of the pane-12 complaint\./);
+});
+
+// why-3 (judgement 2026-11-26-qmd-local-search.md:249): commas join the names
+// one thing goes by; every group still has to be hit.
+test('a,b hits a page holding either alias, and two separate terms need both', () => {
+    const dir = seed();
+    put(dir, 'docs/decisions/2026-01-10-zh.md', '# 中文頁\n\n這裡講搜尋。\n');
+    put(dir, 'docs/decisions/2026-01-11-en.md', '# English page\n\nThis is about search.\n');
+    const pages = (terms) => why(dir, terms).filter((r) => r.page).map((r) => r.where.split(':')[0]).sort();
+    assert.deepEqual(pages(['search,搜尋']), ['docs/decisions/2026-01-10-zh.md', 'docs/decisions/2026-01-11-en.md']);
+    assert.deepEqual(pages(['search', '搜尋']), []);
+    const zh = why(dir, ['search,搜尋']).find((r) => r.where.startsWith('docs/decisions/2026-01-10-zh.md'));
+    assert.equal(zh.where, 'docs/decisions/2026-01-10-zh.md:3');
+});
+
+test('groupsOf splits on commas, trims, drops empty aliases and empty groups', () => {
+    assert.deepEqual(groupsOf(['Search, 搜尋', ',', 'scope']).map((g) => g.terms), [['search', '搜尋'], ['scope']]);
+    assert.deepEqual(groupsOf(['Search,搜尋'])[0].raw, ['Search', '搜尋']);
+});
+
+test('the commit side needs one alias of every group, and an alias is matched literally', () => {
+    const dir = seed();
+    git(dir, ['commit', '-q', '--allow-empty', '-m', 'docs: 搜尋 scope narrowed']);
+    git(dir, ['commit', '-q', '--allow-empty', '-m', 'docs: search a.b only']);
+    git(dir, ['commit', '-q', '--allow-empty', '-m', 'docs: axb typo']);
+    const commits = (terms) => why(dir, terms).filter((r) => r.kind === 'commit').map((r) => r.text).sort();
+    assert.deepEqual(commits(['search,搜尋', 'scope,a.b']), ['docs: search a.b only', 'docs: 搜尋 scope narrowed']);
+    assert.deepEqual(commits(['search,搜尋', 'narrowed']), ['docs: 搜尋 scope narrowed']);
+    assert.deepEqual(commits(['a.b']), ['docs: search a.b only']);
+});
+
+test('the command refuses terms that are only commas', () => {
+    const dir = seed();
+    let code = 0;
+    try { execFileSync(process.execPath, [SCRIPT, ',', '--project', dir], { encoding: 'utf8' }); } catch (e) { code = e.status; }
+    assert.equal(code, 1);
 });

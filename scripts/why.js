@@ -42,6 +42,26 @@ function lineHits(line, term, key) {
     return key !== null && keysOf(line).some((k) => k === key || k.startsWith(key + '/'));
 }
 
+// why-3 (judgement 2026-11-26-qmd-local-search.md:249): one positional is one
+// group, and commas join the names one thing goes by — `search,搜尋`. A group
+// is hit when any of its aliases is; every group must still be hit.
+function groupsOf(raw) {
+    return raw.map((t) => String(t).split(',').map((a) => a.trim()).filter(Boolean))
+        .filter((g) => g.length)
+        .map((g) => ({ raw: g, terms: g.map((a) => a.toLowerCase()), keys: g.map(keyOf) }));
+}
+
+// One boolean per group: does the page, its path included, hold any alias.
+function groupHits(rel, text, lines, groups) {
+    const hay = (rel + '\n' + text).toLowerCase();
+    const has = (t, k) => hay.includes(t) || (k !== null && lines.some((l) => lineHits(l, t, k)));
+    return groups.map((g) => g.terms.some((t, i) => has(t, g.keys[i])));
+}
+
+// An alias goes into git's -E pattern as itself.
+const ERE = /[.*+?^${}()|[\]\\]/g;
+const ere = (s) => s.replace(ERE, '\\$&');
+
 const OPTIONS = {
     limit: { type: 'string' },
     project: { type: 'string' },
@@ -110,7 +130,7 @@ function todoSha(text) {
     return m ? '→ ' + m[1] : null;
 }
 
-function pageRow(dir, rel, kind, terms, keys, skipped) {
+function pageRow(dir, rel, kind, groups, skipped) {
     const file = path.join(dir, ...rel.split('/'));
     let text;
     try {
@@ -123,11 +143,10 @@ function pageRow(dir, rel, kind, terms, keys, skipped) {
         skipped.push(rel + ' 讀不了');
         return null;
     }
-    const hay = (rel + '\n' + text).toLowerCase();
     const lines = text.split(/\r?\n/);
-    const has = (t, i) => hay.includes(t) || (keys[i] !== null && lines.some((l) => lineHits(l, t, keys[i])));
-    if (!terms.every(has)) return null;
-    const at = lines.findIndex((l) => lineHits(l, terms[0], keys[0]));
+    if (!groupHits(rel, text, lines, groups).every(Boolean)) return null;
+    const first = groups[0];
+    const at = lines.findIndex((l) => first.terms.some((t, i) => lineHits(l, t, first.keys[i])));
     const near = at < 0 ? [] : [lines[at - 1], lines[at + 1]].filter((l) => l !== undefined && l.trim() !== '').map(cut);
     // judge-8: a judgement's frontmatter `superseded_by:` names the newer one.
     // Real pages wrap it in backticks, which docs.frontmatter leaves on.
@@ -160,14 +179,16 @@ function recordsDir(dir) {
     return bucket ? bucket.path : null;
 }
 
-// A first term that is a tracked file reads that file's history, the other
-// terms narrowing it; otherwise every term must be in the commit message. A
-// directory or a bare word like docs is not a file, so it keeps its --grep.
-function commitRows(dir, raw, notes) {
-    const tracked = git(dir, ['ls-files', '--', raw[0]], notes).split(/\r?\n/).includes(raw[0].replace(/\\/g, '/'));
-    const greps = (tracked ? raw.slice(1) : raw).map((t) => '--grep=' + t);
-    const args = ['log', '-i', '--fixed-strings', '--all-match', ...greps, '--format=%x1e%cs %h %s%x1f%(trailers:key=Fankeel-Task,valueonly)'];
-    if (tracked) args.push('--follow', '--', raw[0]);
+// A first group that is one tracked file reads that file's history, the other
+// groups narrowing it; otherwise one alias of every group must be in the
+// commit message. A directory or a bare word like docs is not a file, so it
+// keeps its --grep.
+function commitRows(dir, groups, notes) {
+    const lone = groups[0].raw.length === 1 ? groups[0].raw[0] : null;
+    const tracked = lone !== null && git(dir, ['ls-files', '--', lone], notes).split(/\r?\n/).includes(lone.replace(/\\/g, '/'));
+    const greps = (tracked ? groups.slice(1) : groups).map((g) => '--grep=(' + g.raw.map(ere).join('|') + ')');
+    const args = ['log', '-i', '-E', '--all-match', ...greps, '--format=%x1e%cs %h %s%x1f%(trailers:key=Fankeel-Task,valueonly)'];
+    if (tracked) args.push('--follow', '--', lone);
     const records = recordsDir(dir);
     const rows = [];
     for (const chunk of git(dir, args, notes).split('\x1e')) {
@@ -188,21 +209,20 @@ function newestFirst(a, b) {
 }
 
 function why(dir, raw) {
-    const terms = raw.map((t) => String(t).toLowerCase());
-    const keys = raw.map((t) => keyOf(String(t)));
+    const groups = groupsOf(raw);
     const rows = [];
     const skipped = [];
     if (!docs.read(dir).tree && !docs.detect(dir)) skipped.push('docs 樹（沒有 .fankeel/docs.json，也認不出 docs/ 的樣式）');
     for (const p of docsearch.pagesOf(dir, ROLES)) {
-        const r = pageRow(dir, p.rel, kindOf(p), terms, keys, skipped);
+        const r = pageRow(dir, p.rel, kindOf(p), groups, skipped);
         if (r) rows.push(r);
     }
     for (const rel of briefs(dir)) {
-        const r = pageRow(dir, rel, 'brief', terms, keys, skipped);
+        const r = pageRow(dir, rel, 'brief', groups, skipped);
         if (r) rows.push(r);
     }
     const notes = [];
-    rows.push(...commitRows(dir, raw, notes));
+    rows.push(...commitRows(dir, groups, notes));
     rows.sort(newestFirst);
     rows.notes = notes;
     rows.skipped = skipped;
@@ -254,7 +274,8 @@ function main(argv) {
     for (const f of Object.keys(OPTIONS)) {
         if (OPTIONS[f].type === 'string' && values[f] !== undefined && typeof values[f] !== 'string') fail('--' + f + ' needs a value.');
     }
-    if (!positionals.length) fail('why.js <詞或路徑>... [--limit 20] [--project <dir>] [--projects]');
+    if (!positionals.length) fail('why.js <詞[,別稱...]或路徑>... [--limit 20] [--project <dir>] [--projects]');
+    if (!groupsOf(positionals).length) fail('why.js: every term is empty — write a word, or aliases joined by commas such as search,搜尋.');
     const limit = values.limit === undefined ? LIMIT : Number(values.limit);
     if (!Number.isInteger(limit) || limit < 1) fail('--limit needs a whole number above 0.');
     const dir = path.resolve(values.project || process.cwd());
@@ -265,4 +286,4 @@ function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { why, whyAcross, format };
+module.exports = { why, whyAcross, format, groupsOf, groupHits };
