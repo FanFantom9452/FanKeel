@@ -1259,7 +1259,28 @@ async function serve(opts) {
             return send(200, 'image/svg+xml', mobile.icon(), noStore);
         }
         if (req.method === 'GET' && url.pathname === '/sw.js') {
-            return send(200, 'text/javascript; charset=utf-8', SW, Object.assign({ 'service-worker-allowed': '/' }, noStore));
+            return send(200, 'text/javascript; charset=utf-8', SW + require('../lib/webpush.js').SW_PUSH, Object.assign({ 'service-worker-allowed': '/' }, noStore));
+        }
+        // notify-3 (2026-11-26 patrol design §5): /m's lock-screen control. The key route says
+        // whether this computer pushes at all and hands over the VAPID public key; the two posts
+        // keep or drop one phone's PushSubscription. Through the tailnet all three need a paired
+        // device (lib/remote.js policy), and the posts the tailnet Origin besides.
+        if (req.method === 'GET' && url.pathname === '/station/push/key') {
+            const wp = require('../lib/webpush.js');
+            const on = wp.pushOn(configDir);
+            return send(200, 'application/json; charset=utf-8', JSON.stringify({ on, key: on ? wp.publicKey(configDir) : null }), noStore);
+        }
+        if (req.method === 'POST' && (url.pathname === '/station/push/subscribe' || url.pathname === '/station/push/unsubscribe')) {
+            const form = await formOf();
+            if (!form) return;
+            const wp = require('../lib/webpush.js');
+            if (url.pathname === '/station/push/unsubscribe') {
+                return send(200, 'application/json; charset=utf-8', JSON.stringify({ ok: wp.removeSubscription(configDir, form.get('endpoint') || '') }), noStore);
+            }
+            if (!wp.pushOn(configDir)) return fail(409, wp.OFF_TEXT);
+            const got = wp.addSubscription(configDir, { endpoint: form.get('endpoint'), p256dh: form.get('p256dh'), auth: form.get('auth') }, { device: device ? device.name : null });
+            if (!got.ok) return fail(400, got.reason);
+            return send(201, 'application/json; charset=utf-8', JSON.stringify({ ok: true, count: got.count }), noStore);
         }
         if (req.method === 'GET' && url.pathname === '/station/mobile.json') {
             // A few kilobytes the phone reads every 5 s — never station-data.js.
@@ -1645,6 +1666,28 @@ async function serve(opts) {
         fail(404, 'not here');
     };
     server = http.createServer(handler);
+    // notify-3: every `pushMs` (5 s) while this computer pushes and a phone has subscribed, the
+    // gates /station/mobile.json shows for this machine go to lib/webpush.js tick, which pushes
+    // each new one once. One tick at a time; unref'd like the timers below; it clears itself once
+    // the server has closed. hostName is defined below and read only when the timer fires.
+    const pushMs = opts.pushMs === undefined ? 5e3 : opts.pushMs;
+    let pushing = false;
+    const pushTimer = pushMs > 0 ? setInterval(() => {
+        if (!server.listening) {
+            if (closeAll) clearInterval(pushTimer);
+            return;
+        }
+        const wp = require('../lib/webpush.js');
+        if (pushing || !wp.wanted(configDir)) return;
+        pushing = true;
+        Promise.resolve().then(() => {
+            const model = sharedModel();
+            const gates = mobile.mobileModel(model, Date.now(), hostName(), station.hiddenPkeys(model), null, null, [], {}).gates;
+            return wp.tick(configDir, gates, { send: opts.pushSend });
+        }).catch((e) => process.stderr.write('station: push failed — ' + ((e && e.message) || e) + '\n'))
+            .then(() => { pushing = false; });
+    }, pushMs) : null;
+    if (pushTimer) pushTimer.unref();
     // Factored so the first bind and the fixed-port retry below write the
     // exact same shape, rather than one drifting from the other. `url` is the
     // loopback address in every state — hooks/pane.ts accepts nothing else —

@@ -1,10 +1,12 @@
 'use strict';
 // notify-1: the station server reads no notify.* key and writes no topic, and
 // the phone page's model carries no subscribe button.
-// notify-3 (2026-11-25, the user's pick over Web Push): the /m page itself
-// polls mobile.json and, on a gate it has not seen, rings, vibrates and puts
-// the first question in the tab title — over Tailscale to this station, with
-// no push server, so a locked phone does not ring.
+// notify-3 (2026-11-25): the /m page itself polls mobile.json and, on a gate it
+// has not seen, rings, vibrates and puts the first question in the tab title —
+// over Tailscale to this station, with no push server, so it cannot reach a locked phone.
+// notify-3 (2026-11-26 patrol §5, the user's pick Web Push 只送題目): for the locked phone,
+// /m subscribes through the browser's PushManager to this station only, and the station hands
+// each new gate to lib/webpush.js; scripts/station.js still names no notify key itself.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -42,7 +44,22 @@ test('/m rings for a gate it has not seen, from its own poll', () => {
     assert.match(src, /data-block="m-chime"/);
 });
 
-test('/m sends nothing to a push server', () => {
+test('/m subscribes through PushManager to this station only, and draws nothing it cannot do', () => {
     const src = read('station-ui/src/components/Mobile.tsx');
-    assert.doesNotMatch(src, /PushManager|pushManager|showNotification|new Notification\(|ntfy/);
+    assert.match(src, /function PushControl\(/);
+    assert.match(src, /data-block="m-push"/);
+    assert.match(src, /pushManager\.subscribe\(\{ userVisibleOnly: true, applicationServerKey: keyBytes\(/);
+    assert.match(src, /getJson<PushKey>\('\/station\/push\/key'\)/);
+    assert.match(src, /postForm\('\/station\/push\/subscribe'/);
+    assert.match(src, /if \(!key\?\.on \|\| !key\.key \|\| sub === null\) return null;/);
+    assert.match(src, /\{m && <PushControl \/>\}/);
+    assert.doesNotMatch(src, /new Notification\(|ntfy/);
+});
+
+test('scripts/station.js hands gates to lib/webpush.js and serves its worker part', () => {
+    const src = read('scripts/station.js');
+    assert.match(src, /SW \+ require\('\.\.\/lib\/webpush\.js'\)\.SW_PUSH/);
+    assert.match(src, /url\.pathname === '\/station\/push\/key'/);
+    assert.match(src, /url\.pathname === '\/station\/push\/subscribe'/);
+    assert.match(src, /wp\.tick\(configDir, gates, \{ send: opts\.pushSend \}\)/);
 });
