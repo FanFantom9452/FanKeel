@@ -58,7 +58,7 @@ test('the design skill sends gate A through direction.md and lets question 2 dec
     const gate = raw.split(/\r?\n/).filter((l) => l.includes('關卡 A 題 2'));
     assert.equal(gate.length, 1, 'one line carries 關卡 A 題 2');
     assert.match(gate[0], /`design\.phone` decides only which of its two options is Recommended/);
-    assert.match(design, /\[--nature <list>\] \[--phone\]`/);
+    assert.match(design, /\[--nature <list>\] \[--phone\] \[--scene <list>\]`/);
     assert.match(design, /`--phone` whenever the `mockup:` line says `phone <width>`/);
     assert.match(design, /`design\.mockup: auto`\*\* still sends gate A/);
     for (const gone of ['mobileDeclared(fs.readFileSync', 'The project declared a phone, and nobody is asked',
