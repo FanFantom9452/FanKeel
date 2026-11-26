@@ -7,9 +7,16 @@
 .wk-dock[data-side="bottom"] { width: auto; height: 220px; min-height: 120px; flex-direction: column; }
 .wk-dock-in, .wk-pane { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
 .wk-dock[data-side="bottom"] .wk-files { columns: 3; }
-.wk-split, .wk-handle { flex: 0 0 4px; width: 4px; border: 0; cursor: col-resize; background: var(--border); }
-.wk-dock[data-side="bottom"] .wk-split { width: auto; height: 4px; cursor: row-resize; }
-.wk-split:hover, .wk-split:focus-visible, .wk-handle:hover { background: var(--ring); outline: none; }
+.wk-handle { flex: 0 0 4px; width: 4px; border: 0; cursor: col-resize; background: var(--border); }
+.wk-handle:hover { background: var(--ring); outline: none; }
+/* station-ui-26：a11y 探針量元素自己的框（lib/probes/a11y.js:125），量不到偽元素，所以把手本身撐到 44px、左右各 -20px，版面上仍只佔 4px；
+   看得見的 4px 線由 ::before 畫。z-index 讓它蓋在兩邊面板的邊上，拖得到。 */
+.wk-split { position: relative; z-index: 1; flex: 0 0 44px; width: 44px; margin-inline: -20px; padding: 0; border: 0; cursor: col-resize; background: transparent; touch-action: none; }
+.wk-split::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 20px; inline-size: 4px; background: var(--border); }
+.wk-dock[data-side="bottom"] .wk-split { width: auto; height: 44px; flex: 0 0 44px; margin-inline: 0; margin-block: -20px; cursor: row-resize; }
+.wk-dock[data-side="bottom"] .wk-split::before { inset-inline: 0; inset-block: 20px auto; inline-size: auto; block-size: 4px; }
+.wk-split:hover::before, .wk-split:focus-visible::before { background: var(--ring); }
+.wk-split:focus-visible { outline: none; }
 .wk-ph, .wk-dbar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .wk-ph-t, .wk-hist caption { font-weight: 600; }
 .wk-seg { display: flex; gap: 4px; flex: 1; } .wk-tabs-sp { flex: 1; }

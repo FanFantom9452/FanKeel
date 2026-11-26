@@ -11,12 +11,18 @@
 .gp-card { display: flex; flex-direction: column; gap: 24px; padding: 24px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
 .gp-sec { display: flex; flex-direction: column; gap: 8px; }
 .gp-badge { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding-inline: 8px; font-size: 12px; line-height: 24px; background: var(--muted); color: var(--foreground); }
-.gp-opt { display: flex; align-items: flex-start; gap: 16px; min-block-size: 44px; padding: 16px; border: 1px solid var(--border); cursor: pointer; transition: background-color 150ms ease-out; }
+/* station-ui-26：a11y 探針量的是 input 自己的框（lib/probes/a11y.js:125），13x13 的原生圓圈不到 44。照 Mobile.css:68 讓透明的 input 蓋滿整個選項（label 是 relative），
+   看得見的圓圈或方框改由 .gp-mark 畫；焦點環仍由 .gp-opt:has(input:focus-visible) 畫在 label 上。 */
+.gp-opt { position: relative; display: flex; align-items: flex-start; gap: 16px; min-block-size: 44px; padding: 16px; border: 1px solid var(--border); cursor: pointer; transition: background-color 150ms ease-out; }
+.gp-opt > input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.gp-opt:has(input:disabled) > input { cursor: not-allowed; }
+.gp-mark { flex-shrink: 0; box-sizing: border-box; inline-size: 16px; block-size: 16px; margin-block-start: 4px; border: 2px solid color-mix(in oklch, var(--foreground) 60%, transparent); border-radius: 999px; background: transparent; }
+.gp-mark[data-kind="box"] { border-radius: 4px; }
+.gp-opt:has(input:checked) .gp-mark { border-color: var(--primary); background: var(--primary); box-shadow: inset 0 0 0 2px var(--card); }
 .gp-opt:hover { background: var(--accent); }
 .gp-opt:active { background: color-mix(in oklch, var(--accent) 70%, transparent); }
 .gp-opt:has(input:checked) { border-color: var(--primary); }
 .gp-opt:has(input:disabled) { cursor: not-allowed; opacity: 0.5; }
-.gp-opt input { margin-block-start: 4px; }
 .gp-opt span { overflow-wrap: anywhere; }
 .gp-opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 .gp-page a:not([data-slot="button"]):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

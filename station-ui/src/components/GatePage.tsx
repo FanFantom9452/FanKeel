@@ -577,6 +577,7 @@ function GateScreen({ s, data, now, nonce, reload, go, head }: { s: GateSession;
             <label key={o.label} className="gp-opt">
               <input type={q.multiSelect ? 'checkbox' : 'radio'} name={'q' + qi} value={o.label} checked={(picks[qi] ?? []).includes(o.label)}
                 onChange={(e) => pick(qi, o.label, Boolean(q.multiSelect), e.target.checked)} />
+              <span className="gp-mark" data-kind={q.multiSelect ? 'box' : 'dot'} aria-hidden="true" />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span dir="auto" className="font-medium">{o.label}</span>
                 {o.description && <span dir="auto" className="text-sm text-muted-foreground">{o.description}</span>}

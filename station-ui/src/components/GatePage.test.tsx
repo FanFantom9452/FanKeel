@@ -711,3 +711,49 @@ describe('GatePage 盤點的 TODO 清單：line 1 以 id 開頭（pane-35）', (
     ]);
   });
 });
+
+describe('station-ui-26 點擊區 44x44', () => {
+  const strip = (f: string) => readFileSync(resolve(__dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  /** Every declaration of the rules that list sel as one of their selectors (Mobile.test.tsx:38). */
+  const rule = (src: string, sel: string) => [...src.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(/,(?![^()]*\))/).map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
+  const gate = strip('GatePage.css');
+  const work = strip('Work.css');
+  it('the option input covers its whole label, transparent, as Mobile.css does for the photo input', () => {
+    expect(rule(gate, '.gp-opt')).toMatch(/position:\s*relative/);
+    const input = rule(gate, '.gp-opt > input');
+    expect(input).toMatch(/position:\s*absolute/);
+    expect(input).toMatch(/inset:\s*0/);
+    expect(input).toMatch(/inline-size:\s*100%/);
+    expect(input).toMatch(/block-size:\s*100%/);
+    expect(input).toMatch(/margin:\s*0/);
+    expect(input).toMatch(/opacity:\s*0/);
+    expect(input).not.toMatch(/outline:\s*none/);
+  });
+  it('a drawn mark stands in for the native circle or box, one per option, round for radio and square for checkbox', () => {
+    page();
+    const opts = [...card().querySelectorAll('label.gp-opt')];
+    expect(opts.length).toBe(3);
+    for (const o of opts) {
+      const m = o.querySelector(':scope > .gp-mark');
+      expect(m, o.textContent ?? '').toBeTruthy();
+      expect(m!.getAttribute('aria-hidden')).toBe('true');
+      expect(m!.getAttribute('data-kind')).toBe('dot');
+    }
+    expect(rule(gate, '.gp-mark')).toMatch(/inline-size:\s*16px/);
+    expect(rule(gate, '.gp-mark[data-kind="box"]')).toMatch(/border-radius:\s*4px/);
+    expect(rule(gate, '.gp-opt:has(input:checked) .gp-mark')).toMatch(/background:\s*var\(--primary\)/);
+  });
+  it('the splitter box is 44px across and still takes 4px of the row; its line is the ::before', () => {
+    const split = rule(work, '.wk-split');
+    expect(split).toMatch(/flex:\s*0 0 44px/);
+    expect(split).toMatch(/width:\s*44px/);
+    expect(split).toMatch(/margin-inline:\s*-20px/);
+    expect(split).toMatch(/background:\s*transparent/);
+    expect(rule(work, '.wk-split::before')).toMatch(/inline-size:\s*4px/);
+    const tall = rule(work, '.wk-dock[data-side="bottom"] .wk-split');
+    expect(tall).toMatch(/height:\s*44px/);
+    expect(tall).toMatch(/margin-block:\s*-20px/);
+    expect(rule(work, '.wk-dock[data-side="bottom"] .wk-split::before')).toMatch(/block-size:\s*4px/);
+    expect(rule(work, '.wk-handle')).toMatch(/flex:\s*0 0 4px/);
+  });
+});
