@@ -233,12 +233,6 @@ function prepareRun(ctx, job) {
     return { row, dir, env };
 }
 
-// One run start to finish: prepareRun, one relay session on haiku that
-// dispatches the agent once with the row's input, the agent's return written
-// to .bench/result.txt, then the item's check.sh — its stdout last in
-// row.check, so the class line is the last line. Only the claude call is
-// awaited; the rest is synchronous and blocks the pool while it runs — an
-// implementer item's check.sh runs node --test.
 // A runner arm (lib/bench.js isRunnerArm): no claude call and no transcript.
 // ctx.runner gets the item's input and answers lib/foreign.js send's shape;
 // its reply is .bench/result.txt and check.sh judges it as it judges a
@@ -288,6 +282,12 @@ function foreignRunner(values, send = foreign.send) {
         prompt, body: { model, prompt, stream: false }, extract: (j) => j.response, root: ROOT });
 }
 
+// One run start to finish: prepareRun, one relay session on haiku that
+// dispatches the agent once with the row's input, the agent's return written
+// to .bench/result.txt, then the item's check.sh — its stdout last in
+// row.check, so the class line is the last line. Only the claude call is
+// awaited; the rest is synchronous and blocks the pool while it runs — an
+// implementer item's check.sh runs node --test.
 async function runJob(ctx, job) {
     const { row, dir, env } = prepareRun(ctx, job);
     try {

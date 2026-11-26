@@ -250,7 +250,7 @@ function PushControl() {
   };
   return (
     <section data-block="m-push" className="m-sec" aria-label="鎖屏通知">
-      <p className={sub ? 'sd-p' : 'sd-p text-muted-foreground'}>{sub ? '鎖屏通知開著：新的 gate 開出時，這支手機收到它的第一題。' : '手機鎖著也收到 gate：只送第一題的題目，經這支手機自己的推播服務（iPhone 是 Apple）轉送。'}</p>
+      <p className={sub ? 'sd-p' : 'sd-p text-muted-foreground'}>{sub ? '鎖屏通知開著：新 gate 開出時，這支手機收到第一題。' : '手機鎖著也收到 gate：只送第一題的題目，經這支手機自己的推播服務（iPhone 是 Apple）轉送。'}</p>
       <Button variant="outline" className="m-btn" data-action={sub ? 'push-off' : 'push-on'} disabled={busy} onClick={() => void (sub ? turnOff() : turnOn())}>{sub ? '關掉鎖屏通知' : '開鎖屏通知'}</Button>
       {said && <p className="m-field-err" role="alert">{said}</p>}
     </section>
