@@ -152,17 +152,21 @@ test('a quoted pattern that starts with < or > is not a redirection, so the ~/.c
 // docs/90-agent/judgements/2026-11-18-search-scope.md pick (1) and (2), read
 // on recursiveSearchReason itself; tests/guard-search-scope.test.js feeds the
 // same rules through the hook.
-test('search-scope pick 1: a grep from the repository top is refused; rg, find and a subdirectory still run', () => {
+test('search-scope pick 1: an untimed grep, rg or find from the repository top is refused; under timeout, or in a subdirectory, they run', () => {
   for (const c of [
     'grep -rn foo .',
     'grep -rn --include=*.js foo .',
     'cd lib && grep -r foo ..',
     'grep -r foo .claude/worktrees',
     'find .fankeel/tmp -name x',
+    'rg foo .',
+    'find . -name "*.js"',
   ]) {
     assert.match(recursiveSearchReason(c, REPO) || '', /^fankeel: /, c);
   }
-  for (const c of ['rg foo .', 'find . -name "*.js"', 'grep -rn foo lib', 'git grep -n foo']) {
+  assert.match(recursiveSearchReason('rg foo .', REPO), /guard-21.*timeout/s);
+  // guard-21: the same walks under a timeout run.
+  for (const c of ['timeout 120 rg foo .', 'timeout 120 find . -name "*.js"', 'grep -rn foo lib', 'git grep -n foo']) {
     assert.equal(recursiveSearchReason(c, REPO), null, c);
   }
 });
