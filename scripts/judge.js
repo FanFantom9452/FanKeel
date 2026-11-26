@@ -105,8 +105,8 @@ function freePath(dir, base) {
 
 // judge-12: `html: yes` opened briefs while it decided the page; it names nothing.
 // survey-7: `record:` (judgement 92's judged column) and `sources:` head a
-// brief the same way and name nothing either.
-const HEADER = /^(?:html:\s*yes|record:.*|sources:.*)$/i;
+// brief the same way and name nothing either; judge-10 adds `related:`.
+const HEADER = /^(?:html:\s*yes|record:.*|sources:.*|related:.*)$/i;
 
 function firstLine(text) {
     const line = text.split('\n').map((l) => l.replace(/^#+\s*/, '').trim()).find((l) => l && !HEADER.test(l)) || '';
@@ -124,6 +124,21 @@ function sourcesOf(brief) {
         if (!HEADER.test(l)) return [];
     }
     return [];
+}
+
+// judge-10 (judgement 2026-11-26-qmd-local-search.md:251): the brief's own
+// `related:` line — the older judgements it argues from, or `none (<terms
+// tried>)` — read among the header lines as sourcesOf reads `sources:`, and
+// copied as written, so why.js reads the same names off the frontmatter.
+function relatedOf(brief) {
+    for (const raw of brief.split('\n')) {
+        const l = raw.replace(/^#+\s*/, '').trim();
+        if (!l) continue;
+        const m = /^related:\s*(.*)$/i.exec(l);
+        if (m) return m[1].trim() || null;
+        if (!HEADER.test(l)) return null;
+    }
+    return null;
 }
 
 // judge-8: overlap.md:76 corrected the collide judgement, and collide still
@@ -347,6 +362,7 @@ function record(opts) {
         'stage: ' + (mine.stage || ''),
         'human: ' + (human ? 'yes' : 'no'),
         ...(sourcesOf(brief).length ? ['sources: ' + sourcesOf(brief).join(', ')] : []),
+        ...(relatedOf(brief) ? ['related: ' + relatedOf(brief)] : []),
         '---',
         '',
         '# ' + firstLine(brief),
@@ -495,4 +511,4 @@ function main(argv) {
 // `images` 沒有圖時回 ''，而共用介面說那時什麼都不印，連空行也不印。
 if (require.main === module) Promise.resolve(main(process.argv.slice(2))).then((out) => { if (out) process.stdout.write(out + '\n'); });
 
-module.exports = { firstLine, freePath, indexRow, answerFromTranscript, sourcesOf, supersede, supersedeProblem };
+module.exports = { firstLine, freePath, indexRow, answerFromTranscript, sourcesOf, relatedOf, supersede, supersedeProblem };
