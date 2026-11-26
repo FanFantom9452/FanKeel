@@ -167,12 +167,10 @@ version bump where the project releases per change.
 
    After the filed line and its `index row:` line (or `no ## Judgements table` when the index has none), `record` prints `plain:` and the judge's `## 白話`
    section, cut at 600 characters (`PLAIN_MAX`, `lib/judgepage.js`), or
-   `plain: none — …` when the answer has none. It prints `html: <path>` for every record; `node <plugin>/scripts/judge.js html
+   `plain: none — …` when the answer has none. It prints `html: <path>` per record; `node <plugin>/scripts/judge.js html
    <judgement.md>` draws that page again for a record already filed.
-   From a batch's second record on it also prints `batch: <path>`, above
-   `reply:`: one page, a card per judgement this session filed for this
-   task — question, `pick:`, 白話, ask-human — each linking its own page.
-   After the batch's last record, open that path in the browser pane.
+   From the second record on it prints `batch: <path>`, all on one
+   page; open it after the last.
 
    **3b. If record prints `questions:`**, open the printed `page:` in the
    browser pane, then `AskUserQuestion` once with the `questions` copied
