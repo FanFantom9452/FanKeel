@@ -22,7 +22,7 @@ upstream: docs/90-agent/judgements/2026-11-26-gate-diagram-explain-rejudge.md（
 
 - `lib/planindex.js` 的 `parseIndex` 每組多回傳 `name`（Groups 表 `group` 欄的整格，例：`E1 Web Push 程式庫`）與 `dependsOn: string[]`（`depends on` 欄，`none` 為空陣列，否則以逗號分隔的組代號）。
 - `parseIndex` 另回傳 `buildOrder: string[][]`，從 `build order:` 行讀出依序的批次（`A, C, D at once; then B ...; I last` → `[[A,C,D],[B,…],[I]]`）。
-- `dependsOn` 指到 Groups 表裡沒有的組時，`ledger.js lint` 印 `lint: group <X> depends on unknown <Y>` 並 exit 1。
+- `dependsOn` 指到 Groups 表裡沒有的組時，`ledger.js lint` 在 `fankeel ledger — lint: <n> findings` 底下列一條 `group <X> depends on unknown <Y>` 並 exit 1。
 
 ## 3. 上層的組會折行，箭頭不相撞
 
@@ -34,15 +34,15 @@ upstream: docs/90-agent/judgements/2026-11-26-gate-diagram-explain-rejudge.md（
 
 - 新檔 `lib/gateboard.js` 的 `write(taskDir, stage, report)`：產生 `gate.board` 放在任務的 build 目錄。`hooks/gate-write.js` 在本 session 當前 stage 的 handoff 檔每次寫入時呼叫它，所以報告改寫時圖也跟著重畫。
 - `station-ui/src/components/GatePage.tsx:552` 選板子時先找名為 `gate` 的，沒有才照舊用第一個；其他 `.board`（例如 design 畫的架構圖）不受影響。
-- plan 關卡：總覽 view 一組一節點，標籤是 `name`、task 數（組 plan 檔裡 `## Task N:` 標題的數量，用 lib/plantasks.js 現有的讀法）與順序標記：沒有 `dependsOn` 且排在 `buildOrder` 第一批的寫「先做」，有 `dependsOn` 的寫「等 X」，排在 `buildOrder` 最後一批的寫「最後」。組裡有 `**Dispatch:** user` 的 task 時，節點帶橘點，圖例寫「含你親手做的 task」。組之間照 `dependsOn` 連線。每組一個子 view 放它的 task；那組等的別組，用虛線框放進來。
+- plan 關卡：總覽 view 一組一節點，標籤是 `name`、task 數（組 plan 檔裡 `## Task N:` 標題的數量，用 lib/plantasks.js 現有的讀法）與順序標記：沒有 `dependsOn` 且排在 `buildOrder` 第一批的寫「先做」，有 `dependsOn` 的寫「等 X」，排在 `buildOrder` 最後一批的寫「最後」。組裡有 `**Dispatch:** user` 的 task 時，節點帶橘點，圖例寫「含你親手做的 task」。組之間照 `dependsOn` 連線。每組一個子 view 放它的 task；那組等的別組，用灰框節點放進來，並以虛線連到那組的第一個 task（chartroom 的節點沒有虛線欄，只有連線有）。
 - verify／design／ask 關卡：流程 view，由上往下：上一站（session 的 route 裡這一站的前一站）→ 這一站（粗框）→ 菱形（短句）→ 每個選項一條線。選項標籤 `Go to X`、`Back to X` 的線連到節點 X，`Stay in X` 連回這一站，暫停連到「暫停」節點；標籤含 `(Recommended)` 的線用粗線。
 - 流程 view 由 Mermaid 加 vendored pele 出圖：`lib/board.js` 把它轉成 Mermaid 文字，在 Node 用 vm 載入 assets/station/vendor/pele.js 出 SVG。pele 在 Node 載入失敗時，退回 `renderBoard` 畫同一份 board。
-- 菱形的短句：gate json 的 question 帶 `short` 就用它，`lib/handoff.js` 的 `readGate` 拒絕超過 20 字的 `short`。沒有 `short` 時，取題目最後一個「，」到結尾的「？」之間；題目沒有「，」就取 `|` 之後的文字。超過 20 字就截成 19 字加「…」（「…」算在 20 字內）。`short` 欄與這條退回規則寫進 lib/stages.js 的 gate 題目說明，寫 gate 的 agent 讀得到。
+- 菱形的短句：gate json 的 question 帶 `short` 就用它，`lib/handoff.js` 的 `readGate` 拒絕超過 20 字的 `short`。沒有 `short` 時，取題目最後一個「，」到結尾的「？」之間；題目沒有「，」就取 `|` 之後的文字。超過 20 字就截成 19 字加「…」（「…」算在 20 字內）。`short` 欄與這條退回規則寫進 lib/stages.js 的 `gateReportRule`（`ALWAYS` 已到字數上限）：session 自己寫 gate 時讀得到；stage agent 寫的 gate 沒帶 `short`，就靠上面的退回規則。
 - build／audit 關卡：三個 frame。「程式」放 build 報告開頭、路徑不在 `docs/` 的檔案列；「文件與報告」放路徑在 `docs/` 的檔案列；「沒做或留給 land」放 `done:` 行沒做完的 task 與 `deferred:` 行。前兩區的每一列都是這一輪改過的，所以都畫粗橘框加「～」。每區最多 8 列，其餘合成一個節點，寫「另 N 條」。
 
 ## 5. 和 11-25 board-mermaid 設計的關係
 
-- 本設計取代 docs/90-agent/plans/2026-11-25-board-mermaid-design.md 的「所有 view 都走 Mermaid＋pele」：只有流程 view 走 pele，拆解樹與變更分區走 renderBoard。那份設計的 frontmatter 改成 `status: superseded`，並指向本檔。
+- 本設計取代 docs/90-agent/plans/2026-11-25-board-mermaid-design.md 的「所有 view 都走 Mermaid＋pele」：只有流程 view 走 pele，拆解樹與變更分區走 renderBoard。那份設計的 frontmatter 改成 `status: superseded-by docs/90-agent/plans/2026-11-27-gate-diagram-fix-design.md`（lib/docs.js:386 的用字）。
 
 ## Not in this design
 
