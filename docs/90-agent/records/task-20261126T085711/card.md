@@ -30,8 +30,8 @@ TODO 全表盤點 11-26：把 survey 挑出來的 23 條該做的 TODO 做完、
 
 ## 攔截
 
-- 共 59 次
-- guard delete：12 次
+- 共 62 次
+- guard delete：15 次
 - guard read-only-agent：12 次
 - budget other：11 次
 - guard other：8 次
