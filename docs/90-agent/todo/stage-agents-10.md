@@ -41,3 +41,5 @@ session 82155bbc 的 transcript（2026-10-14）：一個子 agent 對 `docs/90-a
 完成條件：no verdict 再發生時，當場用 `claude --debug` 看規則有沒有被讀到、判定有沒有走到 classifier，並寫進報告；或確認不再發生後關掉此條。
 
 - 2026-11-02 CC 2.1.314 修了 auto mode 安全檢查無判定時回報 blocked（changelog :97）；2.1.316 重跑本條再現條件，不再發生就關 TODO。另可評估 /auto-mode-setup（見 init-4）（judgement: docs/90-agent/judgements/2026-11-02-cc-2-1-300-316.md）
+
+2026-11-26 2026-11-26 CC 2.1.319 起 auto mode 在 telemetry 或 feature flag 關掉時，伺服器查不了的呼叫改成問或拒、不再退回內建 classifier，設 `CLAUDE_CODE_AUTO_MODE_SERVER=0` 可留用內建的（changelog :1831）；2.1.329 起 `claude -p` 在 auto mode 因沒有安全檢查而被拒時，text 與 JSON 輸出都以 exit 1 結束（:1856）。no verdict 再發生時，先試這個開關，headless 探針用結束碼分辨（judgement: docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md）

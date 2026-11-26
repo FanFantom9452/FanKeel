@@ -719,6 +719,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 記憶規則與 pstack 並比（10-19）：TencentDB 判決的四條記憶規則與 pstack 判決沒有衝突，只在兩處重疊 | [reports/2026-10-19-memory-vs-pstack.md](90-agent/reports/2026-10-19-memory-vs-pstack.md) — *a dated snapshot, 繁體中文* |
 | 兩個候選草圖再由判官選一，試跑一次（10-19）：約 159k subagent token，判官選 A，不足以把它變成 `architectural` 的固定步驟 | [reports/2026-10-19-two-candidate-trial.md](90-agent/reports/2026-10-19-two-candidate-trial.md) — *a dated snapshot, 繁體中文* |
 | 監控站手機遠端的實機檢查（10-22）：S24 經自己的 Tailscale 能配對、能從手機答 gate；PATH 讓第一次開遠端失敗、桌面卡片不刷新、通知沒響，通知與離線、關閉延後或沒測 | [reports/2026-10-21-station-remote-live.md](90-agent/reports/2026-10-21-station-remote-live.md) — *a dated snapshot, 繁體中文* |
+| Code Mode 能不能取代 reader 分層（11-26）：5 個真實 reader 題目各跑 3 次，Code Mode 合計省 6.6%、準確度打平，省的全在讀整份檔案的一題且那題準確度下降；Desktop 開不了，不做 | [reports/2026-11-26-code-mode-reader-bench.md](90-agent/reports/2026-11-26-code-mode-reader-bench.md) — *a dated snapshot, 繁體中文* |
 | 09-30 Ready 十一條的四次量測：serve detached 測試在 fed438fc 乾淨 worktree 全套三次、station-wizard-motion 在 HEAD 全套三次、`hooks/inject.js` 閒置與全套負載下的耗時、8806240d 之後每個 subagent 的 context 峰值與最貴 agent 佔比 | [reports/2026-09-30-ready-eleven-measurements.md](90-agent/reports/2026-09-30-ready-eleven-measurements.md) — *a dated snapshot, 繁體中文* |
 | What every earlier version was for, design and task list both | `docs/99-archive/`, one pair per release from 0.24.0 — including the directory tree, measured against 43 real README files |
 | Why any of it was built this way | [decisions/fankeel-shell.md](03-decisions/fankeel-shell.md) |
@@ -1083,7 +1084,15 @@ is corrected by the next one, not by rewriting this.
 | MCP 2.0 四項功能我們有沒有，以及 flashwright 值不值得拿 | [90-agent/judgements/2026-11-25-mcp2-flashwright.md](90-agent/judgements/2026-11-25-mcp2-flashwright.md) — *judged 2026-11-25, fable 5.2* |
 | Orca（平行 coding agent 桌面 app）對使用者「一次開好幾個對話研究很多東西」值不值得用、fankeel 該借什麼 | [90-agent/judgements/2026-11-25-orca-parallel-agents.md](90-agent/judgements/2026-11-25-orca-parallel-agents.md) — *judged 2026-11-25, fable 5.2* |
 | fankeel 的架構圖要怎麼參考 diagram-design 的畫法 | [90-agent/judgements/2026-11-25-diagram-design-reference.md](90-agent/judgements/2026-11-25-diagram-design-reference.md) — *judged 2026-11-25, fable 5.2* |
+| QMD（tobi/qmd，本機 BM25＋向量＋LLM 重排序的 markdown 搜尋 CLI/MCP）對 fankeel 有沒有用、該怎麼處理 | [90-agent/judgements/2026-11-26-qmd-local-search.md](90-agent/judgements/2026-11-26-qmd-local-search.md) — *judged 2026-11-26, fable 5.2* |
+| Is pierridotite/mobile-agent-testers useful for fankeel's verification workflow, or hype — and what, if anything, is … | [90-agent/judgements/2026-11-26-mobile-agent-testers.md](90-agent/judgements/2026-11-26-mobile-agent-testers.md) — *judged 2026-11-26, fable 5.2* |
+| Brief: 一篇 Threads 貼文的「5 輪重開 + spec + ADR 斷路器」，對照 fankeel 與 pstack，差距在哪、誰比較完整 | [90-agent/judgements/2026-11-26-threads-adr-restart.md](90-agent/judgements/2026-11-26-threads-adr-restart.md) — *judged 2026-11-26, fable 5.2* |
+| OpenHands（自主 AI 軟體工程師）和 fankeel 工作流比一比：哪裡像、哪裡不同、fankeel 該借什麼 | [90-agent/judgements/2026-11-26-openhands-vs-fankeel.md](90-agent/judgements/2026-11-26-openhands-vs-fankeel.md) — *judged 2026-11-26, fable 5.2* |
+| Claude Code 2.1.317–2.1.332 裡，fankeel 該跟著更新什麼？ | [90-agent/judgements/2026-11-26-cc-2-1-317-332.md](90-agent/judgements/2026-11-26-cc-2-1-317-332.md) — *judged 2026-11-26, fable 5.2* |
 | spec-kit 全面深度分析：它實際怎麼運作，fankeel 該從中拿走什麼 | [90-agent/judgements/2026-11-26-spec-kit.md](90-agent/judgements/2026-11-26-spec-kit.md) — *judged 2026-11-26, fable 5.2* |
+| 1 — @designmotionhq 深度提取：提煉哪些、和以前提煉的比、怎麼按產品與場景分類注入 | [90-agent/judgements/2026-11-26-designmotionhq-extract.md](90-agent/judgements/2026-11-26-designmotionhq-extract.md) — *judged 2026-11-26, fable 5.2* |
+| gate 要怎麼真的用圖跟使用者解釋「我們現在在做什麼」——AFFiNE 的圖表渲染器放進比較後，fankeel 採哪條路 | [90-agent/judgements/2026-11-26-gate-diagram-explain.md](90-agent/judgements/2026-11-26-gate-diagram-explain.md) — *judged 2026-11-26, fable 5.2* |
+| 重問：三種 AFFiNE 式的圖（白板、心智圖、Mermaid 流程圖）各在哪種 gate 幫使用者看懂——拿真實 session 套進去 | [90-agent/judgements/2026-11-26-gate-diagram-explain-rejudge.md](90-agent/judgements/2026-11-26-gate-diagram-explain-rejudge.md) — *judged 2026-11-26, fable 5.2* |
 
 ## The five scanners
 

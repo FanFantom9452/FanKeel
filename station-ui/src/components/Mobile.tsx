@@ -120,8 +120,8 @@ export const whereOf = (route: string[], stage: string) => {
   const at = route.indexOf(stage);
   return at < 0 ? stage || '—' : stage + ' 第 ' + (at + 1) + ' 站，共 ' + route.length + ' 站';
 };
-/** notify-3（使用者 2026-11-25 選的，不走 Web Push）：等你裡多出一個沒見過的 gate 就響一聲、震一下、分頁標題換成它第一題的 question。
- *  只經 Tailscale 讀這台 station 的 mobile.json，不經推播伺服器；所以手機鎖著、這頁在背景被凍住時不會響。 */
+/** notify-3（使用者 2026-11-25 選的頁內響鈴）：等你裡多出一個沒見過的 gate 就響一聲、震一下、分頁標題換成它第一題的 question。
+ *  只經 Tailscale 讀這台 station 的 mobile.json；手機鎖著、這頁在背景被凍住時不會響，鎖屏那一則是下面 PushControl 訂的 Web Push。 */
 export const gateKey = (r: MRow) => r.id + '\n' + (r.ask?.questions[0]?.question ?? r.stage);
 /** seen 是 null：第一次讀，只記下已經開著的，不響。 */
 export function freshGates(seen: Set<string> | null, rows: MRow[]): MRow[] {
@@ -187,6 +187,74 @@ function useGateChime(m: MobileModel | null): boolean {
     document.title = chimeTitle(fresh[0]);
   }, [m]);
   return armed;
+}
+/** notify-3（2026-11-26 盤點，使用者選 Web Push 只送題目）：等你頂上的鎖屏通知。只在這個瀏覽器做得到推播、而且這台電腦的
+ *  鎖屏通知開著（GET /station/push/key 的 on）時才畫；iPhone 的 Safari 沒有 PushManager，先請它加到主畫面。
+ *  按一次 → 系統問通知權限 → 訂閱交給 /station/push/subscribe；之後 station 對每個新 gate 推一則，內容只有第一題。 */
+type PushKey = { on: boolean; key: string | null };
+export const keyBytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0));
+const b64u = (buf: ArrayBuffer | null) => (buf ? btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '');
+export const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window;
+export const needsHomeScreen = (ua: string, standalone: boolean) => /iPhone|iPad/.test(ua) && !standalone;
+function PushControl() {
+  const [key, setKey] = useState<PushKey | null>(null);
+  const [sub, setSub] = useState<boolean | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches === true || (navigator as unknown as { standalone?: boolean }).standalone === true;
+  useEffect(() => {
+    if (!canPush()) return;
+    void getJson<PushKey>('/station/push/key').then((r) => { if (r.ok && typeof r.data.on === 'boolean') setKey(r.data); });
+    navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()).then((s) => setSub(Boolean(s)), () => setSub(false));
+  }, []);
+  if (needsHomeScreen(navigator.userAgent, standalone) && !canPush()) {
+    return (
+      <section data-block="m-push" className="m-sec" aria-label="鎖屏通知">
+        <p className="sd-p text-muted-foreground">要在手機鎖著時收到 gate：先在 Safari 按分享 › 加入主畫面，再從主畫面的 fankeel 打開這頁，這裡就會出現開鎖屏通知的按鈕。</p>
+      </section>
+    );
+  }
+  if (!key?.on || !key.key || sub === null) return null;
+  const vapidKey = key.key;
+  const turnOn = async () => {
+    setBusy(true);
+    setSaid(null);
+    try {
+      if ((await Notification.requestPermission()) !== 'granted') return setSaid('沒拿到通知權限：到手機的 設定 › 通知 打開 fankeel，再按一次。');
+      const reg = await navigator.serviceWorker.ready;
+      const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(vapidKey) });
+      const r = await postForm('/station/push/subscribe', { endpoint: s.endpoint, p256dh: b64u(s.getKey('p256dh')), auth: b64u(s.getKey('auth')) });
+      if (!r.ok) {
+        await s.unsubscribe();
+        return setSaid('電腦沒收下這支手機（' + r.status + '）：' + r.why);
+      }
+      setSub(true);
+    } catch (e) {
+      setSaid('開不起來：' + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const turnOff = async () => {
+    setBusy(true);
+    try {
+      const s = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+      if (s) {
+        await postForm('/station/push/unsubscribe', { endpoint: s.endpoint });
+        await s.unsubscribe();
+      }
+      setSub(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section data-block="m-push" className="m-sec" aria-label="鎖屏通知">
+      <p className={sub ? 'sd-p' : 'sd-p text-muted-foreground'}>{sub ? '鎖屏通知開著：新 gate 開出時，這支手機收到第一題。' : '手機鎖著也收到 gate：只送第一題的題目，經這支手機自己的推播服務（iPhone 是 Apple）轉送。'}</p>
+      <Button variant="outline" className="m-btn" data-action={sub ? 'push-off' : 'push-on'} disabled={busy} onClick={() => void (sub ? turnOff() : turnOn())}>{sub ? '關掉鎖屏通知' : '開鎖屏通知'}</Button>
+      {said && <p className="m-field-err" role="alert">{said}</p>}
+    </section>
+  );
 }
 function Dots({ route, stage }: { route: string[]; stage: string }) {
   return <span className="msx-dots" aria-hidden="true">{dotsOf(route, stage).map((d, i) => <span key={i} data-d={d} />)}</span>;
@@ -595,6 +663,7 @@ export function Mobile({ now, reload }: { data: StationData | null; load: Load; 
         {top === 'inbox' && <>
           {(unpaired || pairOk) && <Pair auto={pairCode} onSpent={() => setPairCode(null)} onPaired={paired} />}
           {m && !armed && <p data-block="m-chime" className="m-chime">點一下這頁，之後有新的 gate 開出時這頁會響一聲、震一下（iPhone 不會震）。手機鎖著或這頁不在前面時不會響。</p>}
+          {m && <PushControl />}
           <ReadProblem poll={list} />
           {list.loading && <><span className="m-sk m-sk-q" /><span className="m-sk m-sk-card" /></>}
         </>}

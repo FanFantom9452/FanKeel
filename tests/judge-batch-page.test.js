@@ -156,6 +156,16 @@ test('writes the judge-batch page render.json names, at desktop width and at 412
     for (const name of ['judge-batch', 'judge-batch-412']) assert.ok(got.includes(name), name + ' is a cell');
 });
 
+test('BATCH_CSS keeps the link tall, the question column wide and the short cells on one line', () => {
+    const html = batchPageOf([cardOf(RECORD, '../a.html'), cardOf(RECORD.replace(/## 白話[\s\S]*$/, ''), '../b.html')], {});
+    assert.match(html, /\.batch td\.q a\{[^}]*display:block/);
+    assert.match(html, /\.batch td\.q a\{[^}]*min-height:44px/);
+    assert.match(html, /\.batch td\.q\{min-width:14em\}/);
+    assert.match(html, /\.batch td\.nw\{white-space:nowrap\}/);
+    assert.match(html, /<td class="nw" data-label="問你">/);
+    assert.match(html, /<td data-label="白話" class="nw"><span class="n">沒有白話/);
+});
+
 test('the ask skill names the batch: line record prints', () => {
     const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel-ask', 'SKILL.md'), 'utf8');
     assert.match(skill, /`batch: <path>`/);

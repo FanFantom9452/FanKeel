@@ -27,6 +27,8 @@ const benchcap = require('../lib/benchcap.js');
 const drift = require('../lib/drift.js');
 const { spawnClaude, spawnClaudeAsync } = require('./eval.js');
 const { readObject } = require('../lib/json.js');
+const profileLib = require('../lib/profile.js');
+const foreign = require('../lib/foreign.js');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -231,6 +233,55 @@ function prepareRun(ctx, job) {
     return { row, dir, env };
 }
 
+// A runner arm (lib/bench.js isRunnerArm): no claude call and no transcript.
+// ctx.runner gets the item's input and answers lib/foreign.js send's shape;
+// its reply is .bench/result.txt and check.sh judges it as it judges a
+// relayed agent's. No Claude money, so claudeUsd stays 0. runJob's finally
+// cleans `dir`.
+async function runnerJob(ctx, job, row, dir, env) {
+    if (!ctx.runner) {
+        row.error = 'no runner for the ' + job.arm + ' arm';
+        return row;
+    }
+    const t0 = Date.now();
+    const r = await ctx.runner(row.input, job);
+    row.wallS = Math.round((Date.now() - t0) / 1000);
+    if (!r || !r.ok) {
+        row.error = job.arm + ' runner: ' + ((r && r.kind) || 'failed') + ' — ' + ((r && r.message) || 'no answer');
+        return row;
+    }
+    row.runner = r.banner || '';
+    fs.mkdirSync(path.join(dir, '.bench'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.bench', 'result.txt'), r.reply);
+    const c = spawnSync('bash', [bench.posix(path.join(job.itemDir, 'check.sh')), bench.posix(dir)], { windowsHide: true, env, encoding: 'utf8' });
+    row.pass = c.status === 0;
+    row.check = ((c.stderr || '') + (c.stdout || '')).trim().slice(-500);
+    return row;
+}
+
+// The foreign arm runs only with the machine profile's switch on: foreign.mode
+// shadow or on, and foreign.url and foreign.model set. Why not, or null.
+// foreign.tasks is not asked: a bench n/n is how a task gets onto that list
+// (lib/foreign.js PASSED).
+function foreignArmCheck(values) {
+    const v = values || {};
+    if ((v['foreign.mode'] || 'off') === 'off') {
+        return 'the foreign arm runs only when foreign.mode is shadow or on: node scripts/task.js profile set foreign.mode shadow --default';
+    }
+    const missing = ['foreign.url', 'foreign.model'].filter((k) => !v[k]);
+    if (missing.length) return 'the foreign arm needs ' + missing.join(' and ') + ' set in the machine profile (task.js profile set <key> <value> --default)';
+    return null;
+}
+
+// The foreign arm's runner: one lib/foreign.js send per run, to ollama's
+// /api/generate as scripts/security-local.js sends it. No confirm: a host
+// that is not this machine stays refused, and send masks the prompt first.
+function foreignRunner(values, send = foreign.send) {
+    const model = values['foreign.model'];
+    return (prompt) => send({ task: 'bench', base: values['foreign.url'], apiPath: '/api/generate', model, via: values['foreign.via'] || 'http',
+        prompt, body: { model, prompt, stream: false }, extract: (j) => j.response, root: ROOT });
+}
+
 // One run start to finish: prepareRun, one relay session on haiku that
 // dispatches the agent once with the row's input, the agent's return written
 // to .bench/result.txt, then the item's check.sh — its stdout last in
@@ -241,6 +292,7 @@ async function runJob(ctx, job) {
     const { row, dir, env } = prepareRun(ctx, job);
     try {
         if (row.error) return row;
+        if (bench.isRunnerArm(job.arm)) return await runnerJob(ctx, job, row, dir, env);
         const extra = drift.reinjectArgs(ROOT, dir, job.reinject);
         const t0 = Date.now();
         const args = ['-p', '--session-id', row.session, '--max-budget-usd', ctx.cap.toFixed(2), ...bench.claudeArgs(ROOT, 'haiku'), ...extra];
@@ -276,14 +328,15 @@ async function runJob(ctx, job) {
 // The batch directory, its evidence pointer and the provenance lines, after
 // the probe: the relay always runs on haiku, so an alias that resolves to
 // anything but Haiku 5.5 answers null and nothing is spent.
-function startBatch(name, a, extra) {
+function startBatch(name, a, extra, needsProbe = true) {
     const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
     const evidence = a.values.evidence ? path.resolve(a.values.evidence) : defaultEvidence();
     const batchDir = path.join(ROOT, '.fankeel', 'build', 'bench', name + '-' + stamp);
     fs.mkdirSync(evidence, { recursive: true });
     fs.mkdirSync(batchDir, { recursive: true });
     fs.writeFileSync(path.join(batchDir, 'evidence.txt'), evidence + '\n');
-    const v = probe();
+    // A batch of runner arms only makes no claude call, so nothing needs probing.
+    const v = needsProbe ? probe() : { ok: true, why: 'skipped — no arm in this batch runs claude' };
     provenance(path.join(evidence, 'provenance.txt'), ['batch: ' + batchDir, ...extra, 'probe: ' + v.why]);
     if (!v.ok) {
         console.error('bench.js: ' + v.why + ' — no run started');
@@ -418,6 +471,16 @@ async function cmdRole(a, projectsRoot) {
         console.error('bench.js: --arms is a comma list of ' + Object.keys(bench.ROLE_ARMS).join(', ') + (bad.length ? '; not ' + bad.join(', ') : ''));
         return 1;
     }
+    const runners = arms.filter((x) => bench.isRunnerArm(x));
+    const values = runners.length ? profileLib.profileFor(ROOT, {}).values : {};
+    if (runners.length) {
+        const why = foreignArmCheck(values);
+        if (why) {
+            console.error('bench.js: ' + why);
+            return 1;
+        }
+    }
+    const foreignAt = runners.length ? { url: values['foreign.url'], model: values['foreign.model'] } : undefined;
     const runs = Number(a.values.runs || 5);
     const cap = Number(a.values.cap || 1);
     const width = Number(a.values.jobs || 4);
@@ -427,7 +490,7 @@ async function cmdRole(a, projectsRoot) {
     }
     const jobs = roleJobs(name, role, arms, runs);
     if (a.values.dry) {
-        console.log(bench.roleDryLines(name, role.conf.agent, jobs, { cap, root: ROOT }).join('\n'));
+        console.log(bench.roleDryLines(name, role.conf.agent, jobs, { cap, root: ROOT, foreign: foreignAt }).join('\n'));
         return 0;
     }
     // Every control of every item, under every seed this batch will use,
@@ -439,9 +502,11 @@ async function cmdRole(a, projectsRoot) {
         return 1;
     }
     const batchDir = startBatch('role-' + name, a, ['role: ' + name + ' (' + role.conf.agent + ')  items: ' + role.items.length
-        + '  arms: ' + arms.join(',') + '  runs: ' + runs + '  jobs: ' + width + '  cap: $' + cap]);
+        + '  arms: ' + arms.join(',') + '  runs: ' + runs + '  jobs: ' + width + '  cap: $' + cap
+        + (foreignAt ? '  foreign: ' + foreignAt.url + ' ' + foreignAt.model : '')], arms.some((x) => !bench.isRunnerArm(x)));
     if (!batchDir) return 1;
-    await runAll({ agent: role.conf.agent, cap, keep: Boolean(a.values.keep), batchDir, timeoutMs: 20 * 60e3 }, jobs, width);
+    await runAll({ agent: role.conf.agent, cap, keep: Boolean(a.values.keep), batchDir, timeoutMs: 20 * 60e3,
+        runner: runners.length ? foreignRunner(values) : null }, jobs, width);
     return 0;
 }
 
@@ -618,6 +683,6 @@ function main(argv) {
     return 1;
 }
 
-module.exports = { prepareRun, runJob, runAll };
+module.exports = { prepareRun, runJob, runAll, foreignArmCheck, foreignRunner };
 
 if (require.main === module) Promise.resolve(main(process.argv.slice(2))).then((code) => process.exit(code));

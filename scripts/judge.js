@@ -495,4 +495,4 @@ function main(argv) {
 // `images` 沒有圖時回 ''，而共用介面說那時什麼都不印，連空行也不印。
 if (require.main === module) Promise.resolve(main(process.argv.slice(2))).then((out) => { if (out) process.stdout.write(out + '\n'); });
 
-module.exports = { firstLine, freePath, indexRow, answerFromTranscript, sourcesOf, supersede, supersedeProblem, batchOf, writeBatch };
+module.exports = { firstLine, freePath, indexRow, answerFromTranscript, sourcesOf, supersede, supersedeProblem };

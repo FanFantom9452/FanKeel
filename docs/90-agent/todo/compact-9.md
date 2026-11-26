@@ -8,6 +8,10 @@ link: docs/90-agent/reference/claude-cookbook.md
 
 來源：[判決 2026-11-25-claude-cookbook-borrow](../judgements/2026-11-25-claude-cookbook-borrow.md)（pick：收錄五篇，先做這筆），[收錄頁](../reference/claude-cookbook.md) 第 1 名，文章 https://platform.claude.com/cookbook/misc-session-memory-compaction。
 
+第二個來源：[判決 2026-11-26-threads-adr-restart](../judgements/2026-11-26-threads-adr-restart.md)（pick A：fankeel 不改、不開新待辦），貼文
+https://www.threads.com/@kaicheng.chang/post/Df4zpAOI6mh
+主張重開對話後只餵乾淨的 spec 與決策紀錄，避免走回被否決的做法；判決認定這正是本筆的缺口。
+
 使用者的原話（2026-11-25）：「有人推薦這個 你幫我看看有那些文章 建議可以收錄 用在我們工作流上面」，看完判決後說「好，寫收錄頁和五筆 TODO」。
 
 文章的做法：濃縮對話時，照「使用者糾正 > 錯誤 > 進行中的工作 > 已完成的工作」的順序決定保留什麼。

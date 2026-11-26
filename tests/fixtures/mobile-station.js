@@ -13,6 +13,15 @@
 // false by default (render.json m-attach, the greyed mic), true (m-attach-jussay-on, port 28896), null, the check
 // threw (m-attach-jussay-null, port 28895), or slow: false, every phone.json answered 3 s late, so the composer's
 // skeleton mic is on screen first (m-attach-mic-wait, port 28892).
+// --push on|subscribed: notify.push is on in this machine's profile, so /station/push/key answers on with a key and
+// /m draws the lock-screen notice control (render.json m-push, m-push-305, port 28898). `on` is the phone not yet
+// subscribed (headless Chrome's own getSubscription is null); `subscribed` (m-push-subscribed, port 28899) injects a
+// getSubscription that answers a fake one into /m, because no push service answers a headless browser. `press`
+// (m-push-press, port 28900) is design flow F1 walked headless: Notification.requestPermission answers granted and
+// PushManager.subscribe answers a fake subscription (an allowlisted fcm.googleapis.com endpoint, key bytes of the
+// right length, so the real /station/push/subscribe takes it); getSubscription is null until subscribe() ran. A phone is a
+// paired device and posts with no nonce; this fixture is read from loopback, where the route wants one, so the fake adds the
+// nonce station-data.js hands out to that one POST.
 //
 // It exits after --idle minutes with no request (10 by default; 0 never).
 // Ctrl+C stops it and removes its scratch config dir. The default port is not 28888 so it never
@@ -40,6 +49,8 @@ const EMPTY_ASK = process.argv.includes('--empty-ask');
 const NO_LOCAL = process.argv.includes('--no-local');
 const PORT = argPort > 0 ? Number(process.argv[argPort + 1]) : 28889;
 const JUSSAY = (process.argv.find((a) => a.startsWith('--jussay=')) || '--jussay=false').slice(9);
+const PUSH = (process.argv.find((a) => a.startsWith('--push=')) || (process.argv.includes('--push') ? '--push=' + process.argv[process.argv.indexOf('--push') + 1] : '--push=')).slice(7);
+if (PUSH && PUSH !== 'on' && PUSH !== 'subscribed' && PUSH !== 'press') throw new Error('--push takes on, subscribed or press, not ' + PUSH);
 const VOICE = { false: false, true: true, null: null, slow: false };
 if (!(JUSSAY in VOICE)) throw new Error('--jussay takes false, true, null or slow, not ' + JUSSAY);
 require('../../lib/jussay.js').installed = () => VOICE[JUSSAY];
@@ -129,6 +140,7 @@ function seed(cfg) {
     fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), JSON.stringify({ [path.resolve(ws)]: new Date().toISOString() }) + '\n');
     if (!profile.write(profile.machineFile(cfg), 'station.remote', 'true').ok) throw new Error('station.remote not written');
     if (!profile.write(profile.machineFile(cfg), 'station.accounts', ACCT_A.slice(0, 8) + '=研究室共用帳號-第一組').ok) throw new Error('station.accounts not written');
+    if (PUSH && !profile.write(profile.machineFile(cfg), 'notify.push', 'on').ok) throw new Error('notify.push not written');
     // This config dir's signed-in account, the one every office row runs under.
     fs.writeFileSync(path.join(cfg, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: ACCT_A } }));
     // lib/live.js reads Claude Code's sessions/<pid>.json and keeps only running pids: this one.
@@ -166,6 +178,23 @@ async function main() {
         // scripts/station.js keeps its server to itself; its handler is wrapped where it is made.
         const create = http.createServer;
         http.createServer = (h) => create((req, res) => (req.url.startsWith('/station/phone.json') ? void setTimeout(() => h(req, res), 3000) : h(req, res)));
+    }
+    if (PUSH === 'subscribed' || PUSH === 'press') {
+        const create = http.createServer;
+        const FAKE = PUSH === 'subscribed'
+            ? '<script>PushManager.prototype.getSubscription = () => Promise.resolve({ endpoint: "https://fcm.googleapis.com/fake", unsubscribe: () => Promise.resolve(true) });</script>'
+            : '<script>(() => { let sub = null; const buf = (n) => Uint8Array.from({ length: n }, (_, i) => i + 1).buffer;'
+                + ' Notification.requestPermission = () => Promise.resolve("granted");'
+                + ' PushManager.prototype.getSubscription = () => Promise.resolve(sub);'
+                + ' const f0 = window.fetch; window.fetch = async (u, i) => { if (String(u).includes("/station/push/subscribe") && i && i.body instanceof URLSearchParams) { const m = /"nonce":\s*"([0-9a-f]+)"/.exec(await (await f0("/station/station-data.js")).text()); if (m) i.body.set("nonce", m[1]); } return f0(u, i); };'
+                + ' PushManager.prototype.subscribe = () => Promise.resolve(sub = { endpoint: "https://fcm.googleapis.com/fake", getKey: (k) => buf(k === "p256dh" ? 65 : 16), unsubscribe: () => { sub = null; return Promise.resolve(true); } }); })();</script>';
+        http.createServer = (h) => create((req, res) => {
+            if (req.url === '/m' || req.url.startsWith('/m?')) {
+                const end = res.end.bind(res);
+                res.end = (b, ...r) => end(typeof b === 'string' ? b.replace('<head>', () => '<head>' + FAKE) : b, ...r);
+            }
+            h(req, res);
+        });
     }
     const s = await serve({ configDir: cfg, port: PORT, portWasExplicit: true, idleMs: IDLE_MIN * 60e3, exitOnIdle: true, open: false, tailscaleRun: tailscaleRun(), probeGet: async () => ({ status: 401 }), peerSend });
     // exit, not stop: the idle timer calls process.exit itself.
