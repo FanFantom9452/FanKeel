@@ -54,9 +54,10 @@
 //
 // `--viewport W,H` lays the page out at that size by device-metrics emulation, so
 // it can be narrower than headless Chrome's 500px window minimum (`--size` cannot:
-// it is cropped from a 500px layout); `--theme light|dark` sets prefers-color-scheme.
-// A page in render.json may carry the same two keys, `viewport` and `theme`; the
-// index row then records them.
+// it is cropped from a 500px layout); `--theme light|dark` sets prefers-color-scheme;
+// `--contrast more|less` sets prefers-contrast (render-15, the first of the user states).
+// A page in render.json may carry the same three keys, `viewport`, `theme` and `contrast`;
+// the index row then records them. `contrast` is read here (contrastOf), not by lib/shots.js.
 //
 // Two files land in `--out` (default `.fankeel/build/render/`): `render.png`,
 // a `--headless=new` screenshot at `--size`, and `render.html`, the DOM
@@ -115,6 +116,7 @@ const OPTIONS = {
     act: { type: 'string' },
     viewport: { type: 'string' },
     theme: { type: 'string' },
+    contrast: { type: 'string' },
     layout: { type: 'boolean' },
     max: { type: 'string' },
     wait: { type: 'string' },
@@ -125,6 +127,35 @@ const OPTIONS = {
     session: { type: 'string' },
 };
 for (const p of PROBES) OPTIONS[p.flag] = { type: 'boolean' };
+
+// render-15: prefers-contrast is the first user state a page may declare; forced-colors,
+// vision deficiency, locale and touch are not wired yet. Values are the CSS media
+// feature's own, sent through Emulation.setEmulatedMedia.
+const CONTRASTS = ['more', 'less'];
+
+// The emulated media features for one shot: reduced motion always, then the theme and
+// the contrast a page or the command line asked for. With neither, the list is what
+// runAct sent before render-15.
+function mediaFeatures(look) {
+    const { theme, contrast } = look || {};
+    const features = [{ name: 'prefers-reduced-motion', value: 'reduce' }];
+    if (theme) features.push({ name: 'prefers-color-scheme', value: theme });
+    if (contrast) features.push({ name: 'prefers-contrast', value: contrast });
+    return features;
+}
+
+// Page name → declared contrast, out of render.json's own text; lib/shots.js keeps only
+// viewport and theme per page. A value other than more or less is refused naming the page.
+function contrastOf(text) {
+    const conf = JSON.parse(text);
+    const out = new Map();
+    (Array.isArray(conf.pages) ? conf.pages : []).forEach((p, i) => {
+        if (!p || p.contrast === undefined) return;
+        if (!CONTRASTS.includes(p.contrast)) throw new Error('render.json: pages[' + i + '] ("' + p.name + '") has a `contrast` that is not more or less');
+        out.set(p.name, p.contrast);
+    });
+    return out;
+}
 
 // `--clip x,y,w,h` or `--clip <selector>`: null when absent, `{ error }` when
 // it is neither four numbers with a width and height above 0 nor a selector.
@@ -151,6 +182,10 @@ function parseArgs(argv) {
         process.stderr.write('render: --theme takes light or dark\n');
         process.exit(2);
     }
+    if (values.contrast !== undefined && !CONTRASTS.includes(values.contrast)) {
+        process.stderr.write('render: --contrast takes more or less\n');
+        process.exit(2);
+    }
     const max = values.max === undefined ? 540 : Number(values.max);
     if (!Number.isFinite(max) || max <= 0) {
         process.stderr.write('render: --max takes seconds, more than 0\n');
@@ -173,6 +208,7 @@ function parseArgs(argv) {
         act: values.act !== undefined ? values.act : null,
         viewport: values.viewport,
         theme: values.theme,
+        contrast: values.contrast,
         layout: values.layout === true,
         probes: PROBES.filter((p) => values[p.flag] === true),
         max,
@@ -314,8 +350,11 @@ function pngSize(file) {
 async function runConfig(args) {
     const file = path.resolve(args.positionals[0] || path.join('.fankeel', 'render.json'));
     let targets;
+    let contrasts;
     try {
-        targets = parseTargets(fs.readFileSync(file, 'utf8'));
+        const text = fs.readFileSync(file, 'utf8');
+        targets = parseTargets(text);
+        contrasts = contrastOf(text);
     } catch (e) {
         process.stderr.write('render: ' + (e.code === 'ENOENT' ? 'no ' + file : e.message) + '\n');
         process.exit(2);
@@ -335,7 +374,9 @@ async function runConfig(args) {
         fs.mkdirSync(dir, { recursive: true });
         const png = path.join(dir, c.page + '.png');
         const html = path.join(dir, c.page + '.html');
-        const look = { viewport: c.viewport || args.viewport, theme: c.theme || args.theme };
+        // A states cell is `<page>__<state>` and shoots in its page's contrast.
+        const declared = c.state ? c.page.slice(0, c.page.length - c.state.length - 2) : c.page;
+        const look = { viewport: c.viewport || args.viewport, theme: c.theme || args.theme, contrast: contrasts.get(declared) || args.contrast };
         const opts = Object.assign({ stem: c.page, layout: args.layout, ready: c.ready, probes: args.probes,
             profile: c.role === 'guest' ? null : path.join(outDir, 'profiles', c.role) }, look);
         let err = null;
@@ -358,6 +399,7 @@ async function runConfig(args) {
         if (c.state) row.state = c.state;
         if (look.viewport) row.viewport = look.viewport;
         if (look.theme) row.theme = look.theme;
+        if (look.contrast) row.contrast = look.contrast;
         if (evidence) row.evidence = evidence;
         if (got && got.settled === false) row.settled = false;
         const read = (key) => JSON.parse(fs.readFileSync(path.join(dir, c.page + '.' + key + '.json'), 'utf8'));
@@ -565,7 +607,7 @@ async function shotTo(cdp, file, clip) {
 // lib/probes/ modules to run. The array returned, and an error thrown, carry
 // `.evidence`; the array also `.settled`.
 async function runAct(browser, url, steps, outDir, size, look) {
-    const { viewport, theme, stem = 'render', layout: measure, ready, profile, probes = [], clip = null } = look || {};
+    const { viewport, theme, contrast, stem = 'render', layout: measure, ready, profile, probes = [], clip = null } = look || {};
     if (viewport) size = viewport;
     const [w, h] = size.split(',').map(Number);
     if (profile) fs.mkdirSync(profile, { recursive: true });
@@ -594,9 +636,7 @@ async function runAct(browser, url, steps, outDir, size, look) {
         watch.attach(cdp);
         for (const domain of ['Page', 'Runtime', 'Network', 'Inspector']) await cdp.send(domain + '.enable');
         await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
-        const features = [{ name: 'prefers-reduced-motion', value: 'reduce' }];
-        if (theme) features.push({ name: 'prefers-color-scheme', value: theme });
-        await cdp.send('Emulation.setEmulatedMedia', { features });
+        await cdp.send('Emulation.setEmulatedMedia', { features: mediaFeatures({ theme, contrast }) });
         await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: stable.INIT });
         const loaded = cdp.once('Page.loadEventFired', 30000);
         // A navigate that throws leaves `loaded` to reject when the socket closes,
@@ -741,8 +781,8 @@ function main() {
     const browser = needBrowser();
     const outDir = outDirOf(args);
     fs.mkdirSync(outDir, { recursive: true });
-    if (steps || args.viewport || args.theme || args.layout || args.probes.length || args.clip || args.ready) {
-        runAct(browser, toUrl(target), steps || [], outDir, args.size, { viewport: args.viewport, theme: args.theme, layout: args.layout, probes: args.probes, clip: args.clip, ready: args.ready }).then((files) => {
+    if (steps || args.viewport || args.theme || args.contrast || args.layout || args.probes.length || args.clip || args.ready) {
+        runAct(browser, toUrl(target), steps || [], outDir, args.size, { viewport: args.viewport, theme: args.theme, contrast: args.contrast, layout: args.layout, probes: args.probes, clip: args.clip, ready: args.ready }).then((files) => {
             for (const f of files) process.stdout.write(f + '\n');
         }, (e) => {
             process.stderr.write('render: ' + e.message + '\n');
@@ -776,4 +816,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { findBrowser, toUrl, connect, centre, loadProbes, browserEnv, launchArgs, parseClip, clipRect, pngSize };
+module.exports = { findBrowser, toUrl, connect, centre, loadProbes, browserEnv, launchArgs, parseClip, clipRect, pngSize, mediaFeatures, contrastOf };
