@@ -31,13 +31,20 @@ const BIG = 20000;
 //                which Claude Code wraps; guard writes the `fankeel: ` text at its lines 91, 136, 163)
 //   hookErrors   one per entry of a `system` line's hookErrors array (stop_hook_summary),
 //                plus one for a `system` line whose text says a hook timed out, failed or error
+// and, kept apart from the fourth (sessions-5):
+//   stopNudges   either hookErrors shape when its text is fankeel's own Stop nudge
+//                (lib/stop.js:175) — a Stop hook blocking a turn on purpose, not a hook
+//                failing. fankeel's other Stop blocks still count as hookErrors.
 // Measured 2026-10-09 on this machine's transcripts: both refusal shapes above;
-// 131 system lines with `"hookErrors":[]`, every one empty. Still assumed: the shape
-// of an item inside a non-empty hookErrors (only its length is used) and the
-// text form of a timeout notice. The first foreign-project week
-// (docs/90-agent/todo/foreign-1.md) is where those get checked.
+// 131 system lines with `"hookErrors":[]`, every one empty. Measured on Trovara,
+// 2026-11-19 to 11-25 (docs/90-agent/reports/2026-11-26-trovara-trial.md:64): an item
+// inside a non-empty hookErrors is a string, the reason the Stop hook blocked with,
+// and all 20 were the nudge. Still assumed: the text form of a timeout notice.
 const REFUSED = /^(?:PreToolUse:\w+ hook error: )?fankeel: /;
 const HOOK_ERROR = /\bhook\b.*\b(timed out|failed|error)\b/i;
+const STOP_NUDGE = /fankeel: \S+ is open and nothing in the background will wake this session/;
+// A hookErrors item is a string on every host measured; anything else is read whole.
+const hookErrorText = (item) => (typeof item === 'string' ? item : JSON.stringify(item) || '');
 // --waits: a foreground call counts at most 15 minutes; a background one is not capped.
 const WAIT_CAP = 15 * 60 * 1000;
 // docs/90-agent/judgements/2026-11-10-state-machines-time-waste.md:277-291, first match wins.
@@ -255,7 +262,7 @@ async function processFile(file) {
   let hadStart = false;
   const rawStages = [];
   const idKind = new Map();
-  const backToBuild = []; const stoodDown = []; const refused = []; const hookErrors = [];
+  const backToBuild = []; const stoodDown = []; const refused = []; const hookErrors = []; const stopNudges = [];
   let sawDown = null; let sawLand = false;
 
   for await (const line of rl) {
@@ -317,8 +324,11 @@ async function processFile(file) {
       }
     } else if (o.type === 'system') {
       const txt = contentText(o.content !== undefined ? o.content : (o.message && o.message.content));
-      if (Array.isArray(o.hookErrors)) for (let i = 0; i < o.hookErrors.length; i++) hookErrors.push({ at: o.timestamp || null });
-      if (HOOK_ERROR.test(txt)) hookErrors.push({ at: o.timestamp || null });
+      const at = { at: o.timestamp || null };
+      if (Array.isArray(o.hookErrors)) {
+        for (const item of o.hookErrors) (STOP_NUDGE.test(hookErrorText(item)) ? stopNudges : hookErrors).push({ ...at });
+      }
+      if (HOOK_ERROR.test(txt)) (STOP_NUDGE.test(txt) ? stopNudges : hookErrors).push({ ...at });
     }
   }
   if (sawDown && !sawLand) stoodDown.push(sawDown);
@@ -330,7 +340,7 @@ async function processFile(file) {
     if (pi !== null && ci !== null && ci < pi) backwardCount++;
   }
 
-  return { size: stat.size, peakContext, maxStep, agentCalls, subagentChars, allToolResultChars, bigToolResults, notifChars, hadStart, backwardCount, backToBuild, stoodDown, refused, hookErrors };
+  return { size: stat.size, peakContext, maxStep, agentCalls, subagentChars, allToolResultChars, bigToolResults, notifChars, hadStart, backwardCount, backToBuild, stoodDown, refused, hookErrors, stopNudges };
 }
 
 function percentile(arr, p) {
@@ -376,9 +386,9 @@ async function main(argv) {
   const results = [];
   for (const f of files) results.push(await processFile(f));
   if (opts.breakdowns) {
-    const breakdowns = results.map((r, i) => ({ file: path.basename(files[i]), backToBuild: r.backToBuild, stoodDown: r.stoodDown, refused: r.refused, hookErrors: r.hookErrors }));
+    const breakdowns = results.map((r, i) => ({ file: path.basename(files[i]), backToBuild: r.backToBuild, stoodDown: r.stoodDown, refused: r.refused, hookErrors: r.hookErrors, stopNudges: r.stopNudges }));
     const sum = (k) => breakdowns.reduce((a, b) => a + b[k].length, 0);
-    const totals = { sessions: results.length, backToBuild: sum('backToBuild'), stoodDown: sum('stoodDown'), refused: sum('refused'), hookErrors: sum('hookErrors') };
+    const totals = { sessions: results.length, backToBuild: sum('backToBuild'), stoodDown: sum('stoodDown'), refused: sum('refused'), hookErrors: sum('hookErrors'), stopNudges: sum('stopNudges') };
     return JSON.stringify({ breakdowns, totals }, null, 2);
   }
 

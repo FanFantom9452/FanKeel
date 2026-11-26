@@ -136,6 +136,36 @@ test('--breakdowns counts the refusal and hook-error shapes real transcripts car
   assert.deepEqual(result.hookErrors, [{ at: '2026-10-09T01:03:00.000Z' }, { at: '2026-10-09T01:03:00.000Z' }]);
 });
 
+// sessions-5: on Trovara (docs/90-agent/reports/2026-11-26-trovara-trial.md:64) a
+// hookErrors item is a string, and every one was fankeel's own Stop nudge
+// (lib/stop.js:175). Those count as stopNudges, not as hook errors.
+test('--breakdowns counts fankeel\'s own Stop nudge apart from a real hook error', async () => {
+  const cfg = tmp('fankeel-sessions-');
+  const dir = path.join(cfg, 'projects', 'p');
+  const nudge = 'fankeel: design is open and nothing in the background will wake this session. Do the next step now: dispatch it (then run await.js in the background), or ask the stage\'s gate with AskUserQuestion.';
+  writeTranscript(dir, 'x.jsonl', [
+    { type: 'system', subtype: 'stop_hook_summary', timestamp: '2026-11-19T02:16:00.000Z', hookInfos: [], hookErrors: [nudge, 'Stop hook failed: node hooks/other.js exited 1'] },
+  ]);
+  const result = await processFile(path.join(dir, 'x.jsonl'));
+  assert.deepEqual(result.hookErrors, [{ at: '2026-11-19T02:16:00.000Z' }]);
+  assert.deepEqual(result.stopNudges, [{ at: '2026-11-19T02:16:00.000Z' }]);
+  const out = JSON.parse(execFileSync(process.execPath, [SCRIPT, '--config-dir', cfg, '--project', 'p', '--breakdowns'], { encoding: 'utf8' }));
+  assert.deepEqual(out.totals, { sessions: 1, backToBuild: 0, stoodDown: 0, refused: 0, hookErrors: 1, stopNudges: 1 });
+  assert.deepEqual(out.breakdowns[0].stopNudges, [{ at: '2026-11-19T02:16:00.000Z' }]);
+});
+
+test('a Stop nudge is told apart in an object item and in a system line\'s text as well', async () => {
+  const cfg = tmp('fankeel-sessions-');
+  const dir = path.join(cfg, 'projects', 'p');
+  writeTranscript(dir, 'y.jsonl', [
+    { type: 'system', timestamp: '2026-11-20T01:00:00.000Z', hookInfos: [], hookErrors: [{ message: 'fankeel: build is open and nothing in the background will wake this session.' }] },
+    { type: 'system', timestamp: '2026-11-20T01:01:00.000Z', content: 'Stop hook error: fankeel: plan is open and nothing in the background will wake this session.' },
+  ]);
+  const result = await processFile(path.join(dir, 'y.jsonl'));
+  assert.deepEqual(result.hookErrors, []);
+  assert.deepEqual(result.stopNudges, [{ at: '2026-11-20T01:00:00.000Z' }, { at: '2026-11-20T01:01:00.000Z' }]);
+});
+
 // The four breakdowns the 2026-10-09 review asked to count on a project that
 // is not fankeel: verify sent back to build, a task stood down before land, a
 // tool call a fankeel hook refused, and a hook that timed out or failed. The
@@ -163,7 +193,7 @@ test('--breakdowns counts the four kinds per transcript, each with its time', as
   assert.deepEqual(result.hookErrors, [{ at: '2026-10-09T03:40:00.000Z' }]);
   const out = JSON.parse(execFileSync(process.execPath, [SCRIPT, '--config-dir', cfg, '--project', 'p', '--breakdowns'], { encoding: 'utf8' }));
   assert.equal(out.breakdowns.length, 1);
-  assert.deepEqual(out.totals, { sessions: 1, backToBuild: 1, stoodDown: 1, refused: 1, hookErrors: 1 });
+  assert.deepEqual(out.totals, { sessions: 1, backToBuild: 1, stoodDown: 1, refused: 1, hookErrors: 1, stopNudges: 0 });
   // A task that lands is not stood down; a stood-down task still counts when a
   // later task in the same transcript lands.
   writeTranscript(dir, 'y.jsonl', [
