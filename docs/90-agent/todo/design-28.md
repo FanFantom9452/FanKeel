@@ -2,8 +2,13 @@
 label: design
 title: 元件規格參考檔｜沒地方放
 description: 現在：只講單一零件（按鈕、彈窗、表格）的規則，使用者選了留在參考檔、設計站不注入。缺什麼：參考檔放哪，以及寫程式做到那個零件時怎麼查到。不補會怎樣：這批規格只是散在語料夾裡，寫程式時也沒人讀。
-state: decision
+state: done
 group: 設計提煉總整（design-21）
+done:
+  at: 2026-11-27
+  sha: 167dac71e
+  disposition: done
+  session: fa24b020-292b-4f21-bb92-111eca26a5e4
 ---
 
 來源：判決 docs/90-agent/judgements/2026-11-26-design-extract-census.md:396（第六節第 11 條），2026-11-27 使用者說「好 把 13 條開成 TODO」。上層條目 design-21。使用者四題都選判決假設的答案（docs/90-agent/judgements/2026-11-26-design-extract-census.md:411 起的「人類的回答」）。
