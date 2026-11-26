@@ -67,6 +67,42 @@ test('when pele cannot load, renderBoard and renderViews draw the same board the
     }
 });
 
+test('a failed pele load is recorded in lastError and not read again on the next render', async () => {
+    const fs = require('node:fs');
+    const keep = { file: board.pele.file, api: board.pele.api };
+    const missing = path.join(tmp('fankeel-gateflow-'), 'missing-pele.js');
+    const read = fs.readFileSync;
+    let reads = 0;
+    fs.readFileSync = function (f, ...rest) {
+        if (f === missing) reads++;
+        return read.call(this, f, ...rest);
+    };
+    board.pele.file = missing;
+    board.pele.api = null;
+    try {
+        await board.renderBoard(FLOW);
+        assert.match(String(board.pele.lastError), /ENOENT/);
+        await board.renderViews(FLOW);
+        await board.renderBoard(FLOW);
+        assert.equal(reads, 1);
+        board.pele.file = keep.file;
+        board.pele.api = keep.api;
+        assert.match(await board.renderBoard(FLOW), /class="pele/);
+        assert.equal(board.pele.lastError, null);
+    } finally {
+        fs.readFileSync = read;
+        board.pele.file = keep.file;
+        board.pele.api = keep.api;
+    }
+});
+
+test('an error in toMermaid itself throws instead of hiding behind the fallback', async () => {
+    // an edge label String() cannot convert stands in for a bug in toMermaid
+    const bad = FLOW.replace('"label":"Stay in Verify"', '"label":{"toString":1}');
+    await assert.rejects(board.renderBoard(bad), TypeError);
+    await assert.rejects(board.renderViews(bad), TypeError);
+});
+
 test('checkBoard takes "render":"mermaid" on a view without an unknown-key warning', async () => {
     const r = await board.checkBoard(FLOW);
     assert.equal(r.problems.filter((p) => p.code === 'unknown-key').length, 0);
