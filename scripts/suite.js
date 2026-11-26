@@ -99,7 +99,7 @@ const release = require('../lib/release.js');
 const { isRange, taskCheckPath } = require('../lib/ledger.js');
 const { realPath } = require('../lib/shots.js');
 const { parsePlan } = require('../lib/plantasks.js');
-const { suppressionsFor } = require('../lib/lenses.js');
+const { suppressionsFor, droppedBans } = require('../lib/lenses.js');
 
 // The one line a waiting run prints: who holds the lock, where, since when and
 // how long ago its suite last printed — or, stuck, that the lock is dead and
@@ -606,6 +606,13 @@ function taskCheck(values) {
     const named = namedFor(fs.readFileSync(s.file, 'utf8'), n);
     if (!named) return usage(s.plan + ' has no Task ' + n);
     const sup = suppressionsFor(diff, { named });
+    // verify-11.md:22: a row out of the bans table is a block unless the file
+    // says why under `retired`, whether or not the task names the file.
+    if (files.includes(SUITE_JSON)) {
+        const gone = droppedBans(gitOut(s.tree, ['show', from + ':' + SUITE_JSON]), gitOut(s.tree, ['show', sha + ':' + SUITE_JSON]));
+        sup.block.push(...gone.block);
+        sup.list.push(...gone.list);
+    }
     const run = suite.checkTask(s.tree, s.entries, { range: values.task, n, files, suppressions: sup, baseline: s.rec ? s.rec.baseline : null });
     suite.recordTaskRun(s.root, s.plan, sha, run);
     // Nothing applied and nothing to block: one line, the Run still kept.
