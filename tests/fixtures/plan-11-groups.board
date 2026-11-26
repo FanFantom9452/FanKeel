@@ -1,0 +1,15 @@
+{"chartroom":1,"title":"plan 關卡（總覽）：11 組，點組看 task","root":"o"}
+{"view":"o","title":"拆成哪幾組、誰等誰","dir":"TB"}
+{"node":"gA","in":"o","label":"A 發版\n2 個 task・先做","icon":"fk:external"}
+{"node":"gB","in":"o","label":"B 補拍畫面\n2 個 task・最後","icon":"fk:step"}
+{"node":"gC","in":"o","label":"C 擋整棵樹搜尋\n3 個 task","icon":"fk:step"}
+{"node":"gD","in":"o","label":"D 任務卡\n3 個 task","icon":"fk:step"}
+{"node":"gE1","in":"o","label":"E1 Web Push 程式庫\n2 個 task","icon":"fk:step"}
+{"node":"gE2","in":"o","label":"E2 站台推播\n2 個 task・等 E1","icon":"fk:external"}
+{"node":"gF","in":"o","label":"F 濃縮與規則\n3 個 task","icon":"fk:step"}
+{"node":"gG","in":"o","label":"G bench 外部模型\n2 個 task・等 E1","icon":"fk:step"}
+{"node":"gH","in":"o","label":"H 禁用表\n3 個 task","icon":"fk:step"}
+{"node":"gI","in":"o","label":"I 量測報告\n2 個 task","icon":"fk:step"}
+{"node":"gJ","in":"o","label":"J 判決對照頁\n2 個 task","icon":"fk:step"}
+{"edge":"o1","in":"o","from":"gE1","to":"gE2","label":"等 E1"}
+{"edge":"o2","in":"o","from":"gE1","to":"gG","label":"等 E1"}
