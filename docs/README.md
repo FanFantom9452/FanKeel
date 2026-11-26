@@ -1084,6 +1084,7 @@ is corrected by the next one, not by rewriting this.
 | Orca（平行 coding agent 桌面 app）對使用者「一次開好幾個對話研究很多東西」值不值得用、fankeel 該借什麼 | [90-agent/judgements/2026-11-25-orca-parallel-agents.md](90-agent/judgements/2026-11-25-orca-parallel-agents.md) — *judged 2026-11-25, fable 5.2* |
 | fankeel 的架構圖要怎麼參考 diagram-design 的畫法 | [90-agent/judgements/2026-11-25-diagram-design-reference.md](90-agent/judgements/2026-11-25-diagram-design-reference.md) — *judged 2026-11-25, fable 5.2* |
 | spec-kit 全面深度分析：它實際怎麼運作，fankeel 該從中拿走什麼 | [90-agent/judgements/2026-11-26-spec-kit.md](90-agent/judgements/2026-11-26-spec-kit.md) — *judged 2026-11-26, fable 5.2* |
+| 1 — @designmotionhq 深度提取：提煉哪些、和以前提煉的比、怎麼按產品與場景分類注入 | [90-agent/judgements/2026-11-26-designmotionhq-extract.md](90-agent/judgements/2026-11-26-designmotionhq-extract.md) — *judged 2026-11-26, fable 5.2* |
 
 ## The five scanners
 
