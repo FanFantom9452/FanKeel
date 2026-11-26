@@ -317,6 +317,10 @@ describe('Board', () => {
     expect(at412).toMatch(/\.bd-hint-touch \{ display: inline; \}/);
   });
 
+  it('keeps drag-pan from selecting node text', () => {
+    expect(css).toMatch(/^\.bd-view \{[^}]*user-select: none;/m);
+  });
+
   it('gives toolbar, menu and zoom buttons a 44px touch height on coarse pointers and at 412', () => {
     expect(css).toMatch(/@media \(pointer: coarse\), \(max-width: 520px\) \{ \.bd-tool, \.bd-mi, \.bd-zoom button \{ min-block-size: 44px;/);
   });

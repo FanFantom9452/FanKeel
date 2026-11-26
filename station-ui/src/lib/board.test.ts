@@ -56,7 +56,7 @@ describe('lib/board view', () => {
   });
   it('starts readable, pans in board units and names the zoom', () => {
     expect(startView([0, 0, 400, 200], { width: 800, height: 400 })).toBeNull();
-    expect(startView([0, 0, 4000, 200], { width: 800, height: 400 })).toEqual({ x: 0, y: -150, w: 1000, h: 500, s: 0.8 });
+    expect(startView([0, 0, 4000, 200], { width: 800, height: 400 })).toEqual({ x: 0, y: (200 - 400 / 0.86) / 2, w: 800 / 0.86, h: 400 / 0.86, s: 0.86 });
     expect(panBy({ x: 0, y: 0, w: 10, h: 10, s: 2 }, 20, -10)).toEqual({ x: -10, y: 5, w: 10, h: 10, s: 2 });
     expect([pctOf(null), pctOf({ x: 0, y: 0, w: 1, h: 1, s: 1.25 })]).toEqual(['依寬度', '125%']);
     expect(boxOfSvg('<svg viewBox="-40 -24 1050 520">')).toEqual([-40, -24, 1050, 520]);

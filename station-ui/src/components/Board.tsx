@@ -19,7 +19,7 @@ const NAME: Record<Tool, string> = { select: '選取', 'add-node': '新增節點
 const KEY: Record<Tool, string> = { select: 'V', 'add-node': 'N', 'add-edge': 'E', mark: 'M' };
 const HINT: Record<Tool, string> = { select: '拖節點移動，雙擊改名；拖空白處平移', 'add-node': '點空白處放一個節點；拖空白處仍是平移',
   'add-edge': '先點起點的節點，再點終點的節點', mark: '點一個節點，寫下要 AI 看什麼；標記會寫進答案' };
-// 412 寬打開是 80% 靠左、右邊在框外：手機上把滑鼠字眼換成往右滑的提示，提示也縮成一行。
+// 打開時用組名還有 12px 的最小比例（86%）、靠左，右邊在框外：窄螢幕上把滑鼠字眼換成往右滑的提示。
 const TOUCH = <span className="bd-hint-touch">，往右滑看更多</span>;
 // 圖例的線與記號：[名字, 意思, 32×24 的圖]
 const MARKS = [

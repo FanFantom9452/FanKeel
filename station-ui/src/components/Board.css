@@ -35,7 +35,7 @@
 .bd-zoom { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .bd-pct { min-inline-size: 56px; font-variant-numeric: tabular-nums; }
 /* 畫布：Chartroom 的顏色寫在節點上，兩種主題都畫在淺色紙上；深色下內縮 16px，框底約 #e1e1e1 */
-.bd-view { position: relative; block-size: clamp(360px, 62vh, 600px); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bd-paper); outline: none; touch-action: none; }
+.bd-view { position: relative; block-size: clamp(360px, 62vh, 600px); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bd-paper); outline: none; touch-action: none; user-select: none; }
 .dark .bd-view { background: var(--muted); }
 .bd-view:focus-visible { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--ring); }
 .bd-canvas { position: absolute; inset: 0; background: var(--bd-sheet); cursor: grab; }
