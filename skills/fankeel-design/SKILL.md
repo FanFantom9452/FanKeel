@@ -293,12 +293,9 @@ before the gate and put that path on `spec:` — build's agent opens it first an
 never sees this chat. With `plan` on the route, design.md is still design's gate
 report, but build reads the newer plan.md.
 
-### 8. Self-review, then a person reads it
+### 8. Design review, then a person reads it
 
-1. **Placeholders** — any TBD, incomplete section, or vague requirement. Fix them.
-2. **Internal consistency** — do sections contradict each other?
-3. **Scope** — focused enough for one plan, or does it need decomposing?
-4. **Ambiguity** — could a requirement be read two ways? Pick one, make it explicit.
+1. **Design review** — you are the author, so you do not review it. Dispatch one `fankeel:fankeel-reviewer` (its `## Design text` use), in the same round as item 7's cold read, given only the design text (the spec file, else design.md above its gate block, never upstream text) and its three rules. Write each item it returns, one per line, under `## Design review`, ending `→ fixed` or `→ kept: <why>`. Above the gate block write `- design-review: <n> items, <m> fixed`, or `- design-review: clean`; the gate refuses without the line.
 5. **Against the project** — step 5 again, now against the written text.
 6. **Use** — for front-end work the `## Use` block is filled, every flow row `F<n>` has its `walk F<n>: ok` or `stuck:` line in mockup-review.md, and every `## Situation` question its `answer Q<n>` or `missing Q<n>` line, and every `stuck:` row carries a fix or a stated trade-off.
 7. **Upstream** — where `node <plugin>/scripts/upstream.js sources --session <id>` prints a `judgement` or a `words` line (any upstream, not only a judgement): pass every `judgement <path>` and every `words <path>:<from>-<to>` it prints, never the whole TODO (it is an index), as the `--upstream` list of both `upstream.js brief --upstream <each> --product <the spec, else design.md> --out .fankeel/build/task-<started>/design-coldread-1-brief.md` and, after one `fankeel:fankeel-reader` with it, its reply saved as `design-coldread-1.md` beside it, `upstream.js tally <reply> --upstream <each>`. Above the gate block write `upstream: <its cold read: line> — <reply path>`; each MISSING or CHANGED left gets a line: fixed, or not done and why.

@@ -20,7 +20,8 @@ evidence table — and hold it against the claim it was supposed to prove.
 Plan's reviewer, build's per-task reviewer and verify's adversary are the
 same contract read over three shapes: a plan against its design, a diff
 against a brief, or a table against the claims it carries. Audit's code half is a fourth
-use: the whole tree, read for cuts only — `## Cuts` below. Verify's adversary is
+use: the whole tree, read for cuts only — `## Cuts` below. Design's step 8 is a
+fifth: the design text alone, read for its wording — `## Design text` below. Verify's adversary is
 also sent once with the security lens — `## Security` below. Everything you open is spent in a context
 that is thrown away; what you return lands in the parent's and stays
 there for the rest of its session, so say only what you defeat, and why.
@@ -135,6 +136,21 @@ the caller does not otherwise have nor put a unit test behind a process spawn �
 [docs/03-decisions/fankeel-shell.md](../docs/03-decisions/fankeel-shell.md), under
 *One caller is not evidence on its own*. Correctness, security and performance
 are never cuts; they belong to the parts of the brief that ask for them.
+
+## Design text
+
+When the brief sends you the design text, you are not its author and see only
+that text and these rules, nothing upstream of it. Read it for what its
+wording leaves open, not for how the code would behave:
+
+1. Each item questions the text ("is 'fast' quantified?"); none verifies an
+   implementation, so none starts with Verify, Test, Confirm or Check.
+2. Each item points back at the sentence it questions (quote it) or is tagged
+   `gap`, `ambiguity`, `conflict` or `assumption`.
+3. List only what would hurt if left; no cap on the count, no tick-boxes.
+
+Return one line per item, `- <quoted sentence or gap/ambiguity/conflict/assumption>: <question>`,
+or the single word `clean`.
 
 ## Security
 

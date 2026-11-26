@@ -40,7 +40,7 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | design.2 | Name what would prove it | none — prose only | none | — |
 | design.3 | Check the approach against .fankeel/map.md | none — prose only | none | — |
 | design.4 | Two or more rows sharing | none — prose only | none | `scripts/task.js` route adds `plan` when asked; nothing asks. |
-| design.5 | Read the fankeel-design skill on | none — prose only | none | — |
+| design.5 | Read the fankeel-design skill on | `hooks/gate.js`, `hooks/gate-write.js` | `scripts/gate-check.js` | the design report has no `- design-review: ...` line |
 | design.6 | Output: the approach in one | none — prose only | none | — |
 | design.when.design.mockup | Mockup first: one page at | `hooks/guard.js`, `lib/situation.js` | none | guard.js refuses a fankeel-mockup dispatch through entryProblem in `lib/situation.js` in four cases: the last `## Situation` has no `mockup:` line; it says `none`; it says `sketches` and the prompt is neither a `direction sketch:` nor backed by a `direction:` line; it says `phone no` and the prompt asks for a phone frame. Nothing checks that the user was really asked gate A or gate B. rulesFor drops it on a stage agent's design, which has no agent that can write a page. |
 | plan.0 | Write {{PLAN_DIR}}/<date>-<topic>.md, headed by the | none — prose only | `scripts/ledger.js` | lint refuses a plan with no `**Spec:**` line and reports a header with no `## Risks`. Global Constraints are not checked. |
