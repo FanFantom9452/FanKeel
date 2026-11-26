@@ -5,6 +5,9 @@
   "docs": [
     { "dir": ".", "run": "node --test --test-timeout=300000 --test-force-exit --require ./tests/subprocess-timeout.js tests/sources-doc.test.js" }
   ],
+  "task": [
+    { "dir": ".", "run": "node scripts/ban-check.js" }
+  ],
   "bans": [
     {
       "pattern": "writeSession(",

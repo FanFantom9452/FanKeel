@@ -209,7 +209,7 @@ function PushControl() {
   }, []);
   if (needsHomeScreen(navigator.userAgent, standalone) && !canPush()) {
     return (
-      <section data-block="m-push" className="m-sec" aria-label="鎖屏通知">
+      <section data-block="m-push" className="m-sec mt-4" aria-label="鎖屏通知">
         <p className="sd-p text-muted-foreground">要在手機鎖著時收到 gate：先在 Safari 按分享 › 加入主畫面，再從主畫面的 fankeel 打開這頁，這裡就會出現開鎖屏通知的按鈕。</p>
       </section>
     );
@@ -249,7 +249,7 @@ function PushControl() {
     }
   };
   return (
-    <section data-block="m-push" className="m-sec" aria-label="鎖屏通知">
+    <section data-block="m-push" className="m-sec mt-4" aria-label="鎖屏通知">
       <p className={sub ? 'sd-p' : 'sd-p text-muted-foreground'}>{sub ? '鎖屏通知開著：新 gate 開出時，這支手機收到第一題。' : '手機鎖著也收到 gate：只送第一題的題目，經這支手機自己的推播服務（iPhone 是 Apple）轉送。'}</p>
       <Button variant="outline" className="m-btn" data-action={sub ? 'push-off' : 'push-on'} disabled={busy} onClick={() => void (sub ? turnOff() : turnOn())}>{sub ? '關掉鎖屏通知' : '開鎖屏通知'}</Button>
       {said && <p className="m-field-err" role="alert">{said}</p>}

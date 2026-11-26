@@ -19,6 +19,8 @@ const REPO = path.resolve(__dirname, '..');
 const BAN = path.join(REPO, 'scripts', 'ban-check.js');
 const suiteCli = require('../scripts/suite.js');
 const { droppedBans } = require('../lib/lenses.js');
+const suiteLib = require('../lib/suite.js');
+const ban = require('../scripts/ban-check.js');
 
 const ROWS = [
   { pattern: 'writeSession(', allow: ['lib/registry.js'], instead: 'registry.update', incident: 'nine bypasses of the lock' },
@@ -98,4 +100,18 @@ test('the same drop with its reason under retired passes, and the reason is list
   assert.equal(got.ok, true, got.text);
   assert.match(got.text, new RegExp('^list \\.fankeel/suite\\.json:0 renameSync\\( — ' + WHY + '$', 'm'));
   assert.match(got.text, /^task-check: pass$/m);
+});
+
+test('verify-11 要做 2: fankeel declares its task tier, one entry that runs the ban table', () => {
+  assert.deepEqual(suiteLib.declared(REPO).task, [{ dir: '.', run: 'node scripts/ban-check.js' }]);
+  assert.ok(ban.readTable(REPO, null).rows.length >= 2);
+});
+
+test('verify-11 要做 3: the retro may return one bans row as a hunk, and never one that takes a row out', () => {
+  const text = fs.readFileSync(path.join(REPO, 'agents', 'fankeel-retro.md'), 'utf8').replace(/\s+/g, ' ');
+  const job = text.slice(text.indexOf('## Job'), text.indexOf('## Facets'));
+  const refuse = text.slice(text.indexOf('## Refuse'));
+  assert.match(job, /is a hunk on the project's `\.fankeel\/suite\.json` adding one row to its `bans` array/);
+  assert.match(job, /`pattern`[^.]*`allow`[^.]*`instead`[^.]*`incident`/);
+  assert.match(refuse, /Never return a hunk that takes a row out of `bans` or widens its `allow`/);
 });

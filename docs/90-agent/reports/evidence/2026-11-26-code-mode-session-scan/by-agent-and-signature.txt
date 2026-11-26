@@ -1,0 +1,59 @@
+units 8755 main 440 total $4999 (sonnet-equivalent weights; opus calls cost more)
+
+agent | units | total | in chains | chain-collapse upper bound
+main | 440 | $1816 | 34% | $441
+fankeel:fankeel-brain | 1047 | $855 | 40% | $271
+fankeel:fankeel-implementer | 1960 | $543 | 50% | $215
+fankeel:fankeel-reviewer | 2214 | $436 | 56% | $179
+fankeel:fankeel-mockup | 171 | $366 | 54% | $166
+general-purpose | 159 | $282 | 63% | $154
+fankeel:fankeel-planner | 195 | $220 | 14% | $19
+fankeel:fankeel-reader | 907 | $157 | 49% | $59
+fankeel:fankeel-render-reviewer | 346 | $86 | 69% | $46
+fankeel:fankeel-judge | 74 | $59 | 13% | $6
+sub | 33 | $39 | 36% | $11
+fankeel-reader | 154 | $32 | 77% | $22
+fankeel:fankeel-fixer | 555 | $31 | 65% | $8
+fankeel:fankeel-verifier | 202 | $27 | 69% | $14
+
+chain signature | chains | avg len | upper-bound save | tool chars | top agents
+mixed:Bash:grep+Bash:sed | 341 | 12.6 | $105 | 33M | fankeel-reviewer 85, main 48
+mixed:Bash:sed+Bash:grep | 244 | 13.8 | $97 | 26M | fankeel-reviewer 50, fankeel-implementer 43
+Bash:grep | 278 | 4.4 | $24 | 5M | fankeel-reviewer 95, main 49
+Bash:sed | 262 | 4.0 | $21 | 4M | fankeel-implementer 69, fankeel-brain 50
+mixed:Bash:cat+Bash:node commit.js | 146 | 3.7 | $17 | 0M | main 146
+mixed:Read:.png+Bash:sed | 31 | 17.0 | $17 | 44M | fankeel-mockup 20, fankeel-implementer 5
+mixed:Bash:sed+Bash:node - | 58 | 14.7 | $17 | 10M | fankeel-implementer 34, fankeel-mockup 8
+mixed:Bash:node -+Bash:sed | 81 | 11.2 | $16 | 5M | fankeel-implementer 53, main 7
+mixed:Bash:cat+AskUserQuestion | 94 | 4.7 | $15 | 1M | main 94
+mixed:Read:.png+Bash:grep | 51 | 12.4 | $15 | 57M | fankeel-mockup 21, fankeel-render-reviewer 20
+mixed:Bash:grep+Bash:cat | 51 | 11.8 | $14 | 5M | fankeel-reviewer 12, main 9
+mixed:Bash:grep+Read:.md | 96 | 7.0 | $14 | 5M | fankeel-reviewer 50, fankeel-brain 20
+mixed:Bash:node commit.js+SendMessage | 128 | 3.5 | $13 | 0M | main 128
+mixed:Bash:grep+Read:.png | 20 | 22.4 | $13 | 21M | fankeel-mockup 11, fankeel-render-reviewer 5
+mixed:Bash:node ledger.js+Read:.md | 88 | 4.7 | $12 | 5M | fankeel-brain 79, fankeel-planner 9
+mixed:Bash:sed+Read:.md | 73 | 6.7 | $12 | 5M | fankeel-brain 31, fankeel-reviewer 16
+mixed:Bash:grep+Bash:git diff | 88 | 7.5 | $12 | 4M | fankeel-reviewer 79, main 2
+mixed:Read:.md+Bash:sed | 75 | 6.2 | $12 | 5M | fankeel-brain 50, fankeel-reviewer 7
+mixed:Read:.md+Bash:git diff | 157 | 4.0 | $11 | 5M | fankeel-reviewer 134, fankeel-verifier 17
+mixed:Read:.md+Bash:ls | 90 | 4.8 | $11 | 6M | fankeel-brain 45, fankeel-implementer 21
+mixed:Read:.md+Bash:grep | 66 | 6.4 | $11 | 4M | fankeel-brain 23, fankeel-implementer 14
+mixed:Read:.md+Bash:node ledger.js | 71 | 4.1 | $10 | 5M | fankeel-brain 67, fankeel-planner 3
+Read:.md | 67 | 3.7 | $10 | 5M | fankeel-reviewer 24, fankeel-brain 11
+mixed:Edit:.js+Bash:node - | 79 | 10.1 | $10 | 2M | fankeel-implementer 75, main 2
+mixed:Bash:cat+Bash:grep | 62 | 5.8 | $9 | 2M | main 31, fankeel-reviewer 9
+mixed:Bash:node -+Bash:grep | 57 | 8.8 | $9 | 2M | fankeel-implementer 20, main 9
+mixed:Bash:node task.js+Agent | 94 | 3.4 | $9 | 0M | main 94
+mixed:Bash:sed+Bash:cat | 47 | 7.6 | $9 | 3M | fankeel-brain 14, fankeel-mockup 11
+mixed:Bash:ls+Bash:grep | 49 | 9.6 | $9 | 8M | fankeel-render-reviewer 12, main 9
+mixed:Bash:git diff+Read:.md | 109 | 4.3 | $9 | 3M | fankeel-reviewer 93, fankeel-verifier 14
+mixed:Bash:grep+Bash:ls | 58 | 8.4 | $8 | 6M | fankeel-render-reviewer 12, fankeel-reader 12
+Grep | 121 | 4.2 | $8 | 2M | fankeel-reader 28, fankeel-planner 22
+mixed:Read:.png+Bash:node - | 24 | 10.8 | $8 | 27M | fankeel-mockup 19, fankeel-render-reviewer 4
+mixed:Bash:grep+Bash:node - | 48 | 8.2 | $8 | 5M | fankeel-mockup 11, fankeel-implementer 9
+Read:.png | 63 | 4.1 | $7 | 85M | fankeel-mockup 31, fankeel-render-reviewer 12
+mixed:Bash:git diff+Bash:grep | 88 | 5.4 | $7 | 3M | fankeel-reviewer 75, fankeel-verifier 5
+Bash:node - | 106 | 4.3 | $7 | 1M | fankeel-implementer 38, understand-anything:file-analyzer 19
+mixed:Bash:cat+Bash:sed | 37 | 7.6 | $7 | 3M | main 12, fankeel-mockup 11
+mixed:Agent+Bash:node ledger.js | 25 | 12.5 | $7 | 1M | fankeel-brain 23, main 2
+mixed:Bash:sed+Read:.png | 18 | 14.2 | $7 | 15M | fankeel-mockup 12, fankeel-implementer 2
