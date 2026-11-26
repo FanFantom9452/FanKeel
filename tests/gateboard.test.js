@@ -131,6 +131,27 @@ test('plan gate: the 11-group overview renders at most 760 wide', async () => {
   assert.deepEqual(await bad(text), []);
 });
 
+// The todo-patrol build order line (tests/fixtures/planindex/2026-11-26-todo-patrol-index.md)
+// with I's row left out, so B, E and H — written as `E (after D)` — are the last batch.
+test('plan gate: a group with no dependsOn named before a parenthesised wait still gets its mark', () => {
+  const root = tmp('fankeel-gateboard-');
+  const dir = path.join(root, 'docs', 'plans');
+  fs.mkdirSync(dir, { recursive: true });
+  const codes = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J'];
+  fs.writeFileSync(path.join(dir, 'z-index.md'), [
+    '# 盤點 Implementation Plan — index', '', '## Groups', '',
+    '| group | plan file | spec sections | owns | est. lines | interface it exposes | depends on |',
+    '|---|---|---|---|---|---|---|',
+    ...codes.map((g) => '| ' + g + ' x | [z-' + g + '.md](z-' + g + '.md) | §1 | `lib/' + g + '.js` | 100 | none | none |'), '',
+    'build order: A, C, D, F, G and J at once; then B (after A), E (after D) and H (after F) at once; I last, after every other group.', '',
+  ].join('\n'));
+  for (const g of codes) fs.writeFileSync(path.join(dir, 'z-' + g + '.md'), '# ' + g + '\n\n## Task 1: Step\n\n**Files:**\n- Modify: `lib/a.js`\n\n**Dispatch:** implementer, sonnet\n');
+  const recs = recsOf(gateboard.boardFor(null, 'plan', 'docs/plans/z-index.md — 9 tasks in 9 groups\n', { root }));
+  const label = (g) => recs.find((r) => r.node === 'g-' + g).label;
+  assert.equal(label('A'), 'A x\n1 個・先做');
+  for (const g of ['B', 'E', 'H']) assert.equal(label(g), g + ' x\n1 個・最後');
+});
+
 test('plan gate: a group whose plan file is not on disk says so, not 0 tasks', () => {
   const root = planRoot();
   fs.rmSync(path.join(root, 'docs', 'plans', 'x-e2.md'));

@@ -98,6 +98,14 @@ test('a Chinese build order line: a group written after 等 starts its own batch
     assert.deepEqual(parseIndex(fixture('handover-resplit-index.md')).buildOrder, [['A1', 'A3', 'B'], ['A4'], ['A2', 'A5'], ['C']]);
 });
 
+test('a build order segment\'s parenthesised waits are not its batch: every group outside them is', () => {
+    const { groups, buildOrder } = parseIndex(fixture('2026-11-26-todo-patrol-index.md'));
+    assert.equal(groups.length, 10);
+    assert.deepEqual(buildOrder, [['A', 'C', 'D', 'F', 'G', 'J'], ['B', 'E', 'H'], ['I']]);
+    const rows = ['A', 'B', 'D', 'E'].map((c) => ({ code: c, name: c + ' x', deps: 'none' }));
+    assert.deepEqual(parseIndex(index(rows, 'A、D 同時開工；B（等 A）與 E（等 D）同時')).buildOrder, [['A', 'D'], ['B', 'E']]);
+});
+
 test('a build order line inside a fence is not the index\'s', () => {
     const rows = [{ code: 'A', name: 'A a', deps: 'none' }];
     const text = index(rows) + '\n```md\nbuild order: A at once.\n```\n';
