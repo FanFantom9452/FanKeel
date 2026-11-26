@@ -627,7 +627,7 @@ flowchart TD
   c0 -- no --> c1
   c1{"stage 是 verify"}
   c1 -- yes --> c2
-  c1 -- no --> done
+  c1 -- no --> c4
   c2{"報告沒有 - adversary: 行"}
   c2 -- yes --> e2["at: adversary（缺行）"]
   e2 --> done
@@ -635,7 +635,14 @@ flowchart TD
   c3{"adversary 行說還沒回"}
   c3 -- yes --> e3["at: adversary（未回）"]
   e3 --> done
-  c3 -- no --> done
+  c3 -- no --> c4
+  c4{"stage 是 design"}
+  c4 -- yes --> c5
+  c4 -- no --> done
+  c5{"報告沒有 - design-review: 行"}
+  c5 -- yes --> e5["at: design-review（缺行）"]
+  e5 --> done
+  c5 -- no --> done
   done(["gateErrors 回傳清單：空的才放行"])
 ```
 <!-- /flow -->
