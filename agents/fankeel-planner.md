@@ -39,6 +39,14 @@ is at most 3 tasks and 800 lines of code in its fences (`TASK_CAP`,
 `LINE_CAP`, `lib/planindex.js`); one that will not fit says why in the same
 notes file, not in a fourth task.
 
+The plan path you are given carries the index's stem. The session names an
+index `<stem>-2-index.md` — the smallest free `<stem>-<n>` from 2 — when
+`<stem>-index.md` already holds another task's `task:` or none
+(skills/fankeel-plan/SKILL.md). When `ledger.js --plan <index> lint` prints
+`lint: index <path> belongs to <task>, use <next>`, the index is not this
+task's: write that line to the notes file and return, rather than writing
+over another task's plans.
+
 ## Return
 
 One line: `<plan path> — <n> tasks — lint: <count, all other-group | the ones you could not fix>`.

@@ -19,6 +19,8 @@
 //         (views with "›" badges: breadcrumbs, jump menu, legend).          /f/<id>/gate
 //   LANES the same with tests/fixtures/lanes-fork.board (lane heads, a fork). The gate page
 //         draws only a session's first board by name, so each board gets its own session.
+//   GATEBOARD the same with tests/fixtures/plan-11-groups.board copied as gate.board (the plan's 11-group
+//         overview); the gate page draws the board named `gate` before the first by name.   /f/<id>/gate
 //   SCHEMA, SCHEMA-PENDING, SCHEMA-ERROR, SCHEMA-EMPTY  verify gates in a second project, a git repo whose
 //         profile sets schema.snapshot (one profile per project, so VERIFY above keeps no redline): the snapshot
 //         is tests/fixtures/schema/gate-before.jsonl at 08:00 and gate-after.jsonl at 09:30, the working tree's.
@@ -74,6 +76,7 @@ const IDS = {
     schemaEmpty: 'f0c05000-0000-4000-8000-000000000012',
     survey: 'f0c05000-0000-4000-8000-000000000013',
     multi: 'f0c05000-0000-4000-8000-000000000014',
+    gateboard: 'f0c05000-0000-4000-8000-000000000015',
 };
 const SLUG = 'fankeel-focus-fixture';
 const SURVEY_TODOS = [['ask-4', 'ask 截圖｜事後查不回'], ['audit-14', 'audit 技能｜沒提 sweep'], ['design-19', '工作流從使用者出發｜待做'], ['handoff-6', '交棒｜away 被當 handoff'],
@@ -173,11 +176,12 @@ function seed(base) {
     // A session's boards are the .board files in handoff.dirFor, the directory held() writes survey.md in
     // (lib/station.js boardDir). That directory is named by `started`, so each board session starts at its
     // own minute: on GATE's, its board would show on the GATE and SHELL pages too.
-    for (const [id, task, file, started] of [[IDS.board, '畫面驗證用：關卡帶白板（多層 view）', 'design-flow.board', '2026-10-30T09:01:00.000Z'],
-        [IDS.lanes, '畫面驗證用：關卡帶白板（泳道）', 'lanes-fork.board', '2026-10-30T09:02:00.000Z']]) {
+    for (const [id, task, file, started, as = file] of [[IDS.board, '畫面驗證用：關卡帶白板（多層 view）', 'design-flow.board', '2026-10-30T09:01:00.000Z'],
+        [IDS.lanes, '畫面驗證用：關卡帶白板（泳道）', 'lanes-fork.board', '2026-10-30T09:02:00.000Z'],
+        [IDS.gateboard, '畫面驗證用：關卡帶 gate 白板（plan 11 組總覽）', 'plan-11-groups.board', '2026-10-30T09:09:00.000Z', 'gate.board']]) {
         const data = mk(id, task, { started });
         held(id, data);
-        fs.copyFileSync(path.join(__dirname, file), path.join(handoff.dirFor(root, data), file));
+        fs.copyFileSync(path.join(__dirname, file), path.join(handoff.dirFor(root, data), as));
     }
     // PLAN, VERIFY, AUDIT: each starts at its own minute (its own handoff directory), a gate held at its own stage.
     [[IDS.plan, 'plan', '2026-10-30T09:03:00.000Z'], [IDS.verify, 'verify', '2026-10-30T09:04:00.000Z'], [IDS.audit, 'audit', '2026-10-30T09:05:00.000Z']].forEach(([id, stage, started]) => {
@@ -250,7 +254,7 @@ function seed(base) {
     phone.append(root, IDS.photo, { role: 'assistant', text: '好，改好了，你看一下現在的樣子。', at: Date.now() - 4 * 60e3 });
     phone.append(root, IDS.photo, { role: 'phone', text: '按鈕還是歪的，看這兩張\n[圖片] ' + a + '\n[圖片] ' + b, at: Date.now() - 2 * 60e3 });
     // lib/live.js keeps a sessions/<pid>.json whose pid runs: this process.
-    [IDS.gate, IDS.shell, IDS.photo, IDS.board, IDS.lanes, IDS.plan, IDS.verify, IDS.audit, IDS.schema, IDS.schemaPending, IDS.schemaError, IDS.schemaEmpty, IDS.survey, IDS.multi].forEach((id, i) => {
+    [IDS.gate, IDS.shell, IDS.photo, IDS.board, IDS.lanes, IDS.plan, IDS.verify, IDS.audit, IDS.schema, IDS.schemaPending, IDS.schemaError, IDS.schemaEmpty, IDS.survey, IDS.multi, IDS.gateboard].forEach((id, i) => {
         fs.writeFileSync(path.join(cfg, 'sessions', (process.pid + i) + '.json'), JSON.stringify({ pid: process.pid, sessionId: id, cwd: i > 7 && i < 12 ? db : root, entrypoint: 'cli', status: 'busy', startedAt: Date.now() - 10 * 60e3 }));
     });
     if (RICH) richSeed(cfg);

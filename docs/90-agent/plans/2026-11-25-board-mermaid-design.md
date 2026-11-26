@@ -1,10 +1,12 @@
 ---
-status: design-intent
+status: superseded-by docs/99-archive/2026-11-27-gate-diagram-fix-design.md
 task: task-20261125T045906
 mockup: .fankeel/build/2026-11-25-board-mermaid/mockup.html
 ---
 
 # board 存資料、Mermaid 負責顯示（design）
+
+> 2026-11-27：本設計被 [2026-11-27-gate-diagram-fix-design.md](2026-11-27-gate-diagram-fix-design.md) §5 取代。「所有 view 都轉 Mermaid＋pele」不做：只有關卡的流程 view（view 帶 `"render":"mermaid"`）由 pele 出圖，拆解樹與變更分區照舊用 renderBoard。下面的內容只當紀錄。
 
 一句話：`.board` 照舊是唯一的資料；伺服器在 Node 裡把每個 view 轉成 Mermaid、用 vendored pele 畫成 SVG，gate 白板改成「圖＋右側面板」（沒選塊時是這次的變更清單，選了一塊是它的 files、why、change 和留話），判決 HTML 用同一份 SVG 加唯讀面板。
 

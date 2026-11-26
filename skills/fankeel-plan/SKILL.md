@@ -75,6 +75,11 @@ The shape is an index plus one ordinary plan per group:
   Risks, tasks and a Coverage of its own spec sections, so
   `ledger.js --plan <group file>` reads it unchanged and keeps it a ledger of
   its own (`ledgerPath`, `lib/ledger.js`, keys on the basename).
+- The index is this task's own. Before writing `<stem>-index.md`, when that
+  file already exists and its frontmatter `task:` names another task, or it
+  has no `task:` line, write `<stem>-2-index.md` instead — the smallest
+  `<stem>-<n>` from 2 with no index on disk — and name the group plans from
+  that stem. The index's frontmatter carries `task: task-<started>`.
 
 A row's `owns` cell is the only place its paths may appear under `Modify:`
 or `Test:`; another group lists them under `Read:` and waits for that group
@@ -86,7 +91,15 @@ spec's numbered sections; the number of groups has no cap.
 group plans: `group <g>: <n> tasks > 3`;
 `group <g>: est. <n> lines > 800` (the row's number or fence lines, the larger); `<path>: owned by <g1> and <g2>`;
 `group <g>: <name> from group <g2> is not in 共用介面`;
+`group <X> depends on unknown <Y>` (a `depends on` code no row has — the cell splits on commas, `、` and spaces, and `none`, `—`, backticked text and words in parentheses are no code);
 `group <g>: Task <n> runs <command> — <why>; add **Blocked:** <kind> — …` (`## Commands a hook stops`).
+Before any of them, an index whose frontmatter `task:` is not the task of the
+session running lint — `--session <id>`, else the session the environment
+names — stops it with one line and exit 1:
+`lint: index <path> belongs to <task>, use <next>`, `<next>` the name the
+rule above gives. The `build order:` line is read as batches: `;` or `；`
+ends one, and a group written after `等`, `waits for` or `after` waits
+rather than joins (`lib/planindex.js` `parseIndex`, `buildOrder`).
 
 **Each group has its own writer.** The session holding the plan stage writes
 the index — `## 共用介面` first, every cell filled: a signature, a file

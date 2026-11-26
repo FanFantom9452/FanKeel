@@ -17,8 +17,11 @@ export type { BoardChange } from '@/lib/board';
 
 const NAME: Record<Tool, string> = { select: '選取', 'add-node': '新增節點', 'add-edge': '新增連線', mark: '標記給 AI' };
 const KEY: Record<Tool, string> = { select: 'V', 'add-node': 'N', 'add-edge': 'E', mark: 'M' };
-const HINT: Record<Tool, string> = { select: '拖節點移動，雙擊改名；拖空白處平移，Ctrl+滾輪縮放', 'add-node': '點空白處放一個節點；拖空白處仍是平移',
+const HINT: Record<Tool, string> = { select: '拖節點移動，雙擊改名；拖空白處平移', 'add-node': '點空白處放一個節點；拖空白處仍是平移',
   'add-edge': '先點起點的節點，再點終點的節點', mark: '點一個節點，寫下要 AI 看什麼；標記會寫進答案' };
+// 螢幕寬 520px 以下時，滑鼠提示隱藏、顯示這句往右滑的提示（不看板子多寬）；
+// 比框還寬的板子以 86% 打開，靠左，右邊在框外。
+const TOUCH = <span className="bd-hint-touch">，往右滑看更多</span>;
 // 圖例的線與記號：[名字, 意思, 32×24 的圖]
 const MARKS = [
   ['實線', '往下一步', '<path d="M2 12h28" stroke="currentColor" stroke-width="1.5"/>'],
@@ -280,7 +283,7 @@ export function Board({ src, readOnly, onChange }: { src: string; readOnly: bool
             <span className="bd-keys">Enter 存檔 · Esc 取消</span>
           </form>
         ) : (
-          <p className="bd-hint" role="status">{on ? <><b>{NAME[tool]}</b>{HINT[tool]}</> : '關卡停下時才能改圖；現在可以平移、縮放、進細節圖'}</p>
+          <p className="bd-hint" role="status">{on ? <><b>{NAME[tool]}</b><span>{HINT[tool]}{tool === 'select' && <><span className="bd-hint-mouse">，Ctrl+滾輪縮放</span>{TOUCH}</>}</span></> : <span>關卡停下時才能改圖；現在可以平移、縮放、進細節圖{TOUCH}</span>}</p>
         )}
         {on && tool === 'add-node' && st && st.categories.length > 0 && (<><label className="bd-keys" htmlFor="bd-cat">類別</label>
           <select id="bd-cat" className="bd-select" value={cat} onChange={(e) => setCat(e.target.value)}>{st.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></>)}

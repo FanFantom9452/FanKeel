@@ -36,7 +36,8 @@ const plantasks = require('../lib/plantasks.js');
 const planindex = require('../lib/planindex.js');
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
-const { contextPath } = require('../lib/handoff.js');
+const { contextPath, dirFor } = require('../lib/handoff.js');
+const { envSession } = require('../lib/live.js');
 const { nearestTargets, pagesReached, renderScope, realPath, renderFileRefusal, verdictRefusal } = require('../lib/shots.js');
 const { posix } = require('../lib/tracked.js');
 const suite = require('../lib/suite.js');
@@ -63,7 +64,7 @@ function requireRange(range) {
 
 // Every string flag, and the key it lands on. A table rather than a list because
 // `splitAtVerb` reads it too, and two lists of the same flags drift.
-const STRING_FLAGS = { root: 'root', plan: 'plan', range: 'range', group: 'group', render: 'render', task: 'task' };
+const STRING_FLAGS = { root: 'root', plan: 'plan', range: 'range', group: 'group', render: 'render', task: 'task', session: 'session' };
 
 // The verbs, in the order the refusal at the bottom lists them. A set rather
 // than four literals for the same reason the flags are a table: `splitAtVerb`
@@ -75,7 +76,7 @@ const VERBS = new Set(['init', 'complete', 'ruling', 'show', 'groups', 'ready', 
 // where a range is recorded; `--render` only on `complete` and `fix`. A flag outside its verb's list is refused rather
 // than ignored: `ranges --range x` used to exit 0 having read nothing of it.
 const BASE_FLAGS = ['root', 'plan'];
-const VERB_FLAGS = { init: BASE_FLAGS.concat(['range']), complete: BASE_FLAGS.concat(['range', 'render']), fix: BASE_FLAGS.concat(['range', 'render', 'task']), brief: BASE_FLAGS.concat(['group', 'prefix']), ready: BASE_FLAGS.concat(['worktree']), workflow: BASE_FLAGS.concat(['group']) };
+const VERB_FLAGS = { init: BASE_FLAGS.concat(['range']), complete: BASE_FLAGS.concat(['range', 'render']), fix: BASE_FLAGS.concat(['range', 'render', 'task']), brief: BASE_FLAGS.concat(['group', 'prefix']), ready: BASE_FLAGS.concat(['worktree']), workflow: BASE_FLAGS.concat(['group']), lint: BASE_FLAGS.concat(['session']) };
 
 // `strict: false` lets an unknown flag through to the verb check below, which
 // refuses it by name. A declared flag given no value comes back `true` rather
@@ -254,6 +255,44 @@ function readPlan(root, plan) {
         return { file, text: fs.readFileSync(file, 'utf8') };
     } catch (e) {
         return fail('No plan at ' + file);
+    }
+}
+
+// gate-diagram-fix §1: the task the session running lint holds — `--session
+// <id>`, else the session the environment names (lib/live.js envSession) —
+// as its handoff directory names it, `task-<started>` with any same-second
+// suffix (lib/handoff.js dirFor). null when neither names a session with a
+// start: then an index is not judged by owner at all. An explicit --session
+// that names no task stops: read as no session, the index would be written over.
+function sessionTask(root, sessionOpt) {
+    const id = sessionOpt || envSession(profileLib.configDirOf(process.env), process.env);
+    if (!id) return null;
+    const data = registry.readSession(root, id);
+    const dir = data ? dirFor(root, data) : null;
+    if (!dir && sessionOpt) return fail('fankeel ledger — lint: --session ' + sessionOpt + ' names no task');
+    return dir ? path.basename(dir) : null;
+}
+
+// An index's frontmatter `task:`, or null when it has no frontmatter or no
+// such line.
+function indexTask(text) {
+    const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(String(text || ''));
+    const m = fm && /^task:\s*(\S+)\s*$/m.exec(fm[1]);
+    return m ? m[1] : null;
+}
+
+// The name an index `<stem>-index.md` another task holds hands over to:
+// `<stem>-2-index.md`, `-3-`, … the first not on disk. An index already
+// numbered (`<stem>-2-index.md`) counts from its stem when `<stem>-index.md`
+// sits beside it, so a topic that merely ends in a digit keeps its number.
+function nextIndex(file) {
+    const dir = path.dirname(file);
+    let stem = path.basename(file).replace(/-index\.md$/, '');
+    const numbered = /^(.*)-\d+$/.exec(stem);
+    if (numbered && fs.existsSync(path.join(dir, numbered[1] + '-index.md'))) stem = numbered[1];
+    for (let n = 2; ; n++) {
+        const next = path.join(dir, stem + '-' + n + '-index.md');
+        if (!fs.existsSync(next)) return next;
     }
 }
 
@@ -1030,6 +1069,14 @@ function main(argv) {
         // not written yet reads as null and is skipped; any other read error
         // stops the lint rather than letting it read clean.
         if (planindex.isIndex(planText)) {
+            // An index with the same name as another task's is that task's:
+            // stopped before any other finding, since the fix is a new name.
+            const holder = indexTask(planText);
+            const mine = holder ? sessionTask(root, opts.session) : null;
+            if (holder && mine && holder !== mine) {
+                const next = posix(path.join(path.dirname(opts.plan), path.basename(nextIndex(file))));
+                fail('fankeel ledger — lint: index ' + posix(opts.plan) + ' belongs to ' + holder + ', use ' + next);
+            }
             const read = (rel) => {
                 try { return fs.readFileSync(path.resolve(path.dirname(file), rel), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
             };

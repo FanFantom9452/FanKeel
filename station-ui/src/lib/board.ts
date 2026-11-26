@@ -75,7 +75,8 @@ export const merge = (prev: BoardState | null, next: BoardState): BoardState =>
   ({ ...next, svg: next.svg ?? prev?.svg ?? null, views: next.views ?? prev?.views ?? null });
 
 // 縮放：s 是每個 board 單位幾個螢幕 px。下限 67%（mockup-review.md:153），已經比它小時不再縮。
-export const MIN = 0.67, MAX = 3, READ = 0.8;
+// READ：組名是 14px 的 SVG 字，14 × 0.86 = 12.04px，不低於 12px 的下限。
+export const MIN = 0.67, MAX = 3, READ = 0.86;
 export const STEPS = [0.67, 0.8, 1, 1.25, 1.5, 2, 3];
 export function zoomAt(vb: VB, s: number, px: number, py: number): VB {
   s = Math.max(Math.min(MIN, vb.s), Math.min(MAX, s));

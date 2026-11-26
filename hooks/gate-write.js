@@ -18,7 +18,9 @@
 // Same two rules as every other hook here: exit 0 on every path, and cost
 // nothing for a session, or a write, this is not about. Silent unless the
 // file just written is THIS session's own current-stage handoff path, and
-// what is in it is an invalid `json gate` block.
+// what is in it is an invalid `json gate` block. On that same path match it
+// also redraws or removes the stage's gate.board through `drawBoard`, before
+// the in-flight mark check, and writes no output for that.
 
 const registry = require('../lib/registry.js');
 const { targetOf } = require('../lib/guard.js');
@@ -28,6 +30,7 @@ const { gateErrors, roomyFor } = require('../lib/stagegate.js');
 const { run, parse } = require('../lib/hook.js');
 const { todoIds } = require('../lib/plain.js');
 const path = require('node:path');
+const fs = require('node:fs');
 
 // Absolute, forward-slash, for comparing a tool call's own `file_path`
 // against `handoffPath`'s. `handoffPath` already returns forward slashes; a
@@ -48,6 +51,26 @@ function ownMark(mine, agentId) {
     return running.find((m) => m.agentId === agentId) || null;
 }
 
+// design 2026-11-27-gate-diagram-fix §4: the gate page's board is drawn from
+// this stage's own report every time it is written — by a stage agent or by
+// the session itself (plan writes plan.md in session), so this runs before
+// the mark check below. lib/gateboard.js is required only once the path
+// matches: every other write costs one path comparison. Whatever fails here,
+// the report already landed and a board is not worth a word.
+function drawBoard(root, mine, written) {
+    try {
+        const file = handoffPath(root, mine, mine.stage);
+        if (!file || normalize(written) !== normalize(file)) return;
+        const route = normaliseRoute(mine.route) || FULL_ROUTE;
+        const at = route.indexOf(mine.stage);
+        const dir = path.dirname(file);
+        require('../lib/gateboard.js').write(dir, mine.stage, fs.readFileSync(file, 'utf8'), {
+            prev: at > 0 ? route[at - 1] : null,
+            root: path.resolve(dir, '..', '..', '..'),
+        });
+    } catch (e) { /* housekeeping */ }
+}
+
 function main(raw) {
     const payload = parse(raw);
     if (!payload) return;
@@ -58,6 +81,8 @@ function main(raw) {
 
     const written = targetOf(payload);
     if (!written) return;
+
+    drawBoard(root, mine, written);
 
     const mark = ownMark(mine, payload.agent_id);
     if (!mark) return;
