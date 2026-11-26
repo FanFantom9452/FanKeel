@@ -6,7 +6,7 @@
 //   node scripts/tune.js serve <dir> --src <file,...> --rebuild "<cmd>"   live mode: the page is built from --src
 //   node scripts/tune.js serve --proxy <url> --src <file,...> [--rebuild "<cmd>"]   the real server's pages, overlay spliced into its HTML
 //   node scripts/tune.js wait [--timeout 3600]         block until the next request; print it as JSON, with its items and their marks
-//   node scripts/tune.js done <id>                     check the edit stayed in its block; tell the page
+//   node scripts/tune.js done <id> [<id>...]           check the edit stayed in the union of their blocks; tell the page
 //   node scripts/tune.js drop <id>                     settle a request nobody will finish; the page is not touched
 //
 // State lives in `.fankeel/build/tune/` under the cwd: `queue.jsonl`, a
@@ -481,37 +481,121 @@ function notify(event, then) {
 }
 
 // The one ending both modes share: the queue line, the page's event, and the
-// line on stdout or stderr with its exit code.
-function settle(r, ok, touched, message) {
+// line on stdout or stderr. With `then`, it runs once the line is out and the
+// caller decides the exit; without, a rejection exits 1.
+function settle(r, ok, touched, message, then) {
     const type = ok ? 'done' : 'rejected';
     append({ id: r.id, status: type, touched });
     const event = ok ? { type, id: r.id, block: r.block, selector: r.selector || '' } : { type, id: r.id, block: r.block, touched, selector: r.selector || '' };
     if (r.blocks) event.blocks = r.blocks;
     notify(event, () => {
-        if (ok) {
-            process.stdout.write('tune: ' + r.id + ' done — ' + message + '\n');
-            return;
-        }
-        process.stderr.write('tune: ' + r.id + ' rejected — ' + message + '\n');
-        process.exit(1);
+        if (ok) process.stdout.write('tune: ' + r.id + ' done — ' + message + '\n');
+        else process.stderr.write('tune: ' + r.id + ' rejected — ' + message + '\n');
+        if (then) return then();
+        if (!ok) process.exit(1);
     });
 }
 
-function done(id) {
-    const r = requests().find((x) => x.id === id);
-    if (!r) die('no request ' + id);
-    if (r.status !== 'taken') die(id + ' is ' + r.status + ', not taken — run `tune.js wait` first');
-    const live = liveOf();
-    if (live) return doneLive(r, live);
-    const before = fs.readFileSync(path.join(STATE, id + '.before.html'), 'utf8');
-    const after = fs.readFileSync(r.file, 'utf8');
-    const verdict = outside(before, after, r.blocks || r.block);
-    if (!verdict.ok) {
-        fs.writeFileSync(path.join(STATE, id + '.diff.txt'), diffLines(before, after));
-        fs.writeFileSync(r.file, before);
-        return settle(r, false, verdict.touched, 'the edit changed ' + verdict.touched.join(', ') + '; ' + r.file + ' is back as it was');
+// Every request of one `done`, in the order given, each with its own line and
+// event; the last one decides the exit.
+function settleAll(rs, ok, touched, message) {
+    const step = (i) => settle(rs[i], ok, touched, message, i + 1 < rs.length ? () => step(i + 1) : undefined);
+    step(0);
+}
+
+// Every [start, end) of an element carrying data-block="<name>", in document
+// order, null for one that never closes — lib/tune.js's blockRanges, which it
+// does not export.
+function rangesOf(html, name) {
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp('data-block\\s*=\\s*["\']' + esc + '["\']', 'g');
+    return [...html.matchAll(re)].map((m) => closeOf(html, m.index));
+}
+
+// From the `<` before `at` to just past its matching close tag, counting
+// nested tags of the same name: lib/tune.js:45-59 (rangeAt) as it is.
+function closeOf(html, at) {
+    const start = html.lastIndexOf('<', at);
+    const tag = /^<([A-Za-z][\w-]*)/.exec(html.slice(start));
+    if (!tag) return null;
+    const re = new RegExp('<(/?)' + tag[1] + '\\b[^>]*>', 'gi');
+    re.lastIndex = start;
+    let depth = 0;
+    let m;
+    while ((m = re.exec(html))) {
+        if (!m[1] && m[0].endsWith('/>')) continue;
+        depth += m[1] ? -1 : 1;
+        if (depth === 0) return [start, re.lastIndex];
     }
-    return settle(r, true, [], 'only ' + (r.blocks || [r.block]).join(', ') + ' changed');
+    return null;
+}
+
+// tune-11: `before` with each allowed block's text taken from `after`, copy
+// for copy, so the edit inside the blocks stands and everything else is put
+// back. A block nested in another allowed one goes with its outer block.
+// null when a block is missing or unclosed, or has a different number of
+// copies on the two sides — the caller puts the whole page back then.
+function keepBlocks(before, after, names) {
+    const pairs = new Map();
+    for (const n of names) {
+        const a = rangesOf(before, n);
+        const b = rangesOf(after, n);
+        if (!a.length || a.length !== b.length || a.some((r) => !r) || b.some((r) => !r)) return null;
+        a.forEach((r, i) => pairs.set(r[0] + ':' + r[1], { at: r, text: after.slice(b[i][0], b[i][1]) }));
+    }
+    const all = [...pairs.values()];
+    const inside = (p, q) => q !== p && q.at[0] <= p.at[0] && p.at[1] <= q.at[1];
+    const top = all.filter((p) => !all.some((q) => inside(p, q))).sort((x, y) => y.at[0] - x.at[0]);
+    let out = before;
+    for (const p of top) out = out.slice(0, p.at[0]) + p.text + out.slice(p.at[1]);
+    return outside(before, out, names).ok ? out : null;
+}
+
+// tune-11: one or more taken requests on one page, checked together against
+// the oldest of their snapshots. The allowed blocks are theirs plus those of
+// any request on the page settled done since the first of them was taken —
+// that edit was checked already. A failing check is refused, nothing
+// settled, while another request on the page is still taken; otherwise only
+// what lies outside the allowed blocks is put back. A page unchanged since
+// the snapshot settles nothing either: there is no edit to call done.
+function done(ids) {
+    const all = requests();
+    const rs = [...new Set(ids)].map((id) => {
+        const r = all.find((x) => x.id === id);
+        if (!r) die('no request ' + id);
+        if (r.status !== 'taken') die(id + ' is ' + r.status + ', not taken — run `tune.js wait` first');
+        return r;
+    });
+    const live = liveOf();
+    if (live) {
+        if (rs.length > 1) die('live mode settles one request at a time, not ' + rs.map((r) => r.id).join(' '));
+        return doneLive(rs[0], live);
+    }
+    const file = rs[0].file;
+    const onPage = (x) => Boolean(x.file) && path.resolve(x.file) === path.resolve(file);
+    const odd = rs.filter((r) => !onPage(r));
+    if (odd.length) die(odd.map((r) => r.id).join(', ') + (odd.length === 1 ? ' edits' : ' edit') + ' another page than ' + rs[0].id + ' — settle each page with its own done');
+    const snaps = rs.map((r) => path.join(STATE, r.id + '.before.html'));
+    const first = snaps.reduce((a, b) => (fs.statSync(b).mtimeMs < fs.statSync(a).mtimeMs ? b : a));
+    const before = fs.readFileSync(first, 'utf8');
+    const after = fs.readFileSync(file, 'utf8');
+    if (before === after) die('nothing changed on ' + file + ' since ' + rs.map((r) => r.id).join(', ') + ' was taken — edit the page, or `tune.js drop` the request', 1);
+    const since = Math.min(...rs.map((r) => Date.parse(r.at)).filter(Number.isFinite));
+    const checked = all.filter((x) => !rs.includes(x) && x.status === 'done' && onPage(x) && Date.parse(x.at) >= since);
+    const own = [...new Set(rs.flatMap((r) => r.blocks || [r.block]))];
+    const blocks = [...new Set(own.concat(checked.flatMap((x) => x.blocks || [x.block])))];
+    const verdict = outside(before, after, blocks);
+    if (verdict.ok) return settleAll(rs, true, [], 'only ' + blocks.join(', ') + ' changed');
+    const open = all.filter((x) => !rs.includes(x) && statusOf(x, Date.now()) === 'taken' && onPage(x));
+    if (open.length) {
+        die(rs.map((r) => r.id).join(' ') + ' not settled — the edit reaches ' + verdict.touched.join(', ') + ', and ' + open.map((x) => x.id).join(', ')
+            + ' on ' + file + ' is still taken; run `tune.js done ' + rs.concat(open).map((x) => x.id).join(' ') + '` to check them together', 1);
+    }
+    for (const r of rs) fs.writeFileSync(path.join(STATE, r.id + '.diff.txt'), diffLines(before, after));
+    const kept = keepBlocks(before, after, blocks);
+    fs.writeFileSync(file, kept === null ? before : kept);
+    const back = kept === null || kept === before ? file + ' is back as it was' : 'only that is back as it was; the edit inside ' + own.join(', ') + ' stands';
+    return settleAll(rs, false, verdict.touched, 'the edit changed ' + verdict.touched.join(', ') + '; ' + back);
 }
 
 // Settles a request nobody will finish — a `taken` one whose session ended, a
@@ -609,9 +693,9 @@ function main() {
     const [cmd, arg] = positionals;
     if (cmd === 'serve' && (arg || values.proxy !== undefined)) return serveArgs(arg, values);
     if (cmd === 'wait') return wait(values.timeout === undefined ? WAIT_TIMEOUT_SEC : Number(values.timeout));
-    if (cmd === 'done' && arg) return done(arg);
+    if (cmd === 'done' && arg) return done(positionals.slice(1));
     if (cmd === 'drop' && arg) return drop(arg);
-    return die('usage: tune.js serve <dir> [--port N] [--src <file,...> --rebuild "<cmd>"] | serve --proxy <url> --src <file,...> [--rebuild "<cmd>"] [--port N] | wait [--timeout S] | done <id> | drop <id>');
+    return die('usage: tune.js serve <dir> [--port N] [--src <file,...> --rebuild "<cmd>"] | serve --proxy <url> --src <file,...> [--rebuild "<cmd>"] [--port N] | wait [--timeout S] | done <id> [<id>...] | drop <id>');
 }
 
 if (require.main === module) main();
