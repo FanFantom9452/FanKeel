@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<!--
+  S 自由設計。理由：guest 在兩件工作之間只看 30 秒，要回答的問題是「誰在等我、等多久」，
+  所以整個畫面繞著「等待時間」這個狀態組織：最久的關卡放最大並直接露出問題與選項，
+  其餘等待與跑著的 session 依需要程度往後排，停著的 950 個只留一個數字。
+  進出：首屏點等待列的「讀依據並回答」進入畫面 2；送出後回到下一個等待的 session。
+-->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Station 草圖 S：等待時間為主</title>
+<meta name="viewport" content="width=1440">
+<style>
+:root{
+  --ground:#e7ebf0; --panel:#f6f8fa; --inset:#dde3ea;
+  --ink:#1b2332; --ink2:#44506a; --ink3:#586479;
+  --line:rgba(27,35,50,.13); --line-strong:rgba(27,35,50,.28);
+  --wait:#8f4e00; --wait-bg:#fbe9c8; --wait-bar:#d98a1b;
+  --ok:#2a7549; --bad:#a82d1c; --bad-bg:#f6dcd6;
+  --r-ctl:6px; --r-panel:10px;
+  --s1:4px; --s2:8px; --s3:16px; --s4:24px; --s5:32px;
+  --sans:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;
+  --mono:Consolas,"Cascadia Mono","Courier New",monospace;
+}
+*{box-sizing:border-box}
+html{background:#cfd6df}
+body{margin:0;color:var(--ink);font:13px/1.7 var(--sans);-webkit-font-smoothing:antialiased}
+.pagewrap{width:1440px;margin:0 auto}
+.cap{margin:0;padding:var(--s3) 0 var(--s2);font-size:12px;color:var(--ink2)}
+.frame{width:1440px;min-height:900px;background:var(--ground);display:flex;flex-direction:column;margin-bottom:var(--s4)}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+
+/* top bar */
+.bar{height:56px;flex:none;display:flex;align-items:center;gap:var(--s4);padding:0 var(--s5);background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:16px;letter-spacing:0}
+.brand small{font-weight:400;font-size:12px;color:var(--ink3);margin-left:var(--s2)}
+.sum{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:var(--r-ctl);height:36px;background:var(--ground)}
+.sum>div{display:flex;align-items:center;gap:var(--s2);padding:0 var(--s3);white-space:nowrap}
+.sum>div+div{border-left:1px solid var(--line)}
+.sum b{font-size:16px;font-variant-numeric:tabular-nums}
+.sum .need b{color:var(--wait)}
+.sum .need{font-weight:600}
+.sum em{font-style:normal;color:var(--ink2)}
+.sum .flag{color:var(--bad);font-weight:600}
+.sum .quiet{color:var(--ink3);font-weight:600}
+.bar .sp{flex:1}
+.search{height:36px;width:280px;border:1px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--panel);padding:0 var(--s3);display:flex;align-items:center;color:var(--ink3)}
+.upd{color:var(--ink3);font-size:12px;white-space:nowrap}
+
+/* marks: shape plus word, never colour alone */
+.mk{display:inline-block;width:12px;height:12px;flex:none;vertical-align:-1px}
+.mk.wait{border:2px solid var(--wait-bar);border-radius:50%}
+.mk.run{background:var(--ok);border-radius:50%}
+.mk.err{background:var(--bad);height:11px;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.mk.idle{border:2px dashed var(--ink3);border-radius:50%}
+.mk.off{border:2px solid var(--ink3);border-radius:2px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 var(--s3);border-radius:var(--r-ctl);font:600 13px/1 var(--sans);border:1px solid var(--line-strong);background:var(--panel);color:var(--ink);white-space:nowrap}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#f3f5f8}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--ink2);text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.btn.small{height:32px;padding:0 var(--s3)}
+
+/* ===== frame 1 ===== */
+.main1{flex:1;display:grid;grid-template-columns:1fr 440px;gap:var(--s4);padding:var(--s4) var(--s5) var(--s5);align-items:start}
+.sec-h{display:flex;align-items:baseline;gap:var(--s2);margin:0 0 var(--s3)}
+.sec-h h2{margin:0;font-size:16px;line-height:1.35}
+.sec-h .c{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.sec-h .note{margin-left:auto;font-size:12px;color:var(--ink3)}
+
+.gate{display:grid;grid-template-columns:168px 1fr;background:var(--panel);border-radius:var(--r-panel);border:1px solid var(--line)}
+.gate+.gate{margin-top:var(--s3)}
+.gate .wait{padding:var(--s3) var(--s3) var(--s3) var(--s4);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:var(--s1)}
+.gate .wait .n{font-size:28px;line-height:1.1;font-weight:700;color:var(--wait);font-variant-numeric:tabular-nums}
+.gate .wait .u{font-size:12px;color:var(--ink2)}
+.gate .wait .since{font-size:12px;color:var(--ink3);margin-top:auto}
+.ruler{height:6px;background:var(--inset);border-radius:3px;margin-top:var(--s2);overflow:hidden}
+.ruler i{display:block;height:100%;background:var(--wait-bar)}
+.gate .b{padding:var(--s3) var(--s4);display:flex;flex-direction:column;gap:var(--s2);min-width:0}
+.meta{display:flex;align-items:center;gap:var(--s2);font-size:12px;color:var(--ink2)}
+.proj{font-weight:700;color:var(--ink)}
+.move{padding:2px var(--s2);background:var(--inset);border-radius:var(--r-ctl);font-weight:600;color:var(--ink)}
+.sid{font-family:var(--mono);color:var(--ink3);margin-left:auto}
+.task{margin:0;font-size:14px;line-height:1.4;font-weight:600}
+.ask{margin:0;font-size:16px;line-height:1.4;font-weight:700}
+.opts{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--s2)}
+.opts li{display:flex;align-items:center;gap:var(--s2);height:32px;padding:0 var(--s3);border:1px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--ground);font-size:13px;white-space:nowrap}
+.opts li.rec{border-color:var(--ink);font-weight:600;background:var(--panel)}
+.opts li .k{font-family:var(--mono);font-size:12px;color:var(--ink3)}
+.rectag{font-weight:400;color:var(--ink2)}
+.basis{margin:0;font-size:12px;color:var(--ink2);line-height:1.6}
+.basis b{color:var(--ink);font-weight:600}
+.acts{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s1)}
+
+/* the lead (oldest) gate is the biggest block on the screen */
+.gate.lead{border:2px solid var(--wait-bar)}
+.gate.lead .wait .n{font-size:64px;line-height:1;letter-spacing:0}
+.gate.lead .wait .u{font-size:14px;font-weight:600;color:var(--ink)}
+.gate.lead .b{gap:var(--s3);padding:var(--s4)}
+.gate.lead .ask{font-size:24px;line-height:1.35}
+.gate.lead .task{font-size:16px}
+.gate.lead .opts li{height:36px}
+.gate.lead .basis{font-size:13px}
+.gate.lead{grid-template-columns:184px 1fr}
+
+/* right column */
+.side{display:flex;flex-direction:column;gap:var(--s4)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-panel)}
+.panel>h3{margin:0;padding:var(--s3) var(--s3) var(--s2);display:flex;align-items:baseline;gap:var(--s2);font-size:14px;line-height:1.4}
+.panel>h3 .c{font-variant-numeric:tabular-nums}
+.panel>h3 .note{margin-left:auto;font-size:12px;font-weight:400;color:var(--ink3)}
+.watch{padding:0 var(--s3) var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
+.alert{display:grid;grid-template-columns:16px 1fr auto;gap:var(--s2);align-items:start;padding:var(--s2) var(--s3);border-radius:var(--r-ctl);background:var(--bad-bg)}
+.alert.soft{background:var(--inset)}
+.alert .mk{margin-top:4px}
+.alert .t{font-weight:600;line-height:1.4}
+.alert .t small{display:block;font-weight:400;font-size:12px;color:var(--ink2)}
+.alert .why{font-size:12px;color:var(--ink);margin-top:2px;line-height:1.5}
+.alert .go{font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;padding-top:2px}
+.alert .flagw{font-size:12px;font-weight:700;color:var(--bad)}
+.alert.soft .flagw{color:var(--ink2)}
+.runs{list-style:none;margin:0;padding:0 var(--s3) var(--s2)}
+.runs li{display:grid;grid-template-columns:16px 1fr 56px 52px;gap:var(--s2);align-items:center;height:32px;border-top:1px solid var(--line);font-size:13px}
+.runs li .nm span{color:var(--ink3)}
+.runs li .st{font-size:12px;color:var(--ink2)}
+.runs li .tm{font-size:12px;color:var(--ink3);text-align:right;font-variant-numeric:tabular-nums}
+.runs-h{padding:0 var(--s3);margin:var(--s1) 0 var(--s1);font-size:12px;color:var(--ink3)}
+.stopped{display:flex;align-items:center;gap:var(--s3);padding:var(--s3)}
+.stopped .big{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.stopped p{margin:0;font-size:12px;color:var(--ink2);line-height:1.7}
+.stopped .btn{margin-left:auto}
+
+/* ===== frame 2 ===== */
+.crumb{flex:none;display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s5) 0}
+.crumb .back{font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.crumb .sp{flex:1}
+.crumb .next{font-size:12px;color:var(--ink2)}
+.crumb .next b{color:var(--ink)}
+.head2{flex:none;display:flex;align-items:center;gap:var(--s4);margin:var(--s3) var(--s5) 0;padding:var(--s3) var(--s4);background:var(--panel);border:2px solid var(--wait-bar);border-radius:var(--r-panel)}
+.head2 .t1{font-size:12px;color:var(--ink2);display:flex;gap:var(--s2);align-items:center}
+.head2 h1{margin:var(--s1) 0 0;font-size:18px;line-height:1.35}
+.head2 .wt{margin-left:auto;text-align:right}
+.head2 .wt .n{font-size:32px;font-weight:700;line-height:1.1;color:var(--wait);font-variant-numeric:tabular-nums}
+.head2 .wt .n small{font-size:13px;font-weight:600;color:var(--ink);margin-left:var(--s1)}
+.head2 .wt .since{font-size:12px;color:var(--ink3)}
+.head2 .ruler{width:160px;margin:var(--s1) 0 0 auto}
+
+.main2{flex:1;display:grid;grid-template-columns:1fr 520px;gap:var(--s4);padding:var(--s4) var(--s5) var(--s4);align-items:start}
+.ev-h{display:flex;align-items:baseline;gap:var(--s2);padding:var(--s3) var(--s4) 0}
+.ev-h h2{margin:0;font-size:16px;line-height:1.35}
+.ev-h .note{margin-left:auto;font-size:12px;color:var(--ink3)}
+.tabs{display:flex;gap:var(--s1);padding:var(--s3) var(--s4) 0;border-bottom:1px solid var(--line)}
+.tab{display:flex;align-items:center;gap:var(--s2);height:36px;padding:0 var(--s3);font-size:13px;color:var(--ink2);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.on{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.tab .f{font-family:var(--mono);font-size:12px}
+.tab .cnt{font-size:12px;color:var(--ink3)}
+.read{padding:var(--s3) var(--s4)}
+.lede{margin:0 0 var(--s3);padding:var(--s3) var(--s4);background:var(--ground);border-radius:var(--r-ctl);font-size:14px;line-height:1.7;max-width:80ch}
+.lede b{font-weight:700}
+.facts{list-style:none;margin:0;padding:0}
+.facts li{display:grid;grid-template-columns:1fr auto;gap:var(--s4);padding:var(--s2) 0;border-top:1px solid var(--line);line-height:1.7}
+.facts li .src{font-family:var(--mono);font-size:12px;color:var(--ink3);white-space:nowrap;padding-top:2px}
+.facts li span.x{max-width:80ch}
+.answered{margin-top:var(--s2);padding-top:var(--s3);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:var(--s3);align-items:baseline}
+.answered .q{font-size:12px;color:var(--ink3)}
+.answered .a{font-weight:600}
+.answered .at{font-size:12px;color:var(--ink3)}
+
+.ans{padding:var(--s3) var(--s4) var(--s4);display:flex;flex-direction:column;gap:var(--s3)}
+.ans .from{font-size:12px;color:var(--ink2);margin:0}
+.ans h2{margin:0;font-size:24px;line-height:1.35}
+.choice{display:flex;flex-direction:column;gap:var(--s2)}
+.opt{display:grid;grid-template-columns:20px 1fr auto;gap:var(--s3);align-items:start;padding:var(--s2) var(--s3);border:1px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--panel)}
+.opt .radio{width:18px;height:18px;border:2px solid var(--ink3);border-radius:50%;margin-top:2px}
+.opt.sel{border:2px solid var(--ink);padding:calc(var(--s2) - 1px) calc(var(--s3) - 1px);background:var(--ground)}
+.opt.sel .radio{border-color:var(--ink);background:radial-gradient(circle,var(--ink) 0 4px,transparent 5px)}
+.opt .l{font-weight:600;font-size:14px;line-height:1.4}
+.opt .l .rectag{font-weight:600}
+.opt .d{display:block;font-weight:400;font-size:12px;color:var(--ink2);margin-top:var(--s1);line-height:1.6}
+.opt .kk{font-family:var(--mono);font-size:12px;color:var(--ink3);border:1px solid var(--line-strong);border-radius:var(--r-ctl);padding:0 var(--s2);line-height:20px}
+.why{margin:0;font-size:12px;color:var(--ink2);line-height:1.6}
+.note-in{height:36px;border:1px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--panel);padding:0 var(--s3);display:flex;align-items:center;color:var(--ink3);font-size:13px}
+.send{display:flex;gap:var(--s3);align-items:center}
+.send .btn.primary{flex:1;height:44px;font-size:14px}
+.send .hint{font-size:12px;color:var(--ink3)}
+.col2{display:flex;flex-direction:column;gap:var(--s3)}
+.sid.first{margin-left:0}
+.receipt{padding:var(--s3) var(--s4) var(--s3)}
+.receipt h3{margin:0 0 var(--s2);font-size:14px;line-height:1.4;display:flex;align-items:baseline;gap:var(--s2)}
+.receipt h3 .note{margin-left:auto;font-size:12px;font-weight:400;color:var(--ink3)}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:20px 1fr auto;gap:var(--s2);align-items:center;min-height:32px;border-top:1px solid var(--line);font-size:13px}
+.steps li .s{font-size:12px;color:var(--ink3)}
+.steps li.done .s{color:var(--ok);font-weight:600}
+.steps .tick{width:14px;height:14px;border:2px solid var(--ink3);border-radius:50%}
+.steps li.done .tick{border-color:var(--ok);background:var(--ok)}
+.steps li.next .tick{border-style:dashed}
+.receipt p{margin:var(--s2) 0 0;font-size:12px;color:var(--ink2);line-height:1.7}
+</style>
+</head>
+<body>
+<div class="pagewrap">
+
+<p class="cap">畫面 1：首屏，30 秒內看完誰在等、等多久、其他有沒有出事（1440×900）</p>
+<!-- ===================== 畫面 1 ===================== -->
+<div class="frame" id="home">
+  <header class="bar">
+    <div class="brand">Station<small>本機</small></div>
+    <div class="sum" aria-label="全部 session 概況">
+      <div class="need"><span class="mk wait"></span><b>3</b>等你回答</div>
+      <div><span class="mk run"></span><b>12</b>跑著<em>其中</em><span class="flag"><span class="mk err"></span> 1 出錯</span><span class="quiet"><span class="mk idle"></span> 1 無動靜</span></div>
+      <div><span class="mk off"></span><b>950</b>停著</div>
+    </div>
+    <div class="sp"></div>
+    <div class="search">搜尋 950 個停著的 session</div>
+    <div class="upd">14:43:20 更新</div>
+  </header>
+
+  <main class="main1">
+    <section aria-labelledby="h-wait">
+      <div class="sec-h"><h2 id="h-wait">等你回答</h2><span class="c">3</span><span class="note">等最久的排最上面</span></div>
+
+      <article class="gate lead">
+        <div class="wait">
+          <div class="n">41</div>
+          <div class="u">分鐘</div>
+          <div class="ruler" aria-label="等了 41 分，滿格 60 分"><i style="width:68%"></i></div>
+          <div class="since">14:02 起</div>
+        </div>
+        <div class="b">
+          <div class="meta"><span class="proj">fankeel</span><span class="move">Survey → Design</span><span class="sid">s-7f3a</span></div>
+          <div>
+            <p class="task">四模型各畫一版全新 Station</p>
+            <p class="ask">要進 design 嗎？</p>
+          </div>
+          <ul class="opts" aria-label="選項">
+            <li class="rec"><span class="k">1</span>Go to Design <span class="rectag">(Recommended)</span></li>
+            <li><span class="k">2</span>Stay in Survey</li>
+            <li><span class="k">3</span>暫停</li>
+          </ul>
+          <p class="basis"><b>依據：</b>survey.md 判定這件事範圍有限，沒有未解項，建議進 design 畫四版比較。</p>
+          <div class="acts"><a class="btn primary" href="#reply">讀依據並回答</a><a class="btn ghost" href="#home">不讀，直接送出建議：Go to Design</a></div>
+        </div>
+      </article>
+
+      <article class="gate">
+        <div class="wait">
+          <div class="n">12 <span class="u">分鐘</span></div>
+          <div class="ruler"><i style="width:20%"></i></div>
+          <div class="since">14:31 起</div>
+        </div>
+        <div class="b">
+          <div class="meta"><span class="proj">ymlab-site</span><span class="move">Plan → Build</span><span class="sid">s-c21e</span></div>
+          <p class="task">修正報表匯出的日期欄</p>
+          <p class="ask">7 個 task 的 plan 要開工嗎？</p>
+          <ul class="opts">
+            <li class="rec"><span class="k">1</span>Start Build <span class="rectag">(Recommended)</span></li>
+            <li><span class="k">2</span>Revise Plan</li>
+            <li><span class="k">3</span>暫停</li>
+          </ul>
+          <div class="acts"><a class="btn small" href="#reply">讀依據並回答</a></div>
+        </div>
+      </article>
+
+      <article class="gate">
+        <div class="wait">
+          <div class="n">3 <span class="u">分鐘</span></div>
+          <div class="ruler"><i style="width:5%"></i></div>
+          <div class="since">14:40 起</div>
+        </div>
+        <div class="b">
+          <div class="meta"><span class="proj">lab-notes</span><span class="move">Design → Plan</span><span class="sid">s-91b4</span></div>
+          <p class="task">週報範本改版</p>
+          <p class="ask">做法選哪一個？</p>
+          <ul class="opts">
+            <li class="rec"><span class="k">1</span>A 只改版型 <span class="rectag">(Recommended)</span></li>
+            <li><span class="k">2</span>B 版型和資料一起改</li>
+            <li><span class="k">3</span>暫停</li>
+          </ul>
+          <div class="acts"><a class="btn small" href="#reply">讀依據並回答</a></div>
+        </div>
+      </article>
+    </section>
+
+    <aside class="side" aria-label="其他 session">
+      <section class="panel">
+        <h3>跑著 <span class="c">12</span><span class="note">2 個要你看一眼</span></h3>
+        <div class="watch">
+          <div class="alert">
+            <span class="mk err"></span>
+            <div class="t">fankeel-api · 匯入排程重寫<small>Verify · 已停 9 分</small><div class="why">2 條測試沒過，session 停在修第二輪。</div></div>
+            <a class="go" href="#home">看紀錄</a>
+          </div>
+          <div class="alert soft">
+            <span class="mk idle"></span>
+            <div class="t">lab-notes · 索引重建<small>Build · 跑了 38 分</small><div class="why">11 分沒有新輸出，可能卡住。</div></div>
+            <a class="go" href="#home">看紀錄</a>
+          </div>
+        </div>
+        <p class="runs-h">其餘 10 個正常</p>
+        <ul class="runs">
+          <li><span class="mk run"></span><span class="nm">fankeel <span>報告頁校稿</span></span><span class="st">Verify</span><span class="tm">6 分</span></li>
+          <li><span class="mk run"></span><span class="nm">fankeel <span>監控站載入拆頁</span></span><span class="st">Build</span><span class="tm">18 分</span></li>
+          <li><span class="mk run"></span><span class="nm">ymlab-site <span>首頁圖片壓縮</span></span><span class="st">Build</span><span class="tm">32 分</span></li>
+          <li><span class="mk run"></span><span class="nm">ymlab-site <span>表單驗證補測試</span></span><span class="st">Build</span><span class="tm">9 分</span></li>
+          <li><span class="mk run"></span><span class="nm">lab-notes <span>週報標題規則</span></span><span class="st">Survey</span><span class="tm">4 分</span></li>
+          <li><span class="mk run"></span><span class="nm">lab-notes <span>附件清單整理</span></span><span class="st">Plan</span><span class="tm">15 分</span></li>
+          <li><span class="mk run"></span><span class="nm">dataviz-lab <span>色盤對比檢查</span></span><span class="st">Verify</span><span class="tm">21 分</span></li>
+          <li><span class="mk run"></span><span class="nm">dataviz-lab <span>圖例排序</span></span><span class="st">Design</span><span class="tm">7 分</span></li>
+          <li><span class="mk run"></span><span class="nm">fankeel-api <span>權限表盤點</span></span><span class="st">Survey</span><span class="tm">12 分</span></li>
+          <li><span class="mk run"></span><span class="nm">fankeel-api <span>錯誤碼對照</span></span><span class="st">Build</span><span class="tm">27 分</span></li>
+        </ul>
+      </section>
+
+      <section class="panel stopped">
+        <span class="mk off"></span>
+        <div class="big">950</div>
+        <p>停著的 session 不在這裡列出，用搜尋或到全部清單找。</p>
+        <a class="btn small" href="#home">全部 session</a>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<p class="cap" id="reply">畫面 2：點進等最久的那一個，讀依據、回答關卡（1440×900）</p>
+<!-- ===================== 畫面 2 ===================== -->
+<div class="frame" id="answer">
+  <header class="bar">
+    <div class="brand">Station<small>本機</small></div>
+    <div class="sum" aria-label="全部 session 概況">
+      <div class="need"><span class="mk wait"></span><b>3</b>等你回答</div>
+      <div><span class="mk run"></span><b>12</b>跑著<em>其中</em><span class="flag"><span class="mk err"></span> 1 出錯</span><span class="quiet"><span class="mk idle"></span> 1 無動靜</span></div>
+      <div><span class="mk off"></span><b>950</b>停著</div>
+    </div>
+    <div class="sp"></div>
+    <div class="search">搜尋 950 個停著的 session</div>
+    <div class="upd">14:43:41 更新</div>
+  </header>
+
+  <nav class="crumb" aria-label="回上一層">
+    <a class="back" href="#home">‹ 回到等你回答的 3 個</a>
+    <span class="sp"></span>
+    <span class="next">答完接著看：<b>ymlab-site · 修正報表匯出的日期欄</b>（等 12 分）</span>
+  </nav>
+
+  <section class="head2" aria-label="這個 session">
+    <div>
+      <div class="t1"><b>fankeel</b><span class="move">Survey → Design</span><span class="sid first">s-7f3a</span></div>
+      <h1>四模型各畫一版全新 Station</h1>
+    </div>
+    <div class="wt">
+      <div class="n">41<small>分鐘</small></div>
+      <div class="since">14:02 起在等你</div>
+      <div class="ruler"><i style="width:68%"></i></div>
+    </div>
+  </section>
+
+  <main class="main2">
+    <section class="panel" aria-labelledby="h-ev">
+      <div class="ev-h"><h2 id="h-ev">依據</h2><span class="note">這個關卡引用 1 份報告，另有 1 題已答</span></div>
+      <div class="tabs" role="tablist">
+        <a class="tab on" role="tab" href="#answer"><span class="f">survey.md</span></a>
+        <a class="tab" role="tab" href="#answer">已答的問題<span class="cnt">1</span></a>
+        <a class="tab" role="tab" href="#answer"><span class="f">design.md</span><span class="cnt">這關之後才有</span></a>
+      </div>
+      <div class="read">
+        <p class="lede"><b>survey 結論：</b>這是一件範圍有限的比較任務，不動 Station 現有程式，也沒有未解的問題。下一步是進 design，請四個模型各畫一張草圖。</p>
+        <ul class="facts">
+          <li><span class="x">design 階段能指定的模型只有 false、auto、sonnet、opus、fable，沒有 haiku，其餘三個照分派時指定。</span><span class="src">lib/profile.js:48</span></li>
+          <li><span class="x">守門的檢查只看 design.md 的情境與進入行，不看分派用哪個模型，所以逐次指定可行。</span><span class="src">hooks/guard.js:384</span></li>
+          <li><span class="x">Station 現在有 950 個 session、32 個專案；首屏約 11.5 MB，每 3 秒重抓一次，這是要比較的起點。</span><span class="src">docs/02-architecture/users.md:107</span></li>
+          <li><span class="x">使用者只有 guest 一個角色，每次要做的是找到在等的 session、讀它問什麼、答完。</span><span class="src">docs/02-architecture/users.md:50</span></li>
+        </ul>
+        <div class="answered">
+          <div><div class="q">已答：四個模型各畫的版本要多完整？</div><div class="a">靜態草圖 (Recommended)</div></div>
+          <div class="at">14:06 你回答</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="col2">
+      <section class="panel ans" aria-labelledby="h-q">
+        <p class="from">Survey -> Design | fankeel :</p>
+        <h2 id="h-q">要進 design 嗎？</h2>
+        <div class="choice" role="radiogroup" aria-labelledby="h-q">
+          <div class="opt sel" role="radio" aria-checked="true">
+            <span class="radio"></span>
+            <span class="l">Go to Design <span class="rectag">(Recommended)</span><span class="d">survey 沒有未解項，依據足夠，現在就能進 design。</span></span>
+            <span class="kk">1</span>
+          </div>
+          <div class="opt" role="radio" aria-checked="false">
+            <span class="radio"></span>
+            <span class="l">Stay in Survey<span class="d">還想再讀一些東西，session 留在 survey。</span></span>
+            <span class="kk">2</span>
+          </div>
+          <div class="opt" role="radio" aria-checked="false">
+            <span class="radio"></span>
+            <span class="l">暫停<span class="d">session 停下來，之後在停著的清單找回。</span></span>
+            <span class="kk">3</span>
+          </div>
+        </div>
+        <div class="note-in">加一句話給 session（選填）</div>
+        <div class="send"><a class="btn primary" href="#answer">送出：Go to Design</a></div>
+      </section>
+
+      <section class="panel receipt" aria-labelledby="h-r">
+        <h3 id="h-r">送出狀態<span class="note">兩項都到了才算答完，沒到會留在這裡讓你重送</span></h3>
+        <ol class="steps">
+          <li class="done"><span class="tick"></span><span>選好了：Go to Design</span><span class="s">現在</span></li>
+          <li class="next"><span class="tick"></span><span>寫給 session</span><span class="s">尚未送出</span></li>
+          <li class="next"><span class="tick"></span><span>session 回應並繼續</span><span class="s">等待中</span></li>
+        </ol>
+        
+      </section>
+    </div>
+  </main>
+</div>
+
+</div>
+</body>
+</html>
