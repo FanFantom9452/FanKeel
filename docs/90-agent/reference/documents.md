@@ -223,7 +223,7 @@ report where a real parser would cost a dependency this plugin does not have.
 - `lib/files.js:39` 是 `const got = trackedFiles(dir);`
 - `lib/map.js:231` 是 `const found = trackedFiles(root);`
 - `lib/map.js:334` 是 `const found = trackedFiles(root);`
-- `lib/plantasks.js:410` 是 `const found = trackedFiles(root);`
+- `lib/plantasks.js:411` 是 `const found = trackedFiles(root);`
 - `lib/settingsuggest.js:92` 是 `const listed = trackedFiles(projectDir);`
 - `scripts/docs-audit.js:460` 是 `const listed = trackedFiles(root);`
 - `scripts/docs-audit.js:632` 是 `const listed = trackedFiles(root);`
@@ -237,7 +237,7 @@ report where a real parser would cost a dependency this plugin does not have.
 - `scripts/docs-move.js:238` 是 `const rows = trackedFiles(root).files.filter((f) => under(f, src)).sort().map((f) => ({ from: f, to: dest + f.slice(src.length) }));`
 - `scripts/layout.js:51` 是 `const found = trackedFiles(root);`
 - `scripts/memory-check.js:335` 是 `const tracked = trackedFiles(root);`
-- `scripts/orient.js:288` 是 `result = trackedFiles(dir, { stats });`
+- `scripts/orient.js:289` 是 `result = trackedFiles(dir, { stats });`
 - `scripts/todo-check.js:256` 是 `const t = list ? list(base) : trackedFiles(base);`
 - `scripts/survey.js:204` 是 `const tracked = trackedFiles(root, { stats }) || (stats.unlistable || stats.skippedExt`，二十四個之中只有這一處自己（`scan` 函式本身）直接讀 `.buckets`
 - `scripts/survey.js:585` 是 `const found = trackedFiles(root);`

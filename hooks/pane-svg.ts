@@ -924,9 +924,10 @@ export function tabCounts(input: StatusInput): Partial<Record<Tab, string>> {
     if (total!.total) out.tasks = `${total.done}/${total.total}`
   } else if (plan && plan.tasks.length) {
     out.tasks = `${plan.done.filter((n) => plan.tasks.some((t) => t.n === n)).length}/${plan.tasks.length}`
-  } else if (moved && input.picks) {
-    // pane-36: before a plan, a round handed to the tasks tab counts its picks there, done of all.
-    out.tasks = `${input.picks.filter((p) => p.done).length}/${input.picks.length}`
+  } else if (moved) {
+    // pane-36: before a plan, a round handed to the tasks tab counts its picks there, done of all. Bucket not read
+    // yet (null): that tab draws a `…` head over grey bars (picksBlock), so the pill says `…` too.
+    out.tasks = input.picks ? `${input.picks.filter((p) => p.done).length}/${input.picks.length}` : '…'
   }
   // design-2 §2, pane-36: the TODO pill counts the survey's picks while they are the TODO tab's.
   if (input.survey && input.survey.picks.length && !moved) out.todo = String(input.survey.picks.length)

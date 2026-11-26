@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Station 草圖 H 自由設計</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  H 自由設計：繞著「一次只回答一個關卡」這個動作組織，因為 guest 瞄一眼的結局就是按下一個按鈕，
+  所以最前面那張等你的關卡要最大，在跑與停著的 session 只當旁邊的狀態，點進去才讀依據。
+-->
+<style>
+:root {
+  --ground: #f4f3ef;
+  --panel: #fbfaf7;
+  --ink: #1d1c19;
+  --muted: #6a675f;
+  --rule: #dedbd3;
+  --chip: #ebe8df;
+  --wait: #8a4b0c;
+  --run: #2d6a4f;
+  --sans: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+  --mono: "Cascadia Code", Consolas, ui-monospace, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #e7e5df; color: var(--ink); font: 14px/1.7 var(--sans); }
+body { padding: 40px 48px 64px; }
+a { color: inherit; }
+ol, ul { list-style: none; }
+button, input { font: inherit; color: inherit; }
+a:focus-visible, button:focus-visible, label:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.pair { display: flex; gap: 48px; align-items: flex-start; }
+.col { width: 1440px; }
+.cap { font-size: 14px; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
+
+.frame {
+  width: 1440px; height: 900px; overflow: hidden;
+  background: var(--ground); border: 1px solid #d6d3ca;
+  display: grid; grid-template-rows: 56px 1fr;
+}
+.bar {
+  display: flex; align-items: center; gap: 32px; padding: 0 32px;
+  border-bottom: 1px solid var(--rule); background: var(--panel);
+}
+.brand { font-size: 16px; font-weight: 700; line-height: 1; }
+.who { font: 13px var(--mono); color: var(--muted); margin-left: 8px; }
+.tabs { display: flex; gap: 24px; margin-left: 24px; height: 56px; }
+.tab {
+  display: flex; align-items: center; gap: 6px; color: var(--muted);
+  text-decoration: none; font-size: 14px; border-bottom: 2px solid transparent;
+}
+.tab b { font: 600 13px var(--mono); }
+.tab.on { color: var(--ink); border-bottom-color: var(--ink); }
+.fresh { margin-left: auto; color: var(--muted); font-size: 13px; }
+
+.btn-main {
+  height: 52px; border-radius: 8px; border: 1px solid var(--ink);
+  background: var(--ink); color: var(--panel); font-size: 16px; font-weight: 600; line-height: 1.3;
+  padding: 0 20px; cursor: pointer;
+}
+.btn-sub {
+  height: 52px; border-radius: 8px; border: 1px solid var(--rule);
+  background: var(--panel); color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.3;
+  padding: 0 20px; cursor: pointer;
+}
+.stage {
+  font: 500 12px var(--mono); border: 1px solid var(--rule); border-radius: 4px;
+  padding: 2px 8px; background: var(--chip); white-space: nowrap;
+}
+.wait { color: var(--wait); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.sess { font-weight: 700; white-space: nowrap; }
+.task { color: var(--muted); }
+
+/* screen 1 */
+.now { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+.queue { padding: 32px 40px; display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+.qhead { display: flex; align-items: baseline; gap: 16px; }
+.qhead h1 { font-size: 24px; font-weight: 700; line-height: 1.35; }
+.qhead p { color: var(--muted); font-size: 14px; }
+
+.gate.big {
+  background: var(--panel); border: 1px solid var(--rule); border-radius: 8px;
+  padding: 28px 32px; display: flex; flex-direction: column; gap: 16px;
+}
+.gmeta { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.gmeta .wait { margin-left: auto; }
+.ask { font-size: 36px; font-weight: 700; line-height: 1.35; }
+.raw { font: 12px/1.5 var(--mono); color: var(--muted); }
+.opts { display: grid; grid-template-columns: 1.5fr 1fr 0.7fr; gap: 12px; }
+.after { font-size: 12px; color: var(--muted); }
+.basis {
+  display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+  color: var(--muted); border-top: 1px solid var(--rule); padding-top: 14px;
+}
+.basis a { color: var(--ink); font-weight: 600; text-decoration: none; }
+
+.rest { display: flex; flex-direction: column; gap: 8px; }
+.row {
+  display: flex; align-items: center; gap: 16px; padding: 18px 24px;
+  border: 1px solid var(--rule); border-radius: 8px; background: var(--panel);
+}
+.row .sess { min-width: 120px; }
+.row .task { min-width: 150px; }
+.row .ask-s { flex: 1; font-size: 15px; }
+
+.side {
+  background: var(--ground); border-left: 1px solid var(--rule);
+  padding: 32px 28px; display: flex; flex-direction: column; gap: 16px; min-height: 0;
+}
+.shead h2 { font-size: 18px; font-weight: 700; line-height: 1.4; }
+.shead p { color: var(--muted); font-size: 13px; }
+.health {
+  background: #f6ecdf; border-radius: 8px; padding: 14px 16px;
+  font-size: 14px; line-height: 1.7;
+}
+.health b { color: var(--wait); }
+.run { display: flex; flex-direction: column; }
+.run li {
+  display: grid; grid-template-columns: 48px 1fr auto; gap: 12px; align-items: baseline;
+  padding: 12px 0; border-bottom: 1px solid var(--rule); font-size: 14px; line-height: 1.7;
+}
+.run .st { font-size: 12px; font-weight: 600; color: var(--run); }
+.run li.flag .st { color: var(--wait); }
+.run .nm { min-width: 0; }
+.run .t { font: 13px var(--mono); color: var(--muted); }
+.more { font-size: 14px; font-weight: 600; }
+.quiet {
+  margin-top: auto; border-top: 1px solid var(--rule); padding-top: 16px;
+  color: var(--muted); font-size: 13px;
+}
+.quiet a { color: var(--ink); font-weight: 600; text-decoration: none; }
+
+/* screen 2: one gate, read and answer */
+.gate-page { display: grid; grid-template-columns: 1fr 440px; min-height: 0; }
+.read { padding: 40px 64px; display: flex; flex-direction: column; gap: 24px; overflow: hidden; }
+.back { color: var(--muted); font-size: 14px; text-decoration: none; }
+.read h1 { font-size: 32px; font-weight: 700; line-height: 1.35; }
+.meta { color: var(--muted); font-size: 14px; }
+.read h2 { font-size: 18px; font-weight: 700; line-height: 1.4; margin-bottom: 8px; }
+.read section p { max-width: 65ch; font-size: 16px; line-height: 1.8; }
+.basis-list { border-top: 1px solid var(--rule); }
+.basis-list li {
+  display: grid; grid-template-columns: 150px 1fr auto; gap: 16px; align-items: baseline;
+  padding: 14px 0; border-bottom: 1px solid var(--rule); font-size: 14px; line-height: 1.7;
+}
+.fname { font: 600 13px var(--mono); }
+.basis-list a { color: var(--ink); font-weight: 600; font-size: 13px; text-decoration: none; }
+.basis-list .none { color: var(--muted); }
+
+.answer {
+  background: var(--panel); border-left: 1px solid var(--rule);
+  padding: 40px 36px; display: flex; flex-direction: column; gap: 20px;
+}
+.gl { font: 12px var(--mono); color: var(--muted); }
+.answer h2 { font-size: 24px; font-weight: 700; line-height: 1.35; }
+.choices { display: flex; flex-direction: column; gap: 10px; }
+.choice {
+  position: relative; display: grid; grid-template-columns: 18px 1fr; gap: 14px;
+  padding: 16px 18px; border: 1px solid var(--rule); border-radius: 8px;
+  background: var(--ground); cursor: pointer;
+}
+.choice input { position: absolute; opacity: 0; pointer-events: none; }
+.choice.on { border-color: var(--ink); background: var(--panel); }
+.ring {
+  width: 18px; height: 18px; margin-top: 4px; border: 1.5px solid var(--ink); border-radius: 50%;
+}
+.choice.on .ring { background: var(--ink); box-shadow: inset 0 0 0 3px var(--panel); }
+.choice b { display: block; font-size: 16px; font-weight: 600; line-height: 1.4; }
+.choice small { display: block; margin-top: 4px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.wide { width: 100%; }
+.after-send { font-size: 12px; color: var(--muted); margin-top: -8px; }
+.others { margin-top: auto; border-top: 1px solid var(--rule); padding-top: 16px; font-size: 13px; color: var(--muted); }
+
+@media (max-width: 1000px) {
+  .frame { width: 100%; height: auto; grid-template-rows: auto; }
+  .pair { flex-direction: column; }
+  .col { width: 100%; }
+  .now, .gate-page { grid-template-columns: 1fr; }
+  .side, .answer { border-left: 0; border-top: 1px solid var(--rule); }
+  .opts { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="pair">
+
+  <div class="col">
+    <p class="cap">一　首屏：等你回答（點「讀依據」進第二張）</p>
+    <section class="frame" id="f-now" aria-label="首屏：等你回答">
+      <header class="bar">
+        <div class="brand">Station <span class="who">guest</span></div>
+        <nav class="tabs" aria-label="分頁">
+          <a class="tab on" href="#f-now">等你回答 <b>3</b></a>
+          <a class="tab" href="#f-now">在跑 <b>12</b></a>
+          <a class="tab" href="#f-now">停著 <b>950</b></a>
+        </nav>
+        <div class="fresh">3 秒前更新</div>
+      </header>
+      <div class="now">
+        <main class="queue">
+          <div class="qhead">
+            <h1>等你回答</h1>
+            <p>3 件，最久的等了 1 小時 4 分</p>
+          </div>
+
+          <article class="gate big">
+            <div class="gmeta">
+              <span class="sess">fankeel</span>
+              <span class="task">全新 Station 四模型比較</span>
+              <span class="stage">Survey → Design</span>
+              <span class="wait">已等 12 分</span>
+            </div>
+            <h2 class="ask">要進 design 嗎？</h2>
+            <p class="raw">Survey -&gt; Design | fankeel : 要進 design 嗎？</p>
+            <div class="opts">
+              <button class="btn-main" type="button">Go to Design (Recommended)</button>
+              <button class="btn-sub" type="button">Stay in Survey</button>
+              <button class="btn-sub" type="button">暫停</button>
+            </div>
+            <p class="after">按下即送出。這一格會換成「fankeel 已接到」，或「沒送到，重試」。</p>
+            <div class="basis">
+              <span>依據：survey.md 結論，4 項證據</span>
+              <a href="#f-gate">讀依據 →</a>
+            </div>
+          </article>
+
+          <ol class="rest">
+            <li class="row">
+              <span class="sess">station-ui</span>
+              <span class="task">首屏改成等你列</span>
+              <span class="stage">Plan</span>
+              <span class="ask-s">要拆成 3 個 task 還是 5 個？</span>
+              <span class="wait">已等 38 分</span>
+            </li>
+            <li class="row">
+              <span class="sess">fankeel-dist</span>
+              <span class="task">發布 0.261.3</span>
+              <span class="stage">Verify → Land</span>
+              <span class="ask-s">要 bump minor 嗎？</span>
+              <span class="wait">已等 1 小時 4 分</span>
+            </li>
+          </ol>
+        </main>
+
+        <aside class="side">
+          <div class="shead">
+            <h2>在跑 12</h2>
+            <p>其中 11 個有新輸出</p>
+          </div>
+          <p class="health"><b>1 個久未動</b>：station-ui · 卡片樣式，9 分鐘沒有輸出。其餘正常。</p>
+          <ul class="run">
+            <li class="flag"><span class="st">久未動</span><span class="nm">station-ui · 卡片樣式</span><span class="t">9 分</span></li>
+            <li><span class="st">跑中</span><span class="nm">fankeel · 四模型草圖</span><span class="t">2 分</span></li>
+            <li><span class="st">跑中</span><span class="nm">tiktok-scrape · 抓取</span><span class="t">1 分</span></li>
+            <li><span class="st">跑中</span><span class="nm">station-data · 月報</span><span class="t">4 分</span></li>
+            <li><span class="st">跑中</span><span class="nm">fankeel-dist · 測試</span><span class="t">6 秒</span></li>
+          </ul>
+          <p class="more">還有 7 個在跑，展開 →</p>
+          <p class="quiet">停著的 950 個不列在這裡。<a href="#f-now">看停著的</a></p>
+        </aside>
+      </div>
+    </section>
+  </div>
+
+  <div class="col">
+    <p class="cap">二　點進一個關卡：讀依據、回答</p>
+    <section class="frame" id="f-gate" aria-label="關卡：讀依據與回答">
+      <header class="bar">
+        <div class="brand">Station <span class="who">guest</span></div>
+        <nav class="tabs" aria-label="分頁">
+          <a class="tab on" href="#f-now">等你回答 <b>3</b></a>
+          <a class="tab" href="#f-now">在跑 <b>12</b></a>
+          <a class="tab" href="#f-now">停著 <b>950</b></a>
+        </nav>
+        <div class="fresh">3 秒前更新</div>
+      </header>
+      <div class="gate-page">
+        <article class="read">
+          <a class="back" href="#f-now">← 回到等你回答</a>
+          <h1>要進 design 嗎？</h1>
+          <p class="meta">fankeel · 全新 Station 四模型比較 · Survey 階段 · 已等 12 分</p>
+
+          <section>
+            <h2>Survey 的結論</h2>
+            <p>範圍已經夠清楚：四個模型各畫一版全新的 Station，只看首屏與主要操作。現在的頁面首屏有 950 個 session 的資料，要先在 design 定下首屏預算，才畫得出草圖。</p>
+          </section>
+
+          <section>
+            <h2>依據</h2>
+            <ul class="basis-list">
+              <li>
+                <span class="fname">survey.md</span>
+                <span>Station 現在 950 個 session、32 個專案；首屏 11,503,049 B，每 3 秒重抓一次。</span>
+                <a href="#f-gate">開啟</a>
+              </li>
+              <li>
+                <span class="fname">design.md</span>
+                <span>Situation：guest 是本機唯一的使用者，在兩件工作之間花 30 秒瞄一眼。</span>
+                <a href="#f-gate">開啟</a>
+              </li>
+              <li>
+                <span class="fname">草圖</span>
+                <span class="none">還沒有畫。design 進去之後才會畫四張。</span>
+                <span class="none">待定</span>
+              </li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>還沒決定的</h2>
+            <p>手機寬度：這次只畫桌面，之後再問。</p>
+          </section>
+        </article>
+
+        <aside class="answer">
+          <p class="gl">Survey -&gt; Design | fankeel</p>
+          <h2>要進 design 嗎？</h2>
+          <div class="choices" role="radiogroup" aria-label="選項">
+            <label class="choice on">
+              <input type="radio" name="gate" checked>
+              <span class="ring" aria-hidden="true"></span>
+              <span>
+                <b>Go to Design (Recommended)</b>
+                <small>進 design，依 survey 的結論寫 Situation 與草圖</small>
+              </span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="gate">
+              <span class="ring" aria-hidden="true"></span>
+              <span>
+                <b>Stay in Survey</b>
+                <small>回 survey 補查，之後再問一次</small>
+              </span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="gate">
+              <span class="ring" aria-hidden="true"></span>
+              <span>
+                <b>暫停</b>
+                <small>停住這個任務，之後從 station 接著做</small>
+              </span>
+            </label>
+          </div>
+          <button class="btn-main wide" type="button">送出回答</button>
+          <p class="after-send">送出後這裡會寫「fankeel 已接到」；沒接到就寫原因與重試。</p>
+          <p class="others">其他在跑的 12 個：11 個正常，1 個久未動（station-ui · 卡片樣式，9 分鐘沒有輸出）。</p>
+        </aside>
+      </div>
+    </section>
+  </div>
+
+</div>
+</body>
+</html>

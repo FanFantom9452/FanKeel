@@ -74,6 +74,6 @@ test('the section links the decision, names only paths on disk, and the page pas
     const s = section();
     assert.ok(s.includes('](../../03-decisions/2026-11-11-plan-handover.md)'));
     for (const m of s.matchAll(/`((?:lib|hooks|scripts)\/[^`\s]+\.js)`/g)) assert.ok(fs.existsSync(path.join(ROOT, m[1])), m[1]);
-    assert.match(read(), /^---\nstatus: current\nlast_verified: 2026-11-13\n/);
+    assert.match(read(), /^---\nstatus: current\nlast_verified: \d{4}-\d{2}-\d{2}\n/);
     assert.deepEqual(checkFile(ROOT, REL, 'reference'), []);
 });

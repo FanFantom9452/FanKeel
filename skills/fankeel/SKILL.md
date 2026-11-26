@@ -1,7 +1,7 @@
 ---
 name: fankeel
 description: Task registry and development discipline for long-running projects. Use for /fankeel, starting or pausing a task, asking what this or another session is working on, moving to the next stage, or the station — "show all sessions", "which sessions are still open", "clean up old sessions", "監控站". Runs a task through a route it picks from survey, design, plan, build, verify, audit and land, and warns — optionally blocks — when another live session shares your files.
-version: 0.258.3
+version: 0.262.0
 status: current
 last_verified: 2026-11-16
 source_of_truth: lib/stages.js, lib/registry.js, lib/live.js, scripts/task.js, lib/guard.js, docs/90-agent/reference/collisions.md, docs/90-agent/reference/registry.md, docs/90-agent/reference/station.md, docs/90-agent/reference/statusline.md
@@ -384,9 +384,9 @@ none, means clustering by hand — two bullets touching the same file or settlin
 the same question are one task and one option, not two. A repository with no TODO — no `todo:` block — is where guessing from the recent commits belongs, one option each,
 phrased as a task and not as a commit subject. **Other** is always there for the
 real answer.
-Where `orient`'s `todo:` line names a folder, it prints the id of each entry
+Where `orient`'s `todo:` names a folder, it prints the id of each entry
 it offers: start with `task.js start --todo <id>` for the one entry
-an option covers, or once per Ready id when the patrol is picked, and `record.js write`
+an option covers, or once per Ready id unmarked 在做/交棒 when the patrol is picked, and `record.js write`
 prints the `todo.js done` line closing each, after `filed:`. When naming an entry to
 the user, write its title with the id in parentheses, never a bare id.
 

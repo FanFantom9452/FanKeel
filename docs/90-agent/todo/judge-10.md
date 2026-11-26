@@ -2,8 +2,13 @@
 label: judge
 title: 判決｜沒記參照哪幾份舊判決
 description: 現在：判決 frontmatter 只有 superseded_by: 一種連結，沒有參照欄位。 缺什麼：brief 的 related: 行由 judge.js record 抄進 frontmatter，why.js 對舊判決反查引用它的新判決。 不補會怎樣：同主題的判決串不起來，每次都要人工列先前判決。
-state: ready
+state: done
 group: 舊決定查找
+done:
+  at: 2026-11-27
+  sha: 7b2a8c791
+  disposition: done
+  session: d6c0d3de-5efe-476e-b96c-26443c430ed2
 ---
 
 **這條是索引，不是規格。** 規格是判決 [2026-11-26-qmd-local-search](../judgements/2026-11-26-qmd-local-search.md) 的原文，實作前整份讀完；這裡與判決有出入時以判決為準。
@@ -29,3 +34,9 @@ group: 舊決定查找
 - 翻盤條件（:100-101）：`missed:` 記滿 8 筆、其中 5 筆以上是任一叫法加 `related:` 也救不到的換句話說 → 改成有上限試驗（這是替 11-25 semantic-dedup-rules「靠意思比對的一側長到數百條」那條翻盤條件補的量尺，:233），範圍、八題、贏的門檻、算輸條件與撤除六步照判決 §八 :259-287；why.js 掃一次超過 5 秒 → 在 fankeel 內做字面索引；QMD 上游修好中文多詞查詢與 Windows 被擋並寫明支援 Windows → 試驗可提前。
 
 完成條件：（判決 :251）新測試裡帶 `related:` 的 brief 存檔後 frontmatter 有這一行，對舊檔跑 why.js 會列出新檔。
+
+## 完成紀錄
+
+判決檔頭可寫 related:，judge.js record 把它抄進紀錄。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-d6c0d3de)
+
+- commit 7b2a8c791

@@ -19,7 +19,7 @@ source_of_truth: lib/profile.js
 | `land.archivePlan` | `lib/stages.js:419`、`lib/stages.js:421` | land 規則三選一的封存句 | 一致 |
 | `branch.limit` | `hooks/gate.js:540`、`lib/stages.js:162` | land gate 問要不要推所有遠端 | 一致 |
 | `branch.theme` | `hooks/gate.js:541`、`scripts/task.js:752` | 主題線起跑不問切回，land 到期才問推送 | 一致 |
-| `class.default` | `scripts/task.js:1485` | `task.js start` 沒給類別時用的類別 | 一致 |
+| `class.default` | `scripts/task.js:1503` | `task.js start` 沒給類別時用的類別 | 一致 |
 | `guard` | `scripts/task.js:718`、`lib/badge.js:76` | 別的 session 佔檔時 ask、deny 或 off；`task.js start` 把值抄進紀錄，hook 經 `guardMode` 讀紀錄 | 一致：任務中途改 profile 要下個任務才生效，這是起跑時抄值的設計 |
 | `dispatch.floor` | `lib/stages.js:293`、`hooks/guard.js` `modelReason` | plan 規則的 Dispatch 下限 | 一致 |
 | `dispatch.inflight` | `hooks/dispatch-gate.js:185`、`lib/render.js:747` | 同一回應派 Agent 超過上限先問；注入的上限句 | 一致 |
@@ -27,8 +27,8 @@ source_of_truth: lib/profile.js
 | `judge.model` | `skills/fankeel-ask/SKILL.md:74` | 判官派工的模型 | 一致：skill 文字讀 `task.js profile show` |
 | `judge.images` | `lib/profile.js:47` | /fankeel-ask 抽圖印的 `images:` 行，以及 record 複製哪幾張圖進 git | 一致：`scripts/judge.js` 的 images 與 record 讀 profile，主對話不自己判斷 |
 | `design.mockup` | `lib/stages.js:274`、`lib/profile.js:901` | design 規則的 mockup 句；`auto` 照樣送關卡 A，只省掉之後的追問並在畫完開頁面（`mockupClause`） | 一致 |
-| `design.skill` | `skills/fankeel-design/SKILL.md:159`、`skills/fankeel-design/SKILL.md:160` | mockup 要載入的 design skill | 一致：只該由 skill 文字讀，design 站照 `node <plugin>/scripts/task.js profile show` 讀它並載入每一項，沒有 hook 注入它（profile-7，B 組改寫 skill 那句；`tests/design-skill-inject.test.js` 證明） |
-| `design.phone` | `skills/fankeel-design/SKILL.md:176`、`skills/fankeel-design/SKILL.md:160` | design 關卡 A 題 2（手機版）哪一項當建議項：true 時「加畫手機版」，false 或未設時「只畫桌面」；手機題每件前端工作照樣問 | 一致：只由 design 讀，skill 文字照 `task.js profile show` 讀它定建議項；mobile-web 由關卡 A 的答案經 `design-traits.js --phone` 載入，`lib/designtraits.js` 不再看這個鍵；沒有 hook 該讀它（`tests/design-traits-phone.test.js`、`tests/profile-design-phone.test.js` 證明） |
+| `design.skill` | `skills/fankeel-design/SKILL.md:165`、`skills/fankeel-design/SKILL.md:166` | mockup 要載入的 design skill | 一致：只該由 skill 文字讀，design 站照 `node <plugin>/scripts/task.js profile show` 讀它並載入每一項，沒有 hook 注入它（profile-7，B 組改寫 skill 那句；`tests/design-skill-inject.test.js` 證明） |
+| `design.phone` | `skills/fankeel-design/SKILL.md:182`、`skills/fankeel-design/SKILL.md:166` | design 關卡 A 題 2（手機版）哪一項當建議項：true 時「加畫手機版」，false 或未設時「只畫桌面」；手機題每件前端工作照樣問 | 一致：只由 design 讀，skill 文字照 `task.js profile show` 讀它定建議項；mobile-web 由關卡 A 的答案經 `design-traits.js --phone` 載入，`lib/designtraits.js` 不再看這個鍵；沒有 hook 該讀它（`tests/design-traits-phone.test.js`、`tests/profile-design-phone.test.js` 證明） |
 | `station.hide` | `lib/station.js:922`、`scripts/station.js:1848` | 監控站與手機不列這個專案 | 一致 |
 | `gate.station` | `hooks/gate.js:148` | gate 發出後等監控站作答幾秒 | 一致 |
 | `phone.hold` | `hooks/stop.js:46` | Stop hook 等手機下一句的秒數 | 一致 |

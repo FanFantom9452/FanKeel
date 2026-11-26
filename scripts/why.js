@@ -388,4 +388,4 @@ function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { why, whyAcross, format, groupsOf, groupHits, filesOf, formatFiles, citedBy };
+module.exports = { why, whyAcross, format, groupsOf, filesOf, formatFiles };

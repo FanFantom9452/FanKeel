@@ -2,8 +2,13 @@
 label: render
 title: render｜截圖缺四種使用者狀態
 description: 現在：`scripts/render.js:131` 起，render.json 的 page 與命令列已能宣告 `contrast`（prefers-contrast，67f71fb5b），其餘使用者狀態還沒接。 缺什麼：forced-colors、色覺缺陷、語系、觸控四項，照 contrast 的做法做成可選鍵，用 CDP 原生指令套上。 不補會怎樣：強制色彩、色弱、別的語言或觸控下才壞的畫面，render reviewer 一張都拍不到。
-state: ready
+state: done
 link: scripts/render.js
+done:
+  at: 2026-11-27
+  sha: 05e6a9ea1
+  disposition: done
+  session: d6c0d3de-5efe-476e-b96c-26443c430ed2
 ---
 
 來源：2026-11-26 /fankeel-ask 判官對 pierridotite/mobile-agent-testers 的答覆，見 [判決](../judgements/2026-11-26-mobile-agent-testers.md)，pick B 的第三項。也不借它對截圖套濾鏡的作法，改用瀏覽器原生模擬。
@@ -25,3 +30,10 @@ link: scripts/render.js
 - 判官修正了 brief 的背景（2026-11-26-mobile-agent-testers.md:159）：`scripts/drive.js` 是每階段開一個 `claude -p`、`scripts/phone.js` 是把 session 交給手機，都不操作畫面，畫面驅動是 `render.js --act`；`tests/mobile-*.js` 跑在沒有排版引擎的替身裡，看不到截斷、重疊和實際點擊大小（2026-11-26-mobile-agent-testers.md:162）。之後的階段別再照錯的背景寫。
 
 2026-11-26 2026-11-26：prefers-contrast 已由 67f71fb5b 接上（render.json 的 contrast 鍵與 --contrast），本條只剩 forced-colors、色覺缺陷、語系、觸控。
+
+## 完成紀錄
+
+render.js 讀 contrast 鍵與 --contrast，先做了高對比這一種狀態，其餘狀態另開一條。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-d6c0d3de)
+
+- commit 67f71fb5b
+- commit 05e6a9ea1

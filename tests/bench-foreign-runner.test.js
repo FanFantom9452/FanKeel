@@ -181,7 +181,7 @@ test('the security bank: five items over three tiers, each input holding the rev
 });
 
 test('the security bank selftests clean: every pass control passes and every fail control draws its class', () => {
-    const errors = bench.selftestRole(SECURITY, { mkdtemp: () => tmp('fankeel-bench-security-self-'), plugin: bench.posix(path.join(__dirname, '..')), seeds: [1] });
+    const errors = bench.selftestRole(SECURITY, { ...tmp.selfOpts(bench.posix(path.join(__dirname, '..'))), seeds: [1] });
     assert.deepEqual(errors, []);
 });
 
@@ -195,7 +195,7 @@ async function bankRows(runner, rounds) {
     const rows = [];
     for (const it of bench.roleItems(SECURITY)) {
         for (let n = 1; n <= rounds; n++) {
-            rows.push(await cli.runJob({ ...ctxOf(runner), mkdtemp: () => tmp('fankeel-bench-security-run-') }, { tag: it.id + '-r' + n + '-foreign', arm: 'foreign', model: 'foreign',
+            rows.push(await cli.runJob({ ...ctxOf(runner), ...tmp.selfOpts() }, { tag: it.id + '-r' + n + '-foreign', arm: 'foreign', model: 'foreign',
                 round: n, seed: n, itemDir: it.dir, row: { role: 'security', item: it.id, tier: it.tier, input: it.input } }));
         }
     }

@@ -136,7 +136,7 @@ test('the render reviewer walks every flow row, answers each, and a stuck: walk 
 
 test('design numbers the flow table with done when, draws a first piece before the rest, and reviews with design.md', () => {
     const d = flat('skills', 'fankeel-design', 'SKILL.md');
-    assert.ok(d.includes('`| # | role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block | done when |`'));
+    assert.ok(d.includes('`| # | role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block | done when | scenes |`'));
     assert.ok(d.includes('numbered `F1`, `F2`… in `#`'));
     assert.ok(d.includes('not only each role\'s most frequent one'));
     assert.ok(d.includes('**First piece, then the rest.**'));

@@ -1,7 +1,7 @@
 ---
 name: fankeel-design
 description: The design stage — one approach with its trade-offs, a success criterion that can fail, and a check against the project map before anything is built. Use for the design stage of a fankeel task, choosing between approaches, writing a spec, or when an approach needs approving before implementation.
-version: 0.258.3
+version: 0.262.0
 status: current
 last_verified: 2026-11-18
 source_of_truth: lib/stages.js, lib/plantasks.js
@@ -12,8 +12,8 @@ source_of_truth: lib/stages.js, lib/plantasks.js
 Produces an approach someone agreed to — and for `architectural`, a spec file.
 
 **Done when** one approach, its file table, the criterion that fails now and
-passes after, the check against the map and the one unverified thing are all on
-screen.
+passes after, the check against the map, the `costliest:` line and the one
+unverified thing are all on screen.
 
 - `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
 
@@ -63,6 +63,12 @@ gets decomposed first, each piece in its own cycle.
 
 With trade-offs. Lead with it and say why.
 
+One trade-off is always `costliest: <part> — without it the user <sees or does
+what instead>`: the part that costs most to build and keep right, and the change
+to what the user is promised that makes it unnecessary. The user answers it at
+the gate, not you; `costliest: none — <why>` is complete. A simpler approach, or
+an ask that looks wrong, goes on this line too.
+
 Cut ruthlessly: no abstraction for single-use code,
 no configurability nobody requested, no error handling for impossible states. If
 two hundred lines could be fifty, make it fifty.
@@ -93,7 +99,7 @@ it and the guide's Operate rules before anything is drawn; if it says `none`,
 write the roles from the
 requirement and mark them `assumed` so the gate can correct them. Right after
 `## Use` comes the flow table
-`| # | role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block | done when |`:
+`| # | role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block | done when | scenes |` ([scenes](scenes/README.md)):
 one row per flow the requirement names — not only each role's most frequent
 one — numbered `F1`, `F2`… in `#`, with `done when` saying what the screen
 shows once the flow worked (target: one click; the task's control marked
@@ -145,9 +151,9 @@ Dispatch it as `subagent_type: fankeel:fankeel-mockup` with no model — the age
 file pins `opus`, the floor — unless `design.mockup` names another. Visual
 design does not take `dispatch.floor`.
 Before writing the prompt, run `node <plugin>/scripts/design-traits.js
---project <dir> [--surface operate|persuade|read|experience] [--motion] [--saas] [--nature <list>] [--phone]`
+--project <dir> [--surface operate|persuade|read|experience] [--motion] [--saas] [--nature <list>] [--phone] [--scene <list>]`
 (`--surface` from the approach's mode, `--phone` whenever the `mockup:` line says `phone <width>`, `--motion` when it changes motion,
-`--saas` only where users.md has no `nature:`) and
+`--saas` only where users.md has no `nature:`, `--scene` from the scenes column) and
 copy each line's module path into the prompt, after [design-guide.md](design-guide.md).
 The mockup agent dispatches its own reviews (its agent file says how):
 one `fankeel:fankeel-reviewer` per module
@@ -241,9 +247,6 @@ clarification.
 page, a written file, a printed report — checked against itself, not against a
 unit: two figures the artefact derives from one source have to agree. Name the
 check rather than the widget it lands on.
-
-If a simpler approach exists, or the ask itself looks wrong, say so before
-building it.
 
 ### 5. Check against the map
 

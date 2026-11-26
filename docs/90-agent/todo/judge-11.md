@@ -2,8 +2,13 @@
 label: judge
 title: 判官｜搜漏了沒有記下
 description: 現在：brief 說沒查到、判官的 reader 卻找到舊決定時，沒有固定格式記下。 缺什麼：判官在 Summary 寫一行 missed: <搜尋詞> → <路徑>。 不補會怎樣：重判門檻（記滿 8 筆）無從計數，要不要試語意搜尋永遠沒有數字。
-state: ready
+state: done
 group: 舊決定查找
+done:
+  at: 2026-11-27
+  sha: 70ba36705
+  disposition: done
+  session: d6c0d3de-5efe-476e-b96c-26443c430ed2
 ---
 
 **這條是索引，不是規格。** 規格是判決 [2026-11-26-qmd-local-search](../judgements/2026-11-26-qmd-local-search.md) 的原文，實作前整份讀完；這裡與判決有出入時以判決為準。
@@ -28,3 +33,9 @@ group: 舊決定查找
 - 翻盤條件（:100-101）：`missed:` 記滿 8 筆、其中 5 筆以上是任一叫法加 `related:` 也救不到的換句話說 → 改成有上限試驗（這是替 11-25 semantic-dedup-rules「靠意思比對的一側長到數百條」那條翻盤條件補的量尺，:233），範圍、八題、贏的門檻、算輸條件與撤除六步照判決 §八 :259-287；why.js 掃一次超過 5 秒 → 在 fankeel 內做字面索引；QMD 上游修好中文多詞查詢與 Windows 被擋並寫明支援 Windows → 試驗可提前。
 
 完成條件：（判決 :253）agent 文字測試；`git grep -c "^missed:" -- docs/90-agent/judgements` 數得出來；滿 8 筆時開一題重判。
+
+## 完成紀錄
+
+判官在 brief 漏掉的決定上寫 missed:。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-d6c0d3de)
+
+- commit 70ba36705

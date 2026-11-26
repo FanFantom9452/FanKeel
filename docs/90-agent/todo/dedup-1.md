@@ -2,8 +2,13 @@
 label: dedup
 title: 規則文字去重｜只比整份記憶檔
 description: 現在：重複偵測只比整份記憶檔（memory-check.js Jaccard）與同檔條列行（input-check），skills、agents、hook 文字彼此不互比，記憶也不對 plugin 文字。缺什麼：段落級跨檔字面比對、已判過名單、slimmer 逐條記憶對照。不補會怎樣：同一張表在兩個 skill 各放一份已經走樣（land 去向表少列），規則各說各話。
-state: ready
+state: done
 link: scripts/memory-check.js
+done:
+  at: 2026-11-27
+  sha: 0227c17ba
+  disposition: done
+  session: d6c0d3de-5efe-476e-b96c-26443c430ed2
 ---
 
 來源：2026-11-25 判決 semantic-dedup-rules（docs/90-agent/judgements/2026-11-25-semantic-dedup-rules.md），pick B 加 D：不做向量。AgentCrew 文章主張語意向量切塊比對找重複與矛盾；判官實測 fankeel 74 檔 1,212 段字面 TF-IDF 比對，≥0.6 的 24 對無誤報，前 40 名分布：近逐字 7、改寫 13、矛盾 1、刻意重述 12、樣板或只是相關 7（刻意重述加樣板共 19 對）。
@@ -44,3 +49,9 @@ link: scripts/memory-check.js
 - 開這條時：「照判決開 TODO」
 
 2026-11-26 2026-11-26 TODO 全表盤點：段落清單跳過 import 區塊（0dd1bd4c2），slimmer 加了記憶對外掛的三分類步驟（19712dab6），13 對已標為刻意。剩一對沒點頭：design skill 與 implementer 的「不必新建、用現有的」那段（配對 284f688613），要使用者確認是刻意保留才標；條目不關。
+
+## 完成紀錄
+
+照答覆標為刻意保留：design 與 implementer 那一對在 audit.json 記成刻意保留。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-d6c0d3de)
+
+- commit 0227c17ba

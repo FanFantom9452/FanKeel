@@ -610,6 +610,8 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | TODO 全表盤點（11-24 第五輪）：使用者規模與 plan lint、交棒與 Adopt、land 清 claude/*、a11y 探針、手機 gate 面板與 JUSSAY、判官截圖、Pane 本輪 TODO、survey gate 網址 | [reports/2026-11-25-todo-patrol-5.md](90-agent/reports/2026-11-25-todo-patrol-5.md) — *繁體中文* |
 | TODO 全表盤點（11-25）：判決頁收合、ask 一次多題、外部模型開關與傳輸、land 收子孫程序、guard 擋全碟 find、audit 記 findings、render --clip、mockup-match | [reports/2026-11-26-todo-patrol.md](90-agent/reports/2026-11-26-todo-patrol.md) — *繁體中文* |
 | TODO 全表盤點（11-26）：整棵樹搜尋要 timeout、任務卡格式表、down 寫卡與收程序、鎖屏 Web Push、濃縮留糾正、bench 外部 runner、tune 部分回滾、ask 對照頁 | [reports/2026-11-26-todo-patrol-2.md](90-agent/reports/2026-11-26-todo-patrol-2.md) — *繁體中文* |
+| TODO 全表盤點第三輪（11-26）：why.js 詞組與 --files、判決 related:/missed:、ask 先查舊判決、guard 當掉擋下、a11y 名稱與 200% 字級、對比截圖、閘門頁 44px、Pane picks 只在一個分頁 | [reports/2026-11-26-todo-patrol-3.md](90-agent/reports/2026-11-26-todo-patrol-3.md) — *繁體中文* |
+| 那份盤點的 plan：索引與十組（why、ask、guard、render、station、pane、雜項、strict、suite、TODO 搬移） | `docs/99-archive/2026-11-26-todo-patrol-3-index.md` — *built, 繁體中文* |
 | 快取重寫重量（11-26）：b0efa8a07 之後等子 agent、等背景指令的整份重寫都是 0，cache-2、cache-3 關閉 | [reports/2026-11-26-cache-rewrites.md](90-agent/reports/2026-11-26-cache-rewrites.md) — *a dated snapshot, 繁體中文* |
 | 別專案 Trovara 一週（11-19 到 11-26）：hook 拒絕 84 次最多，20 筆 hook 錯誤全是 fankeel 自己的 Stop 提醒 | [reports/2026-11-26-trovara-trial.md](90-agent/reports/2026-11-26-trovara-trial.md) — *a dated snapshot, 繁體中文* |
 | 發版 0.256.0 檢查（11-26）：實際送到已安裝外掛的是 0.256.3，pane.ts 帶 GATED | [reports/2026-11-26-release-check.md](90-agent/reports/2026-11-26-release-check.md) — *a dated snapshot, 繁體中文* |
@@ -1093,17 +1095,24 @@ is corrected by the next one, not by rewriting this.
 | MCP 2.0 四項功能我們有沒有，以及 flashwright 值不值得拿 | [90-agent/judgements/2026-11-25-mcp2-flashwright.md](90-agent/judgements/2026-11-25-mcp2-flashwright.md) — *judged 2026-11-25, fable 5.2* |
 | Orca（平行 coding agent 桌面 app）對使用者「一次開好幾個對話研究很多東西」值不值得用、fankeel 該借什麼 | [90-agent/judgements/2026-11-25-orca-parallel-agents.md](90-agent/judgements/2026-11-25-orca-parallel-agents.md) — *judged 2026-11-25, fable 5.2* |
 | fankeel 的架構圖要怎麼參考 diagram-design 的畫法 | [90-agent/judgements/2026-11-25-diagram-design-reference.md](90-agent/judgements/2026-11-25-diagram-design-reference.md) — *judged 2026-11-25, fable 5.2* |
-| QMD（tobi/qmd，本機 BM25＋向量＋LLM 重排序的 markdown 搜尋 CLI/MCP）對 fankeel 有沒有用、該怎麼處理 | [90-agent/judgements/2026-11-26-qmd-local-search.md](90-agent/judgements/2026-11-26-qmd-local-search.md) — *judged 2026-11-26, fable 5.2* |
+| 全部 TODO 與工作流 skill 分段注入：先優化什麼，以及 station 桌面版沒好用前要不要 push | [90-agent/judgements/2026-11-26-todo-skill-injection.md](90-agent/judgements/2026-11-26-todo-skill-injection.md) — *judged 2026-11-26, fable 5.2* |
 | Is pierridotite/mobile-agent-testers useful for fankeel's verification workflow, or hype — and what, if anything, is … | [90-agent/judgements/2026-11-26-mobile-agent-testers.md](90-agent/judgements/2026-11-26-mobile-agent-testers.md) — *judged 2026-11-26, fable 5.2* |
 | Brief: 一篇 Threads 貼文的「5 輪重開 + spec + ADR 斷路器」，對照 fankeel 與 pstack，差距在哪、誰比較完整 | [90-agent/judgements/2026-11-26-threads-adr-restart.md](90-agent/judgements/2026-11-26-threads-adr-restart.md) — *judged 2026-11-26, fable 5.2* |
 | OpenHands（自主 AI 軟體工程師）和 fankeel 工作流比一比：哪裡像、哪裡不同、fankeel 該借什麼 | [90-agent/judgements/2026-11-26-openhands-vs-fankeel.md](90-agent/judgements/2026-11-26-openhands-vs-fankeel.md) — *judged 2026-11-26, fable 5.2* |
+| QMD（tobi/qmd，本機 BM25＋向量＋LLM 重排序的 markdown 搜尋 CLI/MCP）對 fankeel 有沒有用、該怎麼處理 | [90-agent/judgements/2026-11-26-qmd-local-search.md](90-agent/judgements/2026-11-26-qmd-local-search.md) — *judged 2026-11-26, fable 5.2* |
 | Claude Code 2.1.317–2.1.332 裡，fankeel 該跟著更新什麼？ | [90-agent/judgements/2026-11-26-cc-2-1-317-332.md](90-agent/judgements/2026-11-26-cc-2-1-317-332.md) — *judged 2026-11-26, fable 5.2* |
+| gate 要怎麼真的用圖跟使用者解釋「我們現在在做什麼」——AFFiNE 的圖表渲染器放進比較後，fankeel 採哪條路 | [90-agent/judgements/2026-11-26-gate-diagram-explain.md](90-agent/judgements/2026-11-26-gate-diagram-explain.md) — *judged 2026-11-26, fable 5.2* |
+| JUSSAY 語音整合了嗎？sherpa-onnx 跟我們現在的路線差在哪、要不要換或並用 | [90-agent/judgements/2026-11-26-jussay-sherpa-onnx.md](90-agent/judgements/2026-11-26-jussay-sherpa-onnx.md) — *judged 2026-11-26, fable 5.2* |
+| 帶使用者回答重判：station 桌面版任務怎麼開、TODO 收斂與注入排在哪 | [90-agent/judgements/2026-11-26-station-desktop-replan.md](90-agent/judgements/2026-11-26-station-desktop-replan.md) — *judged 2026-11-26, fable 5.2* |
 | spec-kit 全面深度分析：它實際怎麼運作，fankeel 該從中拿走什麼 | [90-agent/judgements/2026-11-26-spec-kit.md](90-agent/judgements/2026-11-26-spec-kit.md) — *judged 2026-11-26, fable 5.2* |
 | 1 — @designmotionhq 深度提取：提煉哪些、和以前提煉的比、怎麼按產品與場景分類注入 | [90-agent/judgements/2026-11-26-designmotionhq-extract.md](90-agent/judgements/2026-11-26-designmotionhq-extract.md) — *judged 2026-11-26, fable 5.2* |
-| gate 要怎麼真的用圖跟使用者解釋「我們現在在做什麼」——AFFiNE 的圖表渲染器放進比較後，fankeel 採哪條路 | [90-agent/judgements/2026-11-26-gate-diagram-explain.md](90-agent/judgements/2026-11-26-gate-diagram-explain.md) — *judged 2026-11-26, fable 5.2* |
+| 只想比較：sherpa-onnx 上的模型跟 Jussay 現在用的，差在哪 | [90-agent/judgements/2026-11-26-jussay-sherpa-compare.md](90-agent/judgements/2026-11-26-jussay-sherpa-compare.md) — *judged 2026-11-26, fable 5.2* |
 | 重問：三種 AFFiNE 式的圖（白板、心智圖、Mermaid 流程圖）各在哪種 gate 幫使用者看懂——拿真實 session 套進去 | [90-agent/judgements/2026-11-26-gate-diagram-explain-rejudge.md](90-agent/judgements/2026-11-26-gate-diagram-explain-rejudge.md) — *judged 2026-11-26, fable 5.2* |
-| 全部 TODO 與工作流 skill 分段注入：先優化什麼，以及 station 桌面版沒好用前要不要 push | [90-agent/judgements/2026-11-26-todo-skill-injection.md](90-agent/judgements/2026-11-26-todo-skill-injection.md) — *judged 2026-11-26, fable 5.2* |
-| 帶使用者回答重判：station 桌面版任務怎麼開、TODO 收斂與注入排在哪 | [90-agent/judgements/2026-11-26-station-desktop-replan.md](90-agent/judgements/2026-11-26-station-desktop-replan.md) — *judged 2026-11-26, fable 5.2* |
+| Threads @pan93412：AI 濫用 useEffect、寫不需要寫的程式 — fankeel 用不用得到？ | [90-agent/judgements/2026-11-26-threads-useeffect-taste.md](90-agent/judgements/2026-11-26-threads-useeffect-taste.md) — *judged 2026-11-26, fable 5.2* |
+| 1 — 全部前端設計提煉總整：每份來源去了哪裡、design 站怎麼依場景挑規則、規則怎麼分門別類 | [90-agent/judgements/2026-11-26-design-extract-census.md](90-agent/judgements/2026-11-26-design-extract-census.md) — *judged 2026-11-26, fable 5.2* |
+| 離開時，會跳權限詢問的工具呼叫要不要改成「直接拒絕、這一輪繼續」 | [90-agent/judgements/2026-11-26-away-deny-instead-of-prompting.md](90-agent/judgements/2026-11-26-away-deny-instead-of-prompting.md) — *judged 2026-11-26, fable 5.2* |
+| 設計提煉裡和現有規則相反的 9 條，每條怎麼定案 | [90-agent/judgements/2026-11-26-nine-contrary-rules.md](90-agent/judgements/2026-11-26-nine-contrary-rules.md) — *judged 2026-11-26, fable 5.2* |
+| 只講單一元件的設計規格，參考檔放哪、寫程式時怎麼查到 | [90-agent/judgements/2026-11-26-component-spec-home.md](90-agent/judgements/2026-11-26-component-spec-home.md) — *judged 2026-11-26, fable 5.2* |
 
 ## The five scanners
 

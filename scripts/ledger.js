@@ -1101,10 +1101,14 @@ function main(argv) {
         // And the commit it was written against, so `brief` can say what moved.
         const stamp = stampFinding(file, header);
         if (stamp) lines.push(stamp);
-        if (!lines.length) return 'fankeel ledger — lint: clean';
+        // 提醒 lines and the missing-scenes-column notice are advice for an old
+        // design; they are printed but never fail a gate.
+        const notes = lines.filter((l) => l.startsWith('提醒：') || l.startsWith('scenes: the flow table has no '));
+        const found = lines.filter((l) => !notes.includes(l));
+        if (!found.length) return ['fankeel ledger — lint: clean'].concat(notes).join('\n');
         // Exit 1, so a gate that chains it stops here. The lines are the
         // report; nothing is summarised on their behalf.
-        return fail('fankeel ledger — lint: ' + lines.length + ' findings\n  ' + lines.join('\n  '));
+        return fail('fankeel ledger — lint: ' + found.length + ' findings\n  ' + found.concat(notes).join('\n  '));
     }
 
     if (verb === 'brief') {

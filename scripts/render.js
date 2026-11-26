@@ -9,7 +9,7 @@
 //   node scripts/render.js login <role> <url-or-file> [--out <dir>]
 //   node scripts/render.js preflight [<render.json>] [--wait <seconds>]
 //   node scripts/render.js <url-or-file> --act <steps.json> [--out <dir>] [--size W,H]
-//   node scripts/render.js <url-or-file> [--viewport W,H] [--theme light|dark] [--out <dir>]
+//   node scripts/render.js <url-or-file> [--viewport W,H] [--theme light|dark] [--contrast more|less] [--out <dir>]
 //   node scripts/render.js <url-or-file> [--max <seconds>]   (stops the run after that long; default 540)
 //   node scripts/render.js <url-or-file> [--session <id>]   (accepted and ignored)
 //   node scripts/render.js <url-or-file> --layout [--out <dir>]
@@ -598,9 +598,10 @@ async function shotTo(cdp, file, clip) {
 // A step whose selector matches nothing, or is not a selector, throws naming
 // the step; so does the browser closing mid-run (see `connect`); so does a page
 // that does not load (Page.navigate returns an errorText), message prefix 'page did not load'.
-// `look` is the optional `{ viewport, theme, stem, layout }`: a `viewport` is laid out
+// `look` is the optional `{ viewport, theme, contrast, stem, layout }`: a `viewport` is laid out
 // by device-metrics emulation, so it can be narrower than the browser's 500px
-// window minimum; a `theme` sets prefers-color-scheme; `stem` names the final
+// window minimum; a `theme` sets prefers-color-scheme; a `contrast` (more or
+// less) sets prefers-contrast; `stem` names the final
 // shot, DOM and layout file (default `render`); `layout` measures the page
 // after the last step (lib/layout.js); `ready` is a selector to wait for,
 // `profile` a kept profile directory (else a throwaway one), `probes` the
