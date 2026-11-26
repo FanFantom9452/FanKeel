@@ -169,6 +169,22 @@ function procLines(root, data, where, sessionId) {
         .concat(tree.note ? [tree.note] : []);
 }
 
+// land-21 (docs/90-agent/plans/2026-11-26-todo-patrol-design.md §4): task.js
+// down, and task.js land on a task with no worktree — which never runs
+// land.js clean — close the same tree with procLines. Nothing is listed while
+// this session has no live claude process, nor under node --test unless
+// FANKEEL_REAP_UNDER_TEST is 1: a test that writes a sessions/ row for its
+// own pid would stand in for claude and lose its own children.
+function reapLines(root, data, sessionId) {
+    if (!data) return [];
+    if (process.env.NODE_TEST_CONTEXT && process.env.FANKEEL_REAP_UNDER_TEST !== '1') return [];
+    const configDir = data.configDir || live.liveConfigDir();
+    const row = (live.runningSessions(configDir) || []).find((r) => r.sessionId === sessionId);
+    if (!live.running(row ? row.pid : Number(data.pid))) return [];
+    const wt = worktreeOf(data);
+    return procLines(root, data, wt ? path.resolve(root, wt.path) : undefined, sessionId);
+}
+
 const run = (dir, args) => spawnSync('git', args, { windowsHide: true, cwd: dir, encoding: 'utf8' });
 const oneLine = (text) => String(text || '').trim().replace(/\s+/g, ' ').slice(0, 300);
 
@@ -542,4 +558,4 @@ if (require.main === module) {
     if (r.code) process.exitCode = r.code;
 }
 
-module.exports = { main };
+module.exports = { main, reapLines };

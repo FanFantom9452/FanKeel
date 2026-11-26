@@ -518,7 +518,7 @@ another session's. `left … (could not close)` is a kill that failed; a line
 `process tree not closed: <why>` means no live claude process was found for
 this session, so only the worktree, scratch and tune processes went. A worktree
 already gone still gets this. Stop this task's still-running subagents before
-it runs; they are not processes, and no script sees them.
+it runs; they are not processes, and no script sees them. `task.js down`, and `task.js land` with no worktree, close the same tree.
 
 - 已結束超過 14 天的 session 可以用 `node <plugin>/scripts/shelf.js run` 搬到 config 目錄的架子；先加 `--dry-run` 看會搬幾筆。不自動執行，使用者要求才跑。
 

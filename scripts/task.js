@@ -1766,6 +1766,11 @@ function cmdDown(root, opts) {
             for (const l of require('./record.js').fileClosing({ root, projectRoot, sessionId: id, data })) lines.push(l);
         } catch (e) { lines.push('record: card not written — ' + e.message); }
     }
+    // land-21: the processes this session started go with the task (land.js reapLines). Said, never blocking.
+    try {
+        const { reapLines } = require('./land.js');
+        for (const l of reapLines(root, data, id)) lines.push(l);
+    } catch (e) { lines.push('processes: not closed — ' + e.message); }
     if (waiters.length) {
         lines.push(registry.waitersLine(waiters));
         for (const l of registry.notifyLines(waiters, { sessionId: id, task: data.task }, 'stand down')) lines.push(l);
@@ -2218,6 +2223,16 @@ function cmdLand(root, opts) {
         closing = require('./record.js').fileClosing({ root, projectRoot, sessionId: id, data }).map((l) => NL + l).join('');
     } catch (e) { closing = NL + 'record: card not written — ' + e.message; }
 
+    // land-21: a task with no worktree never runs land.js clean, so its
+    // processes go here (land.js reapLines). Said, never blocking.
+    let reaped = '';
+    if (!worktreeOf(data)) {
+        try {
+            const { reapLines } = require('./land.js');
+            reaped = reapLines(root, data, id).map((l) => NL + l).join('');
+        } catch (e) { reaped = NL + 'processes: not closed — ' + e.message; }
+    }
+
     // neighbour-waiter: land is where a holder's fix reaches main, so who
     // waits on it is said here too. Said, never blocking.
     let waiting = '';
@@ -2252,7 +2267,7 @@ function cmdLand(root, opts) {
         : landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)'
         : from ? 'merge from ' + from
         : verb;
-    return 'fankeel — land: ' + said + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase + swept + closing + waiting + distance + worktrees;
+    return 'fankeel — land: ' + said + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase + swept + closing + reaped + waiting + distance + worktrees;
 }
 
 // docs/03-decisions/2026-11-03-preanswered-gate.md: the stages whose gates
