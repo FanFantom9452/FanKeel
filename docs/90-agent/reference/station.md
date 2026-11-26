@@ -657,6 +657,10 @@ with a link to the desktop's whole table (`station-ui/src/components/Mobile.tsx:
 配對 scans the desktop's QR or takes the 8-character code and posts `/station/remote/pair`
 (`station-ui/src/components/Mobile.tsx:244`, `const r = await postForm('/station/remote/pair', { code, name: deviceName(navigator.userAgent) });`); `#/remote` is the same page, and a code in a `#/pair/<code>` hash is sent once,
 only when `mobile.json` answers 401 (`station-ui/src/components/Mobile.tsx:469`, `網址帶的配對碼只在 mobile.json 回 401 時送一次`). Unpairing stays on the desktop's 手機遠端 card, since `/station/remote/revoke` is this machine's only.
+鎖定畫面通知 (Web Push) asks `GET /station/push/key` whether this computer pushes at all, `{ on, key }` with the VAPID public key only while `notify.push` is `on`
+(`scripts/station.js:1268`, `if (req.method === 'GET' && url.pathname === '/station/push/key') {`), and keeps or drops one phone's PushSubscription with `POST /station/push/subscribe` and `POST /station/push/unsubscribe`;
+a subscribe while `notify.push` is `off` answers 409 with `OFF_TEXT`
+(`scripts/station.js:1273`, `if (req.method === 'POST' && (url.pathname === '/station/push/subscribe' || url.pathname === '/station/push/unsubscribe')) {`). Through the tailnet all three need a paired device.
 機器 lists `mobile.json`'s `machines` with their state (`station-ui/src/components/Mobile.tsx:413`, `<ul className="m-rows" data-block="m-machines">`).
 從手機答 lists this computer's open projects by project dir and sets each one's `gate.station` to 關, 1, 2 or 5 分 with a `POST /profile` of `scope=project`
 (`station-ui/src/components/Mobile.tsx:425`, `const r = await postForm('/profile', { scope: 'project', project: root, key: 'gate.station', value });`); another computer's projects are left out, since `/profile` is not in `FORWARD`.

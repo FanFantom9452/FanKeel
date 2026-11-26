@@ -6,7 +6,7 @@ source_of_truth: this file is the index; each page below is its own source
 
 # FanKeel documentation
 
-Thirty-nine pages, one question each. The front page has install, update and
+Forty pages, one question each. The front page has install, update and
 uninstall and a short introduction; the detailed design is design.md;
 everything that needs more than a paragraph is here. For a person who is not
 running a session, the station's 文件 page (`#/docs`) turns each project's own
@@ -39,6 +39,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | What a stage cost, in tokens and in minutes, and how the gate wait is told apart | [registry.md](90-agent/reference/registry.md) — *what a stage cost* |
 | How to read the whole registry without a session open, and where a corrupt entry surfaces | [registry.md](90-agent/reference/registry.md) — *reading it from outside* |
 | Why the mode never switches itself off | [registry.md](90-agent/reference/registry.md) |
+| What the task card at land holds — each field, where it is read from, and when `down` writes it | [task-card.md](90-agent/reference/task-card.md) |
 | What the `context:` line in the injected block means | [registry.md](90-agent/reference/registry.md) |
 | Which injected rule a hook or a script enforces, and which are prose only | [enforcement.md](90-agent/reference/enforcement.md) |
 | 每個 profile 鍵由哪個檔讀、改變哪條規則或 hook，hook 沒照 profile 走的地方怎麼判，以及 2026-11-18 `stage.agents` 為什麼退回 | [profile-keys.md](90-agent/reference/profile-keys.md) |
@@ -608,6 +609,10 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 那份盤點的四組 plan 與索引 | `docs/99-archive/2026-11-15-todo-sweep-index.md` — *built, 繁體中文* |
 | TODO 全表盤點（11-24 第五輪）：使用者規模與 plan lint、交棒與 Adopt、land 清 claude/*、a11y 探針、手機 gate 面板與 JUSSAY、判官截圖、Pane 本輪 TODO、survey gate 網址 | [reports/2026-11-25-todo-patrol-5.md](90-agent/reports/2026-11-25-todo-patrol-5.md) — *繁體中文* |
 | TODO 全表盤點（11-25）：判決頁收合、ask 一次多題、外部模型開關與傳輸、land 收子孫程序、guard 擋全碟 find、audit 記 findings、render --clip、mockup-match | [reports/2026-11-26-todo-patrol.md](90-agent/reports/2026-11-26-todo-patrol.md) — *繁體中文* |
+| 快取重寫重量（11-26）：b0efa8a07 之後等子 agent、等背景指令的整份重寫都是 0，cache-2、cache-3 關閉 | [reports/2026-11-26-cache-rewrites.md](90-agent/reports/2026-11-26-cache-rewrites.md) — *a dated snapshot, 繁體中文* |
+| 別專案 Trovara 一週（11-19 到 11-26）：hook 拒絕 84 次最多，20 筆 hook 錯誤全是 fankeel 自己的 Stop 提醒 | [reports/2026-11-26-trovara-trial.md](90-agent/reports/2026-11-26-trovara-trial.md) — *a dated snapshot, 繁體中文* |
+| 發版 0.256.0 檢查（11-26）：實際送到已安裝外掛的是 0.256.3，pane.ts 帶 GATED | [reports/2026-11-26-release-check.md](90-agent/reports/2026-11-26-release-check.md) — *a dated snapshot, 繁體中文* |
+| TODO 盤點 11-26 補拍：pane-33、station-117、station-ui-10 各拍一輪，reviewer 回 fix 只因沒有基準截圖 | [reports/2026-11-26-patrol-shots.md](90-agent/reports/2026-11-26-patrol-shots.md) — *a dated snapshot, 繁體中文* |
 | 那份盤點的 plan：索引、設計檔與五組（land、audit、station、why、land 文件） | `docs/99-archive/2026-11-14-todo-sweep-2-index.md` — *built, 繁體中文* |
 | TODO 全表盤點（11-10 第四輪）：自訂預答規則、三站 gate 顯示 AI 決策、hook 計時、suite 減半、TODO 要求完成條件、URL 獨立一行，突變抽樣合計 30% | [reports/2026-11-10-todo-patrol-4.md](90-agent/reports/2026-11-10-todo-patrol-4.md) — *繁體中文* |
 | 那份盤點的索引與七組 plan | `docs/99-archive/2026-11-10-patrol-index.md`、`docs/99-archive/2026-11-10-patrol-a-guard.md`、`docs/99-archive/2026-11-10-patrol-b-station.md`、`docs/99-archive/2026-11-10-patrol-c-timing.md`、`docs/99-archive/2026-11-10-patrol-d-suite.md`、`docs/99-archive/2026-11-10-patrol-e-title.md`、`docs/99-archive/2026-11-10-patrol-g-todo.md`、`docs/99-archive/2026-11-10-patrol-h-mutation.md` — *built, 繁體中文* |
