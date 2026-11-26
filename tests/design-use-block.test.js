@@ -21,7 +21,7 @@ test('design SKILL.md gives the Use sentence template', () =>
 test('design SKILL.md asks who opens it before constraints', () =>
     has(SKILL, 'ask who opens it and in what situation before asking about constraints'));
 
-test('design SKILL.md self-review lists 6. **Use**', () => has(SKILL, '6. **Use**'));
+test('design SKILL.md design review lists 6. **Use**', () => has(SKILL, '6. **Use**'));
 
 test('design SKILL.md Flow-before-screens paragraph points at ## Use', () => {
     const text = read(SKILL);

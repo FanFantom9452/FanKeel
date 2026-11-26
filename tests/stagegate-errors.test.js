@@ -36,7 +36,7 @@ test('adversaryLine is empty when the line or the file is missing', () => {
 });
 
 test('a sound gate outside verify has no errors, whatever the report says', () => {
-    assert.deepEqual(gateErrors(OK, { stage: 'design' }, report('- claim one — held')), []);
+    assert.deepEqual(gateErrors(OK, { stage: 'plan' }, report('- claim one — held')), []);
 });
 
 test('a verify report without an adversary line is one adversary error', () => {
@@ -64,6 +64,6 @@ test('gate problems come first, all of them, then the adversary problem', () => 
 });
 
 test('a bad gate without a problems list is its one invalid/detail pair', () => {
-    const errors = gateErrors({ invalid: 'next', detail: 'd', next: 'x' }, { stage: 'design' }, report(''));
+    const errors = gateErrors({ invalid: 'next', detail: 'd', next: 'x' }, { stage: 'plan' }, report(''));
     assert.deepEqual(errors, [{ at: 'next', detail: 'd' }]);
 });

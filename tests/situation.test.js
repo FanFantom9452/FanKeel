@@ -177,7 +177,7 @@ test('the design stage rules ask for a confirmed ## Situation and a self-reviewe
     const rules = rulesFor('design', null, { 'design.mockup': 'opus' }).join('\n');
     assert.match(rules, /`## Situation` confirmed, then the approach; wait for a yes\./);
     assert.match(rules, /Mockup first: one page at `design\.mockup`'s model, self-reviewed, /);
-    assert.match(rules, /Read the fankeel-design skill on entry: user map, spec file, self-review\./);
+    assert.match(rules, /Read the fankeel-design skill on entry: user map, spec file, design review./);
 });
 
 const front = (rel) => {

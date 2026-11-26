@@ -57,7 +57,7 @@ test('a controlled gate wrong in three places is vetoed with all three listed', 
     const { root, file } = seed('design');
     const bad = questionsFor('Design', 'Plan', 'Go to PLAN', 'Stay in DESIGN');
     bad[0].header = 'wrong';
-    fs.writeFileSync(file, report(bad, 'plan'));
+    fs.writeFileSync(file, report(bad, 'plan', '- design-review: clean'));
     const out = ask(root, bad);
     assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
     const why = out.hookSpecificOutput.permissionDecisionReason;
@@ -69,7 +69,7 @@ test('a controlled gate wrong in three places is vetoed with all three listed', 
 test('a controlled gate with one problem still reads as before', () => {
     const { root, file } = seed('design');
     const bad = questionsFor('Design', 'Plan', 'Go to PLAN', 'Stay in Design');
-    fs.writeFileSync(file, report(bad, 'plan'));
+    fs.writeFileSync(file, report(bad, 'plan', '- design-review: clean'));
     const why = ask(root, bad).hookSpecificOutput.permissionDecisionReason;
     assert.match(why, /cannot be asked — `questions\[0\]\.options\[0\]\.label`: /);
     assert.doesNotMatch(why, /Also `/);

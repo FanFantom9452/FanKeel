@@ -65,7 +65,7 @@ test('a report with no json gate block is denied too: the gate page would still 
 test('a report ending in its json gate block lets the gate out', () => {
     const root = seed('survey');
     fs.mkdirSync(path.dirname(report(root)), { recursive: true });
-    fs.writeFileSync(report(root), '# design\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: GATE_Q, next: 'n' }) + '\n' + TICKS + '\n');
+    fs.writeFileSync(report(root), '# design\n\n- design-review: clean\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: GATE_Q, next: 'n' }) + '\n' + TICKS + '\n');
     const out = ask(root, GATE_Q).hookSpecificOutput;
     assert.equal(out.permissionDecision, undefined, 'updatedInput alone: the user still answers');
     assert.equal(out.updatedInput.questions[0].question, withPlain(GATE_Q[0].question, PLAIN));

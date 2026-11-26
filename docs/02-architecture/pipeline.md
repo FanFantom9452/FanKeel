@@ -627,7 +627,7 @@ flowchart TD
   c0 -- no --> c1
   c1{"stage 是 verify"}
   c1 -- yes --> c2
-  c1 -- no --> done
+  c1 -- no --> c4
   c2{"報告沒有 - adversary: 行"}
   c2 -- yes --> e2["at: adversary（缺行）"]
   e2 --> done
@@ -635,7 +635,14 @@ flowchart TD
   c3{"adversary 行說還沒回"}
   c3 -- yes --> e3["at: adversary（未回）"]
   e3 --> done
-  c3 -- no --> done
+  c3 -- no --> c4
+  c4{"stage 是 design"}
+  c4 -- yes --> c5
+  c4 -- no --> done
+  c5{"報告沒有 - design-review: 行"}
+  c5 -- yes --> e5["at: design-review（缺行）"]
+  e5 --> done
+  c5 -- no --> done
   done(["gateErrors 回傳清單：空的才放行"])
 ```
 <!-- /flow -->
@@ -735,7 +742,7 @@ flowchart TD
     F{"class?"}
     J["design happens in chat.<br/>No spec file, no plan file."]
     G["<b>7 · the spec</b><br/>&lt;plan bucket&gt;/&lt;date&gt;-&lt;topic&gt;-design.md<br/><i>docs.json role: plan; docs/plans/ where none is declared</i><br/>status: design-intent, committed"]
-    H["<b>8 · self-review</b><br/>placeholders · internal consistency ·<br/>scope · ambiguity · against the project"]
+    H["<b>8 · design review</b><br/>a non-author reviewer reads the spec;<br/>the design-review: line is the gate's proof"]
     I["a person reads it, and you wait"]
 
     A --> A0
@@ -760,7 +767,7 @@ flowchart TD
 ```
 <!-- /flow -->
 
-Step 5 has no counterpart anywhere else either. A self-review checks a document
+Step 5 has no counterpart anywhere else either. A review of the spec checks a document
 against itself; only this step checks it against the project. A design that
 quietly contradicts a page marked current is a contradiction that ships.
 

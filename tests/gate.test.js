@@ -621,7 +621,7 @@ function reaskRoot() {
   const dir = path.join(root, '.fankeel', 'build', 'task-20260919T093012');
   fs.mkdirSync(dir, { recursive: true });
   const TICKS = '`'.repeat(3);
-  fs.writeFileSync(path.join(dir, 'design.md'), '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: DESIGN_GATE, next: 'n' }) + '\n' + TICKS + '\n');
+  fs.writeFileSync(path.join(dir, 'design.md'), '# report\n\n- design-review: clean\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: DESIGN_GATE, next: 'n' }) + '\n' + TICKS + '\n');
   fs.writeFileSync(path.join(dir, 'survey-answer.md'), JSON.stringify({ questions: [], answers: { [PALETTE]: 'OKLCH' } }));
   return { root, dir };
 }
@@ -670,7 +670,7 @@ test('gate.station on a stage gate: the pending file and the answer key carry th
   stationOn(root, 5);
   const TICKS = '`'.repeat(3);
   fs.mkdirSync(taskDir(root), { recursive: true });
-  fs.writeFileSync(path.join(taskDir(root), 'design.md'), '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: DESIGN_GATE, next: 'n' }) + '\n' + TICKS + '\n');
+  fs.writeFileSync(path.join(taskDir(root), 'design.md'), '# report\n\n- design-review: clean\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: DESIGN_GATE, next: 'n' }) + '\n' + TICKS + '\n');
   const pending = path.join(taskDir(root), 'design-pending.json');
   const answer = path.join(taskDir(root), 'design-answer.md');
   const final = withLines(DESIGN_GATE);
@@ -882,7 +882,7 @@ function reportFor(root) {
   const file = handoffPath(root, data, data.stage);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const TICKS = '`'.repeat(3);
-  fs.writeFileSync(file, '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: QUESTIONS, next: 'n' }) + '\n' + TICKS + '\n');
+  fs.writeFileSync(file, '# report\n\n- design-review: clean\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: QUESTIONS, next: 'n' }) + '\n' + TICKS + '\n');
 }
 
 test('an uncontrolled stage: a two-option gate naming the next stage gets a message and no decision', () => {

@@ -12,7 +12,7 @@
 
 const { parseArgs } = require('node:util');
 const registry = require('../lib/registry.js');
-const { stageGate, adversaryLine, unreturned } = require('../lib/stagegate.js');
+const { stageGate, adversaryLine, designReviewLine, DESIGN_REVIEW_OWED, unreturned } = require('../lib/stagegate.js');
 
 const USAGE = 'gate-check.js: usage: gate-check.js --session <id> [--root <dir>] <handoff file>';
 
@@ -40,6 +40,7 @@ function main(argv) {
         return { text: 'gate-check.js: the verify report has no `- adversary: ...` line. Add one line naming the adversary you dispatched and what it returned'
             + ' (the claim it defeated → build, or "nothing"); if you dispatched none, say so and why on that line. Then run this again.' + warn, code: 1 };
     }
+    if (mine.stage === 'design' && !designReviewLine(files[0])) return { text: 'gate-check.js: ' + DESIGN_REVIEW_OWED + '. Then run this again.' + warn, code: 1 };
     const pending = mine.stage === 'verify' ? unreturned(files[0]) : null;
     if (pending) {
         return { text: 'gate-check.js: the adversary line says it has not returned — "' + pending.slice(0, 120)
