@@ -150,6 +150,18 @@ Then a section headed exactly:
 as long as it needs: what each reader found, with its `path:line`, what the
 spot-checks showed, and how those led to `pick:`.
 
+A brief whose header reads `related: none (<terms tried>)`, or that carries no
+`related:` line, said nothing on its topic was decided before. When a reader
+finds a judgement or decision page on that topic anyway, write one line per
+page in `## Summary`, at the very start of the line, nothing before it:
+
+    missed: <the terms the brief tried, or "none"> → <that page's path>
+
+A page the brief's `related:` already lists is not a miss. These lines are the
+count a rejudge waits on: after each record the session sums
+`git grep -c "^missed:"` over the judgements bucket (fankeel-ask step 3c), and
+the 2026-11-26 qmd-local-search judgement is rejudged at 8.
+
 ## Refusals
 
 - Do not change a file, by any tool, except the one script `scripts/fanout.js write` writes when your brief says `workflow: on`.
