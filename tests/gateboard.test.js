@@ -188,3 +188,84 @@ test('write puts gate.board in the task directory, and a stage with no board rem
   assert.equal(fs.existsSync(file), false);
   assert.equal(gateboard.write(dir, 'land', '# land\n'), null);
 });
+
+// hooks/gate-write.js draws the board whenever this session's current-stage
+// report is written — by a stage agent or by the session itself.
+const { execFileSync } = require('node:child_process');
+const { handoffPath } = require('../lib/handoff.js');
+
+const HOOK = path.join(ROOT, 'hooks', 'gate-write.js');
+const MINE = 'aaaaaaaa-0000-4000-8000-0000000000c1';
+
+function seed(root, over) {
+  const dir = path.join(root, '.fankeel', 'sessions');
+  fs.mkdirSync(dir, { recursive: true });
+  const data = Object.assign({ task: 'gate board', stage: 'build', active: true, started: '2026-11-27T01:02:03.000Z', updated: new Date().toISOString() }, over);
+  fs.writeFileSync(path.join(dir, MINE + '.json'), JSON.stringify(data, null, 2) + '\n');
+  return data;
+}
+
+function hook(root, file) {
+  return execFileSync(process.execPath, [HOOK], {
+    input: JSON.stringify({ session_id: MINE, cwd: root, hook_event_name: 'PostToolUse', tool_name: 'Write', tool_input: { file_path: file } }),
+    encoding: 'utf8',
+    env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }),
+  });
+}
+
+function report(root, data, stage, text) {
+  const file = handoffPath(root, data, stage);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  return file;
+}
+
+test('hook: a build report the session writes itself gets a gate.board, redrawn on every write', () => {
+  const root = tmp('fankeel-gateboard-hook-');
+  const data = seed(root, { stage: 'build' });
+  const file = report(root, data, 'build', rec('build.md'));
+  assert.equal(hook(root, file).trim(), '');
+  const board = path.join(path.dirname(file), gateboard.FILE);
+  assert.equal(fs.readFileSync(board, 'utf8'), gateboard.boardFor(path.dirname(file), 'build', rec('build.md')));
+  fs.writeFileSync(file, '# r\n\n- lib/only.js（Z 組）— x\n');
+  hook(root, file);
+  assert.match(fs.readFileSync(board, 'utf8'), /～ lib\/only\.js（Z 組）/);
+});
+
+test('hook: another file in the same directory draws nothing', () => {
+  const root = tmp('fankeel-gateboard-hook-');
+  const data = seed(root, { stage: 'build' });
+  const file = report(root, data, 'build', '# r\n');
+  const notes = path.join(path.dirname(file), 'notes.md');
+  fs.writeFileSync(notes, rec('build.md'));
+  hook(root, notes);
+  assert.equal(fs.existsSync(path.join(path.dirname(file), gateboard.FILE)), false);
+});
+
+test('hook: a verify report gets the flow board with the stage before verify on the route', () => {
+  const root = tmp('fankeel-gateboard-hook-');
+  const data = seed(root, { stage: 'verify' });
+  const file = report(root, data, 'verify', rec('verify.md'));
+  hook(root, file);
+  const board = fs.readFileSync(path.join(path.dirname(file), gateboard.FILE), 'utf8');
+  assert.equal(board, gateboard.boardFor(path.dirname(file), 'verify', rec('verify.md'), { prev: 'build' }));
+});
+
+test('hook: a plan report reads the index relative to the checkout root', () => {
+  const root = planRoot();
+  const data = seed(root, { stage: 'plan' });
+  const file = report(root, data, 'plan', PLAN_REPORT);
+  hook(root, file);
+  const board = fs.readFileSync(path.join(path.dirname(file), gateboard.FILE), 'utf8');
+  assert.match(board, /"node":"g-E1"/);
+});
+
+test('hook: a survey report removes the gate.board the last stage left', () => {
+  const root = tmp('fankeel-gateboard-hook-');
+  const data = seed(root, { stage: 'survey' });
+  const file = report(root, data, 'survey', '# survey\n');
+  const board = path.join(path.dirname(file), gateboard.FILE);
+  fs.writeFileSync(board, '{"chartroom":1}\n');
+  hook(root, file);
+  assert.equal(fs.existsSync(board), false);
+});
