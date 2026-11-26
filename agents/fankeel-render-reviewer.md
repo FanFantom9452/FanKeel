@@ -22,6 +22,12 @@ of your own. `scripts/render.js` writes only under `.fankeel/build/render/`,
 `scripts/mockup-match.js` only under the mockup-match directory beside it.
 `Read` opens PNGs: this tool reads images.
 
+Never look for a file by walking from a root — `find /`, a drive root such as
+`/c` or `C:\`, `~`, the repository's top or `.claude/worktrees`.
+`hooks/guard.js` refuses that walk with no time limit (guard-20, guard-21):
+an orphaned `find /` once held the machine for 2 h 40 min. A mockup or a shot
+is found with the `Glob` tool or by the path the brief gives.
+
 ## Input
 
 The brief names the ask, the approved mockup's path, and either

@@ -56,7 +56,7 @@ test('pick 1: a recursive grep from the repository top or above is refused, --in
     }
 });
 
-test('pick 1: a subdirectory, a file, git grep, a piped grep, rg and find from the top all run', () => {
+test('pick 1: a subdirectory, a file, git grep, a piped grep, and a timed rg or find from the top all run', () => {
     const root = repo();
     for (const c of [
         'grep -rn foo lib',
@@ -65,8 +65,8 @@ test('pick 1: a subdirectory, a file, git grep, a piped grep, rg and find from t
         'grep foo lib/a.js',
         'git grep -n foo',
         'git log | grep -i fix',
-        'rg foo .',
-        'find . -name "*.js"',
+        'timeout 60 rg foo .',
+        'timeout 60 find . -name "*.js"',
         'echo "grep -rn foo ."',
     ]) {
         assert.equal(guard(root, c), null, c);
@@ -156,11 +156,11 @@ test('guard-20: find from /, a drive root, ~ or above the repository with no -ma
     assert.match(h.permissionDecisionReason, /guard-20/);
 });
 
-test('guard-20: find . -name, a subdirectory, and a root held to -maxdepth all run', () => {
+test('guard-20: find one directory down, a subdirectory, and a root held to -maxdepth all run', () => {
     const root = repo();
     process.env.CLAUDE_CONFIG_DIR = tmp('fankeel-guard-scope-cfg-');
     for (const c of [
-        'find . -name x',
+        'find lib -name x',
         "find lib -name '*.js'",
         'find station-ui/src -name "*.tsx"',
         'find / -maxdepth 2 -name x',
