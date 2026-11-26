@@ -208,7 +208,11 @@ function PushControl() {
     navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()).then((s) => setSub(Boolean(s)), () => setSub(false));
   }, []);
   if (needsHomeScreen(navigator.userAgent, standalone) && !canPush()) {
-    return <p data-block="m-push" className="m-chime">要在手機鎖著時收到 gate：在 Safari 按分享 › 加入主畫面，從主畫面的 fankeel 打開這頁，再按「開鎖屏通知」。</p>;
+    return (
+      <section data-block="m-push" className="m-sec" aria-label="鎖屏通知">
+        <p className="sd-p text-muted-foreground">要在手機鎖著時收到 gate：先在 Safari 按分享 › 加入主畫面，再從主畫面的 fankeel 打開這頁，這裡就會出現開鎖屏通知的按鈕。</p>
+      </section>
+    );
   }
   if (!key?.on || !key.key || sub === null) return null;
   const vapidKey = key.key;
