@@ -1,5 +1,5 @@
 ---
-status: superseded-by docs/90-agent/plans/2026-11-27-gate-diagram-fix-design.md
+status: superseded-by docs/99-archive/2026-11-27-gate-diagram-fix-design.md
 task: task-20261125T045906
 mockup: .fankeel/build/2026-11-25-board-mermaid/mockup.html
 ---

@@ -51,7 +51,7 @@ not load or cannot draw the view, `renderBoard` and `renderViews` draw the same
 board with this directory's layout. Only the gate's flow view
 (`lib/gateflow.js` `flowBoard`) is written this way; decomposition trees and
 change frames stay on this layout
-(docs/90-agent/plans/2026-11-27-gate-diagram-fix-design.md §4, §5).
+(docs/99-archive/2026-11-27-gate-diagram-fix-design.md §4, §5).
 
 ## TB layout: rows of four, lines from the bottom
 

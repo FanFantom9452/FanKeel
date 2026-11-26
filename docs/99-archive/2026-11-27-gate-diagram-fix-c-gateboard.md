@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: task-20261126T160536
 date: 2026-11-27
 ---

@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: task-20261126T160536
 mockup: .fankeel/build/2026-11-27-gate-diagram-fix/mockup.html
 upstream: `docs/90-agent/judgements/2026-11-26-gate-diagram-explain-rejudge.md`（pick C：每關由程式自動配一張圖）
