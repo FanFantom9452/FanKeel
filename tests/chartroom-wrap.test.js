@@ -69,3 +69,39 @@ test('the 11-group overview draws at most 760 wide, with no problems', async () 
     const c = await checkBoard(FIXTURE);
     assert.deepEqual(c.problems, []);
 });
+
+test('TB: lines to a node below leave the bottom at even points and enter the top', async () => {
+    const { parse } = await mod('core/format.js');
+    const { scene } = await mod('geometry/scene.js');
+    const sc = scene(parse(FIXTURE), 'o');
+    const src = sc.boxes.get('gE1');
+    const edges = sc.items.filter((i) => i.type === 'edge')
+        .sort((a, b) => sc.boxes.get(a.to).x - sc.boxes.get(b.to).x);
+    assert.deepEqual(edges.map((e) => e.to), ['gE2', 'gG']);
+    edges.forEach((e, i) => {
+        const first = e.points[0];
+        const last = e.points[e.points.length - 1];
+        const to = sc.boxes.get(e.to);
+        assert.equal(first[1], src.y + src.h, e.id + ' leaves the bottom');
+        assert.ok(Math.abs(first[0] - (src.x + (src.w * (i + 1)) / 3)) < 0.01, e.id + ' leaves at ' + (i + 1) + '/3');
+        assert.equal(last[1], to.y, e.id + ' enters the top');
+        assert.ok(last[0] > to.x && last[0] < to.x + to.w, e.id + ' enters inside the top edge');
+    });
+});
+
+test('TB: a line back up or along a row keeps the side ports; a line down takes bottom and top', async () => {
+    const { routeEdge } = await mod('geometry/route.js');
+    const low = { x: 0, y: 200, w: 100, h: 40 };
+    const highRight = { x: 400, y: 0, w: 100, h: 40 };
+    const up = routeEdge(low, highRight, [], { tb: true });
+    assert.deepEqual(up, routeEdge(low, highRight, []));
+    assert.deepEqual(up[0], [100, 220]);
+    const top = { x: 0, y: 0, w: 100, h: 40 };
+    const lowRight = { x: 400, y: 200, w: 100, h: 40 };
+    const down = routeEdge(top, lowRight, [], { tb: true });
+    assert.deepEqual(down[0], [50, 40]);
+    assert.deepEqual(down[down.length - 1], [450, 200]);
+    assert.deepEqual(routeEdge(top, lowRight, [])[0], [100, 20], 'without tb it leaves the right side as before');
+    const beside = { x: 300, y: 0, w: 100, h: 40 };
+    assert.deepEqual(routeEdge(top, beside, [], { tb: true })[0], [100, 20], 'same row: right side');
+});
