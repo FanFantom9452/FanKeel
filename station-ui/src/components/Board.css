@@ -22,6 +22,7 @@
 .bd-editor input { inline-size: min(20rem, 100%); max-inline-size: none; }
 .bd-hint-row, .bd-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-block-size: 32px; font-size: 13px; }
 .bd-hint { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; line-height: 1.6; color: var(--muted-foreground); }
+.bd-hint-touch { display: none; }
 .bd-hint b, .bd-counts b, .bd-check b, .bd-sum b { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; }
 .bd-err { margin: 0; font-size: 13px; color: var(--destructive); }
 .bd-crumbs { flex: 1; font-size: 13px; }
@@ -63,6 +64,8 @@ details[open] > .bd-sum .bd-sum-chev { transform: rotate(90deg); }
 /* 412px 寬時 14rem 的選單從最後一顆按鈕往右開會出畫面：改成掛在整條工具列下、左右貼齊，子選單攤在選單裡。 */
 @media (max-width: 520px) {
   .bd-toolbar { position: relative; }
+  .bd-hint-mouse { display: none; }
+  .bd-hint-touch { display: inline; }
   .bd-more { position: static; }
   .bd-menu { inset-inline: 0; min-inline-size: 0; }
   .bd-sub { position: static; padding: 0; padding-inline-start: 16px; border: 0; box-shadow: none; }

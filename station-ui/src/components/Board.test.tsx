@@ -153,6 +153,7 @@ describe('Board', () => {
     await mount(true);
     expect(btn('選取').disabled).toBe(true);
     expect([screen.getByText('唯讀：session 不在關卡'), screen.getByText('關卡停下時才能改圖；現在可以平移、縮放、進細節圖')]).toHaveLength(2);
+    expect(screen.getByText('關卡停下時才能改圖；現在可以平移、縮放、進細節圖').querySelector('.bd-hint-touch')?.textContent).toBe('，往右滑看更多');
     fireEvent.click(node('a'));
     fireEvent.doubleClick(node('a'));
     expect(editor()).toBeNull();
@@ -300,6 +301,20 @@ describe('Board', () => {
     const at412 = css.match(/@media \(max-width: 520px\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
     expect(at412).toMatch(/\.bd-crumbs, \.bd-zoom \{[^}]*flex-basis: 100%/);
     expect(at412).toMatch(/\.bd-vtitle \{[^}]*white-space: normal/);
+  });
+
+  it('swaps the Ctrl+wheel wording for a swipe cue at 412, both tails in one span', async () => {
+    await mount();
+    const mouse = document.querySelector('.bd-hint .bd-hint-mouse');
+    const touch = document.querySelector('.bd-hint .bd-hint-touch');
+    expect(mouse?.textContent).toBe('，Ctrl+滾輪縮放');
+    expect(touch?.textContent).toBe('，往右滑看更多');
+    expect(touch?.parentElement).toBe(mouse?.parentElement);
+    expect(mouse?.parentElement?.parentElement?.className).toBe('bd-hint');
+    expect(css).toMatch(/^\.bd-hint-touch \{ display: none; \}/m);
+    const at412 = css.match(/@media \(max-width: 520px\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    expect(at412).toMatch(/\.bd-hint-mouse \{ display: none; \}/);
+    expect(at412).toMatch(/\.bd-hint-touch \{ display: inline; \}/);
   });
 
   it('gives toolbar, menu and zoom buttons a 44px touch height on coarse pointers and at 412', () => {
