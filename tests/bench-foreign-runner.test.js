@@ -3,6 +3,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const bench = require('../lib/bench.js');
 const tmp = require('./tmp.js');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const SCRIPT = path.join(__dirname, '..', 'scripts', 'bench.js');
 
 test('foreign is a role arm, and the only runner arm', () => {
     assert.ok(Object.keys(bench.ROLE_ARMS).includes('foreign'));
@@ -49,4 +54,112 @@ test('roleDryLines: a runner arm names its endpoint and model and no claude call
     assert.match(lines[0], /^easy-a-r1-foreign security easy-a foreign seed=1 runner: POST http:\/\/127\.0\.0\.1:11434\/api\/generate model qwen3\.8:27b \(no claude, no usd\)$/);
     assert.doesNotMatch(lines[0], /claude -p/);
     assert.match(lines[1], /claude -p .* profile: agent\.fankeel-reviewer\.model=haiku$/);
+});
+
+const cli = require('../scripts/bench.js');
+
+// An item whose check passes when .bench/result.txt names the planted line.
+function item() {
+    const dir = tmp('fankeel-bench-foreign-item-');
+    fs.writeFileSync(path.join(dir, 'setup.sh'), 'exit 0\n');
+    fs.writeFileSync(path.join(dir, 'check.sh'),
+        'if grep -q PLANTED "$1/.bench/result.txt"; then echo pass; else echo "fail wrong: missed the planted line"; exit 1; fi\n');
+    return dir;
+}
+const job = (itemDir) => ({ tag: 'easy-a-r1-foreign', arm: 'foreign', model: 'foreign', round: 1, seed: 1, itemDir,
+    row: { role: 'security', item: 'easy-a', tier: 'easy', input: 'find PLANTED\n' } });
+const ctxOf = (runner) => ({ agent: 'fankeel-reviewer', cap: 1, keep: false, timeoutMs: 1000, batchDir: tmp('fankeel-bench-foreign-batch-'), runner,
+    spawn: async () => { throw new Error('a runner arm called claude'); } });
+
+test('runJob on a runner arm: the runner gets the input, check.sh judges its reply, no claude call and no transcript', async () => {
+    const seen = [];
+    const r = await cli.runJob(ctxOf(async (prompt) => {
+        seen.push(prompt);
+        return { ok: true, reply: 'line 3: PLANTED\n', banner: '# 外部模型的候選 — model m' };
+    }), job(item()));
+    assert.deepEqual(seen, ['find PLANTED\n']);
+    assert.equal(r.error, null);
+    assert.equal(r.pass, true);
+    assert.match(r.check, /pass$/);
+    assert.equal(r.claudeUsd, 0);
+    assert.equal(r.runner, '# 外部模型的候選 — model m');
+});
+
+test('runJob on a runner arm: a wrong reply fails check.sh with its class; a failed send or no runner is the run\'s error', async () => {
+    const wrong = await cli.runJob(ctxOf(async () => ({ ok: true, reply: 'nothing here\n', banner: '# b' })), job(item()));
+    assert.equal(wrong.pass, false);
+    assert.equal(wrong.error, null);
+    assert.equal(bench.checkClass(wrong.check), 'wrong');
+    const down = await cli.runJob(ctxOf(async () => ({ ok: false, kind: 'unreachable', message: 'ECONNREFUSED' })), job(item()));
+    assert.equal(down.pass, false);
+    assert.equal(down.error, 'foreign runner: unreachable — ECONNREFUSED');
+    const none = await cli.runJob(ctxOf(null), job(item()));
+    assert.equal(none.error, 'no runner for the foreign arm');
+});
+
+test('foreignArmCheck: off, or no url or model, refuses; shadow with both passes, and foreign.tasks is not asked', () => {
+    const url = 'http://127.0.0.1:11434';
+    assert.match(cli.foreignArmCheck({ 'foreign.mode': 'off', 'foreign.url': url, 'foreign.model': 'm' }), /foreign\.mode is shadow or on/);
+    assert.match(cli.foreignArmCheck({}), /foreign\.mode is shadow or on/);
+    assert.match(cli.foreignArmCheck({ 'foreign.mode': 'shadow', 'foreign.model': 'm' }), /needs foreign\.url set/);
+    assert.match(cli.foreignArmCheck({ 'foreign.mode': 'on', 'foreign.url': url }), /needs foreign\.model set/);
+    assert.equal(cli.foreignArmCheck({ 'foreign.mode': 'shadow', 'foreign.url': url, 'foreign.model': 'm', 'foreign.tasks': [] }), null);
+});
+
+test('foreignRunner sends one ollama generate call through lib/foreign.js send, without confirm', async () => {
+    const calls = [];
+    const run = cli.foreignRunner({ 'foreign.url': 'http://127.0.0.1:11434', 'foreign.model': 'qwen3.8:27b' }, async (o) => {
+        calls.push(o);
+        return { ok: true, reply: 'r', banner: '# b' };
+    });
+    assert.deepEqual(await run('P'), { ok: true, reply: 'r', banner: '# b' });
+    assert.equal(calls.length, 1);
+    const o = calls[0];
+    assert.deepEqual([o.task, o.base, o.apiPath, o.model, o.via, o.prompt, o.confirm],
+        ['bench', 'http://127.0.0.1:11434', '/api/generate', 'qwen3.8:27b', 'http', 'P', undefined]);
+    assert.deepEqual(o.body, { model: 'qwen3.8:27b', prompt: 'P', stream: false });
+    assert.equal(o.extract({ response: 'x' }), 'x');
+});
+
+// `role security --arms <arms> --dry` over a one-item role, the machine profile
+// written under a scratch CLAUDE_CONFIG_DIR (null: no machine file, builtin off).
+function role(profile, arms) {
+    const root = tmp('fankeel-bench-foreign-roles-');
+    const it = path.join(root, 'roles', 'security', 'items', 'easy-a');
+    fs.mkdirSync(it, { recursive: true });
+    fs.writeFileSync(path.join(root, 'roles', 'security', 'role.json'), JSON.stringify({ agent: 'fankeel-reviewer' }));
+    fs.writeFileSync(path.join(it, 'input.md'), 'find PLANTED\n');
+    const config = tmp('fankeel-bench-foreign-cfg-');
+    if (profile) {
+        fs.mkdirSync(path.join(config, 'fankeel'), { recursive: true });
+        fs.writeFileSync(path.join(config, 'fankeel', 'profile.json'), JSON.stringify(profile));
+    }
+    const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
+    delete env.CLAUDE_CODE_CHILD_SESSION;
+    return spawnSync(process.execPath, [SCRIPT, 'role', 'security', '--arms', arms || 'foreign', '--runs', '2', '--dry', '--projects', root],
+        { encoding: 'utf8', env, windowsHide: true });
+}
+
+test('role --arms foreign is refused while foreign.mode is off, the builtin, and prints no run', () => {
+    const r = role(null);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /foreign\.mode is shadow or on/);
+    assert.equal(r.stdout, '');
+});
+
+test('role --arms foreign --dry under foreign.mode shadow prints one runner line per run and no claude call', () => {
+    const r = role({ 'foreign.mode': 'shadow', 'foreign.url': 'http://127.0.0.1:11434', 'foreign.model': 'qwen3.8:27b' });
+    assert.equal(r.status, 0, r.stderr);
+    const lines = r.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2);
+    for (const l of lines) {
+        assert.match(l, /runner: POST http:\/\/127\.0\.0\.1:11434\/api\/generate model qwen3\.8:27b/);
+        assert.doesNotMatch(l, /claude -p/);
+    }
+});
+
+test('role --arms names foreign among the role arms when it refuses one that is not', () => {
+    const r = role(null, 'sonnet,gpt');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /--arms is a comma list of sonnet, haiku, foreign; not gpt/);
 });
