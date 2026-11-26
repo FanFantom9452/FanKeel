@@ -2,8 +2,13 @@
 label: render
 title: render｜字只放大到 125%
 description: 現在：`lib/probes/stress.js:3-4` 只有一個字級，root font 20px，約等於 125%。 缺什麼：再加一級 200%（root font 32px），和現在這級一樣只回報新出現的溢出、裁切、重疊。 不補會怎樣：大字把版面撐破這類問題看不到，而那是判決裡證據最強的一類。
-state: ready
+state: done
 link: lib/probes/stress.js
+done:
+  at: 2026-11-26
+  sha: 039f4c29c
+  disposition: done
+  session: 9bca5922-e4c1-4323-ba35-e616b0147a98
 ---
 
 來源：2026-11-26 /fankeel-ask 判官對 pierridotite/mobile-agent-testers 的答覆，見 [判決](../judgements/2026-11-26-mobile-agent-testers.md)，pick B 的第二項。

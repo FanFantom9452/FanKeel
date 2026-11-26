@@ -1,7 +1,7 @@
 ---
 label: render
-title: render｜截圖只模擬寬度和主題
-description: 現在：`scripts/render.js:596-599` 只設寬高、deviceScaleFactor 1、mobile false、reduced-motion 與 prefers-color-scheme，`.fankeel/render.json` 也只能宣告這些。 缺什麼：render.json 的 page 可選宣告幾種使用者狀態——高對比（prefers-contrast、forced-colors）、色覺缺陷、語系、觸控——render.js 用 CDP 原生指令套上。 不補會怎樣：高對比、色弱、別的語言或觸控下才壞的畫面，render reviewer 一張都拍不到。
+title: render｜截圖缺四種使用者狀態
+description: 現在：`scripts/render.js:131` 起，render.json 的 page 與命令列已能宣告 `contrast`（prefers-contrast，67f71fb5b），其餘使用者狀態還沒接。 缺什麼：forced-colors、色覺缺陷、語系、觸控四項，照 contrast 的做法做成可選鍵，用 CDP 原生指令套上。 不補會怎樣：強制色彩、色弱、別的語言或觸控下才壞的畫面，render reviewer 一張都拍不到。
 state: ready
 link: scripts/render.js
 ---
@@ -23,3 +23,5 @@ link: scripts/render.js
 - 不借：錄製再重播（act 檔加 expect 已能不靠模型重跑，2026-11-26-mobile-agent-testers.md:196）、去重／嚴重度／版本比較（2026-11-26-mobile-agent-testers.md:197）、上次截圖後的事件（`lib/pageload.js` 已逐張保留，2026-11-26-mobile-agent-testers.md:198）、人物設定與只限 Android 的爬蟲（2026-11-26-mobile-agent-testers.md:199、2026-11-26-mobile-agent-testers.md:200）。
 - 讀它的 repo 只讀檔，不跑它的 script、不裝它的依賴（2026-11-26-mobile-agent-testers.md:38）；它在 seen 裡原本沒有紀錄（2026-11-26-mobile-agent-testers.md:37）；授權 MIT，移植做法或程式要保留版權聲明（2026-11-26-mobile-agent-testers.md:208）。它的 a11y、濾鏡、爬蟲是什麼見 2026-11-26-mobile-agent-testers.md:127。
 - 判官修正了 brief 的背景（2026-11-26-mobile-agent-testers.md:159）：`scripts/drive.js` 是每階段開一個 `claude -p`、`scripts/phone.js` 是把 session 交給手機，都不操作畫面，畫面驅動是 `render.js --act`；`tests/mobile-*.js` 跑在沒有排版引擎的替身裡，看不到截斷、重疊和實際點擊大小（2026-11-26-mobile-agent-testers.md:162）。之後的階段別再照錯的背景寫。
+
+2026-11-26 2026-11-26：prefers-contrast 已由 67f71fb5b 接上（render.json 的 contrast 鍵與 --contrast），本條只剩 forced-colors、色覺缺陷、語系、觸控。

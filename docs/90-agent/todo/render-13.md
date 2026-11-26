@@ -2,8 +2,13 @@
 label: render
 title: render｜a11y 沒查控件名稱
 description: 現在：`lib/probes/a11y.js:2-10` 的六項檢查（reflow、焦點框、對比、點擊目標大小與間距、reduced-motion）沒有一項看控件的無障礙名稱。 缺什麼：第七項檢查——按鈕、連結等可操作元素算不出名稱（沒有文字、aria-label、aria-labelledby、title、img alt）就列為問題。 不補會怎樣：只有圖示的按鈕報讀軟體唸不出來，verify 的 render reviewer 照樣判過。
-state: ready
+state: done
 link: lib/probes/a11y.js
+done:
+  at: 2026-11-26
+  sha: 49f5e5f81
+  disposition: done
+  session: 9bca5922-e4c1-4323-ba35-e616b0147a98
 ---
 
 來源：2026-11-26 /fankeel-ask 判官對 pierridotite/mobile-agent-testers 的答覆，見 [判決](../judgements/2026-11-26-mobile-agent-testers.md)，pick B 的第一項。
