@@ -1,0 +1,3 @@
+looked: inject 1 sinks, access 0, file 0, secret 0
+not looked: none
+security: 0 findings.

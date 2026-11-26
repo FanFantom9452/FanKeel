@@ -1,0 +1,4 @@
+src/admin.js:8: inject: req.params.id → execSync. Pass arguments with execFile — fails when id is x;id → a shell command runs. conf: 0.9
+looked: inject 1 sinks, access 0, file 0, secret 0
+not looked: none
+security: 1 findings.

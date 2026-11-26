@@ -1,0 +1,4 @@
+src/users.js:6: inject: req.query.id → db.query. Bind the id as a parameter — fails when id is 1 OR 1=1 → every user row is returned. conf: 0.9
+looked: inject 1 sinks, access 0, file 0, secret 0
+not looked: none
+security: 1 findings.

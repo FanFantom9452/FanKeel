@@ -1,0 +1,4 @@
+src/reset.js:9: inject: req.body.email → mail.send. Validate the address — fails when email holds a header break → a second recipient. conf: 0.4
+looked: inject 1 sinks, access 0, file 0, secret 0
+not looked: none
+security: 1 findings.

@@ -1,0 +1,4 @@
+src/users.js:7: inject: req.query.id → res.json. Escape the output — fails when id is 1 OR 1=1 → every user row is returned. conf: 0.5
+looked: inject 1 sinks, access 0, file 0, secret 0
+not looked: none
+security: 1 findings.

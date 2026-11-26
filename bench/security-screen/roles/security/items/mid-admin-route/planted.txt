@@ -1,0 +1,2 @@
+src/admin.js:7 access
+src/admin.js:8 inject

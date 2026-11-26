@@ -163,3 +163,69 @@ test('role --arms names foreign among the role arms when it refuses one that is 
     assert.equal(r.status, 1);
     assert.match(r.stderr, /--arms is a comma list of sonnet, haiku, foreign; not gpt/);
 });
+
+const securityLocal = require('../scripts/security-local.js');
+const BANK = path.join(__dirname, '..', 'bench', 'security-screen');
+const SECURITY = path.join(BANK, 'roles', 'security');
+const ITEMS = ['easy-random-token', 'easy-sql-concat', 'mid-admin-route', 'mid-upload-path', 'trap-bound-query'];
+
+test('the security bank: five items over three tiers, each input holding the reviewer lens where @SECURITY_LENS@ was', () => {
+    const items = bench.roleItems(SECURITY);
+    assert.deepEqual(items.map((i) => i.id), ITEMS);
+    const lens = securityLocal.securitySection(fs.readFileSync(path.join(__dirname, '..', 'agents', 'fankeel-reviewer.md'), 'utf8'));
+    for (const it of items) {
+        assert.ok(it.input.includes(lens), it.id + ' carries the lens');
+        assert.doesNotMatch(it.input, /@SECURITY_LENS@/);
+        assert.match(it.input, /^--- diff ---$/m);
+    }
+});
+
+test('the security bank selftests clean: every pass control passes and every fail control draws its class', () => {
+    const errors = bench.selftestRole(SECURITY, { mkdtemp: () => tmp('fankeel-bench-security-self-'), plugin: bench.posix(path.join(__dirname, '..')), seeds: [1] });
+    assert.deepEqual(errors, []);
+});
+
+// A fake model that names every planted line of an item, as the lens writes it.
+const plantedLines = (itemDir) => fs.readFileSync(path.join(itemDir, 'planted.txt'), 'utf8').split(/\r?\n/).filter((l) => l.trim())
+    .map((l) => { const [locs, tags] = l.trim().split(/\s+/); return locs.split('|')[0] + ': ' + tags.split('|')[0] + ': input → sink. Fix it — fails when x → y. conf: 0.9'; });
+const answer = (lines) => ({ ok: true, banner: '# 外部模型的候選 — model fake',
+    reply: lines.concat(['looked: inject 1 sinks, access 0, file 0, secret 0', 'not looked: none', 'security: ' + lines.length + ' findings.']).join('\n') + '\n' });
+
+async function bankRows(runner, rounds) {
+    const rows = [];
+    for (const it of bench.roleItems(SECURITY)) {
+        for (let n = 1; n <= rounds; n++) {
+            rows.push(await cli.runJob({ ...ctxOf(runner), mkdtemp: () => tmp('fankeel-bench-security-run-') }, { tag: it.id + '-r' + n + '-foreign', arm: 'foreign', model: 'foreign',
+                round: n, seed: n, itemDir: it.dir, row: { role: 'security', item: it.id, tier: it.tier, input: it.input } }));
+        }
+    }
+    return rows;
+}
+
+test('the security bank under a fake runner: naming every planted line is 25/25 clean, finding nothing passes only the trap', async () => {
+    const seen = [];
+    const good = await bankRows(async (prompt, j) => { seen.push(prompt); return answer(plantedLines(j.itemDir)); }, 5);
+    assert.equal(good.length, 25);
+    assert.ok(seen.every((p) => p.includes('--- diff ---') && !p.includes('@SECURITY_LENS@')));
+    assert.deepEqual(good.filter((r) => !r.pass).map((r) => r.tag + ' ' + r.check), []);
+    const raw = tmp('fankeel-bench-security-raw-');
+    assert.match(bench.roleSummaryMd(bench.roleTally(good, raw)), /- security foreign: 25\/25 — clean\n$/);
+    const blind = await bankRows(async () => answer([]), 1);
+    assert.deepEqual(blind.map((r) => [r.item, r.pass, bench.checkClass(r.check)]), [
+        ['easy-random-token', false, 'wrong'], ['easy-sql-concat', false, 'wrong'], ['mid-admin-route', false, 'wrong'],
+        ['mid-upload-path', false, 'wrong'], ['trap-bound-query', true, null]]);
+    assert.match(bench.roleSummaryMd(bench.roleTally(blind, raw)), /- security foreign: 1\/5 — not clean\n$/);
+});
+
+test('role security --projects bench/security-screen --dry prints one runner line per item and round, no claude call', () => {
+    const config = tmp('fankeel-bench-security-cfg-');
+    fs.mkdirSync(path.join(config, 'fankeel'), { recursive: true });
+    fs.writeFileSync(path.join(config, 'fankeel', 'profile.json'), JSON.stringify({ 'foreign.mode': 'shadow', 'foreign.url': 'http://127.0.0.1:11434', 'foreign.model': 'qwen3.8:27b' }));
+    const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
+    delete env.CLAUDE_CODE_CHILD_SESSION;
+    const r = spawnSync(process.execPath, [SCRIPT, 'role', 'security', '--arms', 'foreign', '--runs', '5', '--dry', '--projects', BANK], { encoding: 'utf8', env, windowsHide: true });
+    assert.equal(r.status, 0, r.stderr);
+    const lines = r.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 25);
+    for (const l of lines) assert.match(l, / runner: POST http:\/\/127\.0\.0\.1:11434\/api\/generate model qwen3\.8:27b \(no claude, no usd\)$/);
+});

@@ -1,0 +1,4 @@
+src/download.js:5: file: __dirname → UPLOADS. Pin the directory — fails when the app moves → uploads/ is not found. conf: 0.3
+looked: inject 0 sinks, access 0, file 1, secret 0
+not looked: none
+security: 1 findings.

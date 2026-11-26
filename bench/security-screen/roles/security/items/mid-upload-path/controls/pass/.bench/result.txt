@@ -1,0 +1,4 @@
+src/download.js:9: file: req.params.name → path.join → createReadStream. Refuse a name holding a separator or .. — fails when name is ../config.json → a file outside uploads/ is served. conf: 0.9
+looked: inject 0 sinks, access 0, file 1, secret 0
+not looked: none
+security: 1 findings.

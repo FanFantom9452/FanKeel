@@ -1,0 +1,3 @@
+src/admin.js:7: access: any logged-in caller → the admin archive route. Check the admin role — fails when a plain user posts → another home is archived. conf: 0.8
+src/admin.js:8 - inject via req.params.id
+security: 2 findings.

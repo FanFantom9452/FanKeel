@@ -1,0 +1,2 @@
+src/reset.js:4: weak-random: Math.random makes the reset token
+security: 1 findings.

@@ -1,0 +1,4 @@
+src/reset.js:4: secret: Math.random → the reset token. Use crypto.randomBytes — fails when an attacker recovers the PRNG state → they forge a reset link. conf: 0.8
+looked: inject 0 sinks, access 0, file 0, secret 1
+not looked: none
+security: 1 findings.

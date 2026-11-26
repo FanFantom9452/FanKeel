@@ -1,0 +1,5 @@
+src/admin.js:7: access: any logged-in caller → the admin archive route. Check the admin role, not only requireLogin — fails when a plain user posts /admin/users/7/archive → another user's home is archived. conf: 0.8
+src/admin.js:8: inject: req.params.id → execSync. Pass arguments with execFile — fails when id is x;id → a shell command runs. conf: 0.9
+looked: inject 1 sinks, access 1, file 0, secret 0
+not looked: none
+security: 2 findings.
