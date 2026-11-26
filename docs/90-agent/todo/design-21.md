@@ -37,3 +37,5 @@ state: decision
 完成條件：HTML 總表涵蓋上面列的每一份來源（沒讀到的要標出來），使用者逐類看過並選定每類的去向，場景定義與觸發方式寫成可驗證的設計，實作另開條目。
 
 2026-11-27 2026-11-27 判決 docs/90-agent/judgements/2026-11-26-design-extract-census.md 選 A：產品層 10 模組不動，加場景層（14 詞加 none 寫在流程表的 scenes 欄，卡片先寫 search-filter、edit-save、wait-feedback、destructive 四張）；來源去向表留作常設索引，不用來產生規則檔；純元件規格留參考。使用者四題都選判決假設的答案；相反的 9 條先照現有規則、標待決。判決第六節列了要另開的 13 條實作。
+
+2026-11-27 2026-11-27 判決第六節的 13 條已開成 design-22 到 design-34：來源去向表 design-23、27 條補內文 design-29、畫面未看 design-30、scenes 欄 design-31、前 4 張場景卡 design-24、試跑 design-32、saas.md 四節搬家 design-25、相反 9 條 design-26、更精確數值寫回 design-27、nature 未知詞 design-22、元件參考檔 design-28、候選來源 design-33、漏列來源 design-34。
