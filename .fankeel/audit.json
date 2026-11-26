@@ -219,6 +219,13 @@
       "b": "agents/fankeel-render-reviewer.md:25",
       "why": "deliberate: the no-walk-from-a-root rule is in each agent file with its own way to find a file, because a dispatched agent reads only its own file",
       "date": "2026-11-26"
+    },
+    {
+      "key": "284f688613",
+      "a": "skills/fankeel-design/SKILL.md:72",
+      "b": "agents/fankeel-implementer.md:58",
+      "why": "deliberate: different readers — skills/fankeel-design/SKILL.md:70-75 is the ladder the design stage climbs before it adds anything to a design; agents/fankeel-implementer.md:56-60 is the same ladder for the implementer, who reads only its own agent file and brief and never the design skill; the user chose 標為刻意保留 at the 2026-11-26 patrol gate (dedup-1)",
+      "date": "2026-11-26"
     }
   ]
 }
