@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 
 const registry = require('../lib/registry.js');
 const tmp = require('./tmp.js');
@@ -35,9 +35,10 @@ function write(dir, name, task) {
     fs.writeFileSync(path.join(dir, 'docs', 'plans', name), front + '# x — index\n\n' + TABLE + '\n');
 }
 
-// The running session's id is cleared, so only --session names one.
-function run(dir, args) {
-    const env = { ...process.env, CLAUDE_CODE_SESSION_ID: '', CLAUDE_PROJECT_DIR: '' };
+// The running session's id is cleared, so only --session names one unless
+// `extra` sets the environment a session is read from.
+function run(dir, args, extra) {
+    const env = { ...process.env, CLAUDE_CODE_SESSION_ID: '', CLAUDE_PROJECT_DIR: '', ...extra };
     try {
         return { code: 0, out: execFileSync(process.execPath, [SCRIPT, '--root', dir, ...args], { cwd: dir, env, encoding: 'utf8', stdio: 'pipe' }) };
     } catch (e) {
@@ -86,4 +87,37 @@ test('--session belongs to lint alone', () => {
     const r = run(dir, ['--plan', 'docs/plans/x-index.md', '--session', SID, 'show']);
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /refused: --session/);
+});
+
+test('an unknown --session stops lint rather than reading as no session', () => {
+    const dir = setup();
+    write(dir, 'x-index.md', OTHER);
+    const r = lint(dir, 'x-index.md', 'bbbbbbbb-0000-4000-8000-000000000000');
+    assert.equal(r.code, 1, r.out);
+    assert.equal(r.out.trim(), 'fankeel ledger — lint: --session bbbbbbbb-0000-4000-8000-000000000000 names no task');
+});
+
+// lib/live.js envSession: the id the environment names counts when CLAUDE_PID
+// is running and no sessions/<pid>.json under the config dir disagrees.
+function envOf(dir, pid) {
+    const configDir = path.join(dir, 'config');
+    fs.mkdirSync(configDir, { recursive: true });
+    return { CLAUDE_CODE_SESSION_ID: SID, CLAUDE_PID: String(pid), CLAUDE_CONFIG_DIR: configDir };
+}
+
+test('with no --session, the session the environment names judges the index', () => {
+    const dir = setup();
+    write(dir, 'x-index.md', OTHER);
+    const r = run(dir, ['--plan', 'docs/plans/x-index.md', 'lint'], envOf(dir, process.pid));
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /belongs to task-20261126T085711, use docs\/plans\/x-2-index\.md/);
+});
+
+test('an environment session whose pid is not running is not one', () => {
+    const dir = setup();
+    write(dir, 'x-index.md', OTHER);
+    const dead = spawnSync(process.execPath, ['-e', '']).pid;
+    const r = run(dir, ['--plan', 'docs/plans/x-index.md', 'lint'], envOf(dir, dead));
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /lint: clean/);
 });

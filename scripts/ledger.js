@@ -262,12 +262,14 @@ function readPlan(root, plan) {
 // <id>`, else the session the environment names (lib/live.js envSession) —
 // as its handoff directory names it, `task-<started>` with any same-second
 // suffix (lib/handoff.js dirFor). null when neither names a session with a
-// start: then an index is not judged by owner at all.
+// start: then an index is not judged by owner at all. An explicit --session
+// that names no task stops: read as no session, the index would be written over.
 function sessionTask(root, sessionOpt) {
     const id = sessionOpt || envSession(profileLib.configDirOf(process.env), process.env);
     if (!id) return null;
     const data = registry.readSession(root, id);
     const dir = data ? dirFor(root, data) : null;
+    if (!dir && sessionOpt) return fail('fankeel ledger — lint: --session ' + sessionOpt + ' names no task');
     return dir ? path.basename(dir) : null;
 }
 
