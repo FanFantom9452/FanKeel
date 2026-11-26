@@ -78,3 +78,21 @@ test('hook: a design gate the main session types is refused without the line, as
     assert.match(without.permissionDecisionReason, /design-review/);
     assert.notEqual(ask(project('design', '- design-review: clean')).permissionDecision, 'deny');
 });
+
+// hooks/gate.js's in-session path (`own`): stage.agents names build and verify
+// but not design, so the main session types the design gate itself and the
+// check beside the gate-19 format problems is the only one that can refuse it.
+test('hook: with stage.agents lacking design, the in-session design gate is refused without the line and asked with it', () => {
+    const ask = (p) => {
+        fs.writeFileSync(path.join(p.root, '.fankeel', 'profile.json'), JSON.stringify({ 'stage.agents': 'build,verify' }));
+        const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'hooks', 'gate.js')], {
+            cwd: p.root, encoding: 'utf8',
+            input: JSON.stringify({ session_id: SESSION, cwd: p.root, hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion', tool_input: { questions: QUESTIONS } }),
+        });
+        return (r.stdout ? JSON.parse(r.stdout) : {}).hookSpecificOutput || {};
+    };
+    const without = ask(project('design'));
+    assert.equal(without.permissionDecision, 'deny');
+    assert.match(without.permissionDecisionReason, /design-review/);
+    assert.notEqual(ask(project('design', '- design-review: clean')).permissionDecision, 'deny');
+});
