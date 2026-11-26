@@ -1094,6 +1094,8 @@ is corrected by the next one, not by rewriting this.
 | 1 — @designmotionhq 深度提取：提煉哪些、和以前提煉的比、怎麼按產品與場景分類注入 | [90-agent/judgements/2026-11-26-designmotionhq-extract.md](90-agent/judgements/2026-11-26-designmotionhq-extract.md) — *judged 2026-11-26, fable 5.2* |
 | gate 要怎麼真的用圖跟使用者解釋「我們現在在做什麼」——AFFiNE 的圖表渲染器放進比較後，fankeel 採哪條路 | [90-agent/judgements/2026-11-26-gate-diagram-explain.md](90-agent/judgements/2026-11-26-gate-diagram-explain.md) — *judged 2026-11-26, fable 5.2* |
 | 重問：三種 AFFiNE 式的圖（白板、心智圖、Mermaid 流程圖）各在哪種 gate 幫使用者看懂——拿真實 session 套進去 | [90-agent/judgements/2026-11-26-gate-diagram-explain-rejudge.md](90-agent/judgements/2026-11-26-gate-diagram-explain-rejudge.md) — *judged 2026-11-26, fable 5.2* |
+| 全部 TODO 與工作流 skill 分段注入：先優化什麼，以及 station 桌面版沒好用前要不要 push | [90-agent/judgements/2026-11-26-todo-skill-injection.md](90-agent/judgements/2026-11-26-todo-skill-injection.md) — *judged 2026-11-26, fable 5.2* |
+| 帶使用者回答重判：station 桌面版任務怎麼開、TODO 收斂與注入排在哪 | [90-agent/judgements/2026-11-26-station-desktop-replan.md](90-agent/judgements/2026-11-26-station-desktop-replan.md) — *judged 2026-11-26, fable 5.2* |
 
 ## The five scanners
 
