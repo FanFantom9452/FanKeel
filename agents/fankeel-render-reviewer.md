@@ -78,8 +78,9 @@ Add `--a11y` to every shot of the change. After the layout shots, run the same `
    exits 1 naming the step — that cell is a recapture, not a ship.
 2. Shoot the mockup at the same size: `node scripts/render.js <mockup> --out
    .fankeel/build/render/mockup --size <the size index.json records>`. A cell
-   that records a `viewport` or `theme` is shot with the same `--viewport` and
-   `--theme` (a width under 500 is a true layout only that way). Where the
+   that records a `viewport`, `theme` or `contrast` is shot with the same
+   `--viewport`, `--theme` and `--contrast` (a width under 500 is a true layout
+   only with `--viewport`). Where the
    mockup has the typical / extreme switch, shoot it once more at
    `?state=extreme` with `--layout` and `--out
    .fankeel/build/render/mockup-extreme`, so the typical shot is not overwritten.
@@ -90,8 +91,8 @@ Add `--a11y` to every shot of the change. After the layout shots, run the same `
    (`overflow`, `clipped`, `overlap`) and every block whose text, icon or rule
    you would otherwise read off the full-page shot, shoot that block alone:
    `node scripts/render.js <the cell's url> --clip '[data-block="<block>"]' --out .fankeel/build/render/clip-<block>`,
-   with the cell's `--viewport`, `--theme` and `--ready <its ready>` where it
-   has them. Open `clip-<block>/render.png` and cite that path in the block's
+   with the cell's `--viewport`, `--theme`, `--contrast` and `--ready <its
+   ready>` where it has them. Open `clip-<block>/render.png` and cite that path in the block's
    matrix row and in any fix naming the block. A verdict on small text taken
    from the full-page shot alone is not evidence (render-12: uncropped, 36 of
    40 wrong; cropped, 40 of 40 right). `--clip` exiting 1 with `no element
