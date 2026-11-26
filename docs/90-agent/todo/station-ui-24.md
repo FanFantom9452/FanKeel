@@ -2,7 +2,10 @@
 label: station-ui
 title: 盤點五頁面｜render 沒到 ship
 description: 現在：手機與 gate 頁四組 task 已落地，render 審查卻是 recapture。缺什麼：補齊缺口後重審到 ship、記 ledger。不補會怎樣：三條頁面 TODO 關不掉，plan 也封存不了。
-state: ready
+state: blocked
+group: station 重啟後重拍
+timing: after: plugin update 並重啟 station 後，render reviewer 在 28888 重拍
+stamp: 2026-11-26
 ---
 
 來源：TODO 全表盤點第五輪（task-20261124T130719，session 12404e2d）在 land 時留下。報告在 `docs/90-agent/reports/2026-11-25-todo-patrol-5.md`，verify 證據在 `docs/90-agent/records/task-20261124T130719/verify-3.md`。
@@ -24,3 +27,5 @@ verify 第三輪留下的缺口：
 完成條件：render reviewer 對 f-gate-survey、m-gate-sheet、m-ask、m-ask-multi、m-session 回 `disposition: ship`，上面四份 plan 的 ledger 全部記完成；「盤點 gate｜只給 md 無頁」「手機 /m 離開列｜305 寬破版」「station 新 bundle｜沒重拍」都關掉；然後在「ask 截圖｜事後查不回」「Pane｜Desktop 實機沒點過」「Pane｜遠端 chip 沒反應」「k-ready 計畫｜第三項沒做」「station｜等版面重新設計任務」也都關掉之後，跑 `node scripts/archive.js docs/90-agent/plans/2026-11-24-todo-patrol-5-*.md`，把這一輪剩下的 plan、notes、design 與 index 一起封存。
 
 2026-11-26 2026-11-26 TODO 全表盤點：還在等，條件不變。
+
+2026-11-26 TODO 全表盤點（task-20261126T144538）：這條是匯總，等 station-ui-12 與 station-ui-26 收完後的同一次重拍，從 Ready 移到 Blocked。
