@@ -51,6 +51,19 @@ test('an older index explaining a wait in parentheses keeps only the codes', () 
     assert.deepEqual(groups.map((g) => g.dependsOn), [[], ['F'], ['I'], ['F', 'G', 'E']]);
 });
 
+test('a parenthesised note naming a code-shaped word drops the note, with no backtick in the cell', () => {
+    const { groups } = parseIndex(index([
+        { code: 'G', name: 'G g', deps: 'F（等 B 完成）' },
+        { code: 'K', name: 'K k', deps: 'F (after B lands)' },
+    ]));
+    assert.deepEqual(groups.map((g) => g.dependsOn), [['F'], ['F']]);
+});
+
+test('a backticked note outside parentheses naming a code-shaped word drops the note', () => {
+    const { groups } = parseIndex(index([{ code: 'G', name: 'G g', deps: 'F `reads B shape`' }]));
+    assert.deepEqual(groups.map((g) => g.dependsOn), [['F']]);
+});
+
 test('an index with no depends on column reads every dependsOn as []', () => {
     const text = '| group | plan file | owns |\n|---|---|---|\n| A a | [a.md](a.md) | `lib/a.js` |\n';
     assert.deepEqual(parseIndex(text).groups.map((g) => g.dependsOn), [[]]);
