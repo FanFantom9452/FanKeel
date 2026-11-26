@@ -26,7 +26,7 @@ test('the mockup prompt carries the map, in its own words', () => {
 });
 
 test('design\'s pointer names the user map', () => {
-    assert.match(rulesFor('design').join(' '), /Read the fankeel-design skill on entry: user map, spec file, self-review\./);
+    assert.match(rulesFor('design').join(' '), /Read the fankeel-design skill on entry: user map, spec file, design review./);
 });
 
 // docs/90-agent/judgements/2026-11-03-mockup-framework-lockin.md, pick D: how

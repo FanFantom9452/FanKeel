@@ -689,7 +689,7 @@ test('the design rules tell the gate when the route needs plan', () => {
 // re-sent every prompt. These are the four the design paid for.
 test('design, plan, build and verify carry the anchors the design paid for', () => {
   const rules = (n) => rulesFor(n).join(' ');
-  assert.match(rules('design'), /Read the fankeel-design skill on entry: user map, spec file, self-review\./);
+  assert.match(rules('design'), /Read the fankeel-design skill on entry: user map, spec file, design review./);
   assert.match(templateFor('design'), /^spec: <plan-bucket path, build handoff path, or "in chat">$/m);
   assert.match(rules('plan'), /carries `\*\*Files:\*\*`, `\*\*Interfaces:\*\*` and a `\*\*Dispatch:\*\*` line/);
   // `, resume the fixer` was cut for the render cap (once the judge rule's
