@@ -1,5 +1,7 @@
 import type { Register, EngineInterface } from 'claude-code'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { register as compact, parentOf } from './compact.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { register as pane } from './pane.ts'
 
 // hooks/brief.js reads this record (hooks/brief.js spawnRecord): a subagent has
@@ -67,7 +69,7 @@ export const register: Register = (on, options) => {
     try {
       const root = await spawnRoot($)
       if (!root) return out
-      const first = String(e.prompt ?? '').split(/\r?\n/, 1)[0]
+      const first = String(e.prompt ?? '').split(/\r?\n/, 1)[0] ?? ''
       const record = {
         prompt: [...first].slice(0, PROMPT_MAX).join(''),
         subagentType: e.subagentType ?? '',

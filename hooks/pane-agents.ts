@@ -223,13 +223,14 @@ export function agentTree(files: AgentFile[], ended: Record<string, number>, sin
     const titled = TITLED.exec(description)
     const state = record(record(f.prefix).state)
     const ran = f.ran ?? null
-    const model = ran && ran.model ? modelAlias(ran.model) : str(state.model) ? modelAlias(str(state.model)) : titled ? titled[1] : str(f.meta.model) || '?'
+    const model = ran && ran.model ? modelAlias(ran.model) : str(state.model) ? modelAlias(str(state.model)) : titled ? titled[1]! : str(f.meta.model) || '?'
     const effort = (ran ? ran.effort : '') || str(state.effortValue) || (titled ? titled[2] : '') || '?'
-    const end = typeof ended[f.id] === 'number' && Number.isFinite(ended[f.id]) ? ended[f.id] : null
+    const was = ended[f.id]
+    const end = typeof was === 'number' && Number.isFinite(was) ? was : null
     const tokens = typeof f.tokens === 'number' && Number.isFinite(f.tokens) ? f.tokens : null
     const at = typeof f.started === 'number' && Number.isFinite(f.started) ? f.started : f.at
     if (typeof f.wrote === 'number' && Number.isFinite(f.wrote)) wrote.set(f.id, f.wrote)
-    const node: AgentNode = { id: f.id, title: titled ? titled[3] : description, type: str(f.meta.agentType), model, effort, at, end, tokens, spend: f.spend ?? null, kids: [], stalled: false }
+    const node: AgentNode = { id: f.id, title: titled ? titled[3]! : description, type: str(f.meta.agentType), model, effort, at, end, tokens, spend: f.spend ?? null, kids: [], stalled: false }
     nodes.set(f.id, { node, parent: str(f.meta.parentAgentId) })
   }
   const roots: AgentNode[] = []
@@ -303,7 +304,7 @@ export function mainCalls(text: string): Calls {
   for (const note of notes) {
     for (const m of note.matchAll(/<task-notification>[\s\S]*?<\/task-notification>/g)) {
       const id = /<tool-use-id>\s*([^<\s]+)\s*<\/tool-use-id>/.exec(m[0])
-      const name = id ? named.get(id[1]) : ''
+      const name = id ? named.get(id[1]!) : ''
       if (name === 'Agent') reports.agent++
       else if (name === 'Workflow') reports.workflow++
     }
@@ -351,16 +352,16 @@ export function spendCats(main: Spend | null, agents: { id: string; spend: Spend
   const exact = keys.map((k) => (total > 0 && sums[k] !== null ? ((sums[k] as number) / total) * 100 : 0))
   const share = exact.map(Math.floor)
   let left = (total > 0 ? 100 : 0) - share.reduce((n, v) => n + v, 0)
-  for (const i of exact.map((_, i) => i).sort((a, b) => exact[b] - share[b] - (exact[a] - share[a]))) {
+  for (const i of exact.map((_, i) => i).sort((a, b) => exact[b]! - share[b]! - (exact[a]! - share[a]!))) {
     if (left <= 0) break
-    if (sums[keys[i]] !== null) {
-      share[i]++
+    if (sums[keys[i]!] !== null) {
+      share[i] = share[i]! + 1
       left--
     }
   }
   const reports = { main: 0, foreground: 0, background: calls.reports.agent, workflow: calls.reports.workflow }
   const cat = (k: keyof typeof sums, i: number): SpendCat | null =>
-    sums[k] === null ? null : { usd: sums[k] as number, share: total > 0 ? share[i] : null, reports: reports[k], ...(unpriced.has(k) ? { partial: true as const } : {}) }
+    sums[k] === null ? null : { usd: sums[k] as number, share: total > 0 ? share[i]! : null, reports: reports[k], ...(unpriced.has(k) ? { partial: true as const } : {}) }
   const out: SpendCats = { main: cat('main', 0), foreground: cat('foreground', 1), background: cat('background', 2), workflow: cat('workflow', 3), total: Math.round(total * 1e6) / 1e6 }
   return titles ? { ...out, who: spendWho(main, agents, calls, titles) } : out
 }
