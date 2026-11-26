@@ -171,3 +171,27 @@ test('pane-34: a report with only its workflow: line, or a gated one from before
     assert.equal(await read(GATED, BEGAN - 1), null, 'the last round\'s gated report');
     assert.deepEqual(words(status(m, { entry: surveying, survey: null }), 'survey'), ['▌survey 讀取中…']);
 });
+
+test('pane-33: a pick with a reason is one target over both its rows, 32px tall', async () => {
+    const m = await hook('pane-status.ts');
+    const svg = await hook('pane-svg.ts');
+    const input = { id: ID, entry, others: [], plan: null, cols: 41, room: 200, now: NOW, tab: 'todo', survey: SURVEY, desktop: true };
+    const list = svg.paneParts(input, m.statusRows(input), { client: true }).find((p) => p.id === 'survey');
+    const picks = list.hits.filter((h) => h.act.press === 'open-todo');
+    assert.deepEqual(picks.map((h) => h.act.id), ['todo-12', 'docs-23', 'ask-5']);
+    for (const h of picks) assert.equal(h.h, 2 * svg.ROW_PX, h.name);
+    assert.equal(picks[1].y, picks[0].y + picks[0].h, 'the next pick starts where the last one ends');
+});
+
+test('pane-36: the TODO pill counts the picks while survey holds them; handed on, the tasks pill counts them done of all', async () => {
+    const svg = await hook('pane-svg.ts');
+    const ids = ['todo-12', 'docs-23', 'ask-5'];
+    const picks = ids.map((id, i) => ({ id, title: id, done: i === 0, missing: false }));
+    const base = { id: ID, others: [], plan: null, cols: 41, room: 200, now: NOW, survey: SURVEY, picks };
+    const at = (stage) => Object.assign({}, entry, { stage, todo: ids });
+    assert.deepEqual(svg.tabCounts(Object.assign({}, base, { entry: at('survey') })), { todo: '3' });
+    assert.deepEqual(svg.tabCounts(Object.assign({}, base, { entry: at('plan') })), { tasks: '1/3' });
+    const plan = { name: 'p.md', done: [1], tasks: [{ n: 1, name: '一', user: false }, { n: 2, name: '二', user: false }] };
+    assert.deepEqual(svg.tabCounts(Object.assign({}, base, { entry: at('build'), plan })), { tasks: '1/2' });
+    assert.deepEqual(svg.tabCounts(Object.assign({}, base, { entry: at('plan'), picks: undefined })), { todo: '3' }, 'bucket unread: the TODO tab keeps them');
+});

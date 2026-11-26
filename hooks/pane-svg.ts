@@ -6,7 +6,7 @@
 // tsc under .claude-plugin/types/tsconfig.json reports TS5097 on each import below: that config lacks
 // allowImportingTsExtensions, and Node's type stripping needs the .ts extension to load these files. It is the
 // config's diagnostic, not this file's; every other diagnostic here is fixed (docs/90-agent/todo/pane-svg-1.md).
-import { TODO, GUARD, CONNECTED, FLAG, WHERE, INK, RAMP, stageColor, claimsOf, ago, DONE, OUT, TABS, RAILS, todoCount, TODO_STATES, pickSay } from './pane-status.ts'
+import { TODO, GUARD, CONNECTED, FLAG, WHERE, INK, RAMP, stageColor, claimsOf, ago, DONE, OUT, TABS, RAILS, todoCount, TODO_STATES, pickSay, handed } from './pane-status.ts'
 import type { Entry, Other, Row, Seg, StatusInput, Tab, Fold, TodoEntry } from './pane-status.ts'
 import { str, list, kilo, ctxPaint, ctxWindowPaint, fivePaint, weekPaint, deviation, elapsed, FIVE_HOURS, limitOf, signed, minutes, secondsLeft, DIM } from './pane-bar.ts'
 import type { Context, Limit } from './pane-bar.ts'
@@ -456,14 +456,19 @@ export function surveySvg(rows: Row[], cols: number, mark?: Mark, id = 'survey')
     const s = r.segs.slice(1).find((g) => g.press === 'open-todo' || g.press === 'back-todo' || g.press === 'open-group')
     if (!s) return
     const act: Act = s.press === 'open-todo' ? { press: 'open-todo', id: s.arg ?? '' } : s.press === 'open-group' ? { press: 'open-group', group: s.arg ?? '' } : { press: 'back-todo' }
-    const state = stateOf(mark, id, hits.length)
+    // pane-33: a pick's title row and its reason row open the same TODO, so they are one target 32px tall rather than
+    // two of 16 stacked; the tint and the pointer state cover both rows as one.
+    const last = hits.length ? hits[hits.length - 1] : undefined
+    const joins = !!last && act.press === 'open-todo' && last.act.press === 'open-todo' && last.act.id === act.id && last.y + last.h === i * ROW_PX
+    const state = stateOf(mark, id, joins ? hits.length - 1 : hits.length)
     if (state) tint += `<rect x="0" y="${i * ROW_PX}" width="${W}" height="${ROW_PX}" rx="3" fill="${WHERE}" fill-opacity="${tintOf(state, 0)}"/>`
     // The mockup's › on a pick's title row: not its reason row, and not a group head, which has its own chevron.
     if (act.press === 'open-todo' && (r.segs[2]?.text === '○' || r.segs[2]?.text === '·')) {
       const y = i * ROW_PX + ROW_PX / 2
       cue += `<polyline points="${W - 10},${r1(y - 4)} ${W - 6},${r1(y)} ${W - 10},${r1(y + 4)}" fill="none" stroke="${state ? LIT : WHERE}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`
     }
-    hits.push({ x: 0, y: i * ROW_PX, w: W, h: ROW_PX, act, name: altOf([r.segs]), ...(act.press === 'back-todo' ? { key: 'Escape' } : {}) })
+    if (joins && last) last.h += ROW_PX
+    else hits.push({ x: 0, y: i * ROW_PX, w: W, h: ROW_PX, act, name: altOf([r.segs]), ...(act.press === 'back-todo' ? { key: 'Escape' } : {}) })
   })
   const lines = linesSvg(rows, cols, cue ? GO_PX : 0)
   if (!lines) return { source: '', hits: [] }
@@ -914,11 +919,17 @@ export function tabCounts(input: StatusInput): Partial<Record<Tab, string>> {
   const out: Partial<Record<Tab, string>> = {}
   if (run) out.agents = String(run)
   if (shells) out.shell = String(shells)
+  const moved = handed(input.entry, input.picks)
   if (many) {
     if (total!.total) out.tasks = `${total.done}/${total.total}`
-  } else if (plan && plan.tasks.length) out.tasks = `${plan.done.filter((n) => plan.tasks.some((t) => t.n === n)).length}/${plan.tasks.length}`
-  // design-2 §2: the TODO pill counts the survey's picks.
-  if (input.survey && input.survey.picks.length) out.todo = String(input.survey.picks.length)
+  } else if (plan && plan.tasks.length) {
+    out.tasks = `${plan.done.filter((n) => plan.tasks.some((t) => t.n === n)).length}/${plan.tasks.length}`
+  } else if (moved && input.picks) {
+    // pane-36: before a plan, a round handed to the tasks tab counts its picks there, done of all.
+    out.tasks = `${input.picks.filter((p) => p.done).length}/${input.picks.length}`
+  }
+  // design-2 §2, pane-36: the TODO pill counts the survey's picks while they are the TODO tab's.
+  if (input.survey && input.survey.picks.length && !moved) out.todo = String(input.survey.picks.length)
   return out
 }
 
