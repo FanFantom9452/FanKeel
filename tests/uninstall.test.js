@@ -60,6 +60,15 @@ test('plan names what it removes and what it keeps', () => {
     assert.deepEqual(p.keep.map((k) => k.why).sort(), ['does not parse as JSON, left as it is', 'machine profile', 'project registry']);
 });
 
+test('push.json, the VAPID private key and phone subscriptions, is removed', () => {
+    const { cfg, own } = machine();
+    fs.writeFileSync(path.join(own, 'push.json'), JSON.stringify({ vapid: { privateKey: 'k' }, subscriptions: [] }));
+    assert.ok(plan(cfg).remove.includes(path.join(own, 'push.json')), 'plan lists push.json');
+    const r = spawnSync(process.execPath, [SCRIPT], { env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg }), encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(fs.existsSync(path.join(own, 'push.json')), false);
+});
+
 test('--dry-run deletes nothing and says what it would', async () => {
     const { cfg, own } = machine();
     const out = await run(cfg, { dryRun: true });

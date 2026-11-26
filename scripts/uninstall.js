@@ -24,7 +24,7 @@ const live = require('../lib/live.js');
 const profile = require('../lib/profile.js');
 
 // Under <configDir>/fankeel/: what fankeel writes and nothing else reads.
-const GENERATED = ['index.html', 'station', 'serve.json', 'roots.json', 'remote.json', 'compact-window.declined', 'notify-failed.log'];
+const GENERATED = ['index.html', 'station', 'serve.json', 'roots.json', 'remote.json', 'compact-window.declined', 'notify-failed.log', 'push.json'];
 
 function readJson(file) {
     try {
