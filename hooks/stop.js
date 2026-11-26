@@ -68,10 +68,14 @@ function main(raw) {
         }
     } catch (e) { /* housekeeping */ }
 
-    // station-77: a session whose transcript is not on disk (CLI 2.1.319)
-    // has nothing for `hooks/leave.js` to read at the end, so the turn's own
-    // usage is kept as it goes. A session that has a transcript is left to
-    // leave.js, which reads it whole and would only be doubled by this.
+    // station-77: a session whose transcript is not on disk (seen on CLI
+    // 2.1.319) has nothing for `hooks/leave.js` to read at the end, so the
+    // turn's own usage is kept as it goes. Re-measured on CLI 2.1.332
+    // (2026-11-26): `claude -p` handed Stop a transcript_path that exists,
+    // with CLAUDE_CODE_CHILD_SESSION=1 and without it, so this branch did not
+    // fire there; it stays for a host that starts a session with no file.
+    // A session that has a transcript is left to leave.js, which reads it
+    // whole and would only be doubled by this.
     try {
         const tp = payload.transcript_path;
         const hasTranscript = typeof tp === 'string' && tp !== '' && fs.existsSync(tp);
@@ -96,7 +100,10 @@ function main(raw) {
         phone.writeBackground(root, sid, payload.background_tasks, now);
     } catch (e) { /* housekeeping */ }
     // neighbour-notify §A: refused once, with the line to run in the background.
-    // stop_hook_active bounds it to one block, handed over or not.
+    // stop_hook_active bounds it to one block, handed over or not. Measured on
+    // CLI 2.1.332 (2026-11-26), after 2.1.326 made `"decision": "block"` hold
+    // in more cases: one block keeps the turn going on its reason, and the
+    // next Stop arrives with stop_hook_active true.
     if (payload.stop_hook_active !== true) {
         let wait = null;
         try { wait = neighbourWait(root, sid, mine, live.readLive(live.liveConfigDir(), sid)); } catch (e) { process.stderr.write('fankeel stop: neighbour wait check failed: ' + (e && e.message) + '\n'); }

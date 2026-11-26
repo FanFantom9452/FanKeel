@@ -749,9 +749,13 @@ stopped, and tells it to end its turn with `waiting`. `outstanding` in
 (`hooks/mod.ts` writes one per Agent call) and the stops `hooks/agent-end.js`
 writes, and lets a child go once neither its transcript nor its spawn record
 has moved for 11 minutes, the `BUSY_MS` above. It refuses the hand-back call
-rather than blocking `SubagentStop`: Claude Code lets `SubagentStop` block
-(`decision: "block"`), but a stage agent that waits ends its turn with `waiting`, and whether that
-turn end fires `SubagentStop` has not been measured. With no mod there are no
+rather than blocking `SubagentStop`. Claude Code
+lets `SubagentStop` block (`decision: "block"`), and a subagent that ends its
+turn with `waiting` does fire it: measured on CLI 2.1.332 on 2026-11-26 with a
+foreground `general-purpose` subagent under `claude -p`, whose `SubagentStop`
+payload carried `last_assistant_message: "waiting"`. The agent measured was not
+a stage agent whose hand-back `hooks/budget.js` had refused, and the refusal
+stays where it is; moving it to `SubagentStop` is not part of this measurement. With no mod there are no
 spawn records, and nothing is held. Seen: on 2026-10-19 a verify gate went out
 before its adversary and render review returned
 ([brain-1](../todo/brain-1.md)).
