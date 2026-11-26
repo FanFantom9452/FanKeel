@@ -610,6 +610,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | TODO 全表盤點（11-24 第五輪）：使用者規模與 plan lint、交棒與 Adopt、land 清 claude/*、a11y 探針、手機 gate 面板與 JUSSAY、判官截圖、Pane 本輪 TODO、survey gate 網址 | [reports/2026-11-25-todo-patrol-5.md](90-agent/reports/2026-11-25-todo-patrol-5.md) — *繁體中文* |
 | TODO 全表盤點（11-25）：判決頁收合、ask 一次多題、外部模型開關與傳輸、land 收子孫程序、guard 擋全碟 find、audit 記 findings、render --clip、mockup-match | [reports/2026-11-26-todo-patrol.md](90-agent/reports/2026-11-26-todo-patrol.md) — *繁體中文* |
 | TODO 全表盤點（11-26）：整棵樹搜尋要 timeout、任務卡格式表、down 寫卡與收程序、鎖屏 Web Push、濃縮留糾正、bench 外部 runner、tune 部分回滾、ask 對照頁 | [reports/2026-11-26-todo-patrol-2.md](90-agent/reports/2026-11-26-todo-patrol-2.md) — *繁體中文* |
+| TODO 全表盤點第三輪（11-26）：why.js 詞組與 --files、判決 related:/missed:、ask 先查舊判決、guard 當掉擋下、a11y 名稱與 200% 字級、對比截圖、閘門頁 44px、Pane picks 只在一個分頁 | [reports/2026-11-26-todo-patrol-3.md](90-agent/reports/2026-11-26-todo-patrol-3.md) — *繁體中文* |
 | 快取重寫重量（11-26）：b0efa8a07 之後等子 agent、等背景指令的整份重寫都是 0，cache-2、cache-3 關閉 | [reports/2026-11-26-cache-rewrites.md](90-agent/reports/2026-11-26-cache-rewrites.md) — *a dated snapshot, 繁體中文* |
 | 別專案 Trovara 一週（11-19 到 11-26）：hook 拒絕 84 次最多，20 筆 hook 錯誤全是 fankeel 自己的 Stop 提醒 | [reports/2026-11-26-trovara-trial.md](90-agent/reports/2026-11-26-trovara-trial.md) — *a dated snapshot, 繁體中文* |
 | 發版 0.256.0 檢查（11-26）：實際送到已安裝外掛的是 0.256.3，pane.ts 帶 GATED | [reports/2026-11-26-release-check.md](90-agent/reports/2026-11-26-release-check.md) — *a dated snapshot, 繁體中文* |
