@@ -549,7 +549,10 @@ function GateScreen({ s, data, now, nonce, reload, go, head }: { s: GateSession;
     }
   };
 
-  const board = s.boards?.[0]?.name;
+  // lib/gateboard.js writes the stage's own board as `gate`; listBoards sorts by
+  // name, so it is looked for by name. A task with none keeps the first board,
+  // and design's own boards stay listed beside it.
+  const board = (s.boards?.find((b) => b.name === 'gate') ?? s.boards?.[0])?.name;
   const readOnly = !waiting || sending;
   const form = gate && (
     <>
