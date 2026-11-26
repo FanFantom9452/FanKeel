@@ -93,3 +93,39 @@ test('one entry holding several ids holds each', () => {
   assert.equal(h['t-1'].sessionId, B);
   assert.equal(h['t-2'].sessionId, B);
 });
+
+test('no configDir anywhere is unmeasured: a running entry in cwd does not hold', () => {
+  const w = world();
+  const orig = process.cwd();
+  // a relative sessions/ in cwd that would claim B is running if it were scanned
+  fs.mkdirSync(path.join(w.root, 'sessions'));
+  fs.writeFileSync(path.join(w.root, 'sessions', B + '.json'), JSON.stringify({ sessionId: B, pid: process.pid }));
+  entry(w, B, { todo: ['t-1'], configDir: undefined });
+  try {
+    process.chdir(w.root);
+    assert.deepEqual(todoHolders(w.root, A, ''), {});
+  } finally { process.chdir(orig); }
+});
+
+test('an entry with no configDir is measured in the configDir argument', () => {
+  const w = world();
+  entry(w, B, { todo: ['t-1'], configDir: undefined });
+  running(w.cfg, B);
+  assert.equal(todoHolders(w.root, A, w.cfg)['t-1'].sessionId, B);
+});
+
+test('a blank or missing task name falls back to untitled', () => {
+  const w = world();
+  entry(w, B, { todo: ['t-1'], task: '   ' });
+  running(w.cfg, B);
+  assert.equal(todoHolders(w.root, A, w.cfg)['t-1'].task, 'untitled');
+});
+
+test('a root with no sessions dir, and malformed entry data, give {} and never throw', () => {
+  const bare = tmp('fankeel-holders-bare-');
+  assert.deepEqual(todoHolders(bare, A, bare), {});
+  const w = world();
+  fs.writeFileSync(path.join(w.root, '.fankeel', 'sessions', B + '.json'), '{not json');
+  fs.writeFileSync(path.join(w.root, '.fankeel', 'sessions', 'cccccccc-0000-0000-0000-000000000000.json'), JSON.stringify({ todo: 5, active: true }));
+  assert.deepEqual(todoHolders(w.root, A, w.cfg), {});
+});

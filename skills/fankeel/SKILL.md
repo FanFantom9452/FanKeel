@@ -384,9 +384,9 @@ none, means clustering by hand — two bullets touching the same file or settlin
 the same question are one task and one option, not two. A repository with no TODO — no `todo:` block — is where guessing from the recent commits belongs, one option each,
 phrased as a task and not as a commit subject. **Other** is always there for the
 real answer.
-Where `orient`'s `todo:` line names a folder, it prints the id of each entry
+Where `orient`'s `todo:` names a folder, it prints the id of each entry
 it offers: start with `task.js start --todo <id>` for the one entry
-an option covers, or once per Ready id unmarked 在做 when the patrol is picked, and `record.js write`
+an option covers, or once per Ready id unmarked 在做/交棒 when the patrol is picked, and `record.js write`
 prints the `todo.js done` line closing each, after `filed:`. When naming an entry to
 the user, write its title with the id in parentheses, never a bare id.
 

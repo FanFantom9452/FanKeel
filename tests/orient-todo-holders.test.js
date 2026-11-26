@@ -95,3 +95,18 @@ test('liveness that cannot be read marks nothing', () => {
   const out = orient(w, asSelf);
   assert.doesNotMatch(out, /在做/);
 });
+
+test('the "and N more" line counts the unheld entries left over, not the held one', () => {
+  const w = project([['n-1', 'decision'], ['n-2', 'decision'], ['n-3', 'decision'], ['n-4', 'decision'], ['n-5', 'decision']]);
+  claim(w, B, { todo: ['n-1'] }, true);
+  const out = orient(w, asSelf);
+  // 4 unheld, 3 offered (the patrol takes the fourth slot): 1 more, not 5 - 3.
+  assert.match(out, /\n    and 1 more, not listed/);
+  assert.equal(out.split(/\r?\n/).filter((l) => /^    and \d+ more/.test(l)).length, 1);
+});
+
+test('four Needs a decision with one held fit the offer with no "more" line', () => {
+  const w = project([['n-1', 'decision'], ['n-2', 'decision'], ['n-3', 'decision'], ['n-4', 'decision']]);
+  claim(w, B, { todo: ['n-1'] }, true);
+  assert.doesNotMatch(orient(w, asSelf), /\n    and \d+ more, not listed/);
+});

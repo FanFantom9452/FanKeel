@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawnSync, execFileSync } = require('node:child_process');
 
 const registry = require('../lib/registry.js');
 const tmp = require('./tmp.js');
@@ -74,12 +74,26 @@ test('a handed-off holder refuses with no process running', () => {
 
 test('a refusal opens no worktree', () => {
   const w = world();
+  // a real repo with a commit: openWorktree would succeed if the refusal came after it
+  const git = (...a) => execFileSync('git', a, { cwd: w.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  git('init', '-q');
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base');
   neighbour(w, B, { todo: ['t-1'] }, true);
   fs.writeFileSync(path.join(w.root, '.fankeel', 'profile.json'), JSON.stringify({ worktree: 'true' }));
   const r = start(w, ['t-1'], []);
   assert.notEqual(r.status, 0);
+  assert.doesNotMatch(git('worktree', 'list'), /worktrees/);
+  assert.equal(git('branch', '--list', 'fk/*').trim(), '');
   assert.equal(fs.existsSync(path.join(w.root, '.fankeel', 'worktrees')), false);
   assert.equal(registry.readSession(w.root, A), null);
+});
+
+test('a neighbour with no configDir, running in CLAUDE_CONFIG_DIR, still refuses', () => {
+  const w = world();
+  neighbour(w, B, { todo: ['t-1'], configDir: undefined }, true);
+  const r = start(w, ['t-1'], []);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout + r.stderr, /refused: t-1 held by live session bbbbbbbb/);
 });
 
 test('--force starts anyway on a held id', () => {
