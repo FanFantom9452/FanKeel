@@ -141,6 +141,7 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.js\"",
             "timeout": 5,
+            "onFailure": "block",
             "statusMessage": "Checking the fankeel scope guard..."
           }
         ]
@@ -163,6 +164,7 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.js\"",
             "timeout": 5,
+            "onFailure": "block",
             "statusMessage": "Checking whether a read-only agent is about to write..."
           }
         ]
@@ -174,6 +176,7 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.js\"",
             "timeout": 5,
+            "onFailure": "block",
             "statusMessage": "Checking whether this stage has a stage agent..."
           }
         ]

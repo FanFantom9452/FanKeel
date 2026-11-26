@@ -1,7 +1,7 @@
 ---
 status: current
-last_verified: 2026-11-13
-source_of_truth: lib/stages.js, hooks/gate.js, hooks/gate-write.js, hooks/resume.js, hooks/guard.js, lib/handoff.js, lib/plain.js, lib/registry.js, lib/queued.js, lib/guard.js, scripts/gate-check.js, scripts/task.js, scripts/ledger.js, lib/plantasks.js, scripts/commit.js, scripts/land.js, lib/suite.js, lib/lenses.js
+last_verified: 2026-11-26
+source_of_truth: lib/stages.js, hooks/gate.js, hooks/gate-write.js, hooks/resume.js, hooks/guard.js, lib/handoff.js, lib/plain.js, lib/registry.js, lib/queued.js, lib/guard.js, scripts/gate-check.js, scripts/task.js, scripts/ledger.js, lib/plantasks.js, scripts/commit.js, scripts/land.js, lib/suite.js, lib/lenses.js, .claude-plugin/plugin.json
 ---
 
 # Which injected rule is enforced, and by what
@@ -124,3 +124,14 @@ The `task` tier of `.fankeel/suite.json` ([development.md](../../01-guide/develo
 | completion | `scripts/ledger.js` | `complete` refuses no `--range`, and a range whose last sha has no run with `ok: true`. It holds only plan tasks, only where the tier is non-empty; a task with no plan file is not held in the first version. |
 | five red rounds | `scripts/ledger.js` | No ruling passes a red task: the completion refusal above still stands, so the task stays open. That build moves on to tasks not depending on it is prose only. |
 | verify | none — prose only (`skills/fankeel-verify/SKILL.md`) | Verify's "Always run" reads the tier when declared; with no tier it keeps the name convention. |
+
+## 守門 hook 當掉時
+
+What a hook in `.claude-plugin/plugin.json` does to the tool call when the hook itself fails — cannot start, runs past its `timeout`, or exits with a code it has no meaning for. Decided 2026-11-26 (TODO guard-22, the user's answer: 只有 guard 擋下). `tests/guard-onfailure.test.js` fails when a guard.js entry loses the key or any other hook gains one.
+
+| hook | onFailure | when it fails | why |
+|---|---|---|---|
+| `hooks/guard.js`, its three `PreToolUse` entries (`Edit\|Write\|NotebookEdit`, `Bash\|PowerShell`, `Agent\|Task`) | `"onFailure": "block"` | the tool call is refused, in Code Mode and outside it | guard.js is what keeps writes in scope, read-only agents from writing and stage agents in their lane; a guard that fails open is no guard. The cost, accepted: a guard.js bug, or a 5-second timeout on a loaded machine, refuses every Edit, Write, NotebookEdit, Bash, PowerShell, Agent and Task call in the session until it is fixed. |
+| every other hook | not set | the default: the call goes on to the permission check; in Code Mode a timeout refuses and any other failure goes on | they record, brief, restate or count; none of them is the only thing standing between a call and a breach, and `hooks/stop.js` keeps its exit 0 on every path. |
+
+`onFailure: "block"` on a command hook is Claude Code 2.1.295 and later (changelog: "Added `onFailure: "block"` for command and HTTP hooks"); 2.1.329 made Code Mode follow it. `claude plugin validate` on 2.1.332 accepts `"continue"` and `"block"` and refuses any other value. Not checked: what a CLI older than 2.1.295 does with the key — the plugin declares no minimum version (TODO plugin-2).
