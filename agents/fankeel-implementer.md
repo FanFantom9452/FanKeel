@@ -27,6 +27,13 @@ with the session id and main tree your prompt names — in a worktree, the main
 tree is where the task's registry lives. A prompt that names neither: skip it,
 and never search for them.
 
+Never look for a file by walking from a root — `find /`, a drive root such as
+`/c` or `C:\`, `~`, the repository's top or `.claude/worktrees`.
+`hooks/guard.js` refuses that walk with no time limit (guard-20, guard-21):
+an orphaned `find /` once held the machine for 2 h 40 min. A file your Files
+block names is opened by its path; anything else is `blocked: <the file>`.
+`Glob` or `git ls-files | grep <name>` is for a file the plan names by a glob.
+
 ## Before you write
 
 Read the task and the code it touches first, and trace the flow it runs

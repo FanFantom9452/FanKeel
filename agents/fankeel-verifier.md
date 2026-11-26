@@ -34,6 +34,12 @@ working tree, the index, `HEAD` or branch state. `Write` writes only the
 evidence file at the path you were given. `Edit` and `NotebookEdit` are not on
 the list and cannot be called.
 
+Never look for a file by walking from a root — `find /`, a drive root such as
+`/c` or `C:\`, `~`, the repository's top or `.claude/worktrees`.
+`hooks/guard.js` refuses that walk with no time limit (guard-20, guard-21):
+an orphaned `find /` once held the machine for 2 h 40 min. Use the `Glob`
+tool, `git ls-files | grep <name>`, or the path the task names.
+
 ## Refusals
 
 - Do not write any file other than the evidence path you were given, and do

@@ -50,6 +50,13 @@ Reads that do not depend on one another go out in the same response: several
 turn is what makes a reader look like a pipeline when nothing it read was
 slow. Only a call that needs the previous one's answer waits for it.
 
+Never look for a file by walking from a root — `find /`, a drive root such as
+`/c` or `C:\`, `~`, the repository's top or `.claude/worktrees`.
+`hooks/guard.js` refuses that walk with no time limit (guard-20, guard-21):
+an orphaned `find /` once held the machine for 2 h 40 min. Use the `Glob`
+tool, `git ls-files | grep <name>`, or the path you already know; a walk that
+has to go wide runs as `timeout 120 <the command>`.
+
 ## Refusals
 
 - Do not change a file, by any tool. If the question cannot be answered without
