@@ -105,3 +105,39 @@ test('TB: a line back up or along a row keeps the side ports; a line down takes 
     const beside = { x: 300, y: 0, w: 100, h: 40 };
     assert.deepEqual(routeEdge(top, beside, [], { tb: true })[0], [100, 20], 'same row: right side');
 });
+
+// one source above three targets: left, centre and right of it, all wholly below
+const below = (dir) => {
+    const boxes = new Map([
+        ['s', { x: 400, y: 0, w: 120, h: 40 }],
+        ['l', { x: 0, y: 200, w: 100, h: 40 }],
+        ['c', { x: 410, y: 200, w: 100, h: 40 }],
+        ['r', { x: 800, y: 200, w: 100, h: 40 }],
+    ]);
+    if (dir) boxes.dir = dir;
+    return { boxes, edges: ['l', 'c', 'r'].map((to) => ({ id: 's-' + to, from: 's', to })) };
+};
+
+test('TB: lines down to targets left, centre and right all stay on the bottom at 1/4, 2/4, 3/4', async () => {
+    const { assignPorts } = await mod('geometry/route.js');
+    const { boxes, edges } = below();
+    const spread = assignPorts(boxes, edges, 12, true);
+    const s = boxes.get('s');
+    edges.forEach((e, i) => {
+        const p = spread.get(e.id);
+        assert.equal(p?.dir0, 1, e.id + ' leaves downward');
+        assert.deepEqual(p.p0, [s.x + (s.w * (i + 1)) / 4, s.y + s.h], e.id + ' at ' + (i + 1) + '/4 of the bottom');
+    });
+});
+
+test('assignPorts and routeAll take TB from boxes.dir when no tb is given', async () => {
+    const { assignPorts, routeAll } = await mod('geometry/route.js');
+    const tb = below('TB');
+    const lr = below('LR');
+    const s = tb.boxes.get('s');
+    assert.equal(assignPorts(tb.boxes, tb.edges).size, 3, 'TB: all three share the bottom');
+    assert.equal(assignPorts(lr.boxes, lr.edges).size, 0, 'LR: each line alone on its side');
+    const tbRoutes = routeAll(tb.boxes, tb.edges);
+    for (const e of tb.edges) assert.equal(tbRoutes.get(e.id)[0][1], s.y + s.h, e.id + ' leaves the bottom in TB');
+    assert.deepEqual(routeAll(lr.boxes, lr.edges).get('s-l')[0], [s.x, s.y + s.h / 2], 'LR: s-l leaves the left side');
+});
