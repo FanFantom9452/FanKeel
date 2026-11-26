@@ -161,6 +161,9 @@ const PICK_ZH = {
   find2: '在監控站找這兩條',
   findN: '在監控站找這 {n} 條',
   empty: '還沒有本輪 TODO，也還沒有計畫。survey 選定 TODO 後列在這裡；plan 寫好後換成每一步和誰在做。',
+  // pane-36: the TODO tab's head and its one row once the picks have gone to the tasks tab.
+  others: '其餘 TODO',
+  moved: '本輪 {n} 條在 Tasks 分頁，帶完成記號',
 }
 export type PickWord = keyof typeof PICK_ZH
 const PICK_EN: Record<PickWord, string> = {
@@ -176,6 +179,8 @@ const PICK_EN: Record<PickWord, string> = {
   find2: 'find both in the station',
   findN: 'find these {n} in the station',
   empty: 'No TODO picked this round and no plan yet. The survey lists its picks here; once the plan is written, each step and who works on it takes their place.',
+  others: 'other TODO',
+  moved: "this round's {n} are on the Tasks tab, with done marks",
 }
 export function pickSay(lang: Lang | null | undefined, key: PickWord, vars: Record<string, string | number> = {}): string {
   return (lang === 'en' ? PICK_EN : PICK_ZH)[key].replace(/\{(\w+)\}/g, (m: string, k: string) => (Object.hasOwn(vars, k) ? String(vars[k]) : m))
@@ -585,23 +590,38 @@ export function todoRows(t: SurveyTodo, mark: string, inner: number, cur: string
   return out
 }
 
+// pane-36 (the user's ruling at the 2026-11-26 survey gate): the picks are the TODO tab's while survey holds its gate,
+// the stage still survey; after it they are this task's `todo` ids, the tasks tab's until the plan has tasks. Only
+// where the caller read the bucket (picks not undefined; null is not read yet, drawn as grey bars) and the entry names
+// ids: with none, the TODO tab keeps the list rather than lose it.
+export function handed(entry: Entry | null | undefined, picks: TodoPick[] | null | undefined): boolean {
+  return !!entry && entry.stage !== 'survey' && picks !== undefined && list(entry.todo).length > 0
+}
+
 // Every pick of a survey as todoRows draws it: all of them, not the eight the tab shows, one array of rows a pick.
 export function pickRows(survey: Survey, inner: number): Row[][] {
   return survey.picks.map((t) => todoRows(t, '○', inner, null))
 }
 
-function surveyBlock(survey: Survey | null, inner: number, readsOpen: boolean, group: string | null, cur: string | null, lang?: Lang): Row[] {
+// pane-36: `moved` is how many picks the tasks tab holds now (handed), 0 while they are this tab's. Then the picks are
+// not listed here: the head counts the other rows, and one row says where the picks went.
+function surveyBlock(survey: Survey | null, inner: number, readsOpen: boolean, group: string | null, cur: string | null, moved: number, lang?: Lang): Row[] {
   if (survey === null) return [row('survey', title('survey', say(lang, 'survey.loading')))]
   const pad: Seg = { text: ' ' }
   const indent: Seg = { text: '   ' }
-  const rows: Row[] = [row('survey', title('survey', say(lang, 'survey.head')), dim(` ${say(lang, 'survey.n', { n: survey.picks.length })}`))]
+  const rest = survey.groups.flatMap((g) => g.rows).filter((t) => t.verdict !== 'now')
+  const rows: Row[] = moved
+    ? [row('survey', title('survey', pickSay(lang, 'others')), dim(` ${say(lang, 'survey.n', { n: rest.length })}`))]
+    : [row('survey', title('survey', say(lang, 'survey.head')), dim(` ${say(lang, 'survey.n', { n: survey.picks.length })}`))]
   const item = (t: SurveyTodo, mark: string): void => {
     rows.push(...todoRows(t, mark, inner, cur))
   }
-  if (!survey.picks.length) for (const t of wrap(say(lang, 'survey.none'), inner - 1)) rows.push(row('survey', pad, dim(t)))
-  for (const t of survey.picks.slice(0, SHOW)) item(t, '○')
-  if (survey.picks.length > SHOW) rows.push(row('survey', indent, dim(say(lang, 'survey.rest', { n: survey.picks.length - SHOW }))))
-  const rest = survey.groups.flatMap((g) => g.rows).filter((t) => t.verdict !== 'now')
+  if (moved) for (const t of wrap(pickSay(lang, 'moved', { n: moved }), inner - 1)) rows.push(row('survey', pad, dim(t)))
+  else {
+    if (!survey.picks.length) for (const t of wrap(say(lang, 'survey.none'), inner - 1)) rows.push(row('survey', pad, dim(t)))
+    for (const t of survey.picks.slice(0, SHOW)) item(t, '○')
+    if (survey.picks.length > SHOW) rows.push(row('survey', indent, dim(say(lang, 'survey.rest', { n: survey.picks.length - SHOW }))))
+  }
   for (const key of GROUP_ORDER) {
     const list = rest.filter((t) => t.verdict === key)
     if (!list.length) continue
@@ -1032,8 +1052,10 @@ export function statusRows(input: StatusInput): Row[] {
   const many = !!input.groups && input.groups.length >= 2 && !!input.total
   const tasks = many ? groupsBlock(input.groups as PlanGroup[], input.total as GroupTotal, inner, now, !!folded.tasks, lang) : tasksBlock(entry, input.plan, input.agents ?? [], inner, now, !!folded.tasks, lang)
   if (tasks.length) blocks.push(tasks)
-  // F4: before a plan has tasks, the tasks block is the picks; the overview has them as its task block's row instead.
-  if (!tasks.length && ids.length && tab !== 'overview') blocks.push(picksBlock(input.picks ?? null, ids, input.pkey ?? '', inner, !!folded.picks, lang))
+  // F4, pane-36: before a plan has tasks, the tasks block is the picks once survey has handed them over (handed); the
+  // terminal, with no tab, draws them at every stage. The overview has them as its task block's row instead.
+  const moved = handed(entry, input.picks) ? ids.length : 0
+  if (!tasks.length && ids.length && (moved || !tab) && tab !== 'overview') blocks.push(picksBlock(input.picks ?? null, ids, input.pkey ?? '', inner, !!folded.picks, lang))
   const agents = agentsBlock(input.agents ?? [], inner, now, !!folded.agents, lang, input.tab === 'agents', input.collapsed ?? [], folded)
   if (agents.length) blocks.push(agents)
   const shells = shellsBlock(input.shells ?? [], inner, now, !!folded.shells, lang)
@@ -1051,7 +1073,7 @@ export function statusRows(input: StatusInput): Row[] {
   // open: the fold starts closed, and a press sets it.
   if (tab === 'todo' && input.survey !== undefined) {
     const open = input.todoOpen ?? null
-    blocks.push(open ? detailBlock(open, whyOf(input.survey, open.id), inner, lang) : surveyBlock(input.survey, inner, !!folded.survey, input.todoGroup ?? null, input.todoCur ?? null, lang))
+    blocks.push(open ? detailBlock(open, whyOf(input.survey, open.id), inner, lang) : surveyBlock(input.survey, inner, !!folded.survey, input.todoGroup ?? null, input.todoCur ?? null, moved, lang))
   }
 
   if (tab) {
@@ -1098,7 +1120,9 @@ export function statusRows(input: StatusInput): Row[] {
     // The TODO block is not in OVERVIEW (lib/overview-fields.json mirrors it): it sits after the summary cards.
     const at = (block: Row[]): number => (block[0].block === 'todo' ? (OVERVIEW as readonly string[]).indexOf('summary') + 0.5 : (OVERVIEW as readonly string[]).indexOf(block[0].block))
     blocks.sort((a, b) => at(a) - at(b))
-    const JUMP: Record<string, Tab | 'gate'> = { gate: 'gate', task: 'tasks', away: 'tasks', limits: 'spend', spend: 'spend' }
+    // pane-36: with a survey to show, the TODO block opens the TODO tab, where every entry of the round is listed; with
+    // none it keeps its presses to the station's TODO panel.
+    const JUMP: Record<string, Tab | 'gate'> = { gate: 'gate', task: 'tasks', away: 'tasks', limits: 'spend', spend: 'spend', ...(input.survey ? { todo: 'todo' as const } : {}) }
     blocks.forEach((block, i) => {
       const to = Object.hasOwn(JUMP, block[0].block) ? JUMP[block[0].block] : undefined
       if (to) blocks[i] = block.map((r) => ({ ...r, jump: to }))
