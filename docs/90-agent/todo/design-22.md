@@ -2,8 +2,13 @@
 label: design
 title: nature 未知詞｜靜默丟掉
 description: 現在：users.md 的 nature: 寫錯一個詞（例如 sass），`lib/designtraits.js` 的 natures() 會把它丟掉，不報錯。缺什麼：遇到未知詞要報錯。不補會怎樣：專案少讀 saas 或 app 規則，沒有人知道。
-state: ready
+state: done
 group: 設計提煉總整（design-21）
+done:
+  at: 2026-11-28
+  sha: 662627594
+  disposition: done
+  session: 35d7b50a-c1fe-43a6-89aa-d06dd6699b12
 ---
 
 來源：判決 docs/90-agent/judgements/2026-11-26-design-extract-census.md:395（第六節第 10 條），2026-11-27 使用者說「好 把 13 條開成 TODO」。上層條目 design-21。使用者四題都選判決假設的答案（docs/90-agent/judgements/2026-11-26-design-extract-census.md:411 起的「人類的回答」）。
@@ -21,3 +26,9 @@ group: 設計提煉總整（design-21）
 2026-11-27 這條是 census 判決 lint 第 4 條的一半（docs/90-agent/judgements/2026-11-26-design-extract-census.md:348）：lint 每一條都要能寫成會失敗的測試（docs/90-agent/judgements/2026-11-26-design-extract-census.md:343）。`--scene` 的未知詞報錯放在 `scripts/design-traits.js:15-19` 旁邊，由 design-31 做；這條只修 nature: 這一半。其餘 4 條 lint（scenes 格不能空、步驟字眼提醒、kind: 推導提醒、卡片清單測試）歸 design-31。
 
 2026-11-27 lint 第 1 條（scenes 格不能空）放在 `lib/plantasks.js:946-958` 的流程檢查段，歸 design-31。 補記：第 3 題的 4 張是先寫來試的（11 月 26 日那次評估的建議）；第 4 題的例子是「送出後按鈕要不要變成不能按」。
+
+## 完成紀錄
+
+lib/designtraits.js 遇到不認得的 nature 詞會說出來，不再靜默丟掉。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-27-35d7b50a)
+
+- commit 662627594

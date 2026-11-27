@@ -2,10 +2,15 @@
 label: land
 title: 任務卡｜格式、架構圖、分層
 description: 現在：card.md 固定組六節（要求、決定、各站、攔截、Commit、檔案），只在 task.js land 時寫，漏寫 8 張。缺什麼：沒有宣告的格式、沒有圖、沒有「這次到底改了什麼、怎麼證明對」，關卡問答與攔截計數佔大半篇幅。不補會怎樣：卡片讀起來像流水帳，事後還原不了決定與證據，也比不了任務之間。
-state: decision
+state: done
 link: lib/taskcard.js
 group: 任務卡重設計
 timing: after: board 存資料、Mermaid 顯示（task-20261125T045906）落地
+done:
+  at: 2026-11-28
+  sha: 1c35b67a6
+  disposition: done
+  session: 35d7b50a-c1fe-43a6-89aa-d06dd6699b12
 ---
 
 來源：使用者 2026-11-25 原話——「我現在希望這個任務卡可以像……board 和 mermaid 的 這個每個 gate 都會有一個流程架構圖那種東西 應該說我們這個任務卡 似乎是需要指定一個什麼格式 因為我不希望這個任務卡太少 token 它可能可以 define 一個東西 然後看說它可能不用每個都顯示……之前應該有一些分析是專門在做那個 人家去怎麼做 review code 那個東西它怎麼去驗證那個 2000 個 pull request 這件事情 你要不要也去參考看看」。判決 docs/90-agent/judgements/2026-11-25-design-skill-next-and-task-cards.md 第一節（漏寫位置 scripts/task.js:1736-1760、scripts/land.js:296）與第六節①（設計重來次數上卡）。現在的卡由 lib/taskcard.js:294-311 組成，範例 docs/90-agent/records/task-20261124T130719/card.md。
@@ -28,3 +33,12 @@ timing: after: board 存資料、Mermaid 顯示（task-20261125T045906）落地
 2026-11-25 2026-11-25 使用者答：「驗證 2000 個 PR」指的是 docs/90-agent/judgements/2026-11-15-all-code-is-slop-pyramid.md（Lauren Tan 金字塔）；開工時機選「等 board 圖落地再開」，design 站先畫卡片樣子再問。
 
 2026-11-26 2026-11-26 TODO 全表盤點 land：格式表（docs/90-agent/reference/task-card.md，有測試對 lib/taskcard.js）與 down／land clean 在沒有 land 紀錄時也寫卡（標 land: not recorded）已做完，commit 0d660d71e、6a29a5121、3b1027570。這條只剩四件：架構圖、依風險分級的證據段、design 重做幾次、使用者核可一張真的卡；完成條件改為這四件都做完，時機不變（等架構圖那個任務）。
+
+## 完成紀錄
+
+你在 design 選了改動地圖：任務卡帶 blocks，station v3 任務頁畫成可點的架構圖。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-27-35d7b50a)
+
+- commit 5fedc2601
+- commit 1c35b67a6
+- commit 100395ab9
+- commit 7b0ac06d1
