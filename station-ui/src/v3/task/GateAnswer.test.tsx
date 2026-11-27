@@ -11,7 +11,7 @@ const pages = vi.hoisted(() => [] as string[]);
 vi.mock('../pages', () => ({ registerPage: (p: string) => { pages.push(p); } }));
 import { GateAnswer, answerText, lastSent, usdText, waitText } from './GateAnswer';
 import { GatePage } from './GatePage';
-import { GATE_FX, QUESTION_FX, atFx } from './fixtures';
+import { GATE_FX, LONG_FX, QUESTION_FX, atFx } from './fixtures';
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(atFx(10, 50)); });
 afterEach(() => { vi.useRealTimers(); api.postAnswer.mockReset(); api.usePoll.mockReset(); });
 const sendBtn = () => screen.getByRole('button', { name: /送出|已送出/ });
@@ -59,6 +59,98 @@ describe('GateAnswer', () => {
     expect(screen.getByText('建議')).toBeTruthy();
   });
 });
+describe('GateAnswer interactions', () => {
+  const radio = (i: number) => document.querySelectorAll<HTMLInputElement>('[data-action=pick]')[i];
+  const pending = () => { let done!: (r: { ok: boolean; status: number; text: string }) => void; api.postAnswer.mockReturnValue(new Promise((r) => { done = r; })); return done; };
+  it('a radio change picks that option, and clear-pick takes the pick back', () => {
+    render(<GateAnswer gate={GATE_FX} />);
+    fireEvent.click(radio(1));
+    expect(radio(1).checked).toBe(true);
+    expect(sendBtn().textContent).toBe('送出「先改這塊」');
+    fireEvent.click(document.querySelector('[data-action=clear-pick]')!);
+    expect(radio(1).checked).toBe(false);
+    expect(sendBtn().textContent).toBe('送出回答');
+    expect((sendBtn() as HTMLButtonElement).disabled).toBe(true);
+    expect(document.querySelector('[data-action=clear-pick]')).toBeNull();
+  });
+  it('a digit typed in the textarea stays text and does not pick an option', () => {
+    render(<GateAnswer gate={GATE_FX} />);
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: '1' });
+    expect(radio(0).checked).toBe(false);
+    expect(sendBtn().textContent).toBe('送出回答');
+  });
+  it('a pick with typed text shows ＋你打的字 and sends the label, a newline, then the text', async () => {
+    api.postAnswer.mockResolvedValue({ ok: true, status: 201, text: '' });
+    render(<GateAnswer gate={GATE_FX} />);
+    fireEvent.click(radio(0));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '補一句' } });
+    expect(sendBtn().textContent).toBe('送出「照這樣，畫其餘」＋你打的字');
+    await act(async () => { fireEvent.click(sendBtn()); });
+    expect(api.postAnswer).toHaveBeenCalledWith(GATE_FX, { [QUESTION_FX]: '照這樣，畫其餘 (Recommended)\n補一句' });
+    expect(screen.getByRole('status').textContent).toBe('已送出「照這樣，畫其餘」· 10:50');
+  });
+  it('⌘+Enter sends like Ctrl+Enter', async () => {
+    api.postAnswer.mockResolvedValue({ ok: true, status: 201, text: '' });
+    render(<GateAnswer gate={GATE_FX} />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '好' } });
+    await act(async () => { fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter', metaKey: true }); });
+    expect(api.postAnswer).toHaveBeenCalledWith(GATE_FX, { [QUESTION_FX]: '好' });
+  });
+  it('while busy and after 已送出 a second send and a digit key do nothing', async () => {
+    const done = pending();
+    render(<GateAnswer gate={GATE_FX} />);
+    const root = document.querySelector('[data-block="gate-answer"]')!;
+    fireEvent.keyDown(root, { key: '1' });
+    await act(async () => { fireEvent.click(sendBtn()); });
+    expect(sendBtn().textContent).toBe('送出中…');
+    await act(async () => { fireEvent.keyDown(root, { key: 'Enter', ctrlKey: true }); });
+    fireEvent.keyDown(root, { key: '2' });
+    expect(api.postAnswer).toHaveBeenCalledTimes(1);
+    expect(radio(0).checked).toBe(true);
+    expect(radio(1).checked).toBe(false);
+    await act(async () => { done({ ok: true, status: 201, text: '' }); });
+    await act(async () => { fireEvent.keyDown(root, { key: 'Enter', ctrlKey: true }); });
+    fireEvent.keyDown(root, { key: '3' });
+    expect(api.postAnswer).toHaveBeenCalledTimes(1);
+    expect(radio(2).checked).toBe(false);
+    expect(document.querySelector('[data-action=clear-pick]')).toBeNull();
+  });
+  it('a rejected postAnswer is status 0: says station serve is unreachable and lets the user retry', async () => {
+    api.postAnswer.mockRejectedValue(new Error('Failed to fetch'));
+    render(<GateAnswer gate={GATE_FX} />);
+    fireEvent.click(radio(2));
+    await act(async () => { fireEvent.click(sendBtn()); });
+    expect(screen.getByRole('status').textContent).toBe('沒有送出：連不上 station serve，確認它還在跑再送一次');
+    expect(document.querySelector('[data-state=refused]')).toBeTruthy();
+    expect((sendBtn() as HTMLButtonElement).disabled).toBe(false);
+    expect(lastSent(GATE_FX.id)?.what).not.toBe('暫停');
+  });
+  it('a 400 shows the first line of the body', async () => {
+    api.postAnswer.mockResolvedValue({ ok: false, status: 400, text: 'answers every question asked — 1 asked, 0 answered\nmore\n' });
+    render(<GateAnswer gate={GATE_FX} />);
+    fireEvent.click(radio(0));
+    await act(async () => { fireEvent.click(sendBtn()); });
+    expect(screen.getByRole('status').textContent).toBe('沒有送出：station 回了 400：answers every question asked — 1 asked, 0 answered');
+  });
+  it('the receipt line carries its full text in title in idle, refused and sent', async () => {
+    const { container } = render(<GateAnswer gate={GATE_FX} />);
+    const rc = () => container.querySelector('.ga-rcpt .clamp1')!;
+    expect(rc().getAttribute('title')).toBe(rc().textContent);
+    expect(rc().getAttribute('title')).toContain(LONG_FX);
+    expect(rc().getAttribute('title')).toContain('選一項或打字之後才能送出');
+    fireEvent.click(radio(0));
+    expect(rc().getAttribute('title')).toBe(rc().textContent);
+    expect(rc().getAttribute('title')).toContain('Ctrl/⌘+Enter');
+    api.postAnswer.mockResolvedValue({ ok: false, status: 409, text: '' });
+    await act(async () => { fireEvent.click(sendBtn()); });
+    expect(rc().getAttribute('title')).toBe(rc().textContent);
+    expect(rc().getAttribute('title')).toContain('沒有送出：這關已經不在等了');
+    api.postAnswer.mockResolvedValue({ ok: true, status: 201, text: '' });
+    await act(async () => { fireEvent.click(sendBtn()); });
+    expect(rc().getAttribute('title')).toBe('已送出「照這樣，畫其餘」· 10:50');
+    expect(rc().textContent).toBe(rc().getAttribute('title'));
+  });
+});
 describe('GatePage', () => {
   it('reads /station/v3/s/<id>/gate and shows question, plain lines, basis and the form', () => {
     api.usePoll.mockReturnValue({ data: GATE_FX, error: null, loading: false });
@@ -85,5 +177,54 @@ describe('GatePage', () => {
     expect(document.querySelector('[data-block="gate-page"]')!.getAttribute('data-state')).toBe('answered');
     expect(document.querySelector('[data-block="gate-answer"]')).toBeNull();
     expect(screen.getByText('已送出「暫停」· 10:40')).toBeTruthy();
+  });
+  it('shows a skeleton with aria-busy while the first poll is loading', () => {
+    api.usePoll.mockReturnValue({ data: null, error: null, loading: true });
+    render(<GatePage id={GATE_FX.id} />);
+    const page = document.querySelector('[data-block="gate-page"]')!;
+    expect(page.getAttribute('data-state')).toBe('loading');
+    expect(page.getAttribute('aria-busy')).toBe('true');
+    expect(page.querySelector('.gp3-skel')).toBeTruthy();
+    expect(document.querySelector('[data-block="gate-answer"]')).toBeNull();
+  });
+  it('a poll error that is not "no such session" is a role=alert 讀不到這一關, not 找不到', () => {
+    api.usePoll.mockReturnValue({ data: null, error: 'HTTP 500', loading: false });
+    render(<GatePage id={GATE_FX.id} />);
+    expect(document.querySelector('[data-block="gate-page"]')!.getAttribute('data-state')).toBe('error');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('讀不到這一關');
+    expect(screen.getByRole('alert').textContent).toContain('HTTP 500');
+    expect(screen.queryByText('找不到這個 session')).toBeNull();
+  });
+  it('a gate gone to null after this page sent an answer shows that receipt with the 關卡就不在了 line', async () => {
+    const g = { ...GATE_FX, id: 'bbbbbbbb-0001' };
+    api.usePoll.mockReturnValue({ data: null, error: null, loading: false });
+    const { rerender } = render(<GatePage id={g.id} />);
+    expect(screen.getByText('它可能已經答完了。')).toBeTruthy();
+    api.usePoll.mockReturnValue({ data: g, error: null, loading: false });
+    rerender(<GatePage id={g.id} />);
+    api.postAnswer.mockResolvedValue({ ok: true, status: 201, text: '' });
+    fireEvent.click(document.querySelectorAll<HTMLInputElement>('[data-action=pick]')[1]);
+    await act(async () => { fireEvent.click(sendBtn()); });
+    api.usePoll.mockReturnValue({ data: null, error: null, loading: false });
+    rerender(<GatePage id={g.id} />);
+    expect(document.querySelector('[data-block="gate-page"]')!.getAttribute('data-state')).toBe('empty');
+    expect(screen.getByText('已送出「先改這塊」· 10:50，session 收到後關卡就不在了。')).toBeTruthy();
+  });
+  it('the head meta line reads stage → next, sid8, 等了 23 分 and the header; no next means no arrow', () => {
+    api.usePoll.mockReturnValue({ data: GATE_FX, error: null, loading: false });
+    const { rerender } = render(<GatePage id={GATE_FX.id} />);
+    const meta = () => [...document.querySelector('.gp3-meta')!.children].map((c) => c.textContent);
+    expect(meta()).toEqual(['design → plan', '20e8a5f8', '等了 23 分', 'Design -> Plan']);
+    api.usePoll.mockReturnValue({ data: { ...GATE_FX, next: null, header: '' }, error: null, loading: false });
+    rerender(<GatePage id={GATE_FX.id} />);
+    expect(meta()).toEqual(['design', '20e8a5f8', '等了 23 分']);
+  });
+  it('every .clamp1 on the page has a title, and the crumb title is the full task name', () => {
+    api.usePoll.mockReturnValue({ data: GATE_FX, error: null, loading: false });
+    render(<GatePage id={GATE_FX.id} />);
+    const all = [...document.querySelectorAll('.clamp1')];
+    expect(all.length).toBeGreaterThanOrEqual(2);
+    for (const el of all) expect(el.getAttribute('title')).toBeTruthy();
+    expect(document.querySelector('.gp3-crumb .clamp1')!.getAttribute('title')).toBe(GATE_FX.task);
   });
 });

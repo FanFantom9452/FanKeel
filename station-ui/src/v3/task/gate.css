@@ -45,7 +45,7 @@
 .gp3-meta b { color: var(--sd-warn); font-weight: 600; }
 .gp3-q { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .gp3-body { flex: 1; min-block-size: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
-@media (max-width: 720px) { .gp3-body { grid-template-columns: minmax(0, 1fr); overflow-y: auto; } .gp3-read, .gp3-ans { overflow-y: visible; } }
+@media (max-width: 720px) { .gp3-body { grid-template-columns: minmax(0, 1fr); } }
 .gp3-read, .gp3-ans { min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; }
 .gp3-ans { padding: 16px; border: 1px solid color-mix(in oklch, var(--sd-warn) 45%, var(--border)); border-radius: 10px; background: var(--card); }
 .gp3 h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }

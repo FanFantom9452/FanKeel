@@ -70,9 +70,10 @@ function GateForm({ gate, compact = false }: { gate: GateSummary; compact?: bool
   const label = st.kind === 'busy' ? '送出中…' : st.kind === 'sent' ? '已送出'
     : pick ? '送出「' + plainLabel(pick) + '」' + (typed.trim() ? '＋你打的字' : '') : typed.trim() ? '送出你打的字' : '送出回答';
   const prev = gate.lastAnswer ? '上一關 ' + hourMin(gate.lastAnswer.at) + ' 送出：「' + gate.lastAnswer.text + '」' : '';
-  const receipt = st.kind === 'sent' ? <><b>已送出</b>「{st.s.what}」· {hourMin(st.s.at)}</>
+  const rtext = st.kind === 'sent' ? '已送出「' + st.s.what + '」· ' + hourMin(st.s.at)
     : st.kind === 'refused' ? '沒有送出：' + st.why
     : !text ? '選一項或打字之後才能送出' + (prev ? '；' + prev : '') : '這關還沒送出，Ctrl/⌘+Enter 也可以送' + (prev ? '；' + prev : '');
+  const receipt = st.kind === 'sent' ? <><b>已送出</b>「{st.s.what}」· {hourMin(st.s.at)}</> : rtext;
   return (
     <div className="ga" data-block="gate-answer" data-compact={compact || undefined} onKeyDown={onKey}>
       <fieldset className="ga-opts" disabled={locked}>
@@ -98,7 +99,7 @@ function GateForm({ gate, compact = false }: { gate: GateSummary; compact?: bool
         </div>
       </div>
       <p className="ga-rcpt" id={uid + 'rc'} role="status" aria-live="polite" data-state={st.kind}>
-        <CircleCheck aria-hidden="true" /><span className="clamp1" title={st.kind === 'idle' ? prev || undefined : undefined}>{receipt}</span>
+        <CircleCheck aria-hidden="true" /><span className="clamp1" title={rtext}>{receipt}</span>
       </p>
     </div>
   );
