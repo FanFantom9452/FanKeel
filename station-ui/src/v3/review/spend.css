@@ -80,7 +80,7 @@
 /* 每個控制至少 44 寬；高 44、間隔 8 已在 Spend.css 的 .sp-seg 與上面的 .f4-sel */
 .f4-ctl .sp-seg button, .f4-sel, .f4-pick, .f4-price, .f4-clear, .f4-link { min-inline-size: 44px; }
 .f4-what-note { margin: 0; font-size: 12px; line-height: 1.7; }
-/* 窄螢幕（mockup-F4.html:138-155）：單欄，頁自己捲；412 不橫向溢出 */
+/* 窄螢幕（mockup-F4.html:138-155）：單欄，頁自己捲 */
 @media (max-width: 1100px) {
   .f4-page { overflow-y: auto; }
   .f4-body { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }

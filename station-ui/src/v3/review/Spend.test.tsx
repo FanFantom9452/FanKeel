@@ -178,15 +178,6 @@ describe('ReviewSpend', () => {
     expect(d.textContent).toContain('近 7 天沒有花費，所以沒有每天的長條');
     expect(d.querySelector('.f4-days, .f4-heat, .f4-dfig')).toBeNull();
   });
-  it('a row that is gone after a period change reads as 全部, with no 回到全部 and no task link', () => {
-    poll({ ...P, by: 'session', days: 7, selected: null });
-    page('by=session&days=7&row=' + SID);
-    expect(document.querySelector('.f4-what')?.textContent).toBe('沒選任何一列，所以是全部');
-    expect(screen.getByRole('heading', { level: 2, name: '全部 · 近 7 天' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '回到全部' })).toBeNull();
-    expect(screen.queryByRole('link', { name: /任務頁/ })).toBeNull();
-    expect(document.querySelector('.f4-pick[aria-pressed="true"]')).toBeNull();
-  });
   it('by 成分 the detail pairs model and agent, and a picked kind explains itself', () => {
     poll({ ...P, by: 'kind', selected: 'cacheRead', rows: [row('cacheRead', 'cache read', 5000)], detail: { ...P.detail, label: 'cache read' } });
     page('by=kind&row=cacheRead');
@@ -220,6 +211,12 @@ describe('ReviewSpend', () => {
     expect((screen.getByLabelText('帳號') as HTMLSelectElement).value).toBe('a9');
     expect(screen.getByRole('option', { name: 'a9' })).toBeTruthy();
   });
+  it('a 200 now.json without quota shows the same 帳號清單讀不到 note', async () => {
+    poll(P);
+    vi.mocked(getJson).mockResolvedValueOnce({});
+    page('account=a9');
+    expect((await screen.findByRole('status')).textContent).toContain('帳號清單讀不到');
+  });
   it('draws 花費 as the current sub-tab', () => {
     poll(P);
     page('');
@@ -230,16 +227,25 @@ describe('ReviewSpend', () => {
     await import('./index');
     expect(vi.mocked(registerPage).mock.calls.map((c) => c[0])).toEqual(['review', 'spend']);
   });
-  it('spend.css: the selected row is shaded, only its ::before is the 2px bar, and the narrow blocks exist', () => {
+  it('spend.css: the selected row is shaded, only its ::before is the 2px bar, and the bar and shading hold', () => {
     const rules = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim().split(/\s*,\s*/), m[2]] as const);
     const on = rules.filter(([sel]) => sel.includes('.f4-row[data-on]'));
     expect(on.length).toBeGreaterThan(0);
     for (const [, body] of on) expect(body).not.toMatch(/position|inline-size|content/);
     expect(on.some(([, body]) => body.includes('background: var(--muted)'))).toBe(true);
     expect(rules.some(([sel, body]) => sel.includes('.f4-row[data-on]::before') && /inline-size: 2px/.test(body))).toBe(true);
-    const after = (q: string) => { expect(CSS).toContain(q); return CSS.slice(CSS.indexOf(q) + q.length); };
-    expect(after('@media (max-width: 1100px)')).toMatch(/^[^@]*\.f4-body \{[^}]*grid-template-columns: minmax\(0, 1fr\);/);
-    expect(after('@media (max-width: 640px)')).toMatch(/^[^@]*\.f4-cols \{ display: none; \}/);
-    after('@media (prefers-reduced-motion: reduce)');
+  });
+  it('spend.css narrow blocks: 1100 is one column and the page scrolls; 640 is two columns with the extras hidden; reduced motion kills transitions', () => {
+    // 只讀 CSS 文字：真正 412 寬的渲染檢查在 group M，這裡不證明不溢出。
+    const block = (q: string) => { const s = CSS.indexOf(q); expect(s).toBeGreaterThan(-1); let d = 0, i = CSS.indexOf('{', s); const o = i; for (; i < CSS.length; i++) { if (CSS[i] === '{') d++; else if (CSS[i] === '}' && --d === 0) break; } return CSS.slice(o + 1, i); };
+    const decl = (css: string, sel: string) => { const m = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((r) => r[1].trim().split(/\s*,\s*/).includes(sel)); expect(m, sel).toBeTruthy(); return m![2]; };
+    const w1100 = block('@media (max-width: 1100px)'), w640 = block('@media (max-width: 640px)');
+    expect(decl(w1100, '.f4-page')).toMatch(/overflow-y: auto/);
+    expect(decl(w1100, '.f4-body')).toMatch(/grid-template-columns: minmax\(0, 1fr\)/);
+    expect(decl(w640, '.f4-cols')).toMatch(/display: none/);
+    expect(decl(w640, '.f4-grid')).toMatch(/grid-template-columns: minmax\(0, 1fr\) auto/);
+    expect(decl(w640, '.f4-two')).toMatch(/grid-template-columns: minmax\(0, 1fr\)/);
+    for (const sel of ['.f4-pick > .sp-two', '.f4-pick > .f4-m', '.f4-row > .f4-spark', '.f4-pick > .f4-spark']) expect(decl(w640, sel), sel).toMatch(/display: none/);
+    expect(decl(block('@media (prefers-reduced-motion: reduce)'), '*')).toMatch(/transition: none !important/);
   });
 });

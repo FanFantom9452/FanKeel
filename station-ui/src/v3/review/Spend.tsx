@@ -161,7 +161,7 @@ export function ReviewSpend({ query }: { id: string | null; query: URLSearchPara
   const s = specOf(query), qs = query.toString(), { data, error } = usePoll<SpendPayload>(pathOf(s));
   const [accounts, setAccounts] = useState<{ key: string; name: string }[]>([]), [open, setOpen] = useState<string | null>(null), [accErr, setAccErr] = useState<string | null>(null);
   const set = (kv: Record<string, string | null>) => { const n = new URLSearchParams(qs); for (const [k, v] of Object.entries(kv)) { if (v == null) n.delete(k); else n.set(k, v); } goV3('spend', undefined, n); };
-  useEffect(() => { getJson<NowPayload>('/station/v3/now.json').then((n) => setAccounts(n.quota.map((q) => ({ key: q.key, name: q.name }))), (e) => setAccErr(e instanceof Error ? e.message : String(e))); }, []);
+  useEffect(() => { getJson<NowPayload>('/station/v3/now.json').then((n) => setAccounts(n.quota.map((q) => ({ key: q.key, name: q.name })))).catch((e) => setAccErr(e instanceof Error ? e.message : String(e))); }, []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && s.row) set({ row: null }); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [qs]);
   const label = BYS.find(([k]) => k === s.by)![1];
   return (
