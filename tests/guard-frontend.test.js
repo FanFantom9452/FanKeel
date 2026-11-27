@@ -130,15 +130,15 @@ function project(design, task = 'x') {
     return root;
 }
 
-function write(root, tool, rel, input) {
+function write(root, tool, rel, input, launch = root) {
     const out = execFileSync(process.execPath, [HOOK], {
         input: JSON.stringify({
-            session_id: SID, cwd: root, tool_name: tool,
+            session_id: SID, cwd: launch, tool_name: tool,
             agent_id: 'agt_k1', agent_type: 'fankeel:fankeel-implementer',
             tool_input: Object.assign({ file_path: path.join(root, rel) }, input),
         }),
         encoding: 'utf8',
-        env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root, CLAUDE_CONFIG_DIR: tmp('fankeel-guard-frontend-cfg-') }),
+        env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: launch, CLAUDE_CONFIG_DIR: tmp('fankeel-guard-frontend-cfg-') }),
     });
     return out ? JSON.parse(out).hookSpecificOutput : null;
 }
@@ -187,6 +187,33 @@ test('a render.json src file counts; untraced and other paths do not', () => {
     assert.equal(write(root, 'Edit', 'scripts/station.js', swap), null);
     assert.equal(write(root, 'Edit', 'lib/weekly-render.js', swap), null);
     assert.equal(write(root, 'Write', 'docs/notes.md', { content: 'data-block="x"' }), null);
+});
+
+// A worktree session opens inside the main checkout: launch is a directory
+// under root, and the registry is found by walking up from it.
+function worktree(root) {
+    const wt = path.join(root, 'wt');
+    fs.mkdirSync(path.join(wt, 'assets', 'weekly'), { recursive: true });
+    return wt;
+}
+
+test('a file under root but not under the launch directory is still judged, through root', () => {
+    const root = project('# design\n');
+    const h = write(root, 'Edit', HOME, TOUCH, worktree(root));
+    assert.equal(h.permissionDecision, 'deny');
+    assert.match(h.permissionDecisionReason, /is a front-end file/);
+});
+
+test('a render.json that only the launch directory holds is the one read', () => {
+    const root = project('# design\n');
+    fs.unlinkSync(path.join(root, '.fankeel', 'render.json'));
+    const wt = worktree(root);
+    const swap = { old_string: 'a', new_string: 'b' };
+    const css = path.join('wt', 'assets', 'weekly', 'report.css');
+    assert.equal(write(root, 'Edit', css, swap, wt), null);
+    fs.mkdirSync(path.join(wt, '.fankeel'));
+    fs.writeFileSync(path.join(wt, '.fankeel', 'render.json'), JSON.stringify(RENDER));
+    assert.equal(write(root, 'Edit', css, swap, wt).permissionDecision, 'deny');
 });
 
 test('a session with no task is not asked', () => {
