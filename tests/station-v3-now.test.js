@@ -160,3 +160,89 @@ test('sessionsOf: state filter, search over task, id and project, a hidden proje
     assert.deepEqual(all.counts, { all: 3, live: 1, stale: 1, down: 1 });
     assert.equal(v3.sessionsOf(m, { q: 'hidden' }).total, 0);
 });
+
+test('nowOf: waiting longest first, running live rows only, five recent ended, counts over all', () => {
+    const list = [
+        sess(1, { gateAt: NOW - 5 * MIN }),
+        sess(2, { gateAt: NOW - 50 * MIN, state: 'stale' }),
+        sess(3), sess(4), sess(5, { state: 'stale' }),
+        ...Array.from({ length: 7 }, (_, i) => sess(10 + i, { state: 'down', ended: { at: new Date(NOW - (10 + i) * MIN).toISOString() } })),
+    ];
+    const p = v3.nowOf(model(list), NOW);
+    assert.equal(p.at, NOW);
+    assert.deepEqual(p.waiting.map((g) => g.sid8), ['00000002', '00000001']);
+    assert.deepEqual(p.running.map((r) => r.sid8), ['00000003', '00000004']);
+    assert.deepEqual(p.recent.map((r) => r.sid8), ['00000010', '00000011', '00000012', '00000013', '00000014']);
+    assert.deepEqual(p.counts, { all: 12, live: 3, stale: 2, down: 7 });
+    // oldestMs is idle ms, nowMs minus the oldest stale row's last update, not a timestamp.
+    assert.deepEqual(p.stopped, { n: 1, oldestId: id(5), oldestMs: 5 * MIN });
+    assert.equal(v3.nowOf(model(list), NOW + MIN).stopped.oldestMs, 6 * MIN, 'measured from nowMs');
+    assert.deepEqual(Object.keys(p).sort(), ['at', 'counts', 'landedToday', 'quota', 'recent', 'running', 'spend', 'stopped', 'waiting']);
+});
+
+test('nowOf: 30 days of spend oldest first, by kind and model, today, week and total', () => {
+    const cost = (input, output) => ({ input, output, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 });
+    const list = [
+        sess(1, { detail: { days: [
+            { day: dayAgo(0), model: 'claude-opus-4', cost: cost(1, 2), usd: 3 },
+            { day: dayAgo(3), model: 'claude-sonnet-4', cost: cost(0.5, 0.5), usd: 1 },
+            { day: dayAgo(10), model: 'claude-opus-4', cost: cost(2, 0), usd: 2 },
+            { day: dayAgo(40), model: 'claude-opus-4', cost: cost(9, 0), usd: 9 },
+            { day: dayAgo(0), model: 'x', cost: null, usd: null },
+        ] } }),
+        // A cache from before `days`: spent whole on the day it started (lib/station.js keptDays).
+        sess(2, { detail: { usd: 4, model: 'claude-haiku-4' }, started: new Date(new Date(NOW).setHours(9, 0, 0, 0)).toISOString() }),
+    ];
+    const p = v3.nowOf(model(list), NOW);
+    assert.equal(p.spend.days.length, 30);
+    assert.ok(p.spend.days.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.day)), 'days[].day is local YYYY-MM-DD');
+    assert.equal(p.spend.days[0].day, dayAgo(29));
+    assert.equal(p.spend.days[29].day, dayAgo(0));
+    assert.deepEqual(p.spend.days[29], { day: dayAgo(0), usd: 7, kinds: cost(1, 2), models: { 'claude-opus-4': 3, 'claude-haiku-4': 4 } });
+    assert.equal(p.spend.today, 7);
+    assert.equal(p.spend.week, 8);
+    assert.equal(p.spend.total30, 10);
+});
+
+test('nowOf: landed today with its average spend; no quota readings is an empty list', () => {
+    const list = [
+        sess(1, { stage: 'land', state: 'down', cost: { usd: 2, priced: ['o'] } }),
+        sess(2, { stage: 'land', state: 'down', cost: { usd: 4, priced: ['o'] } }),
+        sess(3, { stage: 'land', state: 'down', updated: NOW - 2 * DAY }),
+        sess(4, { stage: 'land', state: 'live' }),
+    ];
+    const p = v3.nowOf(model(list), NOW);
+    assert.deepEqual(p.landedToday, { n: 2, usdPer: 3 });
+    assert.deepEqual(p.quota, []);
+    assert.deepEqual(v3.nowOf(model([]), NOW).landedToday, { n: 0, usdPer: null });
+    assert.deepEqual(v3.nowOf(model([]), NOW).stopped, { n: 0, oldestId: null, oldestMs: null });
+});
+
+test('quotaRowsOf: 5h from the open window, 7d from the forecast, names from station.accounts', () => {
+    const accounts = [
+        { key: '4 12:00', forecast: { at: NOW - 600e3, pct: 61, resets: NOW + 2 * DAY, out: NOW + DAY }, windows: [
+            { start: NOW - 6 * 3600e3, end: NOW - 3600e3, steps: [{ from: NOW - 5 * 3600e3, to: NOW - 3600e3, v: 90 }] },
+            { start: NOW - 3600e3, end: NOW + 4 * 3600e3, steps: [{ from: NOW - 3600e3, to: NOW - 600e3, v: 10 }, { from: NOW - 600e3, to: NOW, v: 22 }] },
+        ] },
+        { key: '1 09:00', forecast: null, windows: [{ start: NOW - 9 * 3600e3, end: NOW - 4 * 3600e3, steps: [{ from: NOW - 8 * 3600e3, to: NOW - 4 * 3600e3, v: 40 }] }] },
+    ];
+    const names = v3.namesOf({ machineProfile: { values: { 'station.accounts': '4 12:00=工作;bad' } } });
+    assert.deepEqual(names, { '4 12:00': '工作' });
+    assert.deepEqual(v3.quotaRowsOf(accounts, names, NOW), [
+        { key: '4 12:00', name: '工作', w5: { pct: 22, resetAt: NOW + 4 * 3600e3, lastReadAt: NOW - 600e3 }, w7: { pct: 61, resetAt: NOW + 2 * DAY, runOutAt: NOW + DAY } },
+        { key: '1 09:00', name: '帳號 2', w5: { pct: null, resetAt: null, lastReadAt: null }, w7: { pct: null, resetAt: null, runOutAt: null } },
+    ]);
+});
+
+test('nowOf: 987 sessions, 30 running and 3 waiting fit in 50 KB', () => {
+    const list = Array.from({ length: 987 }, (_, i) => sess(i + 1, {
+        state: i < 30 ? 'live' : 'down', task: '中英混合任務名 Station v3 '.repeat(5),
+        route: ['survey', 'design', 'plan', 'build', 'verify', 'land'],
+        gateAt: i < 3 ? NOW - (i + 1) * MIN : null,
+        pending: i < 3 ? { questions: [{ header: 'Plan→Build', question: '問題'.repeat(60), options: [
+            { label: 'Go (Recommended)', description: '說明'.repeat(80) }, { label: 'Stay', description: '說明'.repeat(80) }] }] } : null,
+        detail: { days: Array.from({ length: 30 }, (_, d) => ({ day: dayAgo(d), model: 'claude-opus-4', cost: null, usd: 0.1 })) },
+    }));
+    const bytes = Buffer.byteLength(JSON.stringify(v3.nowOf(model(list), NOW)));
+    assert.ok(bytes <= 50 * 1024, bytes + ' B > 50 KB');
+});
