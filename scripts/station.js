@@ -891,6 +891,65 @@ async function serve(opts) {
             }
             return send(200, 'application/json; charset=utf-8', JSON.stringify(out), noStore);
         }
+        // Station v3 (docs/90-agent/plans/2026-11-27-station-v3-design.md §2): the small JSON answers the
+        // /v3 pages poll instead of station-data.js, built by lib/station-v3.js, lib/station-v3-spend.js
+        // and lib/station-v3-card.js. Each 200 carries a weak ETag of its body, and a request whose
+        // If-None-Match names it gets 304 with nothing after the headers. `nowMs` is floored to V3_TICK and
+        // handed to nowOf, sessionsOf, spendOf, cardOf and tabOf alike, so polls inside one tick with nothing moved build the same body. `opts.clock` is the tests' clock.
+        // An error answer (400, 404, 405, 500) carries no ETag.
+        const v3Hit = /^\/station\/v3\/(now\.json|sessions|spend|s\/([0-9A-Za-z-]+)\/(card|gate|tab\/([a-z]+)))$/.exec(url.pathname);
+        if (v3Hit) {
+            const v3 = (code, value) => {
+                const text = JSON.stringify(value);
+                if (code !== 200) return send(code, 'application/json; charset=utf-8', text, noStore);
+                const etag = 'W/"' + crypto.createHash('sha1').update(text).digest('hex') + '"';
+                const head = Object.assign({ etag }, noStore);
+                if (req.headers['if-none-match'] === etag) return send(304, null, undefined, head);
+                return send(200, 'application/json; charset=utf-8', text, head);
+            };
+            if (req.method !== 'GET') return v3(405, { error: 'GET only' });
+            const V3_TICK = 15000;
+            const V3_STATES = ['all', 'live', 'stale', 'down'];
+            const V3_BY = ['task', 'kind', 'model', 'session', 'stage', 'agent'];
+            const V3_TABS = ['files', 'diff', 'chat', 'dispatch', 'spend'];
+            const clock = typeof opts.clock === 'function' ? opts.clock : Date.now;
+            const nowMs = Math.floor(clock() / V3_TICK) * V3_TICK;
+            const q = url.searchParams;
+            try {
+                if (v3Hit[1] === 'now.json') return v3(200, require('../lib/station-v3.js').nowOf(sharedModel(), nowMs));
+                if (v3Hit[1] === 'sessions') {
+                    const state = q.get('state') || 'all';
+                    if (!V3_STATES.includes(state)) return v3(400, { error: 'state is all, live, stale or down' });
+                    const limit = q.get('limit') ? Number(q.get('limit')) : 50;
+                    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return v3(400, { error: 'limit is a whole number from 1 to 100' });
+                    return v3(200, require('../lib/station-v3.js').sessionsOf(sharedModel(),
+                        { cursor: q.get('cursor') || undefined, limit, q: q.get('q') || '', state }, nowMs));
+                }
+                if (v3Hit[1] === 'spend') {
+                    const days = q.get('days') ? Number(q.get('days')) : 30;
+                    if (![7, 30, 90].includes(days)) return v3(400, { error: 'days is 7, 30 or 90' });
+                    const by = q.get('by') || 'task';
+                    if (!V3_BY.includes(by)) return v3(400, { error: 'by is ' + V3_BY.join(', ') });
+                    return v3(200, require('../lib/station-v3-spend.js').spendOf(sharedModel(),
+                        { days, by, account: q.get('account') || undefined, row: q.get('row') || undefined }, nowMs));
+                }
+                const id = v3Hit[2];
+                const tab = v3Hit[4];
+                if (tab !== undefined && !V3_TABS.includes(tab)) return v3(400, { error: 'tab is ' + V3_TABS.join(', ') });
+                const root = focusRoot(id);
+                if (!root) return v3(404, { error: 'no such session' });
+                const card = require('../lib/station-v3-card.js');
+                // gateOf's last gate, waiting or answered (its lastAnswer then set); null only when the
+                // session has no gate report. No gate is an answer, not a miss: 200 with null.
+                if (v3Hit[3] === 'gate') return v3(200, card.gateOf(root, id, { memo: focusMemo }));
+                const with3 = { model: sharedModel(), memo: focusMemo, nowMs };
+                const out = tab === undefined ? card.cardOf(root, id, with3) : card.tabOf(root, id, tab, with3);
+                return out ? v3(200, out) : v3(404, { error: 'no such session' });
+            } catch (e) {
+                process.stderr.write('station: ' + url.pathname + ' — ' + (e && e.stack || e) + '\n');
+                return v3(500, { error: String(e && e.message || e) });
+            }
+        }
         if (req.method === 'GET' && url.pathname === '/station/weekly') {
             // The 週報 page's list (lib/weekly-store.js): every report archived
             // under <configDir>/fankeel/weekly/, newest end date first. The
