@@ -5,6 +5,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const tmp = require('./tmp.js');
+const { designSkillText } = require('./design-skill-text.js');
 
 const ROOT = path.join(__dirname, '..');
 const GUIDE = path.join(ROOT, 'skills', 'fankeel-design', 'design-guide.md');
@@ -24,7 +26,7 @@ test('the mockup agent reads the guide first, and the design skill takes a list 
     const agent = fs.readFileSync(path.join(ROOT, 'agents', 'fankeel-mockup.md'), 'utf8');
     assert.match(agent, /skills\/fankeel-design\/design-guide\.md/);
     assert.doesNotMatch(agent.replace(/\s+/g, ' '), /a prompt that names none is a prompt to say so/);
-    const design = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+    const design = designSkillText(ROOT).replace(/\s+/g, ' ');
     assert.match(design, /\[design-guide\.md\]\(design-guide\.md\)/);
     assert.match(design, /`design\.mockup: auto`/);
     assert.match(design, /`design\.skill` is a list/);
@@ -51,7 +53,7 @@ test('the guide carries the 2026-10-27 picks, and the mockup agent uses the cata
 // skill points at direction.md, gate A question 2 decides the phone, and
 // render.json no longer answers it.
 test('the design skill sends gate A through direction.md and lets question 2 decide the phone', () => {
-    const raw = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8');
+    const raw = designSkillText(ROOT);
     const design = raw.replace(/\s+/g, ' ');
     assert.match(design, /gate A in \[direction\.md\]\(direction\.md\) follows `confirmed:` and comes before the approach/);
     assert.match(design, /gate A's four sketches are a question put to the user, not a second approach/);
@@ -74,4 +76,38 @@ test('screen-jobs no longer says render.json loads mobile-web', () => {
     const row = jobs.split('\n').find((l) => l.startsWith('| `phone-home`'));
     assert.match(row, /rules\/mobile-web\.md \(which loads when design-traits\.js runs with `--phone`/);
     assert.doesNotMatch(row, /render\.json/);
+});
+
+// docs/90-agent/plans/2026-11-27-station-v3-j-staged-notes.md: step 3 of the
+// design skill moves to mockup.md (group J); the tests that assert its
+// sentences read SKILL.md and mockup.md back in their old order.
+test('designSkillText returns SKILL.md alone, or splices mockup.md\'s body in before step 4', () => {
+    const root = tmp('design-skill-text-');
+    const dir = path.join(root, 'skills', 'fankeel-design');
+    fs.mkdirSync(dir, { recursive: true });
+    const skill = '---\nname: fankeel-design\n---\n\n# fankeel-design\n\n### 3. The mockup — frontend work only\n\nPointer.\n\n### 4. The success criterion\n\nEnd.\n';
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), skill);
+    assert.equal(designSkillText(root), skill, 'no mockup.md: SKILL.md alone');
+    const want = '---\nname: fankeel-design\n---\n\n# fankeel-design\n\n### 3. The mockup — frontend work only\n\nPointer.\n\n'
+        + '**Flow before screens.** Step text.\n\n**One way through the gate.** Last.\n\n### 4. The success criterion\n\nEnd.\n';
+    const step = '---\nstatus: current\nlast_verified: 2026-11-27\nsource_of_truth: x\n---\n\n# Step 3: the mockup — frontend work only\n\nRead this when design judges the task to be front-end work.\n\n\n'
+        + '**Flow before screens.** Step text.\n\n**One way through the gate.** Last.\n';
+    fs.writeFileSync(path.join(dir, 'mockup.md'), step);
+    assert.equal(designSkillText(root), want);
+    fs.writeFileSync(path.join(dir, 'mockup.md'), step.replace(/\n/g, '\r\n'));
+    assert.equal(designSkillText(root), want, 'a CRLF mockup.md splices the same text');
+    const got = designSkillText(root);
+    for (const gone of ['status: current', '# Step 3', 'Read this when design judges']) assert.ok(!got.includes(gone), 'still holds ' + gone);
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), '# fankeel-design\n\n### 3. The mockup\n');
+    assert.throws(() => designSkillText(root), /SKILL\.md has no "### 4\. The success criterion"/);
+});
+
+test('on this repository, designSkillText holds step 3 between its heading and step 4', () => {
+    const text = designSkillText(ROOT);
+    if (!fs.existsSync(path.join(ROOT, 'skills', 'fankeel-design', 'mockup.md'))) {
+        assert.equal(text, fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8'));
+    }
+    const step3 = text.split('### 3. The mockup')[1].split('### 4. The success criterion')[0];
+    assert.ok(step3.includes('**Flow before screens.**'), 'step 3 lacks its first paragraph');
+    assert.ok(step3.includes('**One way through the gate.**'), 'step 3 lacks its last paragraph');
 });

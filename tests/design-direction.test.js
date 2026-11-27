@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { width } = require('../lib/handoff.js');
+const { designSkillText } = require('./design-skill-text.js');
 
 const ROOT = path.join(__dirname, '..');
 const FILE = path.join(ROOT, 'skills', 'fankeel-design', 'direction.md');
@@ -65,6 +66,6 @@ test('## Sketch reading is one table of sources, and names what a sketch does no
 test('a sketch prompt leaves rules/mobile-web.md out unless the task is itself a phone screen', () => {
     const flat = (t) => t.replace(/\s+/g, ' ');
     assert.ok(flat(text()).includes("The session leaves `rules/mobile-web.md` out of a sketch prompt's paths unless the task is itself a phone screen"));
-    const skill = flat(fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8'));
+    const skill = flat(designSkillText(ROOT));
     assert.ok(skill.includes("a sketch draws one, and the session puts `rules/mobile-web.md` in its prompt's paths, only when the task is itself a phone screen"));
 });
