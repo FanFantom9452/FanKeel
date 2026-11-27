@@ -144,3 +144,5 @@ live mode, before verify. Give a block meant to be tuned a literal
 `data-block="<name>"` in the source that draws it: live mode ranks that string
 first; without one it falls back to class names, less precisely, the only way
 a concatenated name is found.
+
+A front-end design's author writes a block table in design.md (a markdown table whose first header is `區塊` or `block`, one row per block naming the Q it answers) or, for a fix to an existing block, `fix: <page>#<block> · Q<n> — <what>` lines, because `hooks/guard.js` refuses the first station-ui edit otherwise.

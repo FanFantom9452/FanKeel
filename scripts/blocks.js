@@ -257,4 +257,4 @@ if (require.main === module) {
     process.exitCode = r.code;
 }
 
-module.exports = { load, scanSource, coversOf, table, tableText, affected, affectedText, main, GENERATED_LINE };
+module.exports = { load, scanSource, coversOf, table };

@@ -1052,6 +1052,17 @@ taking it out (`station-ui/src/components/Prose.tsx:47`, `void getJson<ProseDoc>
 The page speaks 繁中 only. Station v2's strings are zh-TW, 偏好 › 關於 says so, and it does not read `ui.lang`. The machine profile's `ui.lang` is still the key the Pane reads when `pane.lang` is unset
 (`hooks/pane-lang.ts:3`, `(else KEYS['ui.lang'],`).
 
+## Station v3 beside v2
+
+`/v3` is the third page set, served next to `/v2`. It is `index.html` of `assets/station-v3/` with the relative references pointed at `/station-v3/` and this run's nonce filled in; `/station-v3/` answers the three built files by name. Through the tailnet `/v3` follows `/v2`'s rule: a paired phone asking `?full=1` gets the page, anything else goes to `/m`. A restart or a changed plugin file sends an open `/v3` tab to reload, the way `/v2` does.
+
+The pages poll small JSON answers rather than `station-data.js`. All are GET only, each 200 carries a weak ETag of its body and a request whose `If-None-Match` names it gets `304`, and an error answer carries no ETag. The clock is floored to a 15 s tick, so polls inside one tick with nothing moved build the same body.
+
+- `/station/v3/now.json` — the 現在 page's one answer.
+- `/station/v3/sessions` — the session list; `state` is `all`, `live`, `stale` or `down`, `limit` is 1 to 100, `cursor` and `q` page and filter it.
+- `/station/v3/spend` — the spend page; `days` is 7, 30 or 90, `by` is `task`, `kind`, `model`, `session`, `stage` or `agent`, with `account` and `row` narrowing it.
+- `/station/v3/s/<id>/card`, `/station/v3/s/<id>/gate` and `/station/v3/s/<id>/tab/<tab>` — one session opened; `tab` is `files`, `diff`, `chat`, `dispatch` or `spend`. An id no session has answers `404`; a session with no gate report answers `/gate` with `200` and `null`.
+
 ## Answering a gate from the page
 
 With `gate.station` set to a number of seconds, the gate hook holds every question it lets through for that long before the terminal shows it

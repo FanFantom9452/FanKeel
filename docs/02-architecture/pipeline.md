@@ -1,7 +1,7 @@
 ---
 status: current
 last_verified: 2026-11-13
-source_of_truth: lib/stages.js, lib/render.js, lib/profile.js, skills/fankeel-survey/SKILL.md, skills/fankeel-design/SKILL.md, skills/fankeel-plan/SKILL.md, skills/fankeel-build/SKILL.md, skills/fankeel-verify/SKILL.md, skills/fankeel-audit/SKILL.md, skills/fankeel-land/SKILL.md, scripts/residue.js, hooks/carry.js, scripts/orient.js
+source_of_truth: lib/stages.js, lib/render.js, lib/profile.js, skills/fankeel-survey/SKILL.md, skills/fankeel-design/SKILL.md, skills/fankeel-design/mockup.md, skills/fankeel-plan/SKILL.md, skills/fankeel-build/SKILL.md, skills/fankeel-verify/SKILL.md, skills/fankeel-audit/SKILL.md, skills/fankeel-land/SKILL.md, scripts/residue.js, hooks/carry.js, scripts/orient.js
 ---
 
 # The pipeline
@@ -811,6 +811,12 @@ There is no `mockup:` line. The line says `none`. It says `sketches`, and
 the prompt neither opens `direction sketch:` nor has a `direction:` line
 behind it. It says `phone no`, and the prompt asks to `also draw a phone
 frame`. Both lines are read from the last `## Situation`.
+
+It also refuses the first edit of a front-end file (a `render.json` page's
+`src`) that adds a `data-block` the file did not have, until design.md holds a
+confirmed `## Situation` and a block table; an edit that adds none is a fix and
+needs a `fix: <page>#<block> · Q<n> — <what>` line (`frontendSituationReason`
+in `hooks/guard.js`).
 
 A phone frame is the user's answer, not the project's. A page 480 wide or
 narrower in `.fankeel/render.json` once counted as the project declaring

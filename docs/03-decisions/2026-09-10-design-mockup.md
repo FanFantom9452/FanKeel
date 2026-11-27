@@ -1,7 +1,7 @@
 ---
 status: current
 last_verified: 2026-09-10
-source_of_truth: lib/profile.js, lib/stages.js, skills/fankeel-design/SKILL.md
+source_of_truth: lib/profile.js, lib/stages.js, skills/fankeel-design/SKILL.md, skills/fankeel-design/mockup.md
 ---
 
 # 一個鍵同時是開關與模型 — 決策

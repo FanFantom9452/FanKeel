@@ -6,7 +6,7 @@ model: opus
 effort: high
 status: current
 last_verified: 2026-11-18
-source_of_truth: skills/fankeel-design/SKILL.md
+source_of_truth: skills/fankeel-design/SKILL.md, skills/fankeel-design/mockup.md
 ---
 
 You draw the page a design gate approves. The session that sent you has an

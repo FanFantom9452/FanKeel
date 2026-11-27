@@ -113,7 +113,7 @@ fankeel/
 │   ├── inject.js      UserPromptSubmit: the block on every prompt, the init block on /fankeel, the badge
 │   ├── resume.js      PostToolUse on AskUserQuestion: the stage's rules again once a gate is answered
 │   ├── gate.js        PreToolUse on AskUserQuestion: stamps when a gate opened, so the wait can be timed; on a stage gate that matches the report's, or that it set right from it, it puts the report's four `plain` lines into the question card, under the first question; it sends a gate it could fix — the header, option one's case, or on a controlled stage the file's own gate in place of a copy that drifted — through `updatedInput`, lists every problem it still refuses in one refusal, and records each pass as a `gate-pass` intercepts row; with `gate.station` set, it first waits that many seconds for the station's answer; it also carries `gate.away` (past 200k tokens in play, a `/compact` hint, and with `ask` one more question; once that one is answered 要離開 the work goes on, the next question that needs the user is held back instead of asked, the turn ends, and compact.ts compacts)
-│   ├── guard.js       PreToolUse on writes, shells and subagent dispatches: the scope guard, read-only agents kept read-only, no fankeel-brain for a stage stage.agents does not name, and no general-purpose dispatch without a model while a task runs; and every git commit scanned for the words in .fankeel/sensitive.txt
+│   ├── guard.js       PreToolUse on writes, shells and subagent dispatches: the scope guard, read-only agents kept read-only, no fankeel-brain for a stage stage.agents does not name, and no general-purpose dispatch without a model while a task runs; no edit of a front-end file that draws a new page or block until design.md holds a confirmed `## Situation` and a block table (a bug fix needs a `fix: <page>#<block> · Q<n> — <what>` line); and every git commit scanned for the words in .fankeel/sensitive.txt
 │   ├── touch.js       PostToolUse on Edit, Write, NotebookEdit: the files this task touched
 │   ├── brief.js       SubagentStart: what a subagent is told about the task it was sent from
 │   ├── carry.js       SessionStart on clear or fork: offers the task a /clear left behind
@@ -145,7 +145,7 @@ fankeel/
 │   ├── todo-check.js  whether the TODO entries are still an index
 │   └── version.js     the release number, in every place that carries it
 ├── skills/            one directory per skill — fankeel, one per stage, ask, audit, explain, init, phone, retro-all, station, upgrade — and registry.json
-├── station-ui/        station v2's React + Vite source; its build is committed under assets/station-v2/, and the release clone leaves this directory out
+├── station-ui/        station v2's React + Vite source; its builds are committed under assets/station-v2/ and assets/station-v3/, and the release clone leaves this directory out
 ├── tests/             node --test, one file per module or behaviour; tmp.js is where every scratch directory comes from
 ├── CONTRIBUTING.md    the rules a change to fankeel keeps; it stands in for CLAUDE.md and AGENTS.md, which this repository does not have
 ├── NOTICE.md          third-party licence notices for the copied icons (Lucide/Feather), which must ship with every copy

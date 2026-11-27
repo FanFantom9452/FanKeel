@@ -212,8 +212,8 @@ report where a real parser would cost a dependency this plugin does not have.
 這幾區**不能**是 `.fankeel/docs.json` 的一個 bucket，而這值得寫下來，因為路徑
 本身是合法的：`lib/docs.js:223` 的 `if (!p.startsWith(b.path + '/')) continue;`
 是純字串前綴比對，`skills`、`evals`、`agents` 都是 `docs/` 以外的 bucket。擋住
-的是列檔的那一層，而那一層是同一個函式：下面第一條是它跑的旗標，其後二十四條是它
-的二十四個呼叫端，`scripts/` 十八處與 `lib/` 六處。每一行的引文都必須
+的是列檔的那一層，而那一層是同一個函式：下面第一條是它跑的旗標，其後二十五條是它
+的二十五個呼叫端，`scripts/` 十九處與 `lib/` 六處。每一行的引文都必須
 跟它的行號同行。`lib/refs.js:54` 是 `function quoteBeside(text, from) {`，
 它只掃到換行為止，而同一行上的第二個路徑會被它自己的 `PATHISH` 擋掉——所以擠
 在一行的兩個引用等於兩個都沒有引文，而被硬換行拆開的引文等於沒寫。
@@ -225,6 +225,7 @@ report where a real parser would cost a dependency this plugin does not have.
 - `lib/map.js:334` 是 `const found = trackedFiles(root);`
 - `lib/plantasks.js:411` 是 `const found = trackedFiles(root);`
 - `lib/settingsuggest.js:92` 是 `const listed = trackedFiles(projectDir);`
+- `scripts/blocks.js:95` 是 `const found = trackedFiles(root);`
 - `scripts/docs-audit.js:460` 是 `const listed = trackedFiles(root);`
 - `scripts/docs-audit.js:632` 是 `const listed = trackedFiles(root);`
 - `scripts/docs-check.js:133` 是 `const result = trackedFiles(root);`
@@ -239,7 +240,7 @@ report where a real parser would cost a dependency this plugin does not have.
 - `scripts/memory-check.js:335` 是 `const tracked = trackedFiles(root);`
 - `scripts/orient.js:289` 是 `result = trackedFiles(dir, { stats });`
 - `scripts/todo-check.js:256` 是 `const t = list ? list(base) : trackedFiles(base);`
-- `scripts/survey.js:204` 是 `const tracked = trackedFiles(root, { stats }) || (stats.unlistable || stats.skippedExt`，二十四個之中只有這一處自己（`scan` 函式本身）直接讀 `.buckets`
+- `scripts/survey.js:204` 是 `const tracked = trackedFiles(root, { stats }) || (stats.unlistable || stats.skippedExt`，二十五個之中只有這一處自己（`scan` 函式本身）直接讀 `.buckets`
 - `scripts/survey.js:585` 是 `const found = trackedFiles(root);`
 - `scripts/survey.js:623` 是 `const found = trackedFiles(root);`
 - `scripts/verify-map.js:118` 是 `const result = trackedFiles(root);`
