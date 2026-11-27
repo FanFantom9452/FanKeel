@@ -1,0 +1,61 @@
+/* station-ui/src/v3/task/gate.css — 回答框（ga-）與關卡頁（gp3-）：mockup.html 的 hm-opt、hm-own、hm-rcpt；間距 4/8/16，金色 --sd-warn；每個控制項至少 44×44、彼此 8px。 */
+.clamp1 { display: block; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clamp2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; min-inline-size: 0; }
+.mono { font-family: var(--font-mono); font-size: 13px; }
+.ga { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
+.ga-opts { margin: 0; padding: 0; border: 0; min-inline-size: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 8px; }
+.ga[data-compact] .ga-opts { grid-template-columns: minmax(0, 1fr); }
+.ga-leg { display: flex; align-items: center; gap: 8px; margin-block-end: 8px; font-size: 13px; font-weight: 500; }
+.ga-leg span { font-weight: 400; color: var(--sd-muted-ink); }
+.ga-link { margin-inline-start: auto; min-block-size: 44px; min-inline-size: 44px; padding-inline: 8px; font-size: 13px; color: var(--sd-muted-ink); text-decoration: underline; text-underline-offset: 3px; border-radius: 6px; }
+.ga-opt { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; gap: 8px; min-block-size: 44px; padding: 8px; box-sizing: border-box; border: 1px solid color-mix(in oklch, var(--foreground) 25%, var(--card)); border-radius: 6px; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; }
+.ga-opt:hover { background: color-mix(in oklch, var(--muted) 70%, transparent); }
+.ga-opt:has(input:checked) { border-color: var(--sd-warn); background: color-mix(in oklch, var(--sd-warn) 10%, transparent); }
+.ga-opt:has(input:disabled) { opacity: .6; cursor: not-allowed; }
+.ga-opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.ga-opt input { margin: 4px 0 0; inline-size: 16px; block-size: 16px; accent-color: var(--sd-warn); }
+.ga-ot { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
+.ga-ot b { font-size: 13px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.ga-ot small { font-size: 12px; line-height: 1.5; color: var(--sd-muted-ink); overflow-wrap: anywhere; }
+.ga-rec { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 8px; font-size: 12px; font-weight: 500; color: var(--sd-warn); white-space: nowrap; }
+.ga-rec svg { inline-size: 12px; block-size: 12px; }
+.ga-k { font-family: var(--font-mono); font-size: 12px; color: var(--sd-muted-ink); }
+.ga-own { display: flex; flex-direction: column; gap: 8px; }
+.ga-own label { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; font-weight: 500; }
+.ga-own label span { font-weight: 400; color: var(--sd-muted-ink); }
+.ga-row { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.ga-row textarea { flex: 1 1 160px; min-inline-size: 0; block-size: 44px; padding: 8px; border: 1px solid color-mix(in oklch, var(--foreground) 40%, var(--card)); border-radius: 6px; background: transparent; font-size: 14px; line-height: 1.5; color: var(--foreground); resize: none; box-sizing: border-box; }
+.ga-row textarea:disabled { opacity: .6; cursor: not-allowed; }
+.ga-send { flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; min-inline-size: 44px; padding-inline: 16px; border-radius: 6px; background: var(--primary); color: var(--primary-foreground); font-size: 14px; font-weight: 500; }
+.ga-send svg, .ga-rcpt svg { inline-size: 16px; block-size: 16px; flex-shrink: 0; }
+.ga-send:disabled { opacity: .5; cursor: not-allowed; }
+.ga-rcpt { margin: 0; display: flex; align-items: center; gap: 8px; min-inline-size: 0; font-size: 13px; line-height: 1.5; color: var(--sd-muted-ink); font-variant-numeric: tabular-nums; }
+.ga-rcpt svg { color: var(--sd-ok); }
+.ga-rcpt[data-state=sent] { color: var(--foreground); }
+.ga-rcpt b { color: var(--sd-ok); font-weight: 600; }
+.ga-rcpt[data-state=refused], .ga-rcpt[data-state=refused] svg { color: var(--destructive); }
+.gp3 { display: flex; flex-direction: column; gap: 16px; block-size: 100%; min-block-size: 0; padding: 16px; box-sizing: border-box; overflow: hidden; }
+.gp3-skel { block-size: 160px; border-radius: 10px; background: var(--muted); }
+.gp3-head { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+.gp3-crumb { display: flex; align-items: center; gap: 8px; min-inline-size: 0; font-size: 13px; color: var(--sd-muted-ink); }
+.gp3-crumb a { display: inline-flex; align-items: center; min-block-size: 44px; min-inline-size: 44px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.gp3-crumb a.clamp1 { display: block; line-height: 44px; }
+.gp3-help a { display: inline-flex; align-items: center; min-block-size: 44px; min-inline-size: 44px; }
+.gp3-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--sd-muted-ink); }
+.gp3-meta b { color: var(--sd-warn); font-weight: 600; }
+.gp3-q { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.gp3-body { flex: 1; min-block-size: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 720px) { .gp3-body { grid-template-columns: minmax(0, 1fr); overflow-y: auto; } .gp3-read, .gp3-ans { overflow-y: visible; } }
+.gp3-read, .gp3-ans { min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; }
+.gp3-ans { padding: 16px; border: 1px solid color-mix(in oklch, var(--sd-warn) 45%, var(--border)); border-radius: 10px; background: var(--card); }
+.gp3 h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.gp3-n { font-weight: 400; color: var(--sd-muted-ink); }
+.gp3-kv { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; font-size: 14px; line-height: 1.6; }
+.gp3-kv div { display: contents; }
+.gp3-kv dt { color: var(--sd-muted-ink); }
+.gp3-kv dd { margin: 0; overflow-wrap: anywhere; }
+.gp3-basis { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.gp3-basis li { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
+.gp3-basis code { overflow-wrap: anywhere; color: var(--sd-muted-ink); }
+.gp3-help { margin: 0; font-size: 14px; color: var(--sd-muted-ink); }
+@media (prefers-reduced-motion: reduce) { .ga-opt { transition: none; } }
