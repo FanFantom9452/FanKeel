@@ -314,7 +314,8 @@ function hungSaid(o) {
 // ended `busy` and the next one waited again, printing nothing, for twenty
 // minutes. Read off its own transcript alone: the last message is text with
 // no tool call, a SubagentHandback result stamped after `since` came back
-// refused (an error, or no `"success": true`), and none went through.
+// refused (an error, or no `"success": true`). A hand-back that went through
+// is ruled out by the caller (handedBack) before this is read.
 function resultText(b) {
     return Array.isArray(b.content) ? b.content.map((c) => (c && c.text) || '').join('\n') : String(b.content || '');
 }
@@ -330,8 +331,7 @@ function refusedText(own, since) {
         .filter((b) => b && b.type === 'tool_use' && b.name === 'SubagentHandback').map((b) => b.id));
     const results = rows.filter((e) => e.type === 'user' && Date.parse(e.timestamp) > (since || 0))
         .flatMap(blocks).filter((b) => b && b.type === 'tool_result' && ids.has(b.tool_use_id));
-    const through = results.some((b) => b.is_error !== true && /"success"\s*:\s*true/.test(resultText(b)));
-    return results.length && !through ? text : null;
+    return results.length ? text : null;
 }
 
 function unsentPath(handoff) {
