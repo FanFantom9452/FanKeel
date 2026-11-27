@@ -140,6 +140,18 @@ test('suite-11: linkModules links only beside a package.json the checkout holds,
     assert.ok(fs.existsSync(path.join(tree, 'node_modules', 'm', 'index.js')));
 });
 
+test('suite-11: linkModules says on stderr when it cannot read the checkout directory', () => {
+    const { linkModules } = require('../scripts/suite.js');
+    const gone = path.join(tmp('fankeel-links-gone-'), 'missing');
+    const orig = process.stderr.write;
+    let out = '';
+    process.stderr.write = (c) => { out += c; return true; };
+    let links;
+    try { links = linkModules(tmp('fankeel-links-tree-'), gone); } finally { process.stderr.write = orig; }
+    assert.deepEqual(links, []);
+    assert.match(out, /could not read .*missing/);
+});
+
 test('suite-11: with ui/node_modules installed here, the base runs the ui test red, --check stands on it, and the packages survive both clean checkouts @slow', () => {
     const { main } = require('../scripts/suite.js');
     const { dir, base, head } = uiRepo();

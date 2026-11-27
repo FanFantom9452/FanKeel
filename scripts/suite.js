@@ -362,6 +362,7 @@ function linkModules(tree, dir) {
             if (d.isDirectory() && d.name !== '.git' && d.name !== 'node_modules') subs.push(d.name);
         }
     } catch (e) {
+        process.stderr.write('suite: could not read ' + dir + ' to link node_modules (' + e.code + ') — tests that need it are skipped there\n');
         return made;
     }
     for (const sub of subs) {
