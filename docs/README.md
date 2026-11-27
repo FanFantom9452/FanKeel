@@ -1115,6 +1115,9 @@ is corrected by the next one, not by rewriting this.
 | 只講單一元件的設計規格，參考檔放哪、寫程式時怎麼查到 | [90-agent/judgements/2026-11-26-component-spec-home.md](90-agent/judgements/2026-11-26-component-spec-home.md) — *judged 2026-11-26, fable 5.2* |
 | 「約束下沉」影片：fankeel 還有什麼沒拿、值得拿？ | [90-agent/judgements/2026-11-27-constraint-sink-video.md](90-agent/judgements/2026-11-27-constraint-sink-video.md) — *judged 2026-11-27, fable 5.2* |
 | mobbin/skills 的行動設計 skill：fankeel 的 design 站該拿什麼、怎麼拿 | [90-agent/judgements/2026-11-27-mobbin-mobile-design.md](90-agent/judgements/2026-11-27-mobbin-mobile-design.md) — *judged 2026-11-27, fable 5.2* |
+| 每一關 gate 不再印 md 報告路徑，只給 station gate 頁、整份報告在網頁讀，要怎麼做、gate 渲染器要補什麼？ | [90-agent/judgements/2026-11-27-gate-station-only.md](90-agent/judgements/2026-11-27-gate-station-only.md) — *judged 2026-11-27, fable 5.2* |
+| Pane 右邊 tasks 分頁：survey 之後有時不顯示資料、build 進度條不見了，是哪裡壞、能不能做回來？ | [90-agent/judgements/2026-11-27-pane-build-progress.md](90-agent/judgements/2026-11-27-pane-build-progress.md) — *judged 2026-11-27, fable 5.2* |
+| Pane build 進度三種擺法，實際畫出來各長怎樣、放不放得進 512px，使用者看圖再選 | [90-agent/judgements/2026-11-27-pane-build-progress-2.md](90-agent/judgements/2026-11-27-pane-build-progress-2.md) — *judged 2026-11-27, fable 5.2* |
 
 ## The five scanners
 
