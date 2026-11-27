@@ -10,7 +10,7 @@ Read by every full mockup `fankeel-mockup` draws (a direction sketch reads only 
 except that this guide's Type rules for CJK text win over every rule module and every named skill.
 Each rule ends with where it came from:
 [taste], [frontend-design], [ui-ux-pro-max], [impeccable], [designer] for
-designer-skills, [ops] for the 2026-11-03 survey of SaaS design skills, [open-design] for the Open Design craft/typography.md, or
+designer-skills, [ops] for the 2026-11-03 survey of SaaS design skills, [open-design] for the Open Design craft/typography.md, [designmotionhq] for the @designmotionhq pattern pages and videos, or
 [all] where every one of them says it.
 
 The values to draw with — palettes, type pairings, app styles, directions —
@@ -54,7 +54,7 @@ For operate screens of a project whose survey wrote a user map, `users.md`; the 
 
 ## Type
 
-- Use the project's own font stack; fetch no font from a CDN, and a new face is self-hosted or not used. [taste]
+- Use the project's own font stack; fetch no font from a CDN, and a new face is self-hosted or not used. Check the page with the face actually loaded by the page, not a copy installed on the machine, which hides a broken fallback. [taste] [designmotionhq]
 - Set a clear scale with deliberate weights; carry hierarchy with weight and colour before raw size. [frontend-design] [taste]
 - Body text 16px on ordinary pages and 13px on dense operate screens, line-height near 1.5; no text under 12px; the monitor station's floor is 11px, see the station line in Type. [impeccable] [taste] [designer]
 - CJK headings take line-height 1.3 to 1.4; tighter than that reads cramped in Han glyphs. [open-design]
@@ -76,23 +76,23 @@ For operate screens of a project whose survey wrote a user map, `users.md`; the 
 
 - Three ramps, 50 to 950: primary carries the interface (buttons, links, selection), secondary only a chart's second series and states, accent on one element per screen; the station's primary is its ink; a complementary colour pair is also defined beside the ramps; it is not a fourth ramp, and the usage split above still holds. [designer] [taste]
 - Colour carries meaning (state, a chart's series, an error), not decoration. [taste] [ui-ux-pro-max]
-- Colours are semantic tokens in CSS variables; components use the tokens, never raw hex. [ui-ux-pro-max] [taste]
-- Contrast meets WCAG AA: 4.5:1 for body text, 3:1 for large text, checked on buttons, placeholders, labels and focus rings. [ui-ux-pro-max] [taste]
+- Colours are semantic tokens in CSS variables named by role (surface, text, accent), never by hue; components use the tokens, never raw hex, so swapping the role values gives the other theme. [ui-ux-pro-max] [taste] [designmotionhq]
+- Contrast meets WCAG AA: 4.5:1 for body text, 3:1 for large text, checked on buttons, placeholders, labels and focus rings; grey secondary text is where it most often fails, often near 1.5 to 2:1, so check it first. [ui-ux-pro-max] [taste] [designmotionhq]
 - Colour is never the only carrier of meaning; a label, a shape or a position says it too. [ui-ux-pro-max]
 - Both themes from the start: follow `prefers-color-scheme`, allow a forced override, and keep the hierarchy in both. [taste]
 - No pure `#000` or `#fff`; off-black and off-white keep depth. [taste]
-- One temperature of grey per page; warm and cool neutrals are not mixed. [taste]
+- One temperature of grey per page; warm and cool neutrals are not mixed, and a grey may lean toward the primary hue by about 4%. [taste] [designmotionhq]
 - Accents stay below full saturation; no neon and no outer glow. [taste]
 - Panels are flat; only floating layers (menus, dialogs, a dragged item) cast a shadow, offset, soft and tinted to the ground. [taste] [impeccable]
 
 ## Space and layout
 
-- One corner-radius scale for the page, applied everywhere; a mixed scale is a written rule or a bug; the station keeps 10px/6px, and the only thing excluded is giving every element the same 12–16px radius. [taste]
+- One corner-radius scale for the page, such as 4, 8, 12, 16 and 24px, applied everywhere; a mixed scale is a written rule or a bug; the station keeps 10px/6px, and the only thing excluded is giving every element the same 12–16px radius. [taste] [designmotionhq]
 - Group with space and tone first; a card only where elevation is real hierarchy, at most two levels deep: a card may sit in a panel, never a card in a card, and the inner level has no shadow or full border. [taste] [designer] [impeccable]
 - Dense operate screens separate rows with 1px single-side rules; other pages draw no rules and no full boxes. [taste]
 - Layout is CSS Grid or plain flex, never percentage arithmetic on widths. [taste]
 - Large blocks (images, tables, dense screens) run full width; only prose is capped, by its measure. Nothing scrolls sideways at any width the page declares. [taste] [ui-ux-pro-max]
-- Text over a photo sits on a solid or gradient scrim, never a blur. [designer]
+- Text over a photo sits on a solid or gradient scrim, never a blur; text over a gradient sits where the stops beneath it are close in lightness, with its contrast measured at the lightest point under it. [designer] [designmotionhq]
 - A sparkline appears only where real trend data feeds it. [designer] [impeccable]
 - Every multi-column block declares its narrow fallback in the same place it declares the wide one. [taste] [ui-ux-pro-max]
 - Space is reserved for anything that loads late, so nothing shifts when it arrives. [ui-ux-pro-max] [taste]
@@ -109,11 +109,11 @@ For operate screens of a project whose survey wrote a user map, `users.md`; the 
 - Motion is motivated: it gives feedback, shows a state change, draws the eye in order, or it is cut. [taste] [ui-ux-pro-max] [frontend-design]
 - Animate `transform` and `opacity`, and — where it runs smoothly — `filter: blur`, `clip-path`, `mask` and shadow; never width, height, top or left. [impeccable] [taste]
 - Content that arrives may fade in; a list never staggers in, and blocks do not each fade and rise. [designer] [taste] [impeccable]
-- UI transitions are short and eased (around 150 to 250ms, ease-out or a custom curve), and an exit is quicker than its entrance. [ui-ux-pro-max]
+- UI transitions are short and eased (around 150 to 250ms, ease-out or a custom curve), and an exit is quicker than its entrance, e.g. 250ms in and about 150ms out; linear timing is kept for spinners and marquees, never for motion that starts and stops. [ui-ux-pro-max] [designmotionhq]
 - Feedback is never an instant 0ms jump, and never the same duration for every kind of change. [ui-ux-pro-max]
 - One orchestrated moment beats scattered effects; extra motion is what makes a page read as generated. [frontend-design]
 - A perpetual loop is reserved for real live state, such as a pulse on a live indicator. [taste]
-- Scroll-linked motion uses IntersectionObserver or CSS, never a window scroll listener. [taste]
+- Scroll-linked motion uses CSS scroll-driven animation (`animation-timeline: scroll()` or `view()`) or IntersectionObserver, never a window scroll listener. [taste] [designmotionhq]
 
 ## Never
 

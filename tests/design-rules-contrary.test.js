@@ -22,6 +22,23 @@ const PRECISE = [
     ['p-73#3', 'rules/saas.md', 108, /about 20% less saturated/],
     ['V-01#3', 'rules/data-extremes.md', 30, /a back arrow flips/],
     ['V-01#4', 'rules/data-extremes.md', 21, /formatted through `Intl`/],
+    ['p-03#2', 'rules/operate.md', 19, /0\.08 as the default/],
+    ['p-36#1', 'rules/operate.md', 20, /about 2, 12 and 32px/],
+    ['V-28#1', 'rules/operate.md', 20, /0 1px 2px with 0 8px 24px/],
+    ['V-13#6', 'rules/mobile-web.md', 21, /padded by the bar's height plus the inset/],
+    ['V-13#5', 'rules/mobile-web.md', 25, /the 44 by 44px touch target applies there/],
+    ['p-02#4', 'rules/landing.md', 17, /a result with its unit/],
+    ['p-67#5', 'rules/landing.md', 18, /benefits are three at most/],
+    ['p-02#5', 'rules/landing.md', 19, /up to three callouts pointing at real UI/],
+    ['V-16#1', 'design-guide.md', 57, /actually loaded by the page/],
+    ['p-69#1', 'design-guide.md', 79, /named by role \(surface, text, accent\)/],
+    ['p-70#3', 'design-guide.md', 80, /grey secondary text is where it most often fails/],
+    ['V-30#5', 'design-guide.md', 84, /lean toward the primary hue by about 4%/],
+    ['p-72#2', 'design-guide.md', 90, /such as 4, 8, 12, 16 and 24px/],
+    ['p-53#5', 'design-guide.md', 95, /contrast measured at the lightest point/],
+    ['p-14#2', 'design-guide.md', 112, /250ms in and about 150ms out/],
+    ['p-21#1', 'design-guide.md', 112, /linear timing is kept for spinners and marquees/],
+    ['p-68#1', 'design-guide.md', 116, /animation-timeline: scroll\(\)/],
 ];
 
 const EXCLUDED = [
@@ -87,4 +104,40 @@ test('each excluded or deferred row has a reason and is not also written back', 
         assert.ok(!kept.has(id), id + ' is both written back and set aside');
         assert.ok(reason.length >= 20, id + ' has no reason');
     }
+});
+
+test('the tag appears on the write-backs and the busy line, nowhere else', () => {
+    const files = ['design-guide.md', ...fs.readdirSync(path.join(DESIGN, 'rules')).filter((f) => f.endsWith('.md')).map((f) => 'rules/' + f)];
+    const tagged = files.flatMap((rel) => bullets(rel).filter((l) => l.includes(TAG)));
+    const written = new Set(PRECISE.map(([, rel, , re]) => bullets(rel).find((l) => re.test(l))));
+    assert.equal(PRECISE.length, 22);
+    assert.equal(tagged.length, written.size + 1);
+    assert.match(read('design-guide.md'), /\[designmotionhq\] for the @designmotionhq pattern pages and videos/);
+});
+
+test('designmotionhq-precise.md marks every 更精確 row once, as the arrays here say (design-27)', () => {
+    const rows = readRoot('docs/90-agent/reference/design-sources/designmotionhq-precise.md').split('\n')
+        .filter((l) => /^\| [pV]-\d+#\d+ \|/.test(l))
+        .map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+    const by = new Map();
+    for (const [id, where, why] of rows) {
+        assert.ok(!by.has(id), id + ' listed twice');
+        by.set(id, { where, why });
+    }
+    assert.equal(rows.length, PRECISE.length + EXCLUDED.length + DEFERRED.length);
+    assert.equal(rows.length, 41);
+    for (const [id, rel, line] of PRECISE) {
+        assert.equal(by.get(id) && by.get(id).where, '已收進 skills/fankeel-design/' + rel + ':' + line, id);
+    }
+    for (const [id, reason] of EXCLUDED) assert.deepEqual(by.get(id), { where: '排除', why: reason }, id);
+    for (const [id, reason] of DEFERRED) assert.deepEqual(by.get(id), { where: '未收', why: reason }, id);
+});
+
+test('mockup.md: a shipped screen changes only after current and proposed side by side, and ship is not approval', () => {
+    const text = read('mockup.md').replace(/\s+/g, ' ');
+    assert.match(text, /\*\*Changing a screen that already ships\.\*\*/);
+    assert.match(text, /the current screen and the proposed one side by side before the gate/);
+    assert.match(text, /rendered from the real code/);
+    assert.match(text, /A render reviewer's `ship` is a verdict on the page's quality, not the user's approval/);
+    assert.match(text, /only with the user's own answer quoted on its line/);
 });

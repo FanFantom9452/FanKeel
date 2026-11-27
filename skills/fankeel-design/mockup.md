@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-27
+last_verified: 2026-11-28
 source_of_truth: skills/fankeel-design/SKILL.md step 3 until 2026-11-27, moved here by docs/90-agent/plans/2026-11-27-station-v3-design.md §8
 ---
 
@@ -144,5 +144,15 @@ live mode, before verify. Give a block meant to be tuned a literal
 `data-block="<name>"` in the source that draws it: live mode ranks that string
 first; without one it falls back to class names, less precisely, the only way
 a concatenated name is found.
+
+**Changing a screen that already ships.** When the approach changes a screen
+the project already renders, the user sees the current screen and the proposed
+one side by side before the gate: the current one rendered from the real code
+at HEAD, or at the commit before the change being reconsidered, and the
+proposed one from the mockup, at the same width on one page beside the mockup;
+option one's description points at that page. A render reviewer's `ship` is a
+verdict on the page's quality, not the user's approval: design.md records the
+screen as approved only with the user's own answer quoted on its line, as its
+`direction:` and `pane:` lines do.
 
 A front-end design's author writes a block table in design.md (a markdown table whose first header is `區塊` or `block`, one row per block naming the Q it answers) or, for a fix to an existing block, `fix: <page>#<block> · Q<n> — <what>` lines, because `hooks/guard.js` refuses every front-end edit (`station-ui/**` or a `.fankeel/render.json` page's `src`) otherwise.
