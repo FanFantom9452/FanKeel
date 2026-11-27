@@ -1,5 +1,5 @@
 'use strict';
-// Station v3 (docs/90-agent/plans/2026-11-27-station-v3-design.md §3 and ## What proves it done):
+// Station v3 (docs/99-archive/2026-11-27-station-v3-design.md §3 and ## What proves it done):
 // assets/station-v3/ is the committed build of station-ui/src/v3/ — index.html, app.js and app.css,
 // nothing else — and app.js is a classic script that never names station-data.js. In a browser at
 // 1440×900, against an in-process serve() over 987 sessions (or the station FANKEEL_V3_BASE names):

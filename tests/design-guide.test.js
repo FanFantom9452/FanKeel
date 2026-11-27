@@ -78,7 +78,7 @@ test('screen-jobs no longer says render.json loads mobile-web', () => {
     assert.doesNotMatch(row, /render\.json/);
 });
 
-// docs/90-agent/plans/2026-11-27-station-v3-j-staged-notes.md: step 3 of the
+// docs/99-archive/2026-11-27-station-v3-j-staged-notes.md: step 3 of the
 // design skill moves to mockup.md (group J); the tests that assert its
 // sentences read SKILL.md and mockup.md back in their old order.
 test('designSkillText returns SKILL.md alone, or splices mockup.md\'s body in before step 4', () => {

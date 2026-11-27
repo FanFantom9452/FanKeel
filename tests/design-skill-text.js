@@ -1,6 +1,6 @@
 'use strict';
 // The design skill's text as the tests that assert it read it. Group J of
-// docs/90-agent/plans/2026-11-27-station-v3-design.md §8 moves step 3, the
+// docs/99-archive/2026-11-27-station-v3-design.md §8 moves step 3, the
 // mockup, from skills/fankeel-design/SKILL.md into mockup.md beside it; this
 // puts mockup.md's body back where step 3 stood, just before step 4, so a
 // test's sentences and their order hold on either side of the move.

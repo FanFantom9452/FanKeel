@@ -113,7 +113,7 @@ function v2Phone() {
             + '<script>if (\'serviceWorker\' in navigator) navigator.serviceWorker.register(\'/sw.js\');</script>');
 }
 const V2_MISSING = 'no such asset: station v2 is not built (npm --prefix station-ui run build)';
-// Station v3 (docs/90-agent/plans/2026-11-27-station-v3-design.md §2, §3): the second front end
+// Station v3 (docs/99-archive/2026-11-27-station-v3-design.md §2, §3): the second front end
 // `npm --prefix station-ui run build` writes into assets/station-v3/, served by name the same closed-list
 // way as STATIC_V2. `/v3` is its index.html with the relative references pointed at /station-v3/ and
 // the empty `fk-nonce` meta filled with this run's nonce, which station-ui/src/v3/api.ts postForm reads
@@ -924,7 +924,7 @@ async function serve(opts) {
             }
             return send(200, 'application/json; charset=utf-8', JSON.stringify(out), noStore);
         }
-        // Station v3 (docs/90-agent/plans/2026-11-27-station-v3-design.md §2): the small JSON answers the
+        // Station v3 (docs/99-archive/2026-11-27-station-v3-design.md §2): the small JSON answers the
         // /v3 pages poll instead of station-data.js, built by lib/station-v3.js, lib/station-v3-spend.js
         // and lib/station-v3-card.js. Each 200 carries a weak ETag of its body, and a request whose
         // If-None-Match names it gets 304 with nothing after the headers. `nowMs` is floored to V3_TICK and
