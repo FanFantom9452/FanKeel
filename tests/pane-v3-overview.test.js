@@ -197,3 +197,42 @@ test('paneParts v3: the parts run 現在在做, then the spend, then the TODO co
     const bare = Object.assign({}, FRAMES.clear, { main: { model: 'opus 5.5', effort: 'high' }, agents: RUNNING.map((a) => Object.assign({}, a, { spend: null })) });
     assert.deepEqual(ids(await draw(bare, { spend: null })), ['jump-now', 'jump-spend', 'jump-todo']);
 });
+
+// The pages .fankeel/render.json shoots as `pane-overview` (count, plus its empty state), `pane-overview-terminal` and
+// `pane-overview-clear`: the Pane is drawn inside Claude Code and served nowhere, so this writes each frame's overview
+// at 328 wide, as paneParts makes it, into a static page (the way tests/pane-todo-press.test.js writes pane-todo).
+const OVERVIEW_EMPTY = frame({ pending: null, agents: [], shells: [], todos: [], limits: null, main: undefined });
+async function overviewPage(input, title, more) {
+    const { tabsSvg, tabCounts } = await load('pane-svg');
+    const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const tabs = tabsSvg('overview', 41, 'zh', undefined, tabCounts(input));
+    const body = (await draw(input, more)).map((x) => ('source' in x ? '<div>' + x.source + '</div>' : '<pre>' + x.rows.map((r) => esc(r.segs.map((g) => g.text).join(''))).join('\n') + '</pre>')).join('');
+    return '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>' + title + '</title><style>' +
+        'body{margin:0;background:#1f1e1d;color:#e4e4e4;font:12px ui-monospace,Consolas,monospace}.pane{width:328px}pre{margin:0;white-space:pre;color:#8a8a8a}div>svg{display:block}' +
+        '</style></head><body><main data-block="pane-overview"><div class="pane">' + tabs.source + body + '</div></main></body></html>';
+}
+
+test('writes the pane-overview pages render.json names: the 41×32 overview at 328×512 for count, terminal wait, clear and empty', async () => {
+    const root = path.join(__dirname, '..');
+    const conf = JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'render.json'), 'utf8'));
+    const files = { 'pane-overview': 'index.html', 'pane-overview-terminal': 'terminal.html', 'pane-overview-clear': 'clear.html' };
+    const inputs = { 'pane-overview': FRAMES.count, 'pane-overview-terminal': FRAMES.terminal, 'pane-overview-clear': FRAMES.clear };
+    const marks = { 'pane-overview': '還 253 秒', 'pane-overview-terminal': '已等 16 分', 'pane-overview-clear': '不需要你' };
+    fs.mkdirSync(path.join(root, '.fankeel', 'build', 'pane-overview'), { recursive: true });
+    for (const [name, file] of Object.entries(files)) {
+        const page = conf.pages.find((x) => x.name === name);
+        assert.ok(page, 'render.json has ' + name);
+        assert.equal(page.url, 'build/pane-overview/' + file);
+        assert.equal(page.viewport, '328,512');
+        assert.equal(page.ready, '[data-block="pane-overview"] svg');
+        const html = await overviewPage(inputs[name], name);
+        fs.writeFileSync(path.resolve(path.join(root, '.fankeel'), page.url), html);
+        assert.ok(html.includes('<svg') && html.includes('data-block="pane-overview"'), name + ' draws the overview');
+        assert.ok(html.includes(marks[name]), name + ' shows ' + marks[name]);
+    }
+    const first = conf.pages.find((x) => x.name === 'pane-overview');
+    assert.deepEqual(first.states, { empty: 'build/pane-overview/empty.html' });
+    const empty = await overviewPage(OVERVIEW_EMPTY, 'pane-overview empty', { spend: null });
+    fs.writeFileSync(path.resolve(path.join(root, '.fankeel'), first.states.empty), empty);
+    assert.ok(empty.includes('<svg') && empty.includes('不需要你'), 'the empty state draws a clear overview');
+});
