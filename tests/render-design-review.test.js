@@ -5,9 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8').replace(/\s+/g, ' ');
+const { designSkillText } = require('./design-skill-text.js');
+const designFlat = () => designSkillText(path.join(__dirname, '..')).replace(/\s+/g, ' ');
 
 test('design dispatches the render reviewer on the mockup before the gate', () => {
-    const skill = read('skills', 'fankeel-design', 'SKILL.md');
+    const skill = designFlat();
     const at = skill.indexOf('subagent_type: fankeel:fankeel-render-reviewer');
     assert.ok(at > 0, 'design names the render reviewer');
     assert.ok(at < skill.indexOf('One way through the gate.'), 'before the gate paragraph');
@@ -15,7 +17,7 @@ test('design dispatches the render reviewer on the mockup before the gate', () =
 });
 
 test('design suggests a seed once when render.json declares none, and never blocks build on it', () => {
-    const skill = read('skills', 'fankeel-design', 'SKILL.md');
+    const skill = designFlat();
     assert.match(skill, /`render\.json` declares no seed, suggest one once/);
     assert.match(skill, /it never blocks build/);
 });

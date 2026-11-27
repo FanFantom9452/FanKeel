@@ -6,6 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { designSkillText } = require('./design-skill-text.js');
 
 const ROOT = path.join(__dirname, '..');
 const flat = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\s+/g, ' ');
@@ -35,7 +36,7 @@ test('the fankeel skill names dispatch.workflow: true as the user\'s standing re
 });
 
 test('design skill sends the mockups after the first through fanout.js, the server opened by the main session', () => {
-    const d = flat('skills/fankeel-design/SKILL.md');
+    const d = designSkillText(ROOT).replace(/\s+/g, ' ');
     assert.match(d, /fanout\.js write/);
     assert.match(d, /--stage design/);
     assert.match(d, /served: <url> \(<dir>\)/);
