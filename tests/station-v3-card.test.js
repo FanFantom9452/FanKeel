@@ -424,17 +424,57 @@ test('stage time and cost come from the gathered row\'s clock windows, an open o
     const station = require('../lib/station.js');
     const row = Object.assign({}, station.focusOf(f.root, SID, {}).row, {
         stages: [{ stage: 'survey', from: 1000, to: 61000, usd: 3.32, waited: null }, { stage: 'design', from: 61000, to: null, usd: null, waited: null }],
+        gateAt: 100000, cost: { priced: ['claude-sonnet-5-5'], usd: 1.5 },
     });
     const model = { generatedAt: new Date(181000).toISOString(), registries: [{ root: f.root, gone: false, profiles: {}, list: null, sessions: [row] }] };
     const got = card.cardOf(f.root, SID, { model });
     assert.equal(got.row.id, SID);
     assert.equal(got.row.root, f.root);
+    // Only the gathered row has a gateAt and a cost: the fallback row would say null for both.
+    assert.equal(got.row.waitedMs, 81000);
+    assert.equal(got.row.usd, 1.5);
+    assert.equal(card.cardOf(f.root, SID, { model, nowMs: 241000 }).row.waitedMs, 141000);
     assert.equal(got.stages[0].ms, 60000);
     assert.equal(got.stages[0].usd, 3.32);
     assert.equal(got.stages[1].ms, 120000);
     assert.equal(got.stages[1].usd, null);
     assert.equal(card.cardOf(f.root, SID, { model, nowMs: 241000 }).stages[1].ms, 180000);
     assert.deepEqual(card.cardOf(f.root, SID, { model }), got, 'one model, one body');
+});
+
+// The row a session the model has not gathered gets follows lib/station-v3.js rowOf's rules.
+test('with no gathered row, an empty-task init session is labelled 初始化中 and is not an ask', () => {
+    const f = fixture({ task: '', stage: 'init', route: [] });
+    const row = card.cardOf(f.root, SID, { model: null }).row;
+    assert.equal(row.stage, '初始化中');
+    assert.equal(row.flags.ask, false, 'no task but the stage is not ask');
+    assert.equal(row.flags.gate, false);
+});
+
+test('with no gathered row, a prompt that only asked (no task, stage ask) is an ask', () => {
+    const f = fixture({ task: '', stage: 'ask', route: [] });
+    assert.equal(card.cardOf(f.root, SID, { model: null }).row.flags.ask, true);
+});
+
+test('with no gathered row, a down session with a leftover gateAt is no waiting gate; its end is ended.at, else its last update', () => {
+    const at = '2026-11-20T08:00:00.000Z';
+    const f = gated({ active: false, gateAt: 5000, ended: { at } });
+    const row = card.cardOf(f.root, SID, { model: null, nowMs: 90000 }).row;
+    assert.equal(row.state, 'down');
+    assert.equal(row.flags.gate, false);
+    assert.equal(row.waitedMs, null);
+    assert.equal(row.endedAt, Date.parse(at));
+    const bare = card.cardOf(gated({ active: false }).root, SID, { model: null }).row;
+    assert.ok(bare.endedAt > 0 && bare.endedAt === bare.updatedAt, 'no ended.at: the last update');
+});
+
+test('with no gathered row, a live session with a gateAt waits from the tick, and an ended.at on a live one is not its end', () => {
+    const f = gated({ gateAt: 5000, ended: { at: '2026-11-20T08:00:00.000Z' } });
+    const row = card.cardOf(f.root, SID, { model: null, nowMs: 65000 }).row;
+    assert.equal(row.flags.gate, true);
+    assert.equal(row.waitedMs, 60000);
+    assert.equal(row.endedAt, null);
+    assert.equal(card.cardOf(f.root, SID, { model: null }).row.waitedMs, null, 'no tick: not measured');
 });
 
 test('cardOf is null for an unknown id', () => {
