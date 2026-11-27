@@ -74,6 +74,7 @@ function Diff({ text, truncated, pick, onPick }: { text: string; truncated: bool
     if (pick) [...(box.current?.querySelectorAll<HTMLElement>('[data-file]') ?? [])].find((e) => e.dataset.file === pick)?.scrollIntoView({ block: 'start' });
   }, [pick, files]);
   if (!files.length) return <Empty>沒有可顯示的差異。</Empty>;
+  const missing = pick !== null && !files.some((f) => f.path === pick);
   return (
     <div className="tp-diff">
       <ul className="tp-dl" aria-label="改的檔">{files.map((f) => (
@@ -83,6 +84,7 @@ function Diff({ text, truncated, pick, onPick }: { text: string; truncated: bool
         </button></li>
       ))}</ul>
       <div className="tp-dv" ref={box}>
+        {missing && <p className="tp-older" role="status">這個檔不在載入的 diff 裡</p>}
         {truncated && <p className="tp-older">diff 超過 200 KB，只載前面一段；整個檔用 ⌘K 打開看</p>}
         {files.map((f) => (
           <section key={f.path} data-file={f.path}>
@@ -150,11 +152,13 @@ function Spend({ card, spend }: { card: Card; spend: SpendPayload }) {
 function Loaded({ card, tab, pick, onPick }: { card: Card; tab: Exclude<TabKey, 'trail'>; pick: string | null; onPick(p: string): void }) {
   const { data, error } = usePoll<TabPayload>('/station/v3/s/' + encodeURIComponent(card.row.id) + '/tab/' + tab);
   if (!data || data.tab !== tab) return <p className="tp-empty" data-state={error ? 'error' : 'loading'} aria-busy={!error || undefined}>{error ? '讀不到這個分頁：' + error : '讀取中…'}</p>;
-  if (data.tab === 'files') return <Files items={data.items} onPick={onPick} />;
-  if (data.tab === 'diff') return <Diff text={data.text} truncated={data.truncated} pick={pick} onPick={onPick} />;
-  if (data.tab === 'chat') return <Chat items={data.items} truncated={data.truncated} />;
-  if (data.tab === 'dispatch') return <Dispatch items={data.items} />;
-  return <Spend card={card} spend={data.spend} />;
+  const body = data.tab === 'files' ? <Files items={data.items} onPick={onPick} />
+    : data.tab === 'diff' ? <Diff text={data.text} truncated={data.truncated} pick={pick} onPick={onPick} />
+    : data.tab === 'chat' ? <Chat items={data.items} truncated={data.truncated} />
+    : data.tab === 'dispatch' ? <Dispatch items={data.items} />
+    : <Spend card={card} spend={data.spend} />;
+  // usePoll 失敗時留著上一份 data（api.ts tick），所以這裡 error 與 data 可同時有：內容照舊，加一行說它可能不是最新。
+  return <>{error && <p className="tp-empty tp-stale" role="status">連線中斷，下面是最後一次讀到的內容：{error}</p>}{body}</>;
 }
 export function TabPanel({ card, tab, pick, onPick }: { card: Card; tab: TabKey; pick: string | null; onPick(path: string): void }) {
   const label = TASK_TABS.find((t) => t.key === tab)!.label;

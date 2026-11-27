@@ -1,6 +1,7 @@
 /* station-ui/src/v3/task/tabs.css — 任務頁分頁內容（mockup.html 的 tp-panel、tc-trail、tp-diff、tp-msgs、tp-spend）；每個分頁在自己的框裡捲。 */
 .tp-panel { flex: 1; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; }
-.tp-panel-diff { overflow: hidden; display: flex; }
+.tp-panel-diff { overflow: hidden; display: flex; flex-direction: column; }
+.tp-stale { color: var(--sd-warn); }
 .tp-empty, .tp-older { margin: 0 0 8px; font-size: 13px; color: var(--sd-muted-ink); }
 .dash { color: var(--sd-muted-ink); }
 .tc-trail { inline-size: 100%; border-collapse: collapse; font-size: 14px; }
