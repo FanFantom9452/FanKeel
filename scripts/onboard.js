@@ -15,6 +15,12 @@
 // `full` lives here rather than in lib/onboard.js because it runs two scripts,
 // and nothing under lib/ reaches into scripts/. `init.skip` is ignored: a run
 // by hand is a question about the project, not a nag.
+//
+// After the checks, one `suite task <dir> — npm run <name> — <path:line>` per
+// lint, typecheck or check:* script in <root>/package.json or a first-level
+// <root>/*/package.json, none when .fankeel/suite.json already holds a task
+// tier (init-5). `--write-task`, run once the user approves that draft,
+// merges it into .fankeel/suite.json as the `task` key and touches no other.
 
 const { parseArgs } = require('node:util');
 
@@ -50,14 +56,20 @@ function full(root, configDir) {
 function main(argv) {
     let values;
     try {
-        ({ values } = parseArgs({ args: argv, strict: true, options: { full: { type: 'boolean' }, root: { type: 'string' } } }));
+        ({ values } = parseArgs({ args: argv, strict: true, options: { full: { type: 'boolean' }, root: { type: 'string' }, 'write-task': { type: 'boolean' } } }));
     } catch (e) {
         return { text: 'onboard.js: ' + e.message + '\nusage: onboard.js [--full] [--root <dir>]', code: 2 };
     }
     const root = resolveRoot(values.root);
+    if (values['write-task']) {
+        const w = onboard.writeTask(root);
+        return { text: w.text, code: w.ok ? 0 : 1 };
+    }
     const checks = values.full ? full(root, profile.configDirOf()) : base(root, profile.configDirOf());
     const lines = Object.keys(checks).map((k) => (checks[k].info ? 'info ' : checks[k].pass ? 'pass ' : 'fail ') + LABELS[k] + ' · ' + checks[k].evidence);
-    return { text: lines.join('\n'), code: Object.values(checks).every((c) => c.pass) ? 0 : 1 };
+    // init-5: the task-tier draft, after the checks and never a fail of its own.
+    const drafts = onboard.taskCandidates(root).map(onboard.candidateLine);
+    return { text: lines.concat(drafts).join('\n'), code: Object.values(checks).every((c) => c.pass) ? 0 : 1 };
 }
 
 if (require.main === module) {

@@ -117,3 +117,86 @@ test('a passing docs.json check names its bucket count', () => {
   docs.write(root, { buckets: [{ path: 'docs', role: 'reference' }] });
   assert.equal(onboard.cheap(root, cfg()).docsJson.evidence, '.fankeel/docs.json, 1 buckets');
 });
+
+// init-5: onboard.js drafts the task tier from a project's own lint,
+// typecheck and check:* scripts; --write-task merges only the task key.
+const { spawnSync } = require('node:child_process');
+const cli = require('../scripts/onboard.js');
+const SUITE = path.join(__dirname, '..', 'scripts', 'suite.js');
+
+const PKG = ['{',
+  '  "name": "fixture-frontend",',
+  '  "private": true,',
+  '  "scripts": {',
+  '    "dev": "node --version",',
+  '    "build": "node --version",',
+  '    "test": "node --version",',
+  '    "lint": "node --version",',
+  '    "typecheck": "node --version",',
+  '    "check:tokens": "node --version",',
+  '    "format": "node --version",',
+  '    "check:format": "node --version",',
+  '    "lint:fix": "node --version"',
+  '  }',
+  '}', ''].join('\n');
+const DAILY = ['{',
+  '  "clean": false,',
+  '  "daily": [',
+  '    { "dir": "frontend", "run": "npx vitest run" }',
+  '  ]',
+  '}', ''].join('\n');
+const draftLines = (text) => text.split('\n').filter((l) => l.startsWith('suite task '));
+
+test('a frontend with lint, typecheck and check:tokens drafts exactly those three, no test or build', () => {
+  const root = project({ 'frontend/package.json': PKG, '.fankeel/suite.json': DAILY });
+  assert.deepEqual(draftLines(cli.main(['--root', root]).text), [
+    'suite task frontend — npm run lint — frontend/package.json:8',
+    'suite task frontend — npm run typecheck — frontend/package.json:9',
+    'suite task frontend — npm run check:tokens — frontend/package.json:10',
+  ]);
+});
+
+test('--write-task adds only the task key; --task-baseline then finds a task tier and daily is unchanged', () => {
+  const root = project({ 'frontend/package.json': PKG, '.fankeel/suite.json': DAILY, 'plan.md': '# plan\n' });
+  const w = cli.main(['--root', root, '--write-task']);
+  assert.equal(w.code, 0, w.text);
+  assert.equal(w.text, 'suite task: wrote 3 entries to .fankeel/suite.json; no other key changed');
+  const after = fs.readFileSync(path.join(root, '.fankeel', 'suite.json'), 'utf8');
+  assert.ok(after.startsWith(DAILY.slice(0, DAILY.lastIndexOf('\n  ]') + 4)), after);
+  const parsed = JSON.parse(after);
+  assert.equal(parsed.clean, false);
+  assert.deepEqual(parsed.daily, [{ dir: 'frontend', run: 'npx vitest run' }]);
+  assert.deepEqual(parsed.task, [
+    { dir: 'frontend', run: 'npm run lint' },
+    { dir: 'frontend', run: 'npm run typecheck' },
+    { dir: 'frontend', run: 'npm run check:tokens' },
+  ]);
+  const r = spawnSync(process.execPath, [SUITE, '--task-baseline', '--plan', 'plan.md', '--root', root, '--tree', root],
+    { cwd: root, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /task-check: no task tier/);
+  assert.match(r.stdout, /task-check baseline: 3 entries/);
+  assert.deepEqual(draftLines(cli.main(['--root', root]).text), [], 'a non-empty task tier drafts nothing');
+});
+
+test('a project that already has a task tier drafts none — a fixture and fankeel itself', () => {
+  const root = project({ 'frontend/package.json': PKG,
+    '.fankeel/suite.json': JSON.stringify({ task: [{ dir: '.', run: 'node --version' }] }) });
+  assert.deepEqual(onboard.taskCandidates(root), []);
+  assert.deepEqual(onboard.taskCandidates(path.join(__dirname, '..')), []);
+  const w = cli.main(['--root', root, '--write-task']);
+  assert.equal(w.code, 1);
+  assert.match(w.text, /^suite task: nothing to write — /);
+});
+
+test('a root package.json drafts dir ., an empty task list is filled in place, and no suite.json gets one holding only task', () => {
+  const rootPkg = project({ 'package.json': PKG, '.fankeel/suite.json': '{\n  "daily": [],\n  "task": []\n}\n' });
+  assert.equal(onboard.candidateLine(onboard.taskCandidates(rootPkg)[0]), 'suite task . — npm run lint — package.json:8');
+  assert.equal(cli.main(['--root', rootPkg, '--write-task']).code, 0);
+  const filled = fs.readFileSync(path.join(rootPkg, '.fankeel', 'suite.json'), 'utf8');
+  assert.ok(filled.startsWith('{\n  "daily": [],\n  "task": [\n'), filled);
+  assert.equal(JSON.parse(filled).task.length, 3);
+  const bare = project({ 'frontend/package.json': PKG });
+  assert.equal(cli.main(['--root', bare, '--write-task']).code, 0);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(bare, '.fankeel', 'suite.json'), 'utf8'))), ['task']);
+});
