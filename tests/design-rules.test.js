@@ -10,7 +10,7 @@ const { designSkillText } = require('./design-skill-text.js');
 const ROOT = path.join(__dirname, '..');
 const RULES = path.join(ROOT, 'skills', 'fankeel-design', 'rules');
 const MODULES = ['operate', 'saas', 'mobile-web', 'motion', 'a11y', 'data-extremes', 'screen-jobs', 'universal', 'landing', 'app'];
-const TAGS = new Set(['interface-design', 'build-dashboard', 'better-layout', 'refactoring-ui', 'taste', 'impeccable', 'mobile-native', 'ios-hig', 'emil', 'animation-performance', 'addy-a11y', 'better-accessibility', 'wcag', 'break-ui', 'owasp', 'nist', 'govuk', 'nngroup', 'baymard', 'mdn', 'webdev', 'apg', 'material', 'primer', 'cloudscape', 'patternfly', 'github', 'linear', 'stripe', 'workbox', 'pleo', 'uxerflow', 'newspaper', 'menu-engineering', 'ux-snacks', 'ux-dose']);
+const TAGS = new Set(['interface-design', 'build-dashboard', 'better-layout', 'refactoring-ui', 'taste', 'impeccable', 'mobile-native', 'ios-hig', 'emil', 'animation-performance', 'addy-a11y', 'better-accessibility', 'wcag', 'break-ui', 'owasp', 'nist', 'govuk', 'nngroup', 'baymard', 'mdn', 'webdev', 'apg', 'material', 'primer', 'cloudscape', 'patternfly', 'github', 'linear', 'stripe', 'workbox', 'pleo', 'uxerflow', 'newspaper', 'menu-engineering', 'ux-snacks', 'ux-dose', 'designmotionhq']);
 const read = (m) => fs.readFileSync(path.join(RULES, m + '.md'), 'utf8');
 
 test('the modules exist and tag every rule from the known sources', () => {

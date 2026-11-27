@@ -273,7 +273,7 @@ source_of_truth: station-ui/src/components/Mobile.tsx
 - [ ] 列表主標題用 14–15pt，描述用 12–13pt 並稍淡；選單項目意思明確時省略動詞只留名詞（新視窗、下載）；為什麼：收緊字級與字數，清單清楚又不壓迫（count=2）來源：https://www.tiktok.com/@ux_snacks/photo/7698304343526624532 https://www.tiktok.com/@ux_snacks/photo/7694909352813137153
 - [ ] 並列選項過多時收斂分組：十六個分類磚改成四個大分類的清單列並帶箭頭進下一層；少量選項不要塞下拉選單，直接用單選按鈕攤開並刪掉含糊選項。因為選項越多決策越慢（希克定律），攤開少量選項選擇更快。（count=2）來源：https://www.tiktok.com/@ux_snacks/photo/7701901669960879381 https://www.tiktok.com/@ux_snacks/photo/7635935970541587733
 - [ ] 文案句子要短且重點在句首：把「必須先登入才能寫留言」縮成「登入以留言」，關鍵動詞與受詞放前兩個字、客套話移句尾。因為使用者多半只掃讀開頭幾個字，短句更快讀完。（count=2）來源：https://www.tiktok.com/@ux_snacks/photo/7645003197790096661
-- [ ] FAQ、條款等長內容用手風琴折疊，一次只展開當前項目並以箭頭表示狀態；為什麼：按需看細節而不弄亂畫面（count=1）來源：https://www.tiktok.com/@ux_snacks/photo/7679377729631931669
+- [ ] FAQ、條款等長內容用手風琴折疊，一次只展開當前項目並以箭頭表示狀態；為什麼：按需看細節而不弄亂畫面（count=1）（fankeel 註：FAQ 不照「一次只開一項」，可同時開多題；一步接一步的流程才單開，依 designmotionhq p-62#3）來源：https://www.tiktok.com/@ux_snacks/photo/7679377729631931669
 - [ ] 通知清單依「今天／較早」分組，以已讀未讀點標示輕重，文字簡短且不阻擋主要操作；為什麼：通知價值在於快速分辨輕重並行動，而非增加干擾（count=1）來源：https://www.tiktok.com/@ux_snacks/photo/7679772810935389461
 - [ ] 引導流程一頁一個問題並顯示進度（如 1/6），先傳達核心價值；為什麼：步驟輕量且可預期，使用者才會完成（count=1）來源：https://www.tiktok.com/@ux_snacks/photo/7696477402062408980
 - [ ] 資料自明時去掉「欄位名：值」的標籤（姓名大字、職稱灰字、信箱用連結色）；資料密集的規格頁則加粗標籤；為什麼：標籤在自明時是雜訊，需要找項目時才要突出（count=1）來源：https://www.tiktok.com/@ux_snacks/photo/7683882639027309844
