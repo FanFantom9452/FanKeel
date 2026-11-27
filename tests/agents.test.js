@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { designSkillText } = require('./design-skill-text.js');
 
 const ROOT = path.join(__dirname, '..');
 const FRONT = /^---\r?\n([\s\S]*?)\r?\n---/;
@@ -242,7 +243,7 @@ test('the mockup agent is pinned to opus and the design skill dispatches it by t
     assert.equal(f.model, 'opus');
     const tools = f.tools.slice(1, -1).split(',').map((s) => s.trim());
     assert.ok(tools.includes('Skill'), 'the agent loads the named design skill itself');
-    const design = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8');
+    const design = designSkillText(ROOT);
     const step3 = design.split('### 3. The mockup')[1].split('### 4.')[0].replace(/\s+/g, ' ');
     assert.equal((step3.match(/`subagent_type: fankeel:fankeel-mockup`/g) || []).length, 2, 'drawing and tuning both go to the agent');
     assert.doesNotMatch(step3, /implementer at `design\.mockup`'s model/);
@@ -264,7 +265,7 @@ test('the mockup agent checks its page at the served url before returning it, an
     assert.match(body, /never a `file:\/\/` url/);
     const ret = text.split('\n## Return\n')[1].replace(/\s+/g, ' ');
     assert.match(ret, /The served url you checked/);
-    const design = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8');
+    const design = designSkillText(ROOT);
     const step3 = design.split('### 3. The mockup')[1].split('### 4.')[0].replace(/\s+/g, ' ');
     assert.match(step3, /the url the agent returned/);
     assert.doesNotMatch(step3, /tune\.js serve <the mockup's directory>/);

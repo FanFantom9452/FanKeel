@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { designSkillText } = require('./design-skill-text.js');
 
 const ROOT = path.join(__dirname, '..');
 const RULES = path.join(ROOT, 'skills', 'fankeel-design', 'rules');
@@ -54,7 +55,7 @@ test('the guide, the agent and the design skill say CJK type wins and name the m
     const agent = fs.readFileSync(path.join(ROOT, 'agents', 'fankeel-mockup.md'), 'utf8').replace(/\s+/g, ' ');
     assert.match(agent, /skills\/fankeel-design\/rules\//);
     assert.match(agent, /CJK text win/);
-    const design = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+    const design = designSkillText(ROOT).replace(/\s+/g, ' ');
     assert.match(design, /scripts\/design-traits\.js/);
     assert.match(design, /one `fankeel:fankeel-reviewer` per module/);
 });
