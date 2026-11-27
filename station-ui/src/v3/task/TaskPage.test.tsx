@@ -64,4 +64,43 @@ describe('TaskPage', () => {
     expect(document.querySelector('[data-block="task-page"]')!.getAttribute('data-state')).toBe('error');
     expect(screen.getByRole('alert').textContent).toContain('network');
   });
+  it('shows the loading skeleton while the first read is in flight', () => {
+    api.usePoll.mockImplementation(() => ({ data: null, error: null, loading: true }));
+    render(<TaskPage id="ffffffff" query={new URLSearchParams()} />);
+    const page = document.querySelector('[data-block="task-page"]')!;
+    expect(page.getAttribute('data-state')).toBe('loading');
+    expect(page.getAttribute('aria-busy')).toBe('true');
+  });
+  it('an answered gate shows the receipt, never a live answer box', () => {
+    poll({ ...CARD_FX, gate: { ...GATE_FX, lastAnswer: { text: '走 B 案', at: GATE_FX.askedAt + 1000 } } });
+    render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
+    const gate = document.querySelector('[data-block="task-gate"]')!;
+    expect(gate.getAttribute('data-state')).toBe('sent');
+    expect(gate.textContent).toContain('走 B 案');
+    expect(document.querySelector('[data-block="gate-answer"]')).toBeNull();
+  });
+  it('keeps the last card on a failed poll but says it may be stale', () => {
+    poll(CARD_FX, 'network');
+    render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
+    expect(screen.getByRole('status').textContent).toContain('network');
+    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
+  });
+  it('a fresh card shows no stale line', () => {
+    poll(CARD_FX);
+    render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+  it('a task with no name shows its session id and kind instead of an empty heading', () => {
+    poll({ ...CARD_FX, row: { ...CARD_FX.row, task: '', sid8: 'abcd1234', flags: { ...CARD_FX.row.flags, ask: true } } });
+    render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1.textContent).toContain('沒有任務名 abcd1234');
+    expect(h1.textContent).toContain('只問答（ask）');
+    expect(h1.getAttribute('title')).toBe('沒有任務名 abcd1234');
+  });
+  it('a card with no stages still gives the route one column', () => {
+    poll({ ...CARD_FX, stages: [] });
+    render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
+    expect((document.querySelector('[data-block="card-route"]') as HTMLElement).style.gridTemplateColumns).toBe('repeat(1, minmax(0px, 1fr))');
+  });
 });

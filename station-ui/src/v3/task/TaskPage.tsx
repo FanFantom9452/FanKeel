@@ -40,6 +40,7 @@ export function TaskPage({ id, query }: { id: string | null; query: URLSearchPar
           {lastNote && <p className="tp-note"><span>筆記 {card.notes.length}</span><span className="clamp1" dir="auto" title={card.notes.join('\n')}>{lastNote}</span></p>}
         </div>
       </header>
+      {error && <p className="tp-empty tp-stale" role="status">連線中斷，下面是最後一次讀到的內容，關卡可能已經有人回答：{error}</p>}
       <ol className="tc-route" data-block="card-route" style={{ gridTemplateColumns: 'repeat(' + Math.max(1, card.stages.length) + ', minmax(0, 1fr))' }}
         aria-label={'路線：' + card.stages.length + ' 站，用時與花費'}>
         {card.stages.map((s) => (
