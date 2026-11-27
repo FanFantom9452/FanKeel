@@ -31,6 +31,9 @@
 // --baseline runs this tree's command in a clean detached worktree at <sha> and keeps
 // it under `baseline` in suite.json (land-14); --check then stands on a red record
 // whose every red test was red there too, saying ` — red as at base <sha8>: <names>`.
+// suite-11: every clean checkout — --baseline's and the whole run's — gets this tree's
+// node_modules linked in (linkModules), top level and beside each package.json one level
+// down, and the links come off before the checkout is removed.
 // --concurrency <n|share> passes node --test --test-concurrency: a whole number of
 // workers, or a share between 0 and 1 of os.availableParallelism(); without it,
 // .fankeel/suite.json's `concurrency` key, else node's own default (test-19).
@@ -346,6 +349,52 @@ function commitIn(tree, given) {
 
 const BASE_NAMES = 10;
 
+// suite-11: the node_modules directories tree has and a clean checkout lacks — at the
+// top and one directory down, beside a package.json the checkout holds — linked into
+// dir (a junction on Windows, which needs no rights), so a test that skips without its
+// packages, as tests/station-v2-ui.test.js does, runs there as it runs here.
+// Returns the links made, for unlinkModules; one that cannot be made is said on stderr.
+function linkModules(tree, dir) {
+    const made = [];
+    const subs = [''];
+    try {
+        for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+            if (d.isDirectory() && d.name !== '.git' && d.name !== 'node_modules') subs.push(d.name);
+        }
+    } catch (e) {
+        return made;
+    }
+    for (const sub of subs) {
+        if (!fs.existsSync(path.join(dir, sub, 'package.json'))) continue;
+        const from = path.join(tree, sub, 'node_modules');
+        const to = path.join(dir, sub, 'node_modules');
+        let isDir = false;
+        try { isDir = fs.statSync(from).isDirectory(); } catch (e) { /* not installed here */ }
+        if (!isDir || fs.existsSync(to)) continue;
+        try {
+            fs.symlinkSync(from, to, 'junction');
+            made.push(to);
+        } catch (e) {
+            process.stderr.write('suite: could not link ' + from + ' into the clean checkout (' + e.code + ') — tests that need it are skipped there\n');
+        }
+    }
+    return made;
+}
+
+// The links linkModules made, removed as links — never through them — before the
+// checkout is. Returns the ones that would not come off.
+function unlinkModules(links) {
+    const stuck = [];
+    for (const l of links) {
+        try {
+            fs.unlinkSync(l);
+        } catch (e) {
+            try { fs.rmdirSync(l); } catch (e2) { stuck.push(l); }
+        }
+    }
+    return stuck;
+}
+
 // Run fn(dir) in a detached worktree of tree's repository at sha, removed after.
 // prep(dir), if given, returns a refusal text or null. Returns { value } or { fail }.
 function inCleanTree(tree, sha, prep, fn) {
@@ -357,16 +406,23 @@ function inCleanTree(tree, sha, prep, fn) {
         fs.rmSync(parent, { recursive: true, force: true });
         return { fail: 'suite: git worktree add at ' + sha.slice(0, 8) + ' failed — ' + String(e.stderr || e.message).trim().split(/\r?\n/)[0] };
     }
+    let links = [];
     try {
+        links = linkModules(tree, base);
         const why = prep ? prep(base) : null;
         return why ? { fail: why } : { value: fn(base) };
     } finally {
-        try {
-            execFileSync('git', ['worktree', 'remove', '--force', base], { cwd: tree, stdio: 'ignore', windowsHide: true });
-        } catch (e) {
-            process.stderr.write('suite: could not remove the base worktree ' + base + ' — run git worktree remove --force ' + base + ', then git worktree prune\n');
+        const stuck = unlinkModules(links);
+        if (stuck.length) {
+            process.stderr.write('suite: left the base worktree ' + base + ' in place — ' + stuck.join(', ') + ' would not come off, and removing the tree through a link would empty what it points at; remove the link by hand, then git worktree remove --force ' + base + '\n');
+        } else {
+            try {
+                execFileSync('git', ['worktree', 'remove', '--force', base], { cwd: tree, stdio: 'ignore', windowsHide: true });
+            } catch (e) {
+                process.stderr.write('suite: could not remove the base worktree ' + base + ' — run git worktree remove --force ' + base + ', then git worktree prune\n');
+            }
+            try { fs.rmSync(parent, { recursive: true, force: true }); } catch (e) { /* the line above names it */ }
         }
-        try { fs.rmSync(parent, { recursive: true, force: true }); } catch (e) { /* the line above names it */ }
     }
 }
 
@@ -735,4 +791,4 @@ if (require.main === module) {
     process.exit(r.code != null ? r.code : r.ok ? 0 : 1);
 }
 
-module.exports = { main, waitLine, browserProblem, stallOf, stallLine, busiestNow, uncommittedClaims };
+module.exports = { main, waitLine, browserProblem, stallOf, stallLine, busiestNow, uncommittedClaims, linkModules, unlinkModules };
