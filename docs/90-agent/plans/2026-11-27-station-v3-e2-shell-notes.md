@@ -1,0 +1,8 @@
+# Group E2 notes — for the session holding the plan stage
+
+1. **Four E1 names E2 uses that `## 共用介面` does not list.** The index lint prints one line for each: `group E2: <name> from group E1 is not in 共用介面`. E2 cannot fix these, because the index is not its file. Add them to the existing rows:
+   - `station-ui/src/v3/route.ts` row: `hrefV3(page, id?, query?): string` — the `href` that `goV3` navigates to. The top tabs, the drawer's gate links and ⌘K's items are `<a href>`s, and copying the hash format into E2 would fork it from `parseV3`.
+   - `station-ui/src/v3/pages.ts` row: `pageOf(page: string): PageView | null` — how `main.tsx` reads the registry. Without it, `registerPage` has no reader. Add `clearPages(): void` (tests only) too. Every V3App test calls it, so that F's, G's and H's pages, which the eager glob loads once they land, do not render in E2's tests.
+   - `station-ui/src/v3/api.ts` row: `resetApi(): void` (tests only). It clears the kept ETags and the pollers between tests, so one test's now.json does not leak into the next.
+2. **`group H: usePoll<T>(…) from group E1 is not in 共用介面`.** This line is H's, but the cause is in the index. The `api.ts` row spells the type `string\|null` (table-escaped), so its key does not match the unescaped token that E1 produces and H consumes. Either write the signature in that cell without a `|` (for example `usePoll<T>(path, ms = 3000)`), or have H consume it as `` `station-ui/src/v3/api.ts` ``.
+3. **E1 dropped `useLive`.** The `api.ts` row does not list it, and Shell takes its 即時/連線中斷 light from its own now.json poll's `error`, which `usePoll` keeps alongside the last data.
