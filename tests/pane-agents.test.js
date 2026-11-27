@@ -251,3 +251,36 @@ test('workflowNode is stalled while it runs and every open agent under it is sta
     assert.equal(workflowNode('w', [n('a', null, true), n('b', null, false)]).stalled, false);
     assert.equal(workflowNode('w', [n('a', NOW, false)]).stalled, false);
 });
+
+// await-30: a brain whose SubagentHandback was refused and that ended on a
+// final text has not ended: its report never arrived.
+const row = (o) => JSON.stringify(o);
+const handback = (ok) => [
+    row({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'h1', name: 'SubagentHandback', input: { message: 'done' } }] } }),
+    row({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'h1', ...(ok ? { content: '{"success": true}' } : { is_error: true, content: 'one report per result' }) }] } }),
+    row({ type: 'assistant', message: { content: [{ type: 'text', text: 'build done' }] } }),
+].join('\n');
+
+test('agentUnsent: a final text after a refused SubagentHandback, none through, is unsent', async () => {
+    const { agentUnsent } = await load();
+    assert.equal(agentUnsent(handback(false)), true);
+    assert.equal(agentUnsent(handback(true)), false);
+    // A tool call after the text: still working.
+    assert.equal(agentUnsent(handback(false) + '\n' + row({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'b1', name: 'Bash', input: {} }] } })), false);
+    // No hand-back at all is not this case.
+    assert.equal(agentUnsent(row({ type: 'assistant', message: { content: [{ type: 'text', text: 'hi' }] } })), false);
+    assert.equal(agentUnsent('not json\n' + handback(false)), true);
+    assert.equal(agentUnsent(''), false);
+});
+
+test('agentTree: an unsent agent is open and, quiet STALL_MS, stalled, even with a stop recorded', async () => {
+    const { agentTree, STALL_MS } = await load();
+    const quiet = NOW - STALL_MS - 1;
+    const [a] = agentTree([{ ...quietFile('u', quiet), unsent: true }], { u: quiet }, 0, NOW);
+    assert.deepEqual([a.end, a.stalled], [null, true]);
+    const [b] = agentTree([{ ...quietFile('s', quiet), unsent: false }], { s: quiet }, 0, NOW);
+    assert.deepEqual([b.end, b.stalled], [quiet, false]);
+    // Unsent but still inside STALL_MS: open and running, not stalled.
+    const [c] = agentTree([{ ...quietFile('r', NOW - M), unsent: true }], { r: NOW - M }, 0, NOW);
+    assert.deepEqual([c.end, c.stalled], [null, false]);
+});

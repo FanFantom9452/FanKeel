@@ -11,7 +11,8 @@
 // at is the meta's mtime, which Claude Code rewrites when the agent stops;
 // started is the transcript's first timestamp, null before its first line.
 // wrote is the transcript's mtime, the agent's last report; absent or null where it was not read.
-export type AgentFile = { id: string; at: number; meta: Record<string, unknown> | null; prefix: Record<string, unknown> | null; tokens?: number | null; started?: number | null; spend?: Spend | null; ran?: Ran | null; wrote?: number | null }
+// unsent is agentUnsent of its transcript (await-30); absent or null where it was not read.
+export type AgentFile = { id: string; at: number; meta: Record<string, unknown> | null; prefix: Record<string, unknown> | null; tokens?: number | null; started?: number | null; spend?: Spend | null; ran?: Ran | null; wrote?: number | null; unsent?: boolean | null }
 // stalled: no stop, its own transcript quiet for STALL_MS, and every agent under it stopped or stalled (agentTree).
 export type AgentNode = { id: string; title: string; type: string; model: string; effort: string; at: number; end: number | null; tokens: number | null; spend?: Spend | null; kids: AgentNode[]; group?: boolean; stalled: boolean }
 
@@ -104,6 +105,42 @@ export function agentRan(text: string): Ran | null {
     if (f) effort = f
   }
   return model || effort ? { model, effort } : null
+}
+
+// await-30: the transcript's last message is a final text with no tool call in it, and a SubagentHandback before
+// it came back refused (an error, or no `"success": true`) with none that went through: its report never arrived.
+export function agentUnsent(text: string): boolean {
+  const rows: Record<string, unknown>[] = []
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue
+    let e: Record<string, unknown>
+    try {
+      e = record(JSON.parse(line))
+    } catch {
+      continue
+    }
+    if (e.type === 'assistant' || e.type === 'user') rows.push(e)
+  }
+  const parts = (e: Record<string, unknown>): Record<string, unknown>[] => {
+    const c = record(e.message).content
+    return Array.isArray(c) ? c.map(record) : []
+  }
+  const last = rows[rows.length - 1]
+  if (!last || last.type !== 'assistant') return false
+  const tail = parts(last)
+  if (tail.some((b) => b.type === 'tool_use') || !tail.some((b) => b.type === 'text' && str(b.text).trim())) return false
+  const ids = new Set(rows.filter((e) => e.type === 'assistant').flatMap(parts).filter((b) => b.type === 'tool_use' && b.name === 'SubagentHandback').map((b) => str(b.id)))
+  let refused = false
+  for (const e of rows) {
+    if (e.type !== 'user') continue
+    for (const b of parts(e)) {
+      if (b.type !== 'tool_result' || !ids.has(str(b.tool_use_id))) continue
+      const said = Array.isArray(b.content) ? b.content.map((x) => str(record(x).text)).join('\n') : str(b.content)
+      if (b.is_error !== true && /"success"\s*:\s*true/.test(said)) return false
+      refused = true
+    }
+  }
+  return refused
 }
 
 // A token count the width of a minutes figure: 892, 79.4k, 1.7M.
@@ -226,7 +263,8 @@ export function agentTree(files: AgentFile[], ended: Record<string, number>, sin
     const model = ran && ran.model ? modelAlias(ran.model) : str(state.model) ? modelAlias(str(state.model)) : titled ? titled[1]! : str(f.meta.model) || '?'
     const effort = (ran ? ran.effort : '') || str(state.effortValue) || (titled ? titled[2] : '') || '?'
     const was = ended[f.id]
-    const end = typeof was === 'number' && Number.isFinite(was) ? was : null
+    // await-30: a stop after a refused hand-back is not an end — the report never arrived — so it stays open and can stall.
+    const end = f.unsent === true ? null : typeof was === 'number' && Number.isFinite(was) ? was : null
     const tokens = typeof f.tokens === 'number' && Number.isFinite(f.tokens) ? f.tokens : null
     const at = typeof f.started === 'number' && Number.isFinite(f.started) ? f.started : f.at
     if (typeof f.wrote === 'number' && Number.isFinite(f.wrote)) wrote.set(f.id, f.wrote)

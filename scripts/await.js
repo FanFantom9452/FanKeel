@@ -23,7 +23,7 @@ const util = require('node:util');
 const { stageGate } = require('../lib/stagegate.js');
 const { readObject } = require('../lib/json.js');
 const registry = require('../lib/registry.js');
-const { answerPath, awaitHandoff, newestCommit, launched, waiterOf, handedBack, wokenAndStopped, workflowOf, fanoutOf, readGate, withCheckout, markFiles, scratchDir } = require('../lib/handoff.js');
+const { answerPath, awaitHandoff, newestCommit, launched, waiterOf, handedBack, wokenAndStopped, workflowOf, fanoutOf, readGate, withCheckout, markFiles, scratchDir, tailEntries } = require('../lib/handoff.js');
 const { newestPlan } = require('../lib/render.js');
 const { transcriptOf } = require('../lib/detail.js');
 const { sessionDirOf, agentFiles } = require('../lib/usage.js');
@@ -169,6 +169,19 @@ function waitFor(opts, env) {
     // then stopped again with nothing still out (lib/handoff.js wokenAndStopped).
     const woken = () => Boolean(own && mark && fs.existsSync(own))
         && wokenAndStopped(own, mark.at, readEnds(root, opts.session)[agentId], outstanding(root, opts.session, agentId, dir + '.jsonl'));
+    // await-30: set by `returned` below the moment a refused hand-back has
+    // sat quiet past --idle with nothing out, so main can tell that
+    // `returned` from a hand-back that went through.
+    let unsentHit = null;
+    const unsentNow = (now = Date.now()) => {
+        if (!own || !fs.existsSync(own) || handedBack(own, since)) return null;
+        let quiet;
+        try { quiet = now - fs.statSync(own).mtimeMs; } catch (e) { return null; }
+        if (quiet < opts.idle * 1000) return null;
+        if (launched(own).length || outstanding(root, opts.session, agentId, dir + '.jsonl', now).length) return null;
+        const text = refusedText(own, since);
+        return text ? { text, quiet } : null;
+    };
     return {
         root, handoff, commit: own ? () => markFiles(root, data, mark, own, fallback).commit : commit, since, agentId, group, lap, kind, activity,
         idleMs: opts.idle * 1000, timeoutMs: opts.timeout * 1000, parkMs: opts.park * 1000, parked,
@@ -184,7 +197,9 @@ function waitFor(opts, env) {
         } : null,
         own,
         // await-26: a hand-back after `after` (the wait's own start) with nothing newer written ends the wait as `returned`.
-        returned: own ? (after) => handedBack(own, Math.max(since, after || 0)) || woken() : null,
+        // await-30: so does a refused hand-back left quiet past --idle; main prints that one as `stalled`.
+        returned: own ? (after) => handedBack(own, Math.max(since, after || 0)) || woken() || Boolean(unsentHit || (unsentHit = unsentNow())) : null,
+        unsentOf: () => unsentHit,
         dir, marks: running,
         workflow: () => Boolean(workflowOf(handoff) || fanoutOf(handoff)),
         worktrees: () => (own ? launched(own) : []).map((id) => path.join(root, '.claude', 'worktrees', 'agent-' + id)).filter((p) => fs.existsSync(p)),
@@ -211,7 +226,8 @@ function writeFailure(state, o) {
         // Anything but a missing file means the count is unknown: say so rather than restart it.
         if (e.code !== 'ENOENT') return null;
     }
-    const next = state === 'stalled' ? (count >= 2 ? 'stop it and dispatch a fresh one listing the commits since the stage began and its worktrees'
+    const next = state === 'stalled' && o.unsent ? 'read ' + (o.unsent.file || 'its transcript\'s last text') + ' as its report; stalled again, stop it and dispatch a fresh one naming that file'
+        : state === 'stalled' ? (count >= 2 ? 'stop it and dispatch a fresh one listing the commits since the stage began and its worktrees'
             : 'SendMessage the agent once; stalled again, stop it and dispatch a fresh one')
         : count >= 2 ? 'stop retrying and ask the user — two failures in a row'
         : state === 'lost' ? 'dispatch a fresh stage agent with the same line'
@@ -290,6 +306,49 @@ function hungSaid(o) {
         + ' — nobody is there to answer it: answer it if you are back, else stop that agent and redo its step another way.';
 }
 
+// await-30 (build 第 3 輪, task-20261127T011637): a brain whose
+// SubagentHandback was refused ("one report per result", the harness
+// reading it as waiting on its own background work) ended its turn on a
+// final text that never reached the controller. Its children had long
+// returned, but another transcript in the session kept moving, so each wait
+// ended `busy` and the next one waited again, printing nothing, for twenty
+// minutes. Read off its own transcript alone: the last message is text with
+// no tool call, a SubagentHandback result stamped after `since` came back
+// refused (an error, or no `"success": true`), and none went through.
+function resultText(b) {
+    return Array.isArray(b.content) ? b.content.map((c) => (c && c.text) || '').join('\n') : String(b.content || '');
+}
+
+function refusedText(own, since) {
+    const blocks = (e) => (e && e.message && Array.isArray(e.message.content) ? e.message.content : []);
+    const rows = (tailEntries(own) || []).filter((e) => e && (e.type === 'assistant' || e.type === 'user'));
+    const last = rows[rows.length - 1];
+    if (!last || last.type !== 'assistant' || blocks(last).some((b) => b && b.type === 'tool_use')) return null;
+    const text = blocks(last).filter((b) => b && b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n').trim();
+    if (!text) return null;
+    const ids = new Set(rows.filter((e) => e.type === 'assistant').flatMap(blocks)
+        .filter((b) => b && b.type === 'tool_use' && b.name === 'SubagentHandback').map((b) => b.id));
+    const results = rows.filter((e) => e.type === 'user' && Date.parse(e.timestamp) > (since || 0))
+        .flatMap(blocks).filter((b) => b && b.type === 'tool_result' && ids.has(b.tool_use_id));
+    const through = results.some((b) => b.is_error !== true && /"success"\s*:\s*true/.test(resultText(b)));
+    return results.length && !through ? text : null;
+}
+
+function unsentPath(handoff) {
+    return handoff.replace(/\.md$/, '-unsent.md');
+}
+
+// The text goes beside the handoff, so the line names a path rather than
+// carrying the report into the controller's context.
+function writeUnsent(o, text) {
+    const file = unsentPath(o.handoff);
+    try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, text + '\n');
+    } catch (e) { return null; }
+    return file.replace(/\\/g, '/');
+}
+
 // The word first, so the controller's rule can name it; then what to do, so
 // the rule does not have to carry every case under the injection's cap.
 // `commitFile` is the candidate that actually matched — `o.commit` may be
@@ -316,6 +375,10 @@ function lineFor(state, o, commitFile) {
     }
     if (state === 'returned') return tag + 'returned ' + (o.agentId || '?') + ' — it handed back with no newer report or commit file: its Agent result is the reply, so act on that; no failure handoff, and no further await for it.';
     if (state === 'lost') return tag + 'lost ' + o.agentId + ' — the stage agent stopped with neither file written: dispatch a fresh one with the same line.' + hungSaid(o);
+    if (state === 'stalled' && o.unsent) return tag + 'stalled ' + (o.agentId || '?') + ' — its SubagentHandback was refused and it ended its turn on a final text that never reached you;'
+        + ' nothing it dispatched is still out and its transcript has been quiet ' + Math.round(o.unsent.quiet / 60000) + ' minutes. Its last text: ' + (o.unsent.file || 'not written')
+        + '. Read that file as its report and act on it as you would its Agent result; if it is not the whole report, run `node ' + AWAIT_SCRIPT + ' --resume ' + (o.agentId || '?')
+        + ' --session ' + o.session + '` and do what its line says.';
     if (state === 'stalled') return tag + 'stalled ' + (o.agentId || '?') + ' — it launched ' + (o.waiting || []).join(', ')
         + ' and says it waits, but nothing was written for ' + Math.round(o.idleMs / 60000) + ' minutes.'
         // cache-1: the agent has been quiet for minutes, so the same cache question as a gate's answer.
@@ -547,7 +610,11 @@ function main(argv, env) {
         if (!m || m.pid !== process.pid) return;
         try { fs.unlinkSync(marker); } catch (e) { /* gone already */ }
     };
-    return awaitHandoff(o).then((state) => {
+    return awaitHandoff(o).then((got) => {
+        // await-30: a `returned` that came from a refused hand-back is the stall it is.
+        const hit = got === 'returned' && o.unsentOf ? o.unsentOf() : null;
+        const state = hit ? 'stalled' : got;
+        if (hit) o.unsent = { ...hit, file: writeUnsent(o, hit.text) };
         if (state === 'stalled') { o.waiting = o.waiting(); o.worktrees = o.worktrees(); }
         release();
         // A group brain returns with no gate, so hooks/gate.js never clears its

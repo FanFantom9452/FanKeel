@@ -158,3 +158,48 @@ test('await.js: a second stalled in a row says stop it and dispatch a fresh one,
     assert.match(body, /^next: .*stop it and dispatch a fresh one/m);
     assert.doesNotMatch(body, /ask the user/);
 });
+
+// await-30 (build 第 3 輪, task-20261127T011637): a brain whose
+// SubagentHandback was refused and which ended its turn on a final text,
+// nothing it dispatched still out, quiet past --idle: stalled, its text in a
+// file beside the handoff, rather than busy and silent.
+const ts = (ms) => new Date(ms).toISOString();
+const refusedBody = (t) => line({ type: 'assistant', timestamp: ts(t), message: { id: 'h', content: [useOf('h1', 'SubagentHandback', { message: 'build done' })] } })
+    + line({ type: 'user', timestamp: ts(t + 1000), message: { content: [{ type: 'tool_result', tool_use_id: 'h1', is_error: true, content: 'one report per result: you are waiting on your own background work' }] } })
+    + line({ type: 'assistant', timestamp: ts(t + 2000), message: { id: 'f', content: [say('build done: 3 tasks, all green')] } });
+
+test('await.js prints stalled for an idle brain whose hand-back was refused, and writes its last text beside the handoff', async () => {
+    const g = brain(refusedBody(Date.now() - 700000));
+    const out = await awaitMain(['--session', SID, '--root', g.root, '--idle', '0.2'], g.env);
+    assert.match(out.text, /^stalled a3f9c2 — its SubagentHandback was refused/, out.text);
+    assert.match(out.text, /build-unsent\.md/);
+    assert.equal(fs.readFileSync(g.task + '/build-unsent.md', 'utf8'), 'build done: 3 tasks, all green\n');
+    assert.match(fs.readFileSync(g.task + '/build-failed.md', 'utf8'), /^next: read .*build-unsent\.md as its report/m);
+});
+
+test('await.js: a refused hand-back with a background child still out stays the await-16 stalled', async () => {
+    const g = brain(asst('m1', [use('t1')]) + launch('t1', 'ac350022849c5b060') + refusedBody(Date.now() - 700000));
+    const out = await awaitMain(['--session', SID, '--root', g.root, '--idle', '0.2'], g.env);
+    assert.match(out.text, /^stalled a3f9c2 — it launched ac350022849c5b060 and/, out.text);
+    assert.equal(fs.existsSync(g.task + '/build-unsent.md'), false);
+});
+
+test('await.js: a hand-back that went through is not read as a refused one', async () => {
+    const t = Date.now() - 700000;
+    const body = line({ type: 'assistant', timestamp: ts(t), message: { id: 'h', content: [useOf('h1', 'SubagentHandback', { message: 'build done' })] } })
+        + line({ type: 'user', timestamp: ts(t + 1000), message: { content: [{ type: 'tool_result', tool_use_id: 'h1', content: '{"success": true}' }] } })
+        + line({ type: 'assistant', timestamp: ts(t + 2000), message: { id: 'f', content: [say('handed back')] } });
+    const g = brain(body);
+    const out = await awaitMain(['--session', SID, '--root', g.root, '--idle', '0.2'], g.env);
+    assert.doesNotMatch(out.text, /^stalled/, out.text);
+    assert.equal(fs.existsSync(g.task + '/build-unsent.md'), false);
+});
+
+test('lineFor: an unsent stall names the file and the resume command, not children', () => {
+    const text = lineFor('stalled', { agentId: 'abrain', session: 'sid', idleMs: 180000, unsent: { file: 'F:/r/build-unsent.md', quiet: 600000, text: 'x' } });
+    assert.match(text, /^stalled abrain — its SubagentHandback was refused/);
+    assert.match(text, /quiet 10 minutes/);
+    assert.match(text, /Its last text: F:\/r\/build-unsent\.md/);
+    assert.match(text, /--resume abrain --session sid/);
+    assert.doesNotMatch(text, /it launched/);
+});
