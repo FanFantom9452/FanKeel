@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createElement, Fragment } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getJson, postAnswer, postForm, resetApi, usePoll } from './api';
+import { clearPages, pageOf, registerPage } from './pages';
 import { hrefV3, parseV3 } from './route';
 import type { GateSummary } from './types';
 
@@ -150,5 +151,26 @@ describe('v3 sources', () => {
     const bad = files.filter((f) => /station-data|@\/lib\/poll|@\/lib\/spend/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
     expect(files.length).toBeGreaterThan(0);
     expect(bad).toEqual([]);
+  });
+});
+
+describe('pages.ts', () => {
+  it('keeps what a page group registers and nothing else', () => {
+    clearPages();
+    const Home = () => createElement('p', null, 'home');
+    registerPage('home', Home);
+    expect(pageOf('home')).toBe(Home);
+    expect(pageOf('spend')).toBeNull();
+  });
+
+  it('a later registration of the same page wins, and clearPages empties it', () => {
+    clearPages();
+    const A = () => createElement('p', null, 'a');
+    const B = () => createElement('p', null, 'b');
+    registerPage('list', A);
+    registerPage('list', B);
+    expect(pageOf('list')).toBe(B);
+    clearPages();
+    expect(pageOf('list')).toBeNull();
   });
 });
