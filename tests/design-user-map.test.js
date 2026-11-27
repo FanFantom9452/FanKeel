@@ -4,12 +4,12 @@
 // mockup prompt carries what the map says.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const { rulesFor } = require('../lib/stages.js');
+const { designSkillText } = require('./design-skill-text.js');
 
 const ROOT = path.join(__dirname, '..');
-const DESIGN = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8');
+const DESIGN = designSkillText(ROOT);
 const FLAT = DESIGN.replace(/\s+/g, ' ');
 
 test('flow before screens sits in step 3, before the mockup is built', () => {

@@ -5,15 +5,18 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { designSkillText } = require('./design-skill-text.js');
+
 const ROOT = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 const SKILL = 'skills/fankeel-design/SKILL.md';
+const textOf = (rel) => (rel === SKILL ? designSkillText(ROOT) : read(rel));
 const has = (rel, needle) =>
-    assert.ok(read(rel).replace(/\s+/g, ' ').includes(needle), `${rel} must contain: ${needle}`);
+    assert.ok(textOf(rel).replace(/\s+/g, ' ').includes(needle), `${rel} must contain: ${needle}`);
 
 test('design SKILL.md has a ## Use section', () =>
-    assert.match(read(SKILL), /`## Use`/));
+    assert.match(textOf(SKILL), /`## Use`/));
 
 test('design SKILL.md gives the Use sentence template', () =>
     has(SKILL, 'When <situation>, <who> wants to <verb>, so that <outcome>'));
@@ -24,7 +27,7 @@ test('design SKILL.md asks who opens it before constraints', () =>
 test('design SKILL.md design review lists 6. **Use**', () => has(SKILL, '6. **Use**'));
 
 test('design SKILL.md Flow-before-screens paragraph points at ## Use', () => {
-    const text = read(SKILL);
+    const text = textOf(SKILL);
     const at = text.indexOf('**Flow before screens.**');
     assert.ok(at >= 0, `${SKILL} must contain the Flow before screens paragraph`);
     const rest = text.slice(at);
@@ -34,7 +37,7 @@ test('design SKILL.md Flow-before-screens paragraph points at ## Use', () => {
 });
 
 test('design SKILL.md Flow paragraph keeps users:, none and assumed', () => {
-    const text = read(SKILL);
+    const text = textOf(SKILL);
     const at = text.indexOf('**Flow before screens.**');
     const para = text.slice(at, at + 1500).split(/\n\s*\n/)[0];
     for (const w of ['`users:`', '`none`', '`assumed`'])
