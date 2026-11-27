@@ -4,7 +4,7 @@
 
 ## 要求
 
-gate 圖真實測試四問題：plan index 撞名、組名依賴無結構、上層組不折行、流程菱形長句
+用真實任務測試 gate 關卡圖，修好測出的四個問題：plan index 撞名、組名與依賴讀不到、上層的組不折行、菱形塞進整個題目。
 
 ## 決定
 
@@ -36,19 +36,19 @@ gate 圖真實測試四問題：plan index 撞名、組名依賴無結構、上�
 
 ## 攔截
 
-- 共 78 次
+- 共 81 次
 - budget other：20 次
 - guard read-only-agent：15 次
 - guard other：14 次
 - guard delete：9 次
+- stop idle-stage：8 次
 - gate preanswer：7 次
-- stop idle-stage：6 次
 - guard merge：2 次
+- wrap-up away-wrap-up：2 次
 - gate away-unanswered：1 次
 - gate gate19-format：1 次
 - guard one-await：1 次
 - wake-gate other：1 次
-- wrap-up away-wrap-up：1 次
 
 ## Commit
 
