@@ -68,6 +68,14 @@ test('fixLines reads `fix: <page>#<block> · Q<n> — <what>`, and nothing short
     assert.deepEqual(situation.fixLines('fix: v3-home#home-waiting · Q1'), []);
 });
 
+test('fixLines refuses a question id with a trailing letter', () => {
+    assert.deepEqual(situation.fixLines('fix: a#b · Q1x — y'), []);
+});
+
+test('fixLines refuses a dash with no reason after it', () => {
+    assert.deepEqual(situation.fixLines('fix: a#b · Q1 —'), []);
+});
+
 test('frontendProblem: a new block wants a confirmed Situation and a block table', () => {
     const edit = { rel: HOME, added: ['home-spend'], design: 'design.md' };
     assert.equal(situation.frontendProblem(CONFIRMED + TABLE, edit), null);
