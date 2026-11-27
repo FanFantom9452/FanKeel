@@ -1,0 +1,84 @@
+/* station-ui/src/v3/review/spend.css — 回顧・花費（mockup-F4.html）：一列控制、左表右細節；1440×900 不捲頁，表與細節各自在框裡捲。 */
+.f4-page { display: flex; flex-direction: column; block-size: 100%; min-block-size: 0; }
+.f4-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 16px 24px 0; }
+.f4-grp { display: inline-flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.f4-lab, .f4-order, .f4-m, .f4-note, .f4-what, .f4-sec h3 { font-size: 12px; color: var(--sd-muted-ink); }
+.f4-lab { font-size: 13px; white-space: nowrap; }
+.f4-div { flex: none; inline-size: 1px; block-size: 24px; background: var(--border); }
+.f4-sel { min-block-size: 44px; max-inline-size: 16rem; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); font-size: 13px; }
+.f4-body { flex: 1; min-block-size: 0; display: grid; grid-template-columns: minmax(0, 1fr) 576px; grid-template-rows: minmax(0, 1fr); gap: 24px; padding: 16px 24px 24px; }
+.f4-table { display: flex; flex-direction: column; gap: 8px; min-block-size: 0; min-inline-size: 0; }
+.f4-thead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.f4-fig { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: 12px; font-weight: 400; color: var(--sd-muted-ink); }
+.f4-fig b { font-size: 24px; font-weight: 600; line-height: 1.3; color: var(--foreground); font-variant-numeric: tabular-nums; }
+.f4-note, .f4-err p { margin: 0; line-height: 1.7; }
+.f4-box, .f4-detail { min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
+.f4-box { flex: 1; }
+.f4-box ol { margin: 0; padding: 0; list-style: none; }
+.f4-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(96px, 11rem) 6rem 4rem 96px; column-gap: 16px; align-items: center; }
+.f4-box[data-by=model] .f4-grid { grid-template-columns: minmax(10rem, 1fr) minmax(96px, 11rem) 6rem 4rem 10rem 96px; }
+.f4-cols { position: sticky; inset-block-start: 0; z-index: 1; padding: 0 8px 4px; font-size: 12px; color: var(--sd-muted-ink); background: var(--background); border-block-end: 1px solid var(--border); }
+.f4-leg { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.f4-leg i, .f4-mini .k i { flex: none; inline-size: 8px; block-size: 8px; border-radius: 2px; }
+.f4-n { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
+.f4-row { position: relative; padding-inline: 8px; border-block-end: 1px solid var(--border); font-size: 13px; }
+.f4-row:hover { background: color-mix(in oklch, var(--muted) 60%, transparent); }
+.f4-row[data-on], .f4-row[data-on]::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 2px; background: var(--sd-warn); }
+.f4-pick, .f4-price, .f4-clear { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.f4-pick { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-block-size: 44px; padding-block: 8px; text-align: start; }
+.f4-box[data-by=model] .f4-pick { grid-column: 1 / 5; }
+.f4-name { min-inline-size: 0; overflow-wrap: anywhere; line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.f4-name small { margin-inline-start: 8px; color: var(--sd-muted-ink); }
+.f4-mono, .f4-name small { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; white-space: nowrap; }
+.f4-price { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; justify-self: end; min-block-size: 44px; padding-inline: 8px; border-radius: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.f4-price:disabled { color: var(--sd-muted-ink); cursor: default; }
+.f4-price svg { inline-size: 14px; block-size: 14px; transition: transform .15s ease-out; }
+.f4-price[aria-expanded=true] svg { transform: rotate(180deg); }
+.f4-prices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; padding: 0 0 8px; font-size: 12px; color: var(--sd-muted-ink); }
+.f4-prices div { display: inline-flex; gap: 8px; white-space: nowrap; }
+.f4-prices dd { margin: 0; color: var(--foreground); font-variant-numeric: tabular-nums; }
+.f4-prices p { flex-basis: 100%; margin: 0; }
+.f4-spark { display: block; inline-size: 96px; block-size: 24px; overflow: visible; }
+.f4-spark polyline { fill: none; stroke: var(--sd-muted-ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.f4-spark circle, .f4-mini .bar i { fill: var(--foreground); background: var(--foreground); }
+.f4-row[data-on] .f4-spark polyline { stroke: var(--foreground); }
+.f4-rest { padding: 8px; font-size: 13px; color: var(--sd-muted-ink); }
+.f4-clear { display: inline-flex; align-items: center; gap: 4px; min-block-size: 44px; padding: 0 16px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; white-space: nowrap; }
+.f4-clear:hover { background: var(--muted); }
+.f4-clear svg, .f4-link svg, .f4-err svg { flex: none; inline-size: 16px; block-size: 16px; }
+.f4-detail { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: 10px; background: var(--card); }
+.f4-dh { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 16px; }
+.f4-dh h2 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.f4-dfig { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: 12px; color: var(--sd-muted-ink); font-variant-numeric: tabular-nums; }
+.f4-dfig b { font-size: 18px; font-weight: 600; color: var(--foreground); }
+.f4-dact { display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; }
+.f4-link { display: inline-flex; align-items: center; gap: 4px; min-block-size: 44px; font-size: 13px; text-decoration: underline; text-underline-offset: 4px; }
+.f4-sec h3 { margin: 0 0 8px; font-weight: 400; line-height: 1.4; }
+.f4-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.f4-days, .f4-heat { display: block; inline-size: 100%; overflow: visible; }
+.f4-days { block-size: 72px; }
+.f4-days .g { stroke: var(--border); }
+.f4-days .b { fill: var(--sd-muted-ink); }
+.f4-days .b[data-today], .f4-heat text.today { fill: var(--sd-warn); }
+.f4-days text, .f4-heat text { fill: var(--sd-muted-ink); font-size: 12px; font-variant-numeric: tabular-nums; }
+.f4-days .b[data-peak], .f4-days text.pk { fill: var(--foreground); font-weight: 600; }
+.f4-stack { display: flex; block-size: 8px; margin-block-end: 8px; border-radius: 2px; overflow: hidden; background: var(--muted); }
+.f4-mini { display: grid; grid-template-columns: minmax(max-content, 1fr) auto auto; align-items: center; gap: 4px 8px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.f4-mini li { display: contents; }
+.f4-mini .k { display: inline-flex; align-items: center; gap: 8px; min-block-size: 20px; }
+.f4-mini .bar { grid-column: 1 / -1; block-size: 4px; margin-block-end: 4px; border-radius: 2px; background: var(--muted); overflow: hidden; }
+.f4-stack i, .f4-mini .bar i { display: block; block-size: 100%; }
+.f4-heat rect.c { fill: color-mix(in oklch, var(--foreground) 5%, transparent); }
+.f4-heat rect.c[data-peak] { stroke: var(--sd-warn); stroke-width: 2; }
+.f4-hkey { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--sd-muted-ink); }
+.f4-hkey li { display: inline-flex; align-items: center; gap: 4px; }
+.f4-hkey i { inline-size: 12px; block-size: 12px; border-radius: 2px; }
+.f4-err { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px 16px; font-size: 13px; line-height: 1.7; }
+.f4-err svg { color: var(--destructive); }
+.f4-sk { display: block; inline-size: 40%; block-size: 24px; border-radius: 6px; background: var(--muted); }
+.f4-pick:focus-visible, .f4-price:focus-visible, .f4-clear:focus-visible, .f4-link:focus-visible, .f4-sel:focus-visible, .f4-box:focus-visible, .f4-detail:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* 每個控制至少 44×44、彼此 8px */
+.f4-ctl .sp-seg { gap: 8px; }
+.f4-ctl .sp-seg button, .f4-sel { min-block-size: 44px; min-inline-size: 44px; }
+.f4-pick, .f4-price, .f4-clear, .f4-link { min-inline-size: 44px; }
+.f4-box ol { display: flex; flex-direction: column; gap: 8px; }
