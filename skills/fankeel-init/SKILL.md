@@ -73,8 +73,8 @@ read `land.integration` `pr` with `land.push` `true`, one `AskUserQuestion`:
 `node <plugin>/scripts/task.js profile set land.integration pr --project <name>` and `node <plugin>/scripts/task.js profile set land.push true --project <name>`;
 the second writes nothing. A rerun finding both set does not ask again.
 
-Where the scout drafted `suite` lines, show its `.fankeel/suite.json` draft and
-write `<project>/.fankeel/suite.json` only after the user approves it, as approved. For a `nightly` tier, name
+Where the scout drafted `suite` lines, show its draft and write
+`.fankeel/suite.json` only after the user approves it; `suite task` lines go in by `node <plugin>/scripts/onboard.js --root <project> --write-task`, the `task` key alone. For a `nightly` tier, name
 `<plugin>/assets/ci/nightly.yml`, a Gitea Actions schedule the user may copy
 into `.gitea/workflows/` — fankeel never writes it into a project.
 

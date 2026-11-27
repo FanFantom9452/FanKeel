@@ -207,3 +207,15 @@ test('a package.json that does not parse is reported by name, not skipped silent
   assert.match(text, /^suite task: skipped broken\/package\.json — it does not parse as JSON$/m);
   assert.equal(draftLines(text).length, 3);
 });
+
+// init-5 要做 2–3: the scout copies onboard.js's suite task lines into its
+// suite.json draft, and init says what approving them writes.
+test('the init scout drafts suite task lines and init names --write-task', () => {
+  const flat = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').replace(/\s+/g, ' ');
+  const scout = flat('agents/fankeel-init-scout.md');
+  const init = flat('skills/fankeel-init/SKILL.md');
+  assert.match(scout, /`suite task <dir> — npm run <name> — <path:line>` for each such line `onboard\.js` printed/);
+  assert.match(scout, /"nightly": \[\.\.\.\], "task": \[\.\.\.\] \}`, which this scout never writes/);
+  assert.match(init, /`suite task` lines go in by `node <plugin>\/scripts\/onboard\.js --root <project> --write-task`, the `task` key alone/);
+  assert.match(init, /only after the user approves it/);
+});

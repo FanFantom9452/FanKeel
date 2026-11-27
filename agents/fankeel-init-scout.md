@@ -70,8 +70,10 @@ many workflow files it read.
 - `<kind>: <path:line> ↔ <path:line> — <one line>` for each `scope:`, `contradiction:` and `duplicate:`;
 - `suite daily|nightly <dir> — <run> — <path:line>` for each `run:` line the
   workflows hold, `nightly` where it names `e2e` or `nightly`, `daily` otherwise,
-  a `--collect-only` line left out; then the same lines as one `.fankeel/suite.json`
-  draft, `{ "daily": [{ "dir", "run" }], "nightly": [...] }`, which this scout never writes;
+  a `--collect-only` line left out;
+- `suite task <dir> — npm run <name> — <path:line>` for each such line `onboard.js`
+  printed, copied as printed; then every `suite` line as one `.fankeel/suite.json`
+  draft, `{ "daily": [{ "dir", "run" }], "nightly": [...], "task": [...] }`, which this scout never writes;
 - `land pr — origin <host> is <github|gitea>` when the `ci` row is not `local`.
 
 Paths relative to `<open>`, forward slashes.
