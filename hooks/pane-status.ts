@@ -261,11 +261,11 @@ export function askState(input: { now: number; gateAt?: number | null; pending?:
 
 // The overview's gate block from an AskState: the head (its words and the seconds left or the minutes waited), the
 // question on two rows at most, cut on the second with the whole in `title`, the meta, and where to answer. Clear
-// has no rows: hooks/pane-svg.ts draws 不需要你 in the ask row itself.
+// has no rows: the next task's hooks/pane-svg.ts draw will draw 不需要你 in the ask row itself.
 export function askRows(st: AskState, inner: number, lang?: Lang): Row[] {
   if (st.kind === 'clear') return []
   const head = st.kind === 'count' ? `${askSay(lang, 'count')} · ${askSay(lang, 'left', { n: st.secs })}` : `${askSay(lang, 'terminal')} · ${askSay(lang, 'waited', { n: st.mins })}`
-  const rows: Row[] = [row('gate', title('gate', cut(head, inner)))]
+  const rows: Row[] = [row('gate', { ...title('gate', cut(head, inner)), title: head })]
   if (st.question) {
     const lines = wrap(st.question, inner)
     const rest = lines.slice(1).join(WIDE.test(lines[1] ?? '') ? '' : ' ')
