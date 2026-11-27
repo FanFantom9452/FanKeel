@@ -225,3 +225,33 @@ test('fankeel-verify runs blocks.js over the range and reads gone: as a defeated
   const flat = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-verify', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   assert.match(flat, /Leave it off a change with no screen behind it\. Each changed page: `node <plugin>\/scripts\/blocks\.js --range <base>\.\.HEAD` lists tests guarding a removed block; a `gone:` line is a defeated row\./);
 });
+
+const withTracked = (fake, fn) => {
+  const tracked = require('../lib/tracked.js');
+  const real = tracked.trackedFiles;
+  const key = require.resolve('../scripts/blocks.js');
+  tracked.trackedFiles = fake;
+  delete require.cache[key];
+  try { return fn(require('../scripts/blocks.js')); } finally { tracked.trackedFiles = real; delete require.cache[key]; }
+};
+const targets = { src: new Map([['home', ['ui/home/**']]]) };
+
+test('table warns when the file list cannot be read at all', () => {
+  const w = withTracked(() => null, (b) => b.table('/x', targets).warnings);
+  assert.ok(w.some((x) => /could not list the tracked files/.test(x)), w.join('\n'));
+});
+
+test('table warns when the file list was truncated or had unlistable directories', () => {
+  const w = withTracked(() => ({ files: [], truncated: true, unlistable: 2 }), (b) => b.table('/x', targets).warnings);
+  assert.ok(w.some((x) => /cut short/.test(x)), w.join('\n'));
+  assert.ok(w.some((x) => /2 directories could not be listed/.test(x)), w.join('\n'));
+});
+
+test('table warns about a tracked file that is not on disk', () => {
+  const root = repo({ 'ui/home/Home.tsx': HOME, 'tests/home.test.js': HOME_TEST });
+  fs.rmSync(path.join(root, 'ui/home/Home.tsx'));
+  fs.rmSync(path.join(root, 'tests/home.test.js'));
+  const r = run(root);
+  assert.match(r.stdout, /\nwarn: tracked file not on disk: ui\/home\/Home\.tsx\n/);
+  assert.match(r.stdout, /\nwarn: tracked file not on disk: tests\/home\.test\.js\n/);
+});

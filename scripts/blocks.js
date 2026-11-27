@@ -95,11 +95,17 @@ function table(root, targets) {
     const found = trackedFiles(root);
     const files = found ? found.files.map((f) => String(f).replace(/\\/g, '/')) : [];
     const warnings = [];
+    if (!found) warnings.push('could not list the tracked files under ' + root + ', so no page was read');
+    else {
+        if (found.truncated) warnings.push('the file list was cut short, so some files were not read');
+        if (found.unlistable) warnings.push(found.unlistable + ' director' + (found.unlistable === 1 ? 'y' : 'ies') + ' could not be listed, so files in them were not read');
+    }
     const skipped = [];
     const scans = new Map();
     const scanOf = (rel) => {
         if (scans.has(rel)) return scans.get(rel);
         const text = readText(root, rel);
+        if (text === null) warnings.push('tracked file not on disk: ' + rel);
         let s = null;
         if (text !== null && text.split('\n').some((l) => l.length > GENERATED_LINE)) {
             skipped.push(rel);
@@ -151,7 +157,10 @@ function table(root, targets) {
     for (const rel of files) {
         if (!TEST.test(rel)) continue;
         const text = readText(root, rel);
-        if (text === null) continue;
+        if (text === null) {
+            warnings.push('tracked file not on disk: ' + rel);
+            continue;
+        }
         for (const c of coversOf(text)) {
             const at = rel + ':' + c.line;
             const m = ITEM.exec(c.item);
