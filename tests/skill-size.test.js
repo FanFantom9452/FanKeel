@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs');
 const { skillFiles, main } = require('../scripts/input-check.js');
 
 // A ratchet, not a target: each cap is the size measured on 2026-11-04 after
@@ -22,7 +23,7 @@ const CAPS = {
     'fankeel-audit': 24600,// 2026-11-10: + `## Moving one bucket` (docs-move.js --bucket); 11-12: + the stale flow regions row (todo-batch I flows); 11-14: + the --reject step and the rejected brief line (todo-sweep B); 11-24: + the --sweep/--dry-run sentence in the residue section (todo-patrol-5 C), then raised by the last-findings paragraph and the rule-pair report (audit-15, dedup-1, 11-25 todo-patrol J)
     'fankeel-plan': 24800,// raised by the group caps, owns and ## 共用介面 rules in the split section (11-12 todo-batch C), then the **Planned at:** and **Flows:** rules (11-14 todo-sweep：plan 版本章), then the `## Commands a hook stops` section, then the index-owner, unknown-dependency and build-order batch rules (11-27 gate-diagram-fix A)
     'fankeel-verify': 20600, // raised by one evidence row per design flow (11-14 todo-sweep：設計走查), then the upstream cold-read rule (11-24 handoff-upstream D), then raised by the mockup-match paragraph (render-12, 11-25 todo-patrol K)
-    'fankeel-design': 22200, // raised by the screen kinds and phone-home sentences (11-09 screen-jobs), then the `## Use` block rules (11-12 design-use), then the numbered flow table and first-screen-first rule (11-14 todo-sweep：設計走查), then the three-step Widths order with design.phone and the read-at-design paragraph (11-19 patrol-2 G); lowered when gate A moved to direction.md and the Widths steps became one phone sentence (11-19 design-entry-gate D), then the upstream cold-read rule (11-24 handoff-upstream D), then the flow entry-screen sentence (11-25 pane-todo-flow-entry B), then the costliest: trade-off line (judgement 2026-11-26-threads-useeffect-taste)
+    'fankeel-design': 12600, // raised by the screen kinds and phone-home sentences (11-09 screen-jobs), then the `## Use` block rules (11-12 design-use), then the numbered flow table and first-screen-first rule (11-14 todo-sweep：設計走查), then the three-step Widths order with design.phone and the read-at-design paragraph (11-19 patrol-2 G); lowered when gate A moved to direction.md and the Widths steps became one phone sentence (11-19 design-entry-gate D), then the upstream cold-read rule (11-24 handoff-upstream D), then the flow entry-screen sentence (11-25 pane-todo-flow-entry B), then the costliest: trade-off line (judgement 2026-11-26-threads-useeffect-taste); lowered when step 3, the mockup, moved to mockup.md (11-27 station-v3 J, judgement 2026-11-24-workflow-users-first:171)
     'fankeel-init': 14500, // raised by the TODO title format line (11-13 todo-gap), then the rejected.js list/filter/add steps for the slimmer in step 7 (11-15 todo-sweep C retro-2)
     'fankeel-ask': 14400, // raised by the open-ended-question paragraph in step 1 (11-08 altitude); +station: line (11-09 patrol); + the sources: rule, seen.js find before fetching an account (11-14 todo-sweep：sources: 規則); + the workflow line (11-16 dispatch.workflow), then the upstream cold-read rule (11-24 handoff-upstream D), then the pasted-images step and the image description rule in step 1 (11-24 todo-patrol-5 A2), then the several-questions section (11-25 todo-patrol D ask-5)
     'fankeel-explain': 4700,
@@ -50,5 +51,27 @@ test('every SKILL.md has its own byte cap, and none grows past it', () => {
     for (const s of list) {
         const name = path.basename(path.dirname(s.file));
         assert.ok(s.bytes <= CAPS[name], name + ' is ' + s.bytes + ' bytes, cap ' + CAPS[name]);
+    }
+});
+
+test('design step 3 lives in mockup.md, and SKILL.md points at it once', () => {
+    const dir = path.join(__dirname, '..', 'skills', 'fankeel-design');
+    const skill = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
+    assert.ok(fs.existsSync(path.join(dir, 'mockup.md')), 'no skills/fankeel-design/mockup.md');
+    const step = fs.readFileSync(path.join(dir, 'mockup.md'), 'utf8');
+    assert.match(step, /^---\r?\nstatus: current\r?\n/);
+    assert.match(skill, /### 3\. The mockup — frontend work only/);
+    assert.equal(skill.split('[mockup.md](mockup.md)').length - 1, 1, 'one pointer to mockup.md');
+    for (const head of [
+        '**Flow before screens.**',
+        '**First piece, then the rest.**',
+        "**The mockup is built from the project's own parts**",
+        '**Widths follow the project.**',
+        '**Before the gate, the page can be tuned block by block.**',
+        '**A review before the gate.**',
+        '**One way through the gate.**',
+    ]) {
+        assert.ok(step.includes(head), 'mockup.md lacks ' + head);
+        assert.ok(!skill.includes(head), 'SKILL.md still holds ' + head);
     }
 });
