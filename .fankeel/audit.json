@@ -1,5 +1,5 @@
 {
-  "last": "2026-11-24",
+  "last": "2026-11-27",
   "rejected": [
     {
       "target": "lib/weekly-reply.js:59",
@@ -227,5 +227,92 @@
       "why": "deliberate: different readers — skills/fankeel-design/SKILL.md:70-75 is the ladder the design stage climbs before it adds anything to a design; agents/fankeel-implementer.md:56-60 is the same ladder for the implementer, who reads only its own agent file and brief and never the design skill; the user chose 標為刻意保留 at the 2026-11-26 patrol gate (dedup-1)",
       "date": "2026-11-26"
     }
-  ]
+  ],
+  "findings": [
+    {
+      "id": "5611ff73",
+      "target": "docs/90-agent/reference/subagents.md:81",
+      "what": "guard.js line cite moved to :418; front-end refusal not described",
+      "state": "open",
+      "first": "2026-11-27"
+    },
+    {
+      "id": "5271abce",
+      "target": "docs/90-agent/reference/collisions.md:204",
+      "what": "guard.js line cite moved to :421",
+      "state": "open",
+      "first": "2026-11-27"
+    },
+    {
+      "id": "ca425424",
+      "target": "docs/01-guide/what-runs.md:50",
+      "what": "TODO donut described on overview; v3 overview draws one-row todoSumSvg",
+      "state": "open",
+      "first": "2026-11-27"
+    },
+    {
+      "id": "dabda53d",
+      "target": "docs/02-architecture/users.md:33",
+      "what": "pane overview cites pane-svg.ts:1129, gone; v3 spend/todo blocks missing",
+      "state": "open",
+      "first": "2026-11-27"
+    },
+    {
+      "id": "d5d10f69",
+      "target": "docs/02-architecture/pipeline.md:815",
+      "what": "front-end edit guard (frontendSituationReason) not described",
+      "state": "open",
+      "first": "2026-11-27"
+    },
+    {
+      "id": "804534fd",
+      "target": "agents/fankeel-implementer.md:36",
+      "what": "implementer not told a front-end edit can be refused",
+      "state": "open",
+      "first": "2026-11-27"
+    },
+    {
+      "id": "a76f5897",
+      "target": "docs/90-agent/reference/station.md:51",
+      "what": "GET /v3 route missing",
+      "state": "open",
+      "first": "2026-11-27"
+    },
+    {
+      "id": "8c243153",
+      "target": "docs/90-agent/reference/station.md:1057",
+      "what": "says open tabs reload after restart; v3 tab does not",
+      "state": "open",
+      "first": "2026-11-27"
+    },
+    {
+      "id": "e67f63c7",
+      "target": "docs/02-architecture/layout.md:108",
+      "what": "assets/station-v3/ missing",
+      "state": "open",
+      "first": "2026-11-27"
+    },
+    {
+      "id": "916ea284",
+      "target": "skills/fankeel-design/mockup.md:148",
+      "what": "guard scope narrower than code (station-ui/** and render.json src)",
+      "state": "open",
+      "first": "2026-11-27"
+    },
+    {
+      "id": "14386995",
+      "target": "docs/90-agent/reference/enforcement.md:38",
+      "what": "design.0 row implies design.mockup off disables the front-end guard",
+      "state": "open",
+      "first": "2026-11-27"
+    },
+    {
+      "id": "8e17ca30",
+      "target": "scripts/station.js:748",
+      "what": "open /v3 tab never reloads after a station restart (TODO station-118)",
+      "state": "open",
+      "first": "2026-11-27"
+    }
+  ],
+  "findingsAt": "2026-11-27"
 }

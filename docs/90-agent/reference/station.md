@@ -48,7 +48,7 @@ nothing serves it. The asking is `ensureServe` (`lib/serve.js:169`, `function en
   other than 200, a body that is not JSON, or another pid. One is started.
 
 The station asks the same question itself on every page load from this
-machine — `GET /` and `GET /f/<id>/<tab>`. When the fingerprint on disk is no
+machine — `GET /`, `GET /v3` and `GET /f/<id>/<tab>`. When the fingerprint on disk is no
 longer the one it started with, that load is answered with a short page
 (`restartPage`, `scripts/station.js:317`, `function restartPage(pid) {`) that polls `station/health`; the
 station closes its listeners and `serve.json`, and once the port is free it
@@ -1054,7 +1054,7 @@ The page speaks 繁中 only. Station v2's strings are zh-TW, 偏好 › 關於 s
 
 ## Station v3 beside v2
 
-`/v3` is the third page set, served next to `/v2`. It is `index.html` of `assets/station-v3/` with the relative references pointed at `/station-v3/` and this run's nonce filled in; `/station-v3/` answers the three built files by name. Through the tailnet `/v3` follows `/v2`'s rule: a paired phone asking `?full=1` gets the page, anything else goes to `/m`. A restart or a changed plugin file sends an open `/v3` tab to reload, the way `/v2` does.
+`/v3` is the third page set, served next to `/v2`. It is `index.html` of `assets/station-v3/` with the relative references pointed at `/station-v3/` and this run's nonce filled in; `/station-v3/` answers the three built files by name. Through the tailnet `/v3` follows `/v2`'s rule: a paired phone asking `?full=1` gets the page, anything else goes to `/m`. A new loopback load of `/v3` while a restart is pending or a plugin file has changed is answered with `restartPage` (`scripts/station.js:748`); a `/v3` tab already open only polls JSON, which never checks, so it is not reloaded (a TODO tracks this).
 
 The pages poll small JSON answers rather than `station-data.js`. All are GET only, each 200 carries a weak ETag of its body and a request whose `If-None-Match` names it gets `304`, and an error answer carries no ETag. The clock is floored to a 15 s tick, so polls inside one tick with nothing moved build the same body.
 

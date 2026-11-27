@@ -812,10 +812,11 @@ the prompt neither opens `direction sketch:` nor has a `direction:` line
 behind it. It says `phone no`, and the prompt asks to `also draw a phone
 frame`. Both lines are read from the last `## Situation`.
 
-It also refuses the first edit of a front-end file (a `render.json` page's
-`src`) that adds a `data-block` the file did not have, until design.md holds a
-confirmed `## Situation` and a block table; an edit that adds none is a fix and
-needs a `fix: <page>#<block> · Q<n> — <what>` line (`frontendSituationReason`
+It also judges every Edit or Write of a front-end file (anything under
+`station-ui/`, or a `render.json` page's `src`, less the `untraced` globs). One
+that adds a `data-block` the file did not have is refused until design.md holds a
+confirmed `## Situation` and a block table; an edit that adds none passes on that
+Situation and table, or else on a `fix: <page>#<block> · Q<n> — <what>` line (`frontendSituationReason`
 in `hooks/guard.js`).
 
 A phone frame is the user's answer, not the project's. A page 480 wide or

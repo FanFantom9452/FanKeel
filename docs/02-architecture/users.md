@@ -30,10 +30,9 @@ nature: tool, app
   Next is the task with its route as a station timeline, then ctx / 5h / 7d, the counts and the spend.
   Every overview block but the clash carries a › and opens its tab; the gate opens the station's gate page (`#/s/<id>/gate`).
   The agents tab folds each agent's own agents away at its chevron and marks one quiet past ten minutes as stalled.
-  The overview's TODO block comes right after the summary rows: a ring split by state with the total in it, drawn whether or not the station runs.
-  A session with no task entry gets no ring (`hooks/pane-svg.ts:1129`).
-  With the station up each state's row opens the station's TODO group.
-  With it off the rows are plain, and one dim line says 開監控站後，點一類看清單.
+  The overview's TODO block comes right after the spend block (`hooks/pane-status.ts:1223`, `indexOf(v3 ? 'spend' : 'summary')`): one row of TODO, the open count, then each state's word and count, and pressing it opens the Pane's todo tab (`hooks/pane-svg.ts:1278`, `name === 'todo' ? 'todo'`).
+  The ring split by state is drawn only on the todo tab (`hooks/pane-svg.ts:1344`, `todoSvg(`).
+  A session with no task entry gets plain rows, no drawing (`hooks/pane-svg.ts:1338`, `if (!entry) {`).
   The foot is a status bar two rows high.
   Its first row holds 模型 with the model, 思考 with the effort as a five-step bar, and 遠端, the Remote Control chip.
   The chip is a dot when connected, a hollow ring when not, and a dashed ring where the session file cannot be read; the version follows when it fits.

@@ -512,7 +512,7 @@ function mockupSituationReason(root, mine, payload) {
 // design.md, as lib/situation.js frontendProblem judges it. An edit that adds
 // a `data-block` the file did not have is a new page or block and needs a
 // confirmed `## Situation` and a block table; any other needs only a
-// `fix: <page>#<block> · Q<n>` line. The path is tried against the launch
+// `fix: <page>#<block> · Q<n> — <what>` line. The path is tried against the launch
 // directory first, so a worktree session's file reads as its checkout's.
 // A session with no task, or a module that will not load, lets the edit through.
 function frontendSituationReason(root, mine, payload) {

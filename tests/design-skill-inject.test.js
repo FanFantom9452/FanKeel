@@ -53,5 +53,5 @@ test('no hook and no lib file but lib/profile.js names design.skill, so nothing 
             if (KEY.test(fs.readFileSync(path.join(ROOT, dir, name), 'utf8'))) found.push(dir + '/' + name);
         }
     }
-    assert.deepEqual(found, [], 'a file now reads design.skill: say so in skills/fankeel-design/SKILL.md');
+    assert.deepEqual(found, [], 'a file now reads design.skill: say so in skills/fankeel-design/mockup.md');
 });

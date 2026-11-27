@@ -78,7 +78,7 @@ is on `stage.agents`'s list, an `Edit`, `Write` or `NotebookEdit` from the
 controller is denied outright (`hooks/guard.js:302`, `if (!payload.agent_id && WRITE_TOOLS.has(payload.tool_name) && !asksBrief(root, targetOf(payload)) && !inScratch(root, scratch, targetOf(payload))) {`),
 ahead of both `guard` mode and the collision guard below it. That ordering is
 deliberate: the check runs before `guardMode(mine)` is even read
-(`hooks/guard.js:407`, `if (!guardMode(mine)) return;`), so a controller set
+(`hooks/guard.js:418`, `if (!guardMode(mine)) return;`), so a controller set
 to `guard: off` is not exempt from it. `Bash` and `PowerShell` are
 deliberately left out of the set it tests, since a read-only command must pass (`hooks/guard.js:30`, `const WRITE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit']);`):
 the controller still has to run `scripts/task.js` to dispatch, relay a path
@@ -88,6 +88,7 @@ A `fankeel-brain` `Write` or `Edit` under `.fankeel/build/task-*/` is checked to
 (`hooks/guard.js:307`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`): when the task directory it targets is not the
 one `handoff.dirFor` gives for its own session's record, it is denied, and the
 reason names both directories (`lib/guard.js:1473`, `return 'fankeel: a fankeel-brain writes only under its own session\'s task directory. '`).
+Inside a task, a `Write` or `Edit` of a front-end file — `station-ui/**`, or a `.fankeel/render.json` page's `src` that its `untraced` globs do not exclude (`lib/situation.js:178-185`, `if (f.startsWith('station-ui/')) return true;`) — is refused too (`hooks/guard.js:370-379`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`, then `frontendSituationReason` at `hooks/guard.js:518-550`), unless design.md has a confirmed `## Situation` with a block table, or a `fix: <page>#<block> · Q<n> — <what>` line (`lib/situation.js:160`, `const FIX = /^fix:\s*([A-Za-z0-9_.-]+)#([A-Za-z0-9_-]+)\s*[·・]\s*(Q\d+)(?![A-Za-z0-9])\s*—\s*\S/;`); the Situation and table are needed only when the edit adds a `data-block` the file did not have. It runs before `guardMode(mine)`, so `guard: off` does not exempt it; it tests no `agent_id`, so it reaches subagents too; and it does not check `NotebookEdit`.
 
 A fourth entry, matcher `Agent|Task` — both names, because which one the
 host sends for the subagent tool was not verified when it was added — sends

@@ -47,7 +47,7 @@ source_of_truth: .claude-plugin/plugin.json, hooks/mod.ts, hooks/pane.ts
 `hooks/mod.ts` 註冊的 engine module（`compact.ts`、`pane.ts`），不是 command hook：
 
 - **band**：有 task 時在 prompt 上方畫兩行——站名、route 圓點、時間，以及 context 與配額的長條。
-- **Pane**：/fankeel init 時就開、之後不自己關，關閉只靠 `/fankeel-panel`；列出 task、plan 的每個 task、subagent 樹、筆記與 TODO。Desktop 的 Pane 頂端有六個分頁：overview、agents、shell、tasks、todo、spend；筆記排在 tasks 分頁最底下。todo 分頁畫 survey 的報告：這輪挑的 TODO、其他分組、結論、分類對應的下一站，讀過的檔收成一行；按一條就整份打開，按回上一層或 Esc 返回；survey 還在讀時寫「survey 讀取中…」。route 畫成雙環：外環是各站，內環是工作與等 gate 的時間。TODO 區塊是四顆狀態按鈕（可做、待決定、卡住、觀察），按下去在 station 開那個狀態，不列標題。花費區塊並排比較主對話、前景 agent、背景 agent 與 Workflow 的花費，沒有資料的類別寫「尚無資料」。底部有兩顆按鈕：「開啟 station」（鍵 s）開這個 session 的頁面；語言鈕（鍵 l）依 中 → EN → 雙語 輪換，並寫進 `pane.lang`（見 profile 頁的 `pane.lang` 一列）。
+- **Pane**：/fankeel init 時就開、之後不自己關，關閉只靠 `/fankeel-panel`；列出 task、plan 的每個 task、subagent 樹、筆記與 TODO。Desktop 的 Pane 頂端有六個分頁：overview、agents、shell、tasks、todo、spend；筆記排在 tasks 分頁最底下。todo 分頁畫 survey 的報告：這輪挑的 TODO、其他分組、結論、分類對應的下一站，讀過的檔收成一行；按一條就整份打開，按回上一層或 Esc 返回；survey 還在讀時寫「survey 讀取中…」。route 畫成雙環：外環是各站，內環是工作與等 gate 的時間。overview 的花費區塊寫總額，下一行是「主對話 $… · 代理 $…」，再下一行並排 ctx 與 7d 的百分比與短條；TODO 區塊緊接在花費之後，是一行：TODO、未結總數，再接各狀態與數量，按下去開 Pane 的 todo 分頁。依狀態分的圓環只畫在 todo 分頁上。底部有兩顆按鈕：「開啟 station」（鍵 s）開這個 session 的頁面；語言鈕（鍵 l）依 中 → EN → 雙語 輪換，並寫進 `pane.lang`（見 profile 頁的 `pane.lang` 一列）。
 - **compact**：context 到 profile 的 `compact.at`（預設 350k tokens）時自動壓縮。Desktop 與 VS Code 上，Claude Code 2.1.314 起會在 200K 以上的對話閒置、cache 過期時先自己壓縮（`/config` 的 Idle compaction 可關）。所以 `compact.at` 設 350k 以上時，只在你沒離開時才輪到它。
 
 Claude Desktop 跑的是安裝當下的快照，新版要 `claude plugin update fankeel@fankeel` 之後才看得到。

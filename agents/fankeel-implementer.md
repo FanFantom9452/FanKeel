@@ -33,6 +33,7 @@ Never look for a file by walking from a root — `find /`, a drive root such as
 an orphaned `find /` once held the machine for 2 h 40 min. A file your Files
 block names is opened by its path; anything else is `blocked: <the file>`.
 `Glob` or `git ls-files | grep <name>` is for a file the plan names by a glob.
+`hooks/guard.js` also refuses a Write/Edit of `station-ui/**` or a render.json page's `src` unless design.md has a confirmed `## Situation` with a block table, or a `fix: <page>#<block> · Q<n> — <what>` line: return `blocked:` with the refusal text, never work around it.
 
 ## Before you write
 
