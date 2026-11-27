@@ -307,3 +307,137 @@ test('an unknown tab, an unknown id and a non-id are null', () => {
     assert.equal(card.tabOf(f.root, 'aaaaaaaa-1111-4111-8111-111111111111', 'files', {}), null);
     assert.equal(card.tabOf(f.root, '../x', 'files', {}), null);
 });
+
+// The design report this fixture's session waits at, with the gate block a stage agent files.
+const GATE = {
+    plain: { done: '畫了五份 mockup。', result: '先做 /v3。', decide: '收下 spec。', risk: '沒有。' },
+    questions: [{ header: 'Design→Plan', question: 'Design -> Plan | fankeel : 照 spec 進 plan？', multiSelect: false,
+        options: [{ label: 'Go to Plan (Recommended)', description: '收下 spec。' }, { label: 'Stay in Design', description: '再改。' }] }],
+    next: '看完 spec 再決定',
+};
+function gated(extra) {
+    const f = fixture(extra);
+    const write = (file, text) => {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, text);
+    };
+    write(handoff.handoffPath(f.root, f.data, 'survey', 1), 'what is already here\n');
+    write(handoff.answerPath(f.root, f.data, 'survey', 1), JSON.stringify({ answers: { 'Survey -> Design | fankeel : 進 design？': 'Go to Design (Recommended)' } }));
+    const report = handoff.handoffPath(f.root, f.data, 'design', 1);
+    write(report, 'Approach: v3 first.\nspec: docs/x-design.md\n\n```json gate\n' + JSON.stringify(GATE, null, 2) + '\n```\n');
+    const past = new Date(Date.now() - 60e3);
+    fs.utimesSync(report, past, past);
+    return Object.assign(f, { report });
+}
+
+test('gateOf reads the question, options, plain lines, basis and last answer off the stage report', () => {
+    const f = gated();
+    const got = card.gateOf(f.root, SID, {});
+    assert.equal(got.id, SID);
+    assert.equal(got.sid8, 'cccccccc');
+    assert.equal(got.root, f.root);
+    assert.equal(got.stage, 'design');
+    assert.equal(got.header, 'Design→Plan');
+    assert.equal(got.question, 'Design -> Plan | fankeel : 照 spec 進 plan？');
+    assert.deepEqual(got.options[0], { label: 'Go to Plan (Recommended)', description: '收下 spec。', recommended: true });
+    assert.equal(got.options[1].recommended, false);
+    assert.equal(got.plain.decide, '收下 spec。');
+    assert.equal(got.next, '看完 spec 再決定');
+    assert.match(got.basis[0].path, /design\.md$/);
+    assert.equal(got.basis[1].path, 'docs/x-design.md');
+    assert.equal(got.lastAnswer.text, 'Go to Design (Recommended)');
+    assert.ok(got.askedAt > 0);
+});
+
+test('gateOf is null with no gate block, and for an unknown id', () => {
+    const f = fixture();
+    assert.equal(card.gateOf(f.root, SID, {}), null);
+    assert.equal(card.gateOf(f.root, 'aaaaaaaa-1111-4111-8111-111111111111', {}), null);
+});
+
+test('cardOf: the route with state, outputs and decisions, the waiting gate, notes and counts', () => {
+    const f = gated();
+    const got = card.cardOf(f.root, SID, { model: null });
+    assert.equal(got.row.id, SID);
+    assert.equal(got.row.task, 'v3 card fixture');
+    assert.equal(got.row.usd, null);
+    assert.deepEqual(got.stages.map((s) => s.state), ['done', 'now', 'todo', 'todo', 'todo', 'todo']);
+    assert.equal(got.stages[0].decision, 'Go to Design (Recommended)');
+    assert.match(got.stages[0].outputs[0], /survey\.md$/);
+    assert.deepEqual(got.stages[2].outputs, []);
+    assert.equal(got.stages[0].ms, null, 'no gathered row: no clock windows');
+    assert.equal(got.gate.question, 'Design -> Plan | fankeel : 照 spec 進 plan？');
+    assert.deepEqual(got.notes, ['first note']);
+    assert.deepEqual(got.counts, { files: 2, diffLines: 4, chat: 0, dispatch: 0 });
+    assert.ok(Buffer.byteLength(JSON.stringify(got)) < 100 * 1024);
+});
+
+test('an answer written after the report clears the card\'s gate; gateOf still returns it with that answer', () => {
+    const f = gated();
+    fs.writeFileSync(handoff.answerPath(f.root, f.data, 'design', 1), JSON.stringify({ answers: { 'Design -> Plan | fankeel : 照 spec 進 plan？': 'Go to Plan (Recommended)' } }));
+    assert.equal(card.cardOf(f.root, SID, { model: null }).gate, null);
+    assert.equal(card.gateOf(f.root, SID, {}).lastAnswer.text, 'Go to Plan (Recommended)');
+});
+
+test('a hook-held question with no gate block: gateOf returns it while held and null once answered', () => {
+    const f = fixture();
+    const held = handoff.pendingPath(f.root, f.data, 'design');
+    fs.mkdirSync(path.dirname(held), { recursive: true });
+    const now = Date.now();
+    fs.writeFileSync(held, JSON.stringify({ questions: GATE.questions, at: now, until: now + 600e3 }) + '\n');
+    const got = card.gateOf(f.root, SID, {});
+    assert.equal(got.question, 'Design -> Plan | fankeel : 照 spec 進 plan？');
+    assert.equal(got.plain, null, 'no gate block, no plain lines');
+    assert.equal(got.askedAt, now);
+    assert.equal(card.cardOf(f.root, SID, { model: null }).gate.question, got.question);
+    // hooks/gate.js stationAnswers: the answer lands, then the pending file goes.
+    fs.writeFileSync(handoff.answerPath(f.root, f.data, 'design', 1), JSON.stringify({ answers: { [GATE.questions[0].question]: 'Go to Plan (Recommended)' } }));
+    fs.unlinkSync(held);
+    assert.equal(card.gateOf(f.root, SID, {}), null);
+    assert.equal(card.cardOf(f.root, SID, { model: null }).gate, null);
+});
+
+test('a hook-held question over a filed gate block: gateOf still returns the filed gate once answered', () => {
+    const f = gated();
+    const held = handoff.pendingPath(f.root, f.data, 'design');
+    const now = Date.now();
+    fs.writeFileSync(held, JSON.stringify({ questions: GATE.questions, at: now, until: now + 600e3 }) + '\n');
+    assert.equal(card.gateOf(f.root, SID, {}).lastAnswer.text, 'Go to Design (Recommended)');
+    fs.writeFileSync(handoff.answerPath(f.root, f.data, 'design', 1), JSON.stringify({ answers: { [GATE.questions[0].question]: 'Go to Plan (Recommended)' } }));
+    fs.unlinkSync(held);
+    const got = card.gateOf(f.root, SID, {});
+    assert.equal(got.question, 'Design -> Plan | fankeel : 照 spec 進 plan？');
+    assert.equal(got.plain.decide, '收下 spec。');
+    assert.equal(got.lastAnswer.text, 'Go to Plan (Recommended)');
+    assert.equal(card.cardOf(f.root, SID, { model: null }).gate, null);
+});
+
+test('a session that is down shows no waiting gate and its stage as done', () => {
+    const f = gated({ active: false });
+    const got = card.cardOf(f.root, SID, { model: null });
+    assert.equal(got.gate, null);
+    assert.equal(got.stages[1].state, 'done');
+});
+
+test('stage time and cost come from the gathered row\'s clock windows, an open one up to the model\'s clock', () => {
+    const f = gated();
+    const station = require('../lib/station.js');
+    const row = Object.assign({}, station.focusOf(f.root, SID, {}).row, {
+        stages: [{ stage: 'survey', from: 1000, to: 61000, usd: 3.32, waited: null }, { stage: 'design', from: 61000, to: null, usd: null, waited: null }],
+    });
+    const model = { generatedAt: new Date(181000).toISOString(), registries: [{ root: f.root, gone: false, profiles: {}, list: null, sessions: [row] }] };
+    const got = card.cardOf(f.root, SID, { model });
+    assert.equal(got.row.id, SID);
+    assert.equal(got.row.root, f.root);
+    assert.equal(got.stages[0].ms, 60000);
+    assert.equal(got.stages[0].usd, 3.32);
+    assert.equal(got.stages[1].ms, 120000);
+    assert.equal(got.stages[1].usd, null);
+    assert.equal(card.cardOf(f.root, SID, { model, nowMs: 241000 }).stages[1].ms, 180000);
+    assert.deepEqual(card.cardOf(f.root, SID, { model }), got, 'one model, one body');
+});
+
+test('cardOf is null for an unknown id', () => {
+    const f = fixture();
+    assert.equal(card.cardOf(f.root, 'aaaaaaaa-1111-4111-8111-111111111111', { model: null }), null);
+});
