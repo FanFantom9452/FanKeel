@@ -6,8 +6,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { NowPayload } from '../types';
-import { dotsOf, dur, endLabel, Name, tip, usd } from './bits';
-import { chartTop, Landed, QuotaBars, quotaNotes, Spend30, Stopped, topModels } from './Rail';
+import { Cost, dotsOf, dur, endLabel, Name, tip, usd } from './bits';
+import { chartTop, Landed, QuotaBars, quotaNotes, Spend30, SpendBox, Stopped, topModels } from './Rail';
 
 const MIN = 60e3;
 const at = (d: number, h: number, m = 0) => new Date(2026, 10, d, h, m).getTime();
@@ -74,6 +74,71 @@ describe('Rail', () => {
     expect(clear).toHaveBeenCalledOnce();
     rerender(<Stopped stopped={{ n: 0, oldestId: null, oldestMs: null }} />);
     expect(screen.getByText(/沒有停了沒收的 session/)).toBeTruthy();
+  });
+  it('stopped: while clearing the button says 清除中… and is disabled; a failure is said, not swallowed', async () => {
+    let fail!: (e: unknown) => void;
+    const clear = vi.fn(() => new Promise<string>((_, rej) => { fail = rej; }));
+    render(<Stopped stopped={{ n: 3, oldestId: null, oldestMs: null }} onClear={clear} />);
+    fireEvent.click(screen.getByText('清掉 3 個 session'));
+    const busy = (await screen.findByText('清除中…')).closest('button')!;
+    expect(busy.disabled).toBe(true);
+    expect(busy.getAttribute('aria-busy')).toBe('true');
+    fail(new Error('伺服器沒回應'));
+    expect(await screen.findByText('沒有清掉：伺服器沒回應')).toBeTruthy();
+    expect(screen.getByText('清掉 3 個 session').closest('button')!.disabled).toBe(false);
+  });
+  it('stopped: a non-Error rejection is still said', async () => {
+    render(<Stopped stopped={{ n: 3, oldestId: null, oldestMs: null }} onClear={() => Promise.reject('斷線')} />);
+    fireEvent.click(screen.getByText('清掉 3 個 session'));
+    expect(await screen.findByText('沒有清掉：斷線')).toBeTruthy();
+  });
+  it('stopped: once the poll says 0 the clear result line stays beside the empty text', async () => {
+    const { rerender } = render(<Stopped stopped={{ n: 2, oldestId: null, oldestMs: null }} onClear={async () => '清掉了 1 個專案裡停了沒收的 session'} />);
+    fireEvent.click(screen.getByText('清掉 2 個 session'));
+    await screen.findByText('清掉了 1 個專案裡停了沒收的 session');
+    rerender(<Stopped stopped={{ n: 0, oldestId: null, oldestMs: null }} onClear={async () => ''} />);
+    expect(screen.getByText(/沒有停了沒收的 session/)).toBeTruthy();
+    expect(screen.getByText('清掉了 1 個專案裡停了沒收的 session').getAttribute('role')).toBe('status');
+  });
+  it('a missing amount is a dash with its own label, never $0', () => {
+    const { container } = render(<><Cost v={null} /><Landed n={2} usdPer={null} /></>);
+    const dashes = container.querySelectorAll('.dash');
+    expect(dashes).toHaveLength(2);
+    for (const d of dashes) { expect(d.textContent).toBe('—'); expect(d.getAttribute('aria-label')).toBe('沒有花費紀錄'); }
+    expect(container.textContent).not.toContain('$');
+    expect(render(<Cost v={0} />).container.textContent).toBe('$0.00');
+  });
+  it('spend box: 今天 and 本週 each show their own amount and link to 回顧・花費', () => {
+    const { container } = render(<SpendBox spend={{ today: 12.34, week: 56.78, total30: 676.94, days: [day(26, 439.22), day(27, 237.72)] }} />);
+    const links = container.querySelectorAll<HTMLAnchorElement>('[data-block="spend-today"] a');
+    expect([...links].map((a) => a.textContent)).toEqual(['今天$12.34', '本週$56.78']);
+    for (const a of links) expect(a.getAttribute('href')).toBe('#/review/spend');
+    expect(screen.getByText('$676.94')).toBeTruthy();
+  });
+  it('chart: every key and pointer path moves or closes the tooltip', () => {
+    const { container } = render(<Spend30 days={[day(25, 100), day(26, 200), day(27, 300)]} total={600} />);
+    const plot = screen.getByRole('group');
+    const tipEl = container.querySelector<HTMLElement>('#sc-tip')!;
+    const head = () => (tipEl.hidden ? '' : tipEl.querySelector('h3')!.textContent);
+    const cols = container.querySelectorAll('.sc-col');
+    expect(head()).toBe('');
+    fireEvent.focus(plot);
+    expect(head()).toContain('11/27');
+    fireEvent.blur(plot);
+    expect(head()).toBe('');
+    fireEvent.keyDown(plot, { key: 'Home' });
+    expect(head()).toContain('11/25');
+    fireEvent.keyDown(plot, { key: 'ArrowRight' });
+    expect(head()).toContain('11/26');
+    fireEvent.keyDown(plot, { key: 'ArrowRight' });
+    fireEvent.keyDown(plot, { key: 'ArrowRight' });
+    expect(head()).toContain('11/27');
+    fireEvent.keyDown(plot, { key: 'Escape' });
+    expect(head()).toBe('');
+    fireEvent.pointerMove(cols[1]);
+    expect(head()).toContain('11/26');
+    fireEvent.pointerLeave(plot);
+    expect(head()).toBe('');
   });
   it('every truncated quota text carries its own title', () => {
     const { container } = render(<QuotaBars quota={[A()]} />);

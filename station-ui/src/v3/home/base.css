@@ -9,8 +9,8 @@
 .hm-hs { margin-inline-start: auto; font-size: 12px; font-weight: 400; color: var(--sd-muted-ink); white-space: nowrap; }
 /* Spend.css:2-3 的前五色，換本地名：v3 bundle 不帶 v2 的 Spend.css */
 :root { --hm-sp-1: #2a78d6; --hm-sp-2: #eb6834; --hm-sp-3: #1baf7a; --hm-sp-4: #eda100; --hm-sp-5: #e87ba4; }
-.dark { --hm-sp-1: #3987e5; --hm-sp-2: #d95926; --hm-sp-3: #199e70; --hm-sp-4: #c98500; --hm-sp-5: #d55181; } .hm-quota { display: flex; flex-direction: column; gap: 4px; }
-.qb-acct { display: grid; gap: 8px; } .hm-quota { gap: 8px; } .qb-acct + .qb-acct { margin-block-start: 4px; padding-block-start: 8px; border-block-start: 1px solid var(--border); }
+.dark { --hm-sp-1: #3987e5; --hm-sp-2: #d95926; --hm-sp-3: #199e70; --hm-sp-4: #c98500; --hm-sp-5: #d55181; } .hm-quota { display: flex; flex-direction: column; gap: 8px; }
+.qb-acct { display: grid; gap: 8px; } .qb-acct + .qb-acct { margin-block-start: 4px; padding-block-start: 8px; border-block-start: 1px solid var(--border); }
 .qb-name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qb { display: grid; grid-template-columns: 24px minmax(0, 1fr) 40px; align-items: center; column-gap: 8px; min-block-size: 44px; margin-inline: -8px; padding: 4px 8px; border-radius: 6px; color: inherit; text-decoration: none; transition: background-color 150ms ease-out; }
 .qb:hover { background: var(--muted); } .qb:focus-visible, .sc-plot:focus-visible, .hm-stop-b:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

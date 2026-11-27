@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { ChevronRight, Hourglass, Trash2 } from 'lucide-react';
 import type { Kind, NowPayload } from '../types';
-import { dayLabel, dur, hhmm, md, usd, wdhm } from './bits';
+import { Cost, dayLabel, dur, hhmm, md, usd, wdhm } from './bits';
 
 type Quota = NowPayload['quota'][number];
 type Day = NowPayload['spend']['days'][number];
@@ -114,7 +114,7 @@ export function Landed({ n, usdPer }: NowPayload['landedToday']) {
   if (n === 0) return <p className="hm-landed" data-block="landed-today" data-state="empty">今天還沒有落地。任務跑完 land 那一站，這裡會加一件，點進回顧看每件花多少。</p>;
   return (
     <a className="hm-landed" href="#/review" data-block="landed-today" data-action="open-review" title="今天落地幾件、每件花多少；點進回顧">
-      <span>今日落地</span><span><b>{n}</b> 件</span><span>{usdPer == null ? '—' : usd(usdPer) + ' / 件'}</span>
+      <span>今日落地</span><span><b>{n}</b> 件</span><span><Cost v={usdPer} />{usdPer != null && ' / 件'}</span>
     </a>
   );
 }
@@ -123,7 +123,8 @@ export function Stopped({ stopped, onClear }: { stopped: NowPayload['stopped']; 
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState('');
   const { n, oldestId, oldestMs } = stopped;
-  if (n === 0) return <p className="hm-stop-s" data-block="stopped" data-state="empty">沒有停了沒收的 session。關掉視窗但沒收的 session 會出現在這裡，可以一次清掉。</p>;
+  // 清掉成功後下一次輪詢 n 會變 0：結果那句話要留著，不能跟著區塊一起消失
+  if (n === 0) return <><p className="hm-stop-s" data-block="stopped" data-state="empty">沒有停了沒收的 session。關掉視窗但沒收的 session 會出現在這裡，可以一次清掉。</p>{said && <p className="hm-stop-s" role="status">{said}</p>}</>;
   const go = async (clear: () => Promise<string>) => {
     setBusy(true);
     try { setSaid(await clear()); } catch (e) { setSaid('沒有清掉：' + (e instanceof Error ? e.message : String(e))); } finally { setBusy(false); }
