@@ -1,3 +1,7 @@
+// covers: v3-home#shell-header
+// covers: v3-home#top-tabs
+// covers: v3-home#shell-bell
+// covers: v3-list#screen
 // covers: v3-home#gate-drawer
 // covers: v3-home#cmdk-palette
 // station-ui/src/v3/shell.test.tsx — v3 外框（design §3）：閘門抽屜、⌘K、外框、入口與第二個 build。
@@ -121,4 +125,151 @@ describe('Palette', () => {
     fireEvent.change(screen.getByPlaceholderText('搜尋任務名、session id、專案或檔名'), { target: { value: 'x' } });
     await waitFor(() => expect(screen.getByText('先在頂列選一個專案才搜得到檔案')).toBeTruthy());
   });
+});
+
+import { execFileSync } from 'node:child_process';
+import { V3App } from './main';
+import { clearPages, registerPage } from './pages';
+import { useGateDrawer } from './Shell';
+import type { NowPayload } from './types';
+
+const nowFixture = (waiting: GateSummary[], running: Row[]): NowPayload => ({
+  at: 1,
+  waiting,
+  running,
+  recent: [],
+  counts: { all: running.length, live: running.length, stale: 0, down: 0 },
+  quota: [],
+  spend: { today: 0, week: 0, total30: 0, days: [] },
+  landedToday: { n: 0, usdPer: null },
+  stopped: { n: 0, oldestId: null, oldestMs: null },
+});
+
+describe('V3App and Shell', () => {
+  const serve = () => fakeFetch(() => ({ body: nowFixture([gateFixture('g1aaaaaaaa', '改首頁', Date.now())], [rowFixture('r1aaaaaaaa', '在跑的')]), etag: 'W/"n"' }));
+
+  it('draws the top bar, the registered page in the screen box, and the bell count from now.json', async () => {
+    serve();
+    clearPages();
+    registerPage('list', () => <p>清單頁</p>);
+    location.hash = '#/list';
+    render(<V3App />);
+    expect(document.querySelector('[data-v3-ready="1"]')).not.toBeNull();
+    expect(document.querySelector('[data-block="shell-header"] [data-block="top-tabs"]')).not.toBeNull();
+    expect(document.querySelector('[data-block="screen"]')?.textContent).toContain('清單頁');
+    expect(document.querySelector('[data-action="nav-tasks"]')?.getAttribute('aria-current')).toBe('page');
+    expect(document.querySelector('[data-action="nav-home"]')?.getAttribute('aria-current')).toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-block="shell-bell"] [data-count="waiting"]')?.textContent).toBe('1'));
+    fireEvent.click(document.querySelector('[data-block="shell-bell"]') as Element);
+    await waitFor(() => expect(document.querySelector('[data-block="gate-drawer"] [href="#/gate/g1aaaaaaaa"]')).not.toBeNull());
+  });
+
+  it('a page opens the drawer through useGateDrawer, and Shell is drawn once around it', async () => {
+    serve();
+    clearPages();
+    registerPage('home', function HomeProbe() {
+      const drawer = useGateDrawer();
+      return <button type="button" onClick={drawer.open}>去答</button>;
+    });
+    location.hash = '#/';
+    render(<V3App />);
+    expect(document.querySelectorAll('[data-block="shell-header"]')).toHaveLength(1);
+    await waitFor(() => expect(document.querySelector('[data-count="waiting"]')?.textContent).toBe('1'));
+    fireEvent.click(screen.getByText('去答'));
+    await waitFor(() => expect(document.querySelector('[data-block="gate-drawer"] [href="#/gate/g1aaaaaaaa"]')).not.toBeNull());
+  });
+
+  it('useGateDrawer outside Shell is a no-op, so a page renders alone in its own test', () => {
+    function Alone() {
+      const drawer = useGateDrawer();
+      return <button type="button" onClick={drawer.open}>獨自</button>;
+    }
+    render(<Alone />);
+    fireEvent.click(screen.getByText('獨自'));
+    expect(document.querySelector('[data-block="gate-drawer"]')).toBeNull();
+  });
+
+  it('a page nobody registered says it is not ready, and the gate page lights 任務', () => {
+    serve();
+    clearPages();
+    location.hash = '#/gate/g1aaaaaaaa';
+    render(<V3App />);
+    expect(screen.getByText('「關卡」還沒做好。')).toBeTruthy();
+    expect(document.querySelector('[data-action="nav-tasks"]')?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('Ctrl+K opens the palette', async () => {
+    serve();
+    clearPages();
+    location.hash = '#/';
+    render(<V3App />);
+    act(() => {
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    });
+    await waitFor(() => expect(document.querySelector('[data-block="cmdk-palette"]')).not.toBeNull());
+  });
+
+  it('the project switch lists the projects on the running rows and writes ?project= into the hash', async () => {
+    serve();
+    clearPages();
+    location.hash = '#/list';
+    render(<V3App />);
+    const select = document.querySelector('[data-action="switch-project"]') as HTMLSelectElement;
+    await waitFor(() => expect([...select.options].map((o) => o.value)).toContain('F:/ws/fankeel'));
+    fireEvent.change(select, { target: { value: 'F:/ws/fankeel' } });
+    expect(location.hash).toBe('#/list?project=F%3A%2Fws%2Ffankeel');
+    // jsdom 的 hashchange 是非同步的：分頁連結等它之後才帶上 project。
+    await waitFor(() => expect(document.querySelector('[data-action="nav-review"]')?.getAttribute('href')).toBe('#/review?project=F%3A%2Fws%2Ffankeel'));
+  });
+
+  it('a failed now.json read lights 連線中斷', async () => {
+    fakeFetch(() => ({ status: 500, body: { error: 'builder threw' } }));
+    clearPages();
+    location.hash = '#/';
+    render(<V3App />);
+    await waitFor(() => expect(document.querySelector('[data-block="shell-live"]')?.textContent).toContain('連線中斷'));
+    expect(screen.getByRole('alert').textContent).toContain('builder threw');
+  });
+});
+
+// 真的跑一次 vite build，照 src/lib/lazy.test.ts 的做法：設定檔複製到 station-ui 底下的暫存資料夾，
+// --outDir 指到暫存的 station-v2，v3 就寫到它旁邊的 station-v3。
+describe('npm run build with a v3 entry', () => {
+  const UI = path.resolve(__dirname, '..', '..');
+  let tmp = '';
+  afterEach(() => {
+    if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
+    tmp = '';
+  });
+  it('writes index.html, app.js and app.css into station-v3 beside station-v2, and nothing of v3 into v2', () => {
+    tmp = fs.mkdtempSync(path.join(UI, '.v3-build-'));
+    const root = path.join(tmp, 'station-ui');
+    const v2 = path.join(tmp, 'station-v2');
+    const v3 = path.join(tmp, 'station-v3');
+    fs.mkdirSync(path.join(root, 'src', 'v3'), { recursive: true });
+    fs.copyFileSync(path.join(UI, 'vite.config.ts'), path.join(root, 'vite.config.ts'));
+    fs.writeFileSync(path.join(root, 'src', 'main.tsx'), "import './main.css';\ndocument.title = 'fk-v2';\n");
+    fs.writeFileSync(path.join(root, 'src', 'main.css'), 'body { margin: 0; }\n');
+    fs.writeFileSync(path.join(root, 'src', 'v3', 'main.tsx'), "import './v3.css';\ndocument.title = 'fk-v3';\n");
+    fs.writeFileSync(path.join(root, 'src', 'v3', 'v3.css'), '.fk-v3 { color: red; }\n');
+    fs.mkdirSync(v3);
+    fs.writeFileSync(path.join(v3, 'stale.js'), 'old\n');
+    const vite = path.join(UI, 'node_modules', 'vite', 'bin', 'vite.js');
+    execFileSync(process.execPath, [vite, 'build', '--config', path.join(root, 'vite.config.ts'), '--outDir', v2, '--logLevel', 'error'], {
+      cwd: root,
+      env: { ...process.env, NODE_ENV: 'production' },
+      stdio: 'pipe',
+    });
+    const read = (dir: string, f: string) => fs.readFileSync(path.join(dir, f), 'utf8');
+    expect(fs.readdirSync(v2).sort()).toEqual(['app.css', 'app.js', 'index.html']);
+    expect(fs.readdirSync(v3).sort()).toEqual(['app.css', 'app.js', 'index.html']);
+    expect(read(v3, 'app.js')).toContain('fk-v3');
+    expect(read(v3, 'app.js')).not.toContain('import(');
+    expect(read(v2, 'app.js')).not.toContain('fk-v3');
+    expect(read(v3, 'app.css')).toContain('.fk-v3');
+    const html = read(v3, 'index.html');
+    expect(html).toContain('<script src="/station-v3/app.js"></script>');
+    expect(html).toContain('<link rel="stylesheet" href="/station-v3/app.css">');
+    expect(html).toContain('<meta name="fk-nonce" content="">');
+  }, 180_000);
 });
