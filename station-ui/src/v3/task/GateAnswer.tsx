@@ -77,7 +77,7 @@ function GateForm({ gate, compact = false }: { gate: GateSummary; compact?: bool
   return (
     <div className="ga" data-block="gate-answer" data-compact={compact || undefined} onKeyDown={onKey}>
       <fieldset className="ga-opts" disabled={locked}>
-        <legend className="ga-leg">選一項 <span>按 1–{Math.min(9, gate.options.length)} 也可以</span>
+        <legend className="ga-leg">選一項 {gate.options.length > 0 && <span>按 1–{Math.min(9, gate.options.length)} 也可以</span>}
           {pick && !locked && <button type="button" className="ga-link" data-action="clear-pick" onClick={() => setPick('')}>清除選擇</button>}</legend>
         {gate.options.map((o, i) => (
           <label key={o.label} className="ga-opt">

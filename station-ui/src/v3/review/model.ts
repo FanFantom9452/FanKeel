@@ -1,5 +1,5 @@
 // station-ui/src/v3/review/model.ts — 回顧總覽（spec §6、mockup-F5.html）的純函式：期間、四個大數字、其他指標、重點、每週長條。
-// 資料只有 /station/review.json、/station/docs-health 與 /station/v3/now.json 的 quota；不讀 station-data.js。
+// 資料只有 /station/review.json、/station/docs-health 與 /station/v3/now.json 的 quota；不讀 v2 的資料檔。
 import type { ReviewData, ReviewTask } from '@/lib/review';
 import type { NowPayload } from '../types';
 

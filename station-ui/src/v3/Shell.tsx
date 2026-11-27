@@ -29,7 +29,7 @@ const TABS = [
   { key: 'tasks', label: '任務', icon: SquareTerminal, to: 'list' as V3Page, on: ['task', 'list'] },
   { key: 'review', label: '回顧', icon: HistoryIcon, to: 'review' as V3Page, on: ['review', 'spend'] },
 ];
-const TAB = 'relative inline-flex min-w-11 self-stretch items-center justify-center gap-2 px-3 text-sm text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-foreground after:opacity-0 aria-[current=page]:after:opacity-100';
+const TAB = 'relative inline-flex min-h-11 min-w-11 self-stretch items-center justify-center gap-2 px-3 text-sm text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-foreground after:opacity-0 aria-[current=page]:after:opacity-100';
 const TOOL = 'min-h-11 min-w-11 shrink';
 
 // 頂列專案清單：在跑與最近結束的列上的專案；名字是列的 project，沒有就取 root 的最後一段。
