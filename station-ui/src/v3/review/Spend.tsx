@@ -13,6 +13,14 @@ type Spec = { days: 7 | 30 | 90; by: By; account: string | null; row: string | n
 const BYS: [By, string][] = [['task', '任務'], ['kind', '成分'], ['model', 'model'], ['session', 'session'], ['stage', 'stage'], ['agent', 'agent 類型']];
 const KINDS: Kind[] = ['cacheRead', 'cacheWrite1h', 'cacheWrite5m', 'output', 'input'];
 const KL: Record<string, string> = { cacheRead: 'cache read', cacheWrite1h: 'cache write 1h', cacheWrite5m: 'cache write 5m', output: 'output', input: 'input' };
+const NOTES: Record<string, string> = {
+  cacheRead: '每回合從頭重讀到目前為止的整段對話：系統提示、工具定義、CLAUDE.md、hook 每回合注入的規則、之前所有訊息與工具結果。單價最低，但等於 context 大小乘回合數，所以常是最大項。',
+  cacheWrite1h: '主對話每回合新增的那段寫進 1 小時快取。離開超過 1 小時、壓縮後換新前綴，整段要重寫。',
+  cacheWrite5m: 'subagent 用 5 分鐘快取；每個 agent 從零開始，系統提示、工具定義、技能與 brief 要整段寫一次。派越多 agent 越高。',
+  output: '模型產出：回覆、思考、工具呼叫參數，Write／Edit 的整段檔案內容也算。單價最高，量少。',
+  input: '最後一小段沒落在快取的輸入，通常接近 0。',
+  unsplit: '早期的 session 只記了總額，沒有分成五種用量。',
+};
 const PART: Record<Part, string> = { kinds: '依成分', models: '依 model', agents: '依 agent 類型' };
 const HEAT = [16, 34, 54, 74, 94].map((p) => `color-mix(in oklch, var(--foreground) ${p}%, var(--card))`);
 const nf = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -54,18 +62,18 @@ function Table({ p, by, label, open, toggle, pick }: { p: SpendPayload; by: By; 
   const model = by === 'model', max = p.rows[0]?.usd ?? 0, d = p.detail.daily, share = (x: number) => pct(p.total > 0 ? x / p.total : 0);
   const w = (x: number) => ({ inlineSize: (max > 0 ? (x / max) * 100 : 0) + '%' });
   return (
-    <section className="f4-table" data-block="spend-table" aria-labelledby="f4-total-l">
+    <section className="f4-table" data-block="spend-table" data-state={p.rows.length ? undefined : 'empty'} aria-labelledby="f4-total-l">
       <div className="f4-thead">
         <h2 className="f4-fig"><span id="f4-total-l">近 {p.days} 天花了</span><b data-sum={p.total.toFixed(2)}>{usd(p.total)}</b><span>{d.length > 0 && md(d[0].day) + '–' + md(d[d.length - 1].day) + ' · '}每天平均 {usd(p.avgPerDay)}</span></h2>
         {p.rows.length > 0 && <span className="f4-order">依{de(label)}，{p.rows.length + p.other.n} 個，貴的在前。點一列，右邊換成那一列的細節</span>}
       </div>
-      <div className="f4-box" data-by={model ? 'model' : 'x'} tabIndex={0} aria-label="選中拆法的每一列，可捲動">
+      {!p.rows.length ? <p className="f4-note">這段期間沒有花費：沒有 session 在這幾天跑過。換 30d 或 90d，或把帳號切回「全部帳號」。</p> : <div className="f4-box" data-by={model ? 'model' : 'x'} tabIndex={0} aria-label="選中拆法的每一列，可捲動">
         <div className="f4-cols f4-grid" aria-hidden="true"><span>{label}</span><span className="f4-leg">花費：<i className="sp-two-m" />主 session<i className="sp-two-a" />agent</span><span className="f4-n">$</span><span className="f4-n">佔</span>{model && <span className="f4-n">單價 /M token</span>}<span>近 {p.days} 天</span></div>
         <ol aria-label={'依' + de(label) + '，貴的在前'}>
           {p.rows.map((r) => { const on = p.selected === r.key, o = open === r.key, sp = <Spark v={r.spark} name={r.label} />; return (
             <li key={r.key} className="f4-row f4-grid" data-on={on ? '' : undefined}>
               <button type="button" className="f4-pick" data-action="select" aria-pressed={on} aria-controls="f4-detail" onClick={() => pick(r.key)}>
-                <span className="f4-name" dir="auto" title={r.label}>{model ? <span className="f4-mono">{r.label}</span> : r.label}{by === 'session' && <small>{r.key.slice(0, 8)}</small>}</span>
+                <span className="f4-name" dir="auto" title={r.label}>{model ? <span className="f4-mono">{r.label}</span> : r.label}</span>
                 <span className="sp-two" aria-hidden="true"><i className="sp-two-m" style={w(r.main)} /><i className="sp-two-a" style={w(r.agent)} /></span>
                 <span className="f4-n">{usd(r.usd)}</span><span className="f4-n f4-m">{share(r.usd)}</span>{!model && sp}
               </button>
@@ -76,10 +84,9 @@ function Table({ p, by, label, open, toggle, pick }: { p: SpendPayload; by: By; 
               {model && o && r.prices && <dl className="f4-prices" id={'f4-p-' + r.key}>{(['input', 'output', 'cacheRead', 'cacheWrite5m', 'cacheWrite1h'] as Kind[]).map((k) => <div key={k}><dt>{KL[k]}</dt><dd>{pr(r.prices![k])}</dd></div>)}<p>每百萬 token 的美元，lib/prices.js</p></dl>}
             </li>); })}
           {p.other.n > 0 && <li className="f4-rest">其他 {p.other.n} 個 · {usd(p.other.usd)}（{share(p.other.usd)}）</li>}
-          {!p.rows.length && <li className="f4-rest">這段期間沒有花費：沒有 session 在這幾天跑過。換 30d 或 90d，或把帳號切回「全部帳號」。</li>}
         </ol>
-      </div>
-      {model && <p className="f4-note">花費逐成分乘單價；單價是每百萬 token 的美元，取自 lib/prices.js。</p>}
+      </div>}
+      {model && <p className="f4-note">花費逐成分乘單價；單價是每百萬 token 的美元，取自 lib/prices.js。{p.rows.some((r) => r.key === 'claude-haiku-5-5') && 'haiku-5-5 超過 100K token 的請求用 >100k 單價。'}</p>}
     </section>
   );
 }
@@ -131,28 +138,30 @@ function Heat({ heat, rows }: { heat: SpendPayload['detail']['heat']; rows: stri
 /** 選中的那列可能不在前 8 名（SpendPayload.selected），所以標題取 detail.label、數字取 detail.agents 的加總，不在 rows 裡找。 */
 function Detail({ p, by, label, clear }: { p: SpendPayload; by: By; label: string; clear(): void }) {
   const sel = p.selected, name = p.detail.label, ag = p.detail.agents, [a, b] = pairOf(by);
-  const tot = sel !== null ? Object.values(ag).reduce((t, v) => t + v, 0) : p.total, main = ag['主 session'] ?? 0;
+  const tot = sel !== null ? Object.values(ag).reduce((t, v) => t + v, 0) : p.total, main = ag['主 session'] ?? 0, empty = !p.rows.length;
   return (
-    <aside className="f4-detail" id="f4-detail" data-block="spend-detail" tabIndex={0} aria-live="polite" aria-label={name + ' 的細節，可捲動'}>
+    <aside className="f4-detail" id="f4-detail" data-block="spend-detail" data-state={empty ? 'empty' : undefined} tabIndex={0} aria-live="polite" aria-label={name + ' 的細節，可捲動'}>
       <div className="f4-dh">
-        <div><span className="f4-what">{sel !== null ? '選中的' + de(label) + (by === 'session' ? ' · ' + sel.slice(0, 8) : '') : '沒選任何一列，所以是全部'}</span>
+        <div><span className="f4-what">{sel !== null ? '選中的' + de(label) : '沒選任何一列，所以是全部'}</span>
           <h2 dir="auto" className={sel !== null && by === 'model' ? 'f4-mono' : undefined} title={sel !== null ? name : undefined}>{sel !== null ? name : '全部 · 近 ' + p.days + ' 天'}</h2></div>
         {sel !== null && <div className="f4-dact"><button type="button" className="f4-clear" data-action="clear-sel" onClick={clear}><X aria-hidden="true" />回到全部</button>
           {by === 'session' && <a className="f4-link" href={'#/task/' + encodeURIComponent(sel)} data-action="open-task">開這個任務的任務頁<ArrowUpRight aria-hidden="true" /></a>}</div>}
-        <div className="f4-dfig">{sel !== null ? <><b>{usd(tot)}</b><span>佔全部 {pct(p.total > 0 ? tot / p.total : 0)}</span><span>主 session {usd(main)} · agent 與 workflow {usd(tot - main)}</span></> : <span>每天平均 {usd(p.avgPerDay)}</span>}</div>
+        {!empty && <div className="f4-dfig">{sel !== null && <><b>{usd(tot)}</b><span>佔全部 {pct(p.total > 0 ? tot / p.total : 0)}</span></>}<span>主 session {usd(main)} · agent 與 workflow {usd(tot - main)}</span></div>}
       </div>
-      <Days daily={p.detail.daily} name={name} />
-      <div className="f4-two"><Split what={a} rec={p.detail[a]} tot={tot} /><Split what={b} rec={p.detail[b]} tot={tot} /></div>
-      <Heat heat={p.detail.heat} rows={by === 'stage' ? 'agent 類型' : 'stage'} />
+      {empty ? <p className="f4-note">近 {p.days} 天沒有花費，所以沒有每天的長條、成分和熱度格。換 30d 或 90d，或把帳號切回「全部帳號」。</p> : <>
+        {sel !== null && by === 'kind' && NOTES[sel] && <section className="f4-sec"><h3>{name} 是什麼</h3><p className="f4-what-note">{NOTES[sel]}</p></section>}
+        <Days daily={p.detail.daily} name={name} />
+        <div className="f4-two"><Split what={a} rec={p.detail[a]} tot={tot} /><Split what={b} rec={p.detail[b]} tot={tot} /></div>
+        <Heat heat={p.detail.heat} rows={by === 'stage' ? 'agent 類型' : 'stage'} /></>}
     </aside>
   );
 }
 
 export function ReviewSpend({ query }: { id: string | null; query: URLSearchParams }) {
   const s = specOf(query), qs = query.toString(), { data, error } = usePoll<SpendPayload>(pathOf(s));
-  const [accounts, setAccounts] = useState<{ key: string; name: string }[]>([]), [open, setOpen] = useState<string | null>(null);
+  const [accounts, setAccounts] = useState<{ key: string; name: string }[]>([]), [open, setOpen] = useState<string | null>(null), [accErr, setAccErr] = useState<string | null>(null);
   const set = (kv: Record<string, string | null>) => { const n = new URLSearchParams(qs); for (const [k, v] of Object.entries(kv)) { if (v == null) n.delete(k); else n.set(k, v); } goV3('spend', undefined, n); };
-  useEffect(() => { getJson<NowPayload>('/station/v3/now.json').then((n) => setAccounts(n.quota.map((q) => ({ key: q.key, name: q.name }))), () => setAccounts([])); }, []);
+  useEffect(() => { getJson<NowPayload>('/station/v3/now.json').then((n) => setAccounts(n.quota.map((q) => ({ key: q.key, name: q.name }))), (e) => setAccErr(e instanceof Error ? e.message : String(e))); }, []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && s.row) set({ row: null }); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [qs]);
   const label = BYS.find(([k]) => k === s.by)![1];
   return (
@@ -165,12 +174,15 @@ export function ReviewSpend({ query }: { id: string | null; query: URLSearchPara
         <span className="f4-div" aria-hidden="true" />
         <div className="f4-grp"><label className="f4-lab" htmlFor="f4-acc">帳號</label>
           <select id="f4-acc" className="f4-sel" data-action="set-account" value={s.account ?? 'all'} onChange={(e) => set({ account: e.target.value === 'all' ? null : e.target.value, row: null })}>
-            <option value="all">全部帳號</option>{accounts.map((a) => <option key={a.key} value={a.key}>{a.name}</option>)}</select></div>
+            <option value="all">全部帳號</option>{s.account && !accounts.some((a) => a.key === s.account) && <option value={s.account}>{s.account}</option>}{accounts.map((a) => <option key={a.key} value={a.key}>{a.name}</option>)}</select>
+          {accErr !== null && <span className="f4-note" role="status">帳號清單讀不到：{accErr}。表格仍照網址上的帳號篩。</span>}</div>
       </div>
       <div className="f4-body" data-block="spend-body">
         {data ? <><Table p={data} by={s.by} label={label} open={open} toggle={(k) => setOpen(open === k ? null : k)} pick={(k) => set({ row: data.selected === k ? null : k })} /><Detail p={data} by={s.by} label={label} clear={() => set({ row: null })} /></>
-          : error ? <section className="f4-table" data-block="spend-table" data-state="error"><div className="f4-err" role="alert"><CircleAlert aria-hidden="true" /><p>讀不到花費：{error}。station serve 在跑時，3 秒後會自己再讀。</p></div></section>
-          : <section className="f4-table" data-block="spend-table" data-state="loading" aria-busy="true"><span className="f4-sk" /><span className="sr-only">讀取花費</span></section>}
+          : error ? <><section className="f4-table" data-block="spend-table" data-state="error"><div className="f4-err" role="alert"><CircleAlert aria-hidden="true" /><p>讀不到花費：{error}。station serve 在跑時，3 秒後會自己再讀。</p></div></section>
+            <aside className="f4-detail" data-block="spend-detail" data-state="error"><p className="f4-note">細節跟著花費一起讀，花費讀不到，所以這裡也沒有。</p></aside></>
+          : <><section className="f4-table" data-block="spend-table" data-state="loading" aria-busy="true"><span className="f4-sk" /><span className="sr-only">讀取花費</span></section>
+            <aside className="f4-detail" data-block="spend-detail" data-state="loading" aria-busy="true"><span className="f4-sk" style={{ blockSize: 16 }} /><span className="f4-sk" style={{ inlineSize: '100%', blockSize: 104 }} /><div className="f4-two">{[0, 1].map((i) => <span key={i} className="f4-sk" style={{ inlineSize: '100%', blockSize: 120 }} />)}</div><span className="f4-sk" style={{ inlineSize: '100%', blockSize: 140 }} /></aside></>}
       </div>
     </div>
   );
