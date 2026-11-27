@@ -10,7 +10,7 @@ const path = require('node:path');
 const MARK = '### 4. The success criterion';
 
 // mockup.md opens with frontmatter, a `# ` title and one scope line saying
-// when to read it (J plan Task 1 step 4). None of that was in SKILL.md.
+// when to read it (J plan Task 2). None of that was in SKILL.md.
 function stepBody(text) {
     const lines = text.replace(/\r\n/g, '\n').split('\n');
     let i = 0;
