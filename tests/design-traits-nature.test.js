@@ -47,9 +47,11 @@ test('a map with no nature: line loads what it loaded before, plus universal', (
     assert.deepEqual(names(traits(project(map('')), {})), ['operate', 'universal', 'a11y', 'data-extremes']);
 });
 
-test('--nature overrides the map, and unknown words are dropped', () => {
+// Unknown words are an error now (design-22); tests/designtraits.test.js
+// pins that. This one keeps the override itself.
+test('--nature overrides the map', () => {
     const dir = project(map('nature: saas'));
-    const out = execFileSync(process.execPath, [SCRIPT, '--project', dir, '--nature', 'landing,shop'], { encoding: 'utf8' });
+    const out = execFileSync(process.execPath, [SCRIPT, '--project', dir, '--nature', 'landing'], { encoding: 'utf8' });
     assert.deepEqual(out.trim().split('\n').map((l) => l.split('\t')[0]), ['landing', 'universal', 'a11y', 'data-extremes']);
 });
 
