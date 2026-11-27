@@ -408,6 +408,9 @@ flowchart TB
     PreToolUse_7 --> PreToolUse_8["wrap-up.js<br/>mcp__ccd_turn__wrap_up"]
     PreToolUse_8 --> PreToolUse_9["budget.js"]
   end
+  subgraph PermissionRequest["PermissionRequest"]
+    PermissionRequest_0["away-deny.js"]
+  end
   subgraph SessionEnd["SessionEnd"]
     SessionEnd_0["leave.js"]
   end
