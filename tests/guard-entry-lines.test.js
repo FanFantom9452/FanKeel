@@ -43,6 +43,11 @@ function dispatch(design, prompt) {
 
 const situation = (lines) => ['## Situation', '', '誰：PM，任務之間抽空看 30 秒。', 'Q1. 有沒有事卡在我身上？', 'volume: now 12 · year 40 · payload 30 KB — fixture', 'confirmed: 對，照這樣'].concat(lines).join('\n');
 const design = (...sections) => ['# design', ''].concat(sections.map((s) => s + '\n'), ['## Approach', '', '照情境做。']).join('\n');
+const PREC = [
+    'precedent: Linear — https://linear.app/ — 看得到：收件匣依急迫度排序 — 不同：我們多一欄額度',
+    'precedent: Todoist — https://todoist.com/ — 看得到：今天頁只列今天 — 不同：我們不分專案',
+    'example: Things — https://culturedcode.com/things/ — 看得到：今日清單 — 不同：我們有多個任務並行',
+];
 const denied = (h, re) => {
     assert.ok(h && h.permissionDecision === 'deny', 'expected a deny');
     assert.match(h.permissionDecisionReason, /^fankeel: no fankeel-mockup/);
@@ -67,10 +72,10 @@ test('mockup: none refuses every mockup', () => {
 });
 
 test('mockup: sketches refuses a plain prompt until direction:, and lets a direction sketch: prompt go', () => {
-    const sketches = situation(['mockup: sketches 4 layout · phone no — 使用者：「先看四個方向」']);
+    const sketches = situation(['mockup: sketches 4 layout · phone no — 使用者：「先看四個方向」'].concat(PREC));
     denied(dispatch(design(sketches), 'draw the now page'), /`direction sketch:/);
     assert.equal(dispatch(design(sketches), 'direction sketch: A 時間軸 — 繞著時刻組織\nQ1. 有沒有事卡在我身上？'), null);
-    const picked = situation(['mockup: sketches 4 layout · phone no — 使用者：「先看四個方向」', 'direction: A 時間軸 — 使用者：「A」（sketch-a.html）']);
+    const picked = situation(['mockup: sketches 4 layout · phone no — 使用者：「先看四個方向」', 'direction: A 時間軸 — 使用者：「A」（sketch-a.html）'].concat(PREC));
     assert.equal(dispatch(design(picked), 'draw the now page from sketch-a.html'), null);
 });
 

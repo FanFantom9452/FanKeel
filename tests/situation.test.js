@@ -76,6 +76,11 @@ test('situationQuestions lists the Q<n> lines in order', () => {
 // the last `## Situation`, after `confirmed:`; entryLines reads them and
 // entryProblem is what hooks/guard.js refuses a mockup with.
 const ENTRY = (lines) => CONFIRMED.replace('confirmed: 首頁依急迫程度回答三題', ['confirmed: 首頁依急迫程度回答三題'].concat(lines).join('\n'));
+const PREC = [
+    'precedent: Linear — https://linear.app/ — 看得到：收件匣依急迫度排序 — 不同：我們多一欄額度',
+    'precedent: Todoist — https://todoist.com/ — 看得到：今天頁只列今天 — 不同：我們不分專案',
+    'example: Things — https://culturedcode.com/things/ — 看得到：今日清單 — 不同：我們有多個任務並行',
+];
 
 test('entryLines reads the mockup: line in each of its kinds', () => {
     assert.deepEqual(entryLines(ENTRY(['mockup: one · phone no — 使用者：「直接畫一張」'])).mockup,
@@ -130,7 +135,7 @@ test('a phone width with letters after it is not a well-formed mockup: line', ()
 });
 
 test('direction sketch: counts only at the start of the prompt', () => {
-    const sketches = ENTRY(['mockup: sketches 4 layout · phone no']);
+    const sketches = ENTRY(['mockup: sketches 4 layout · phone no'].concat(PREC));
     assert.match(entryProblem(sketches, 'Draw the full page. direction sketch: x'), /`direction sketch:/);
 });
 
@@ -141,10 +146,10 @@ test('entryProblem: no line asks gate A, none refuses, sketches wait for directi
         assert.ok(missing.includes(s), s);
     }
     assert.match(entryProblem(ENTRY(['mockup: none · phone no']), 'draw'), /`mockup: none`/);
-    const sketches = ENTRY(['mockup: sketches 4 layout · phone no']);
+    const sketches = ENTRY(['mockup: sketches 4 layout · phone no'].concat(PREC));
     assert.match(entryProblem(sketches, 'draw the full page'), /`direction sketch:/);
     assert.equal(entryProblem(sketches, '  direction sketch: A 時間軸 — 繞著時刻組織\n## Situation …'), null);
-    const picked = ENTRY(['mockup: sketches 4 layout · phone no', 'direction: A 時間軸 — 使用者：「A」（sketch-a.html）']);
+    const picked = ENTRY(['mockup: sketches 4 layout · phone no', 'direction: A 時間軸 — 使用者：「A」（sketch-a.html）'].concat(PREC));
     assert.equal(entryProblem(picked, 'draw the full page'), null);
     const desktop = ENTRY(['mockup: one · phone no']);
     assert.match(entryProblem(desktop, 'Draw it. Also Draw A Phone Frame at 390.'), /`phone no`/);

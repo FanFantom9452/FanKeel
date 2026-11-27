@@ -83,6 +83,32 @@ volume: now 950 · year 4,700 · payload 11,503,049 B — sessions in /station/s
 budget: 首屏 1000 ms 內畫出等你的列，payload 不超過 500 KB
 ```
 
+## Precedents
+
+After gate A answers `先看四個方向` and before the four sketches are dispatched, the session dispatches one `fankeel:fankeel-researcher` to look at three comparable products. Its brief carries the wording rules:
+
+- Search one kind of screen at a time.
+- At most three conditions, each taken from the requirement; no brand words, no adjectives.
+- A product from another field is marked `只借結構`.
+- Only a page that was really opened counts.
+- If nothing is found, say so.
+
+The result goes under `mockup:` in the last `## Situation` as lines of four segments, split by ` — `:
+
+- `precedent: <產品> — <https url> — 看得到：<what the screen shows> — 不同：<how ours differs>` — two or more products do it this way.
+- `example: …` — same format, one product does it.
+- `precedents: none — <what was searched and why nothing was found>` — at least 20 characters; the deliberate way out, and the sketches still go.
+
+At least three well-formed lines, at least one `precedent:`, at least two distinct products. A line saying 多數 app, 大多數, 研究顯示, most apps or research shows does not count.
+
+```text
+precedent: Linear — https://linear.app/docs/inbox — 看得到：收件匣依急迫度排序，一列一件事 — 不同：我們多一欄額度
+precedent: Todoist — https://todoist.com/help/articles/introduction-to-today — 看得到：今天頁只列今天 — 不同：我們不分專案
+example: Things — https://culturedcode.com/things/ — 看得到：今日清單分上午晚上 — 不同：我們有多個任務並行
+```
+
+`lib/situation.js` `entryProblem` refuses every mockup dispatch while `mockup:` is sketches and the lines are missing; the refusal states this rule.
+
 ## The lines the answers become
 
 Under `confirmed:` in the last `## Situation` of design.md:
@@ -111,7 +137,8 @@ direction: B 工作台為主，加 A 的「現在」首頁 — 使用者：「B�
 ## The four sketches
 
 Write four lines before dispatching, and print the same lines above gate B:
-`<letter> <name> — 繞著<什麼>組織；進出：<怎麼切換>；第一眼最大：<哪一塊>`
+`<letter> <name> — 繞著<什麼>組織；進出：<怎麼切換>；第一眼最大：<哪一塊>；借：<產品>` or `；借：不借`.
+Of A, B and C at least two borrow from a precedent and at least one does not; D does not write `借：`.
 
 1. Letter D keeps the current structure: the same navigation, the same blocks in the same
    places, with this task's change put in. Name it `維持現狀`. A screen that does not exist
