@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 ---
 
 # Station v3 group K — scenario-required front-end guard Implementation Plan

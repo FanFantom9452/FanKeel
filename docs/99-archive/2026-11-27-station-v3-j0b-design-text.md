@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 ---
 
 # Station v3 group J0b — design text tests read through the helper, part 2 Implementation Plan

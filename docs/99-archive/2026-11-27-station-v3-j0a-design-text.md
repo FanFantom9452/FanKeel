@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 ---
 
 # Station v3 group J0a — design skill text helper, part 1 Implementation Plan

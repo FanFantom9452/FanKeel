@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 ---
 
 # Station v3 group J — staged design rules Implementation Plan
