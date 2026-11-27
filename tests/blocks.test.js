@@ -221,6 +221,21 @@ test('on this repository the v3 home page has blocks and none of its covers is g
   assert.match(r.stdout, /^fankeel blocks --affected v3-home — 0 gone, /);
 });
 
+// Round 3 of the v3 build: Tabs.tsx wrote data-block={'card-' + tab}, which the
+// scanner cannot read, so six covers: lines guarded nothing.
+test('on this repository no v3 cover is gone, v3-spend is guarded, and Tabs.tsx writes its card blocks as literals', () => {
+  const tabs = blocks.scanSource(fs.readFileSync(path.join(ROOT, 'station-ui', 'src', 'v3', 'task', 'Tabs.tsx'), 'utf8'));
+  assert.equal(tabs.dynamic, 0, 'Tabs.tsx builds a data-block at run time, which blocks.js cannot read');
+  for (const t of ['trail', 'files', 'diff', 'chat', 'dispatch', 'spend']) {
+    assert.ok(tabs.blocks.some((b) => b.name === 'card-' + t), 'Tabs.tsx has no literal data-block="card-' + t + '"');
+  }
+  const pages = blocks.table(ROOT, blocks.load(ROOT).targets).pages.filter((p) => p.page.startsWith('v3-'));
+  const gone = pages.flatMap((p) => p.covers.filter((c) => !p.blocks.some((b) => b.block === c.block)).map((c) => p.page + '#' + c.block + ' ' + c.test));
+  assert.deepEqual(gone, []);
+  const spend = pages.find((p) => p.page === 'v3-spend');
+  assert.ok(spend && spend.blocks.some((b) => b.tests.length), 'no test covers a v3-spend block');
+});
+
 test('fankeel-verify runs blocks.js over the range and reads gone: as a defeated row', () => {
   const flat = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-verify', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   assert.match(flat, /Leave it off a change with no screen behind it\. Each changed page: `node <plugin>\/scripts\/blocks\.js --range <base>\.\.HEAD` lists tests guarding a removed block; a `gone:` line is a defeated row\./);

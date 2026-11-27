@@ -1,7 +1,7 @@
-// covers: v3-review#review-spend
-// covers: v3-review#spend-controls
-// covers: v3-review#spend-table
-// covers: v3-review#spend-detail
+// covers: v3-spend#review-spend
+// covers: v3-spend#spend-controls
+// covers: v3-spend#spend-table
+// covers: v3-spend#spend-detail
 // station-ui/src/v3/review/Spend.test.tsx — 回顧・花費：hash query 組成唯一一條 /station/v3/spend、表格加其他、model 的單價收一格、選中一列的細節、Esc 回到全部、兩頁登記。
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';

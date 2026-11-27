@@ -1,6 +1,6 @@
 // station-ui/src/v3/task/Tabs.tsx — 任務頁的六個分頁（design §5，mockup.html?frame=task&tab=…）：經過從 Card 來，
 // 其餘五個點開才抓 /station/v3/s/<id>/tab/<tab>（每 3 秒 ETag 輪詢，沒變是 304）；每個分頁在自己的框裡捲。
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import { usePoll } from '../api';
 import type { Card, Kind, SpendPayload, TabPayload } from '../types';
 import { hourMin, usdText, waitText } from './GateAnswer';
@@ -160,11 +160,21 @@ function Loaded({ card, tab, pick, onPick }: { card: Card; tab: Exclude<TabKey, 
   // usePoll 失敗時留著上一份 data（api.ts tick），所以這裡 error 與 data 可同時有：內容照舊，加一行說它可能不是最新。
   return <>{error && <p className="tp-empty tp-stale" role="status">連線中斷，下面是最後一次讀到的內容：{error}</p>}{body}</>;
 }
+type PanelProps = { className: string; 'aria-label': string; children: ReactNode };
+// scripts/blocks.js reads only a literal data-block; {'card-' + tab} left the six covers: lines in Tabs.test.tsx guarding nothing.
+const PANEL: Record<TabKey, (p: PanelProps) => ReactElement> = {
+  trail: (p) => <section {...p} data-block="card-trail" />,
+  files: (p) => <section {...p} data-block="card-files" />,
+  diff: (p) => <section {...p} data-block="card-diff" />,
+  chat: (p) => <section {...p} data-block="card-chat" />,
+  dispatch: (p) => <section {...p} data-block="card-dispatch" />,
+  spend: (p) => <section {...p} data-block="card-spend" />,
+};
 export function TabPanel({ card, tab, pick, onPick }: { card: Card; tab: TabKey; pick: string | null; onPick(path: string): void }) {
   const label = TASK_TABS.find((t) => t.key === tab)!.label;
-  return (
-    <section className={'tp-panel' + (tab === 'diff' ? ' tp-panel-diff' : '')} data-block={'card-' + tab} aria-label={label}>
-      {tab === 'trail' ? <Trail card={card} /> : <Loaded key={tab} card={card} tab={tab} pick={pick} onPick={onPick} />}
-    </section>
-  );
+  return PANEL[tab]({
+    className: 'tp-panel' + (tab === 'diff' ? ' tp-panel-diff' : ''),
+    'aria-label': label,
+    children: tab === 'trail' ? <Trail card={card} /> : <Loaded key={tab} card={card} tab={tab} pick={pick} onPick={onPick} />,
+  });
 }
