@@ -7,8 +7,9 @@ session: 49beb448-f787-49a8-ba9b-f84d04768aa4
 stage: ask
 human: yes
 sources: mobbin/skills@29833bd81a9d40dc35b95f5a591b4561787f040a
-related: docs/90-agent/judgements/2026-11-04-design-skills-survey.md, docs/90-agent/judgements/2026-11-10-anthropics-skills-borrow.md, docs/90-agent/judgements/2026-11-25-design-skill-next-and-task-cards.md, docs/90-agent/judgements/2026-11-26-design-extract-census.md, docs/90-agent/judgements/2026-11-26-mobile-agent-testers.md, docs/90-agent/judgements/2026-11-19-design-diverge-first.md
 ---
+
+Related: [2026-11-04-design-skills-survey.md](2026-11-04-design-skills-survey.md), [2026-11-10-anthropics-skills-borrow.md](2026-11-10-anthropics-skills-borrow.md), [2026-11-25-design-skill-next-and-task-cards.md](2026-11-25-design-skill-next-and-task-cards.md), [2026-11-26-design-extract-census.md](2026-11-26-design-extract-census.md), [2026-11-26-mobile-agent-testers.md](2026-11-26-mobile-agent-testers.md), [2026-11-19-design-diverge-first.md](2026-11-19-design-diverge-first.md)
 
 # mobbin/skills 的行動設計 skill：fankeel 的 design 站該拿什麼、怎麼拿
 

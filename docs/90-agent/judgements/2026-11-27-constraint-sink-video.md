@@ -7,8 +7,9 @@ session: 65eead68-8aa8-4b8f-8079-af9bbf52d9cb
 stage: ask
 human: yes
 sources: youtube.com/watch?v=YFu_EjlTk_w@2026-11-27
-related: docs/90-agent/judgements/2026-11-15-all-code-is-slop-pyramid.md, docs/90-agent/judgements/2026-11-15-all-code-is-slop-rejudge.md, docs/90-agent/judgements/2026-11-25-slop-four-slogans.md, docs/90-agent/judgements/2026-11-11-agent-token-cost.md
 ---
+
+Related: [2026-11-15-all-code-is-slop-pyramid.md](2026-11-15-all-code-is-slop-pyramid.md), [2026-11-15-all-code-is-slop-rejudge.md](2026-11-15-all-code-is-slop-rejudge.md), [2026-11-25-slop-four-slogans.md](2026-11-25-slop-four-slogans.md), [2026-11-11-agent-token-cost.md](2026-11-11-agent-token-cost.md)
 
 # 「約束下沉」影片：fankeel 還有什麼沒拿、值得拿？
 
