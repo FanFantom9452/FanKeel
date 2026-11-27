@@ -525,11 +525,14 @@ test('every Client hit layer lies over its Svg row for row, and a press at each 
         assert.equal(w, 41 * 8);
         for (const t of client.props.targets) assert.ok(t.x >= 0 && t.y >= 0 && t.x + t.w <= 41 && t.y + t.h <= box.props.height, `${client.props.id}: ${JSON.stringify(t)}`);
     }
-    // station-v3 §7: the spend part opens the spend tab.
-    const [go] = found.find((l) => l.client.props.id === 'jump-spend').client.props.targets;
-    assert.ok(go.name.endsWith('前往花費'), go.name);
-    await press(hooks, $, 'jump-spend', { x: go.x + Math.floor(go.w / 2), y: go.y + Math.floor(go.h / 2) });
-    assert.ok(tabBar(await pane('desktop')).children[0].props.alt.includes('▸花費'));
+    // station-v3 §7: each part of the overview opens its own tab: 現在在做 the agents, the TODO counts the todo, the spend the spend tab.
+    for (const [id, word, tab] of [['jump-now', '前往代理', '▸代理'], ['jump-todo', '前往TODO', '▸TODO'], ['jump-spend', '前往花費', '▸花費']]) {
+        const fresh = await drawn({ client: true });
+        const [go] = layers(await fresh.pane('desktop')).find((l) => l.client.props.id === id).client.props.targets;
+        assert.ok(go.name.endsWith(word), go.name);
+        await press(fresh.hooks, fresh.$, id, { x: go.x + Math.floor(go.w / 2), y: go.y + Math.floor(go.h / 2) });
+        assert.ok(tabBar(await fresh.pane('desktop')).children[0].props.alt.includes(tab), id);
+    }
 });
 
 test('a ui.message that is not a numeric {x, y} reaches next and changes no tab', async () => {
