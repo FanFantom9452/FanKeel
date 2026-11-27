@@ -1,0 +1,156 @@
+'use strict';
+// Station v3 §1 (docs/90-agent/plans/2026-11-27-station-v3-design.md): lib/station-v3-card.js answers
+// one task's tabs, gate and card from focusOf's one-entry read, never a gather.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const registry = require('../lib/registry.js');
+const handoff = require('../lib/handoff.js');
+const detail = require('../lib/detail.js');
+const card = require('../lib/station-v3-card.js');
+const tmp = require('./tmp.js');
+
+const SID = 'cccccccc-3333-4333-8333-333333333333';
+const line = (o) => JSON.stringify(o) + '\n';
+
+// A git checkout holding one tracked file, then a session begun after that commit which claims it,
+// an ignored handoff note and a directory; its configDir holds no transcript unless `talk` writes one.
+function fixture(extra) {
+    const root = tmp('fankeel-v3card-');
+    const g = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: root, stdio: 'ignore' });
+    g('init', '-q');
+    g('config', 'core.autocrlf', 'false');
+    fs.writeFileSync(path.join(root, '.gitignore'), '.fankeel/\n');
+    fs.writeFileSync(path.join(root, 'a.txt'), 'one\ntwo\nthree\n');
+    g('add', '.');
+    g('commit', '-q', '-m', 'base');
+    registry.ensureLayout(root);
+    fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+    const data = Object.assign({
+        active: true, task: 'v3 card fixture', stage: 'design', route: ['survey', 'design', 'plan', 'build', 'verify', 'land'],
+        started: new Date(Date.now() + 5000).toISOString(), claims: ['a.txt', '.fankeel/build/note.md', 'docs'],
+        configDir: path.join(root, 'cfg'), notes: ['first note'],
+    }, extra);
+    registry.writeSession(root, SID, data);
+    fs.mkdirSync(path.join(root, '.fankeel', 'build'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.fankeel', 'build', 'note.md'), 'new one\nnew two\n');
+    fs.writeFileSync(path.join(root, 'a.txt'), 'one\nTWO\nthree\n');
+    return { root, data };
+}
+
+// The session's transcript under cfg/projects/<slug>/, `n` typed messages each answered once.
+function talk(f, n) {
+    const dir = path.join(f.data.configDir, 'projects', 'F--v3');
+    fs.mkdirSync(dir, { recursive: true });
+    let text = '';
+    for (let i = 0; i < n; i++) {
+        const at = new Date(Date.UTC(2026, 10, 27, 9, 0, i)).toISOString();
+        text += line({ type: 'user', timestamp: at, message: { role: 'user', content: 'message ' + i } });
+        text += line({ type: 'assistant', timestamp: at, requestId: 'r' + i, message: { id: 'm' + i, model: 'claude-sonnet-5-5', content: [{ type: 'text', text: 'reply ' + i }], usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0 } } });
+    }
+    fs.writeFileSync(path.join(dir, SID + '.jsonl'), text);
+    return dir;
+}
+
+test('files lists each claimed file with its counts since the task began; a new ignored one is all added', () => {
+    const f = fixture();
+    const got = card.tabOf(f.root, SID, 'files', {});
+    assert.deepEqual(got, { tab: 'files', items: [{ path: 'a.txt', adds: 1, dels: 1 }, { path: '.fankeel/build/note.md', adds: 2, dels: 0 }] });
+});
+
+test('a held files answer is read again once a claimed file changes', () => {
+    const f = fixture();
+    const memo = new Map();
+    assert.equal(card.tabOf(f.root, SID, 'files', { memo }).items[0].adds, 1);
+    fs.writeFileSync(path.join(f.root, 'a.txt'), 'one\nTWO\nthree\nfour\n');
+    const later = new Date(Date.now() + 60e3);
+    fs.utimesSync(path.join(f.root, 'a.txt'), later, later);
+    assert.equal(card.tabOf(f.root, SID, 'files', { memo }).items[0].adds, 2);
+});
+
+test('diff is git\'s diff of the tracked files, then each new file as all added', () => {
+    const f = fixture();
+    const got = card.tabOf(f.root, SID, 'diff', {});
+    assert.equal(got.tab, 'diff');
+    assert.equal(got.truncated, false);
+    assert.match(got.text, /^\+TWO$/m);
+    assert.match(got.text, /^-two$/m);
+    assert.match(got.text, /^\+\+\+ b\/\.fankeel\/build\/note\.md$/m);
+    assert.match(got.text, /^\+new two$/m);
+});
+
+test('a diff over 200 KB is cut at a whole line and says truncated', () => {
+    const f = fixture();
+    fs.writeFileSync(path.join(f.root, '.fankeel', 'build', 'note.md'), ('y'.repeat(99) + '\n').repeat(3000));
+    const got = card.tabOf(f.root, SID, 'diff', {});
+    assert.equal(got.truncated, true);
+    assert.ok(Buffer.byteLength(got.text) <= card.DIFF_MAX);
+    assert.match(got.text, /\n$/);
+});
+
+test('chat is the last 300 messages, oldest first, and says how many were left out', () => {
+    const f = fixture();
+    talk(f, 160);
+    const got = card.tabOf(f.root, SID, 'chat', {});
+    assert.equal(got.items.length, card.CHAT_MAX);
+    assert.equal(got.truncated, true);
+    assert.deepEqual(got.items[0], { who: 'user', at: Date.UTC(2026, 10, 27, 9, 0, 10), text: 'message 10' });
+    assert.equal(got.items[got.items.length - 1].who, 'assistant');
+});
+
+test('a session with no transcript has an empty chat and no dispatches', () => {
+    const f = fixture();
+    assert.deepEqual(card.tabOf(f.root, SID, 'chat', {}), { tab: 'chat', items: [], truncated: false });
+    assert.deepEqual(card.tabOf(f.root, SID, 'dispatch', {}), { tab: 'dispatch', items: [] });
+});
+
+test('dispatch lists each agent with its type, model and the description it was sent with', () => {
+    const f = fixture();
+    const dir = talk(f, 1);
+    const sub = path.join(dir, SID, 'subagents');
+    fs.mkdirSync(sub, { recursive: true });
+    fs.writeFileSync(path.join(sub, 'agent-a1.jsonl'), line({ type: 'assistant', isSidechain: true, requestId: 'x1', timestamp: '2026-11-27T09:05:00.000Z',
+        message: { model: 'claude-sonnet-5-5', usage: { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 0 } } }));
+    fs.writeFileSync(path.join(sub, 'agent-a1.meta.json'), JSON.stringify({ agentType: 'fankeel:fankeel-reviewer', description: 'review the plan' }));
+    const got = card.tabOf(f.root, SID, 'dispatch', {});
+    assert.equal(got.items.length, 1);
+    assert.equal(got.items[0].agent, 'fankeel-reviewer');
+    assert.equal(got.items[0].model, 'claude-sonnet-5-5');
+    assert.equal(got.items[0].desc, 'review the plan');
+    assert.equal(got.items[0].at, Date.parse('2026-11-27T09:05:00.000Z'));
+});
+
+test('spend is spendOf over 90 days by session with this session selected, on the model\'s clock', () => {
+    const f = fixture();
+    const NOW = Date.UTC(2026, 10, 27, 9);
+    const cost = { input: 1, output: 2, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 };
+    const model = { generatedAt: new Date(NOW).toISOString(), registries: [{ root: f.root, gone: false, profiles: {}, list: null, sessions: [
+        { sessionId: SID, task: 'v3 card fixture', detail: { days: [{ day: detail.dayOf(NOW), stage: 'design', model: 'claude-opus-5-5', who: 'main', type: null, tokens: null, cost }] } },
+    ] }] };
+    const got = card.tabOf(f.root, SID, 'spend', { model });
+    assert.equal(got.tab, 'spend');
+    assert.equal(got.spend.days, 90);
+    assert.equal(got.spend.by, 'session');
+    assert.equal(got.spend.selected, SID);
+    assert.equal(got.spend.total, 3);
+    assert.equal(got.spend.detail.daily[89].day, detail.dayOf(NOW));
+    assert.equal(card.tabOf(f.root, SID, 'spend', { model, nowMs: NOW - 864e5 }).spend.detail.daily[89].day, detail.dayOf(NOW - 864e5));
+});
+
+test('a claimed tracked file git sees no change in is left out of files', () => {
+    const f = fixture({ claims: ['a.txt', 'b.txt'] });
+    const g = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: f.root, stdio: 'ignore' });
+    fs.writeFileSync(path.join(f.root, 'b.txt'), 'same\n');
+    g('add', 'b.txt');
+    g('commit', '-q', '-m', 'b');
+    assert.deepEqual(card.tabOf(f.root, SID, 'files', {}).items.map((i) => i.path), ['a.txt']);
+});
+
+test('an unknown tab, an unknown id and a non-id are null', () => {
+    const f = fixture();
+    assert.equal(card.tabOf(f.root, SID, 'replay', {}), null);
+    assert.equal(card.tabOf(f.root, 'aaaaaaaa-1111-4111-8111-111111111111', 'files', {}), null);
+    assert.equal(card.tabOf(f.root, '../x', 'files', {}), null);
+});
