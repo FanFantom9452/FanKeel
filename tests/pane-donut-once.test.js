@@ -84,23 +84,21 @@ test('the first drawing with a donut carries the sweep; every later one draws th
     assert.ok(drawn[drawn.length - 1].includes('dn-arc'), 'the donut is still drawn');
 });
 
-// station-v3 §7: the v3 overview draws no donut, so the first desktop donut is the spend tab's.
+// 73ae9ed6e: the v3 overview draws the donut pair again, so the first desktop drawing is the one that sweeps.
 test('a terminal drawing does not count as the sweep played', async (t) => {
     if (await skipOff(t)) return;
-    const { render, toSpend } = await rig(t);
+    const { render } = await rig(t);
     await render(TERM);
-    await toSpend();
     const s = svgs(await render());
-    assert.ok(s.includes('dn-arc'), 'the spend tab draws a donut');
+    assert.ok(s.includes('dn-arc'), 'the overview draws a donut');
     assert.ok(s.includes('dn-sweep'), 'the first desktop donut still sweeps');
 });
 
 test('a new session sweeps again: the flag is memory only', async (t) => {
     if (await skipOff(t)) return;
     const a = await rig(t);
-    await a.toSpend();
     await a.render();
+    assert.ok(!svgs(await a.render()).includes('dn-sweep'), 'the first session has played it');
     const b = await rig(t);
-    await b.toSpend();
     assert.ok(svgs(await b.render()).includes('dn-sweep'));
 });
