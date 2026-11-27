@@ -7,6 +7,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { traits } = require('../lib/designtraits.js');
 const mkTmp = require('./tmp.js');
+const { designSkillText } = require('./design-skill-text.js');
 
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'design-traits.js');
 const tmp = () => mkTmp('traits-saas-');
@@ -26,6 +27,5 @@ test('--saas prints the module path, and that file exists', () => {
 });
 
 test('the design skill names --saas', () => {
-    const file = path.join(__dirname, '..', 'skills', 'fankeel-design', 'SKILL.md');
-    assert.match(fs.readFileSync(file, 'utf8'), /--saas/);
+    assert.match(designSkillText(path.join(__dirname, '..')), /--saas/);
 });

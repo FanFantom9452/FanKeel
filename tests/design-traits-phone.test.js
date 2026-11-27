@@ -11,6 +11,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
 const { traits } = require('../lib/designtraits.js');
+const { designSkillText } = require('./design-skill-text.js');
 
 const ROOT = path.join(__dirname, '..');
 const SCRIPT = path.join(ROOT, 'scripts', 'design-traits.js');
@@ -76,7 +77,7 @@ test('lib/designtraits.js no longer requires shots.js or profile.js', () => {
 });
 
 test('the design skill settles the phone at 關卡 A 題 2, with design.phone on that line, and passes --phone', () => {
-    const text = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8');
+    const text = designSkillText(ROOT);
     const at = text.split(/\r?\n/).filter((l) => l.includes('關卡 A 題 2'));
     assert.equal(at.length, 1, 'exactly one line names 關卡 A 題 2');
     assert.match(at[0], /`design\.phone`/);

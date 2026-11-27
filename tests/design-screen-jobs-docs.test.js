@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { designSkillText } = require('./design-skill-text.js');
 
 const ROOT = path.join(__dirname, '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8').replace(/\s+/g, ' ');
@@ -13,7 +14,7 @@ test('survey writes kind: per screen', () => {
 });
 
 test('design names the kinds and the phone-home frame', () => {
-    const s = read('skills', 'fankeel-design', 'SKILL.md');
+    const s = designSkillText(ROOT).replace(/\s+/g, ' ');
     assert.match(s, /Screen kinds are `dashboard`, `pricing`, `sign-in`, `sign-up`, `onboarding`, `integrations` and `phone-home`/);
     assert.match(s, /`design\.phone` decides only which of its two options is Recommended,\s+as a user map's `kind: phone-home` does \(it Recommends `加畫手機版`\)/);
 });
