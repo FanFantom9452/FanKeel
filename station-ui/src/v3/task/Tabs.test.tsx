@@ -60,6 +60,13 @@ describe('TabPanel', () => {
     expect(rows[1].textContent).toContain('1 時 44 分');
     expect(rows[1].querySelector('.clamp2')!.getAttribute('title')).toBe(LONG_FX);
   });
+  it('經過 has the mockup columns, each stage its files count and its spend', () => {
+    show('trail');
+    const head = [...document.querySelectorAll('[data-block="card-trail"] thead th')].map((t) => t.textContent);
+    expect(head).toEqual(['站', '產出', '決定', '改的檔', '用時', '花費']);
+    const cells = [...document.querySelectorAll('[data-block="card-trail"] tbody tr')].map((r) => [...r.querySelectorAll('td.num')].map((c) => c.textContent));
+    expect(cells).toEqual([['2', '12 分', '$3.32'], ['11', '1 時 44 分', '$35.08'], ['—', '—', '—']]);
+  });
   it('改的檔 cuts long paths and opens the diff', () => {
     const onPick = vi.fn();
     show('files', onPick);
@@ -131,9 +138,13 @@ describe('TabPanel', () => {
     expect(row('依種類', '快取寫 1 時')).toContain('<1%');
     expect(document.querySelector('[data-action="open-spend"]')!.getAttribute('href')).toBe('#/review/spend');
   });
-  it('花費 with a zero total shows 還沒到 in every row, never a percent', () => {
+  it('花費 with a zero total never shows a percent; 還沒到 only where the stage has not run', () => {
     render(<TabPanel card={ZERO} tab="spend" pick={null} onPick={vi.fn()} />);
-    expect(screen.getAllByText('還沒到').length).toBe(3 + 1 + 5);
+    expect(screen.getAllByText('還沒到').length).toBe(1 + 1 + 5);
+    const stage = (label: string) => within(screen.getByRole('table', { name: '依 stage' })).getByText(label).closest('tr')!.textContent!;
+    expect(stage('survey')).not.toContain('還沒到');
+    expect(stage('design')).not.toContain('還沒到');
+    expect(stage('plan')).toContain('還沒到');
     expect(document.querySelector('.tp-pct')).toBeNull();
     expect(within(screen.getByRole('table', { name: '依模型' })).getByText('$0.00')).toBeTruthy();
   });

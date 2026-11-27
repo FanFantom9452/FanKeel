@@ -85,7 +85,7 @@ export type SpendPayload = {
 
 export type Card = {
   row: Row;
-  stages: { name: string; state: 'done' | 'now' | 'todo'; ms: number | null; usd: number | null; outputs: string[]; decision: string | null }[];
+  stages: { name: string; state: 'done' | 'now' | 'todo'; ms: number | null; usd: number | null; files: number; outputs: string[]; decision: string | null }[];
   gate: GateSummary | null;
   notes: string[];
   counts: { files: number; diffLines: number; chat: number; dispatch: number };

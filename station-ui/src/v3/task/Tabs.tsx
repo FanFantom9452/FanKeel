@@ -37,12 +37,13 @@ const Empty = ({ children }: { children: string }) => <p className="tp-empty">{c
 function Trail({ card }: { card: Card }) {
   return (
     <table className="tc-trail">
-      <thead><tr><th scope="col">站</th><th scope="col">產出</th><th scope="col">決定</th><th scope="col" className="num">用時</th><th scope="col" className="num">花費</th></tr></thead>
+      <thead><tr><th scope="col">站</th><th scope="col">產出</th><th scope="col">決定</th><th scope="col" className="num">改的檔</th><th scope="col" className="num">用時</th><th scope="col" className="num">花費</th></tr></thead>
       <tbody>{card.stages.map((s) => (
         <tr key={s.name} data-at={s.state}>
           <th scope="row">{s.name}{s.state === 'now' && <small>{card.gate ? '進行中・等你' : '進行中'}</small>}</th>
           <td>{s.outputs.length ? s.outputs.map((o, i) => <span key={o}>{i ? '、' : ''}<code className="mono" dir="ltr" title={o}>{base(o)}</code></span>) : DASH}</td>
           <td>{s.decision ? <span className="clamp2" dir="auto" title={s.decision}>{s.decision}</span> : DASH}</td>
+          <td className="num">{s.files ? s.files : DASH}</td>
           <td className="num">{s.ms === null ? DASH : waitText(s.ms)}</td>
           <td className="num">{s.usd === null ? DASH : usdText(s.usd)}</td>
         </tr>
@@ -121,7 +122,8 @@ function Dispatch({ items }: { items: { agent: string; model: string | null; at:
     </table>
   );
 }
-type Part = { label: string; usd: number | null };
+/** ran：這一站跑過了，沒有金額就是沒計價，不是「還沒到」。 */
+type Part = { label: string; usd: number | null; ran?: boolean };
 function Share({ caption, rows }: { caption: string; rows: Part[] }) {
   const total = rows.reduce((n, r) => n + (r.usd ?? 0), 0);
   return (
@@ -132,7 +134,7 @@ function Share({ caption, rows }: { caption: string; rows: Part[] }) {
         const pct = r.usd === null || !total ? null : Math.round((r.usd / total) * 100);
         return (
           <tr key={r.label}><th scope="row" dir="auto">{r.label}</th><td className="num">{usdText(r.usd)}</td>
-            <td>{pct === null ? <span className="dash">還沒到</span> : <><span className="tp-bar" aria-hidden="true"><span style={{ inlineSize: Math.max(1, pct) + '%' }} /></span><span className="tp-pct">{pct < 1 ? '<1%' : pct + '%'}</span></>}</td></tr>
+            <td>{pct === null ? (r.usd === null && r.ran ? DASH : <span className="dash">還沒到</span>) :<><span className="tp-bar" aria-hidden="true"><span style={{ inlineSize: Math.max(1, pct) + '%' }} /></span><span className="tp-pct">{pct < 1 ? '<1%' : pct + '%'}</span></>}</td></tr>
         );
       })}</tbody>
     </table>
@@ -142,7 +144,7 @@ function Spend({ card, spend }: { card: Card; spend: SpendPayload }) {
   const desc = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1]);
   return (
     <div className="tp-spend">
-      <Share caption="依 stage" rows={card.stages.map((s) => ({ label: s.name, usd: s.usd }))} />
+      <Share caption="依 stage" rows={card.stages.map((s) => ({ label: s.name, usd: s.usd, ran: s.state !== 'todo' }))} />
       <Share caption="依模型" rows={desc(spend.detail.models).map(([k, v]) => ({ label: k, usd: v }))} />
       <Share caption="依種類" rows={desc(spend.detail.kinds).map(([k, v]) => ({ label: KIND[k as Kind] ?? k, usd: v }))} />
       <p className="tp-sp-n"><a href="#/review/spend" data-action="open-spend">在回顧・花費看近 30 天全部任務 ›</a></p>

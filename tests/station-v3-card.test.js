@@ -65,6 +65,36 @@ test('files lists each claimed file with its counts since the task began; a new 
     assert.deepEqual(got, { tab: 'files', items: [{ path: 'a.txt', adds: 1, dels: 1 }, { path: '.fankeel/build/note.md', adds: 2, dels: 0 }] });
 });
 
+test('files, the diff and the card\'s count leave out a task\'s scratch and a session\'s tmp', () => {
+    const scratch = '.fankeel/build/task-20261127T011637/scratch/nums.js';
+    const tmpFile = '.fankeel/tmp/cccccccc/brief.md';
+    const f = fixture({ claims: ['a.txt', '.fankeel/build/note.md', scratch, tmpFile, 'docs/scratch/kept.md'] });
+    for (const rel of [scratch, tmpFile, 'docs/scratch/kept.md']) {
+        fs.mkdirSync(path.dirname(path.join(f.root, rel)), { recursive: true });
+        fs.writeFileSync(path.join(f.root, rel), 'x\n');
+    }
+    assert.deepEqual(card.tabOf(f.root, SID, 'files', {}).items.map((i) => i.path), ['a.txt', '.fankeel/build/note.md', 'docs/scratch/kept.md']);
+    assert.doesNotMatch(card.tabOf(f.root, SID, 'diff', {}).text, /nums\.js|brief\.md/);
+    assert.equal(card.cardOf(f.root, SID, { model: null }).counts.files, 3);
+});
+
+test('each stage counts the changed files last written while the entry\'s moves had it there', () => {
+    const f = fixture({ moves: [['survey', 1000e3], ['design', 2000e3], ['survey', 3000e3], ['design', 4000e3]] });
+    stamp(path.join(f.root, 'a.txt'), 3500);
+    stamp(path.join(f.root, '.fankeel', 'build', 'note.md'), 2500);
+    const got = card.cardOf(f.root, SID, { model: null }).stages;
+    assert.deepEqual(got.map((s) => s.files), [1, 1, 0, 0, 0, 0], 'a.txt in the return to survey, note.md in design');
+    stamp(path.join(f.root, 'a.txt'), 500);
+    assert.deepEqual(card.cardOf(f.root, SID, { model: null }).stages.map((s) => s.files), [0, 1, 0, 0, 0, 0], 'written before the first move: no stage');
+});
+
+test('with no moves a file\'s stage is read off the clock windows', () => {
+    const f = fixture({ clock: { survey: [1000e3, 1500e3], design: [2000e3, 2500e3] } });
+    stamp(path.join(f.root, 'a.txt'), 1800);
+    stamp(path.join(f.root, '.fankeel', 'build', 'note.md'), 9000);
+    assert.deepEqual(card.cardOf(f.root, SID, { model: null }).stages.map((s) => s.files), [1, 1, 0, 0, 0, 0]);
+});
+
 test('a held files answer is read again once a claimed file changes', () => {
     const f = fixture();
     const memo = new Map();
@@ -470,6 +500,23 @@ test('an unpriced header and unpriced done stages read the figures the spend tab
     assert.equal(got.row.usd, total);
     assert.equal(got.stages[0].usd, 3);
     assert.equal(got.stages[1].usd, null, 'a stage with no spend stays null');
+});
+
+test('a stage the session ran and then went back from carries its spend though the route marks it todo', () => {
+    const f = gated({ stage: 'build' });
+    const station = require('../lib/station.js');
+    const NOW = Date.UTC(2026, 10, 27, 9);
+    const day = detail.dayOf(NOW);
+    const cost = { input: 1, output: 2, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 };
+    const at = (stage) => ({ day, stage, model: 'claude-opus-5-5', who: 'main', type: null, tokens: null, cost });
+    const base = station.focusOf(f.root, SID, {}).row;
+    const row = Object.assign({}, base, { stages: [], cost: null, detail: { days: [at('build'), at('verify')] } });
+    const model = { generatedAt: new Date(NOW).toISOString(), registries: [{ root: f.root, gone: false, profiles: {}, list: null, sessions: [row] }] };
+    const got = card.cardOf(f.root, SID, { model }).stages;
+    assert.deepEqual(got.map((s) => s.state), ['done', 'done', 'done', 'now', 'todo', 'todo']);
+    assert.equal(got[4].name, 'verify');
+    assert.equal(got[4].usd, 3);
+    assert.equal(got[5].usd, null, 'land never ran');
 });
 
 // The row a session the model has not gathered gets follows lib/station-v3.js rowOf's rules.

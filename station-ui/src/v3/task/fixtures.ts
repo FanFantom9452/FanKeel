@@ -23,9 +23,9 @@ export const CARD_FX: Card = {
     route: ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'], usd: 38.72, waitedMs: 23 * 60e3, endedAt: null, updatedAt: atFx(11, 19),
     flags: { stuck: false, clash: false, gate: true, ask: false }, lastAnswer: LONG_FX },
   stages: [
-    { name: 'survey', state: 'done', ms: 12 * 60e3, usd: 3.32, outputs: ['.fankeel/build/task-20261127T011637/survey-2.md'], decision: 'Go to Design：四件放進同一份 design' },
-    { name: 'design', state: 'now', ms: 104 * 60e3, usd: 35.08, outputs: ['.fankeel/build/task-20261127T011637/design-2.md'], decision: LONG_FX },
-    { name: 'plan', state: 'todo', ms: null, usd: null, outputs: [], decision: null },
+    { name: 'survey', state: 'done', ms: 12 * 60e3, usd: 3.32, files: 2, outputs: ['.fankeel/build/task-20261127T011637/survey-2.md'], decision: 'Go to Design：四件放進同一份 design' },
+    { name: 'design', state: 'now', ms: 104 * 60e3, usd: 35.08, files: 11, outputs: ['.fankeel/build/task-20261127T011637/design-2.md'], decision: LONG_FX },
+    { name: 'plan', state: 'todo', ms: null, usd: null, files: 0, outputs: [], decision: null },
   ],
   gate: null, notes: ['圖圖=TODO：使用者要把相關 TODO 拉進來'], counts: { files: 13, diffLines: 2552, chat: 76, dispatch: 27 },
 };
