@@ -1,4 +1,4 @@
-// station-ui/src/v3/home/Home.tsx — v3 首頁（spec §4、mockup.html?frame=home）：等你決定｜在跑＋最近結束｜右欄。只讀 /station/v3/now.json，一屏放完，放不下的收成「再 N 個」。
+// station-ui/src/v3/home/Home.tsx — v3 首頁（spec §4、mockup.html?frame=home）：等你決定｜在跑＋最近結束｜右欄。輪詢只讀 /station/v3/now.json（清掉另走 /station/v3/sessions 與 /clear-stale），一屏放完，放不下的收成「再 N 個」。
 // Shell 由 main.tsx 包在外面：這頁的根是 screen 的第一個子元素，「再 N 個」用 useGateDrawer 開 Shell 的答題框。
 import { CircleCheck, CircleX, Hand, LoaderCircle, Maximize2 } from 'lucide-react';
 import { getJson, postForm, usePoll } from '../api';
@@ -18,11 +18,12 @@ function Plain({ gate }: { gate: GateSummary }) {
   return <dl className="hm-plain" data-block="gate-basis">{PL.map(([k, w]) => p[k] && <div key={k}><dt>{w}</dt><dd className="clamp1" dir="auto" title={tip(p[k])}>{p[k]}</dd></div>)}</dl>;
 }
 function HeadGate({ gate, at }: { gate: GateSummary; at: number }) {
+  const name = gate.task || '沒有任務名 · ' + gate.sid8;
   return (
     <article className="hm-gate" data-block="task-gate" aria-labelledby="gq-home">
       <header className="hm-gh">
         <Hand className="hm-hand" aria-label="等你決定" />
-        <a className="hm-gate-t clamp2" dir="auto" href={'#/task/' + gate.id} data-action="open-task" title={tip(gate.task || '沒有任務名 · ' + gate.sid8)}>{gate.task || '沒有任務名 · ' + gate.sid8}</a>
+        <a className="hm-gate-t clamp2" dir="auto" href={'#/task/' + gate.id} data-action="open-task" title={tip(name)}>{name}</a>
         <a className="hm-ib" href={'#/gate/' + gate.id} data-action="expand-gate" title="展開成關卡頁看全文"><Maximize2 aria-hidden="true" /><span>全文</span></a>
       </header>
       <p className="hm-gmeta"><span>{gate.stage}{gate.next ? ' → ' + gate.next : ''}</span><span className="mono">{gate.sid8}</span><span className="hm-wait">等了 {dur(at - gate.askedAt)}</span></p>
@@ -42,14 +43,16 @@ function Waiting({ gates, at, onMore }: { gates: GateSummary[]; at: number; onMo
           <HeadGate gate={head} at={at} />
           {rest.length > 0 && (
             <ul className="hm-rows" aria-label="其他在等你的關卡">
-              {rest.slice(0, CAPS.waiting).map((g) => (
+              {rest.slice(0, CAPS.waiting).map((g) => {
+                const name = g.task || '沒有任務名 · ' + g.sid8;
+                return (
                 <li key={g.id}><a className="hm-row" href={'#/gate/' + g.id} data-action="open-task">
                   <Hand className="hm-eic warn" aria-label="等你" />
-                  <span className="hm-t"><b className="clamp2" dir="auto" title={tip(g.task || '沒有任務名 · ' + g.sid8)}>{g.task || '沒有任務名 · ' + g.sid8}</b>
+                  <span className="hm-t"><b className="clamp2" dir="auto" title={tip(name)}>{name}</b>
                     <small dir="auto" title={tip(g.header + ' | ' + g.question)}><span className="hm-stage">{g.stage}{g.next ? ' → ' + g.next : ''}</span><span className="hm-note">{g.question}</span></small></span>
                   <span className="hm-r hm-wait"><span className="sr-only">等了 </span>{dur(at - g.askedAt)}</span>
                 </a></li>
-              ))}
+              );})}
               {rest.length > CAPS.waiting && <li><button type="button" className="hm-more" data-action="open-gate" onClick={onMore}>再 {rest.length - CAPS.waiting} 個在等，開答題框看全部 ›</button></li>}
             </ul>
           )}
@@ -67,7 +70,7 @@ function RunRow({ row }: { row: Row }) {
     <li><a className="hm-row" href={'#/task/' + row.id} data-action="open-task" data-need={need}>
       <Icon className={'hm-eic' + (need ? ' warn' : '')} aria-label={need ? flag : '在跑'} />
       <span className="hm-t"><Name row={row} />
-        <small className={'hm-sub' + (need ? ' warn' : '')} title={tip([row.stage, flag, row.lastAnswer && '最後答 ' + row.lastAnswer].filter(Boolean).join(' · ') || row.sid8)}>
+        <small className={need ? 'warn' : undefined} title={tip([row.stage, flag, row.lastAnswer && '最後答 ' + row.lastAnswer].filter(Boolean).join(' · ') || row.sid8)}>
           {row.route.length > 0 && <Dots route={row.route} stage={row.stage} />}
           {row.stage && <span className="hm-stage">{row.stage}</span>}
           {row.task && <span className="mono hm-id">{row.sid8}</span>}
@@ -117,7 +120,7 @@ function Running({ now }: { now: NowPayload }) {
     </section>
   );
 }
-// 清掉：now.json 只帶停了幾個，所以 state=stale 的列一頁 100 讀完，每個 root POST 一次 /clear-stale（v2 Work.tsx:121 同一條；nonce 由 postForm 帶）
+// 清掉：now.json 只帶停了幾個，所以 state=stale 的列一頁 100 讀完，每個 root POST 一次 /clear-stale（v2 Work.tsx:122 同一條；nonce 由 postForm 帶）
 export async function clearStale(): Promise<string> {
   const roots = new Set<string>();
   let cursor: string | null = null;

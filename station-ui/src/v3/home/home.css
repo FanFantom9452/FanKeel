@@ -7,7 +7,7 @@
 .hm-wbody > .hm-gate { flex: 0 1 auto; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; } .hm-wbody > .hm-rows { flex: 1 0 96px; min-block-size: 96px; }
 .hm-gate { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; padding: 16px; border: 1px solid color-mix(in oklch, var(--sd-warn) 45%, var(--border)); border-radius: 10px; background: var(--card); }
 .hm-gh { display: flex; align-items: flex-start; gap: 8px; } .hm-hand { inline-size: 16px; block-size: 16px; margin-block-start: 8px; flex-shrink: 0; }
-.hm-gate-t { flex: 1; min-inline-size: 0; margin-block: 8px; font-size: 14px; font-weight: 600; line-height: 1.4; color: inherit; }
+.hm-gate-t { flex: 1; min-inline-size: 0; box-sizing: border-box; min-block-size: 44px; padding-block: 12px; margin-block: 0; font-size: 14px; font-weight: 600; line-height: 1.4; color: inherit; }
 .hm-ib { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-block-size: 44px; min-inline-size: 44px; padding-inline: 8px; font-size: 12px; color: var(--sd-muted-ink); } .hm-ib svg { inline-size: 14px; block-size: 14px; }
 .hm-gmeta { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding-inline-start: 24px; font-size: 12px; color: var(--sd-muted-ink); }
 .hm-wait { flex-shrink: 0; color: var(--sd-warn); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; } .hm-q { margin: 0; font-size: 15px; line-height: 1.4; }
