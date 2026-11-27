@@ -86,7 +86,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="flex min-h-14 flex-wrap items-center gap-2 px-2 md:px-4">
             <label data-block="project-switch" title={'切換專案：' + here} className="hidden h-11 min-w-0 shrink items-center gap-2 rounded-md border bg-background px-3 text-sm font-semibold hover:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 sm:inline-flex">
               <FolderGit2 className="size-4 shrink-0" aria-hidden="true" />
-              <select data-action="switch-project" aria-label="切換專案" dir="auto" value={project ?? ''} onChange={(e) => goV3(route.page, route.id, withProject(route.query, e.target.value || null))} className="h-11 min-w-0 max-w-40 appearance-none truncate bg-transparent outline-none field-sizing-content">
+              <select data-action="switch-project" aria-label="切換專案" title={here} dir="auto" value={project ?? ''} onChange={(e) => goV3(route.page, route.id, withProject(route.query, e.target.value || null))} className="h-11 min-w-0 max-w-40 appearance-none truncate bg-transparent outline-none field-sizing-content">
                 <option value="">全部專案</option>
                 {lost && <option value={project}>找不到的專案</option>}
                 {projects.map((p) => <option key={p.pkey} value={p.pkey} dir="auto">{p.label}</option>)}
@@ -97,22 +97,22 @@ export function Shell({ children }: { children: ReactNode }) {
               {TABS.map(({ key, label, icon: Icon, to, on }) => (
                 <a key={key} href={hrefV3(to, null, keep)} data-action={'nav-' + key} title={label} aria-current={on.includes(page) ? 'page' : undefined} className={TAB}>
                   <Icon className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{label}</span>
+                  <span title={label} className="truncate">{label}</span>
                 </a>
               ))}
             </nav>
             <div className="ms-auto flex min-w-0 items-center gap-2">
               <span role="status" data-block="shell-live" title={live ? live : '伺服器推送有變的列；沒變時輪詢回 304，不再整包重抓'} className="hidden min-w-0 items-center gap-2 px-2 text-xs text-muted-foreground sm:inline-flex">
                 <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', live ? 'bg-destructive' : 'bg-sd-ok motion-safe:animate-pulse [animation-iteration-count:3]')} />
-                <span className="truncate">{live ? '連線中斷' : '即時'}</span>
+                <span title={live ? '連線中斷' : '即時'} className="truncate">{live ? '連線中斷' : '即時'}</span>
               </span>
               <Button variant="outline" size="sm" data-block="shell-bell" data-action="open-gate" onClick={drawerApi.open} aria-label={wait} title="開浮動答題框" className={cn(TOOL, waiting > 0 && 'border-sd-warn/50')}>
                 <Bell aria-hidden="true" className={waiting > 0 ? 'text-sd-warn' : undefined} />
-                <span className="truncate tabular-nums"><span data-count="waiting">{waiting}</span><span className="hidden md:inline"> 個在等你</span></span>
+                <span title={wait} className="truncate tabular-nums"><span data-count="waiting">{waiting}</span><span className="hidden md:inline"> 個在等你</span></span>
               </Button>
               <Button variant="outline" size="sm" data-action="open-palette" onClick={() => setPalette(true)} aria-label="⌘K 搜尋任務、檔案" title="⌘K 搜尋任務、檔案" className={TOOL}>
                 <Search aria-hidden="true" />
-                <kbd className="hidden truncate font-mono text-xs md:inline">⌘K</kbd>
+                <kbd title="⌘K" className="hidden truncate font-mono text-xs md:inline">⌘K</kbd>
               </Button>
               <Button variant="outline" size="sm" className={TOOL} asChild>
                 <a href="/#/prefs" data-action="nav-prefs" aria-label="偏好" title="偏好">

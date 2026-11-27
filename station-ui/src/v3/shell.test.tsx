@@ -158,6 +158,39 @@ describe('Palette', () => {
     expect(bare).toEqual([]);
   });
 
+  it('task rows and file rows carry their full text, project · stage and path as titles', async () => {
+    fakeFetch((url) =>
+      url.startsWith('/station/v3/sessions')
+        ? { body: { rows: [rowFixture('s1aaaaaaaa', 'pane 改版'), { ...rowFixture('s2bbbbbbbb', ''), stage: null }], next: null, total: 2, counts: { all: 2, live: 2, stale: 0, down: 0 } } }
+        : { body: { hits: [{ path: 'hooks/pane-status.ts', line: null, text: null }] } },
+    );
+    render(<Palette open onOpenChange={() => {}} gates={[]} project="F:/ws/fankeel" />);
+    fireEvent.change(screen.getByPlaceholderText('搜尋任務名、session id、專案或檔名'), { target: { value: 'pane' } });
+    await waitFor(() => expect(screen.getByText('hooks/pane-status.ts')).toBeTruthy());
+    expect(screen.getByText('pane 改版').getAttribute('title')).toBe('pane 改版');
+    expect(screen.getByText('s2bbbbbb', { selector: '.truncate' }).getAttribute('title')).toBe('s2bbbbbb');
+    expect(screen.getByText('fankeel · build').getAttribute('title')).toBe('fankeel · build');
+    expect(screen.getByText('fankeel', { selector: '.truncate' }).getAttribute('title')).toBe('fankeel');
+    expect(screen.getByText('hooks/pane-status.ts').getAttribute('title')).toBe('hooks/pane-status.ts');
+  });
+
+  it('找不到符合的項目 waits for the search to come back, so it does not flash while the fetch is pending', async () => {
+    const answers: (() => void)[] = [];
+    const f = vi.fn((input: RequestInfo | URL) => new Promise<Response>((res) => answers.push(() => res(new Response(JSON.stringify(String(input).startsWith('/station/v3/sessions') ? { rows: [], next: null, total: 0, counts: { all: 0, live: 0, stale: 0, down: 0 } } : { hits: [] }))))));
+    vi.stubGlobal('fetch', f);
+    render(<Palette open onOpenChange={() => {}} gates={[]} project="F:/ws/fankeel" />);
+    fireEvent.change(screen.getByPlaceholderText('搜尋任務名、session id、專案或檔名'), { target: { value: 'zzz' } });
+    expect(screen.queryByText(/找不到符合的項目/)).toBeNull();
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/找不到符合的項目/)).toBeNull();
+    // 只回一半：另一個還在問，訊息還不能出。
+    answers[0]();
+    await act(async () => {});
+    expect(screen.queryByText(/找不到符合的項目/)).toBeNull();
+    answers[1]();
+    await waitFor(() => expect(screen.queryByText(/找不到符合的項目/)).not.toBeNull());
+  });
+
   it('with no project it says files need one, and the pages are always there', async () => {
     fakeFetch(() => ({ body: { rows: [], next: null, total: 0, counts: { all: 0, live: 0, stale: 0, down: 0 } } }));
     render(<Palette open onOpenChange={() => {}} gates={[]} project={null} />);
@@ -247,6 +280,61 @@ describe('V3App and Shell', () => {
       fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     });
     await waitFor(() => expect(document.querySelector('[data-block="cmdk-palette"]')).not.toBeNull());
+  });
+
+  it('⌘K opens the palette and a second ⌘K closes it', async () => {
+    serve();
+    clearPages();
+    location.hash = '#/';
+    render(<V3App />);
+    act(() => {
+      fireEvent.keyDown(window, { key: 'K', metaKey: true });
+    });
+    await waitFor(() => expect(document.querySelector('[data-block="cmdk-palette"]')).not.toBeNull());
+    act(() => {
+      fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    });
+    await waitFor(() => expect(document.querySelector('[data-block="cmdk-palette"]')).toBeNull());
+  });
+
+  it('the search button opens the palette', async () => {
+    serve();
+    clearPages();
+    location.hash = '#/';
+    render(<V3App />);
+    expect(document.querySelector('[data-block="cmdk-palette"]')).toBeNull();
+    fireEvent.click(document.querySelector('[data-action="open-palette"]') as Element);
+    await waitFor(() => expect(document.querySelector('[data-block="cmdk-palette"]')).not.toBeNull());
+  });
+
+  it('every truncated top-bar element carries its own full text as a title', async () => {
+    serve();
+    clearPages();
+    location.hash = '#/list';
+    render(<V3App />);
+    await waitFor(() => expect(document.querySelector('[data-count="waiting"]')?.textContent).toBe('1'));
+    const header = document.querySelector('[data-block="shell-header"]') as Element;
+    const bare = [...header.querySelectorAll('.truncate')].filter((e) => !e.getAttribute('title'));
+    expect(bare).toEqual([]);
+    expect(header.querySelector('[data-action="switch-project"]')?.getAttribute('title')).toBe('全部專案');
+    expect(header.querySelector('[data-action="nav-tasks"] .truncate')?.getAttribute('title')).toBe('任務');
+    expect(header.querySelector('[data-block="shell-live"] .truncate')?.getAttribute('title')).toBe('即時');
+    expect(header.querySelector('[data-block="shell-bell"] .truncate')?.getAttribute('title')).toBe('1 個在等你');
+    expect(header.querySelector('kbd')?.getAttribute('title')).toBe('⌘K');
+  });
+
+  it('a ?project= no row carries shows 找不到的專案, and choosing 全部專案 drops project and that option', async () => {
+    serve();
+    clearPages();
+    location.hash = '#/list?project=F%3A%2Fgone';
+    render(<V3App />);
+    const select = document.querySelector('[data-action="switch-project"]') as HTMLSelectElement;
+    const options = () => [...select.options].map((o) => o.value + '=' + o.textContent);
+    await waitFor(() => expect(options()).toEqual(['=全部專案', 'F:/gone=找不到的專案', 'F:/ws/fankeel=fankeel']));
+    expect(select.value).toBe('F:/gone');
+    fireEvent.change(select, { target: { value: '' } });
+    expect(location.hash).toBe('#/list');
+    await waitFor(() => expect(options()).toEqual(['=全部專案', 'F:/ws/fankeel=fankeel']));
   });
 
   it('the project switch lists the projects on the running rows and writes ?project= into the hash', async () => {

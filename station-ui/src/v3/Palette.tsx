@@ -26,25 +26,33 @@ export function Palette({ open, onOpenChange, gates, project }: Props) {
   const [tasks, setTasks] = useState<Row[]>([]);
   const [files, setFiles] = useState<Hit[]>([]);
   const [bad, setBad] = useState(false);
+  // 最後一次問完的 query：舊列在打字當下就清掉，找不到的訊息要等這一次問完才出，不然打字時一直閃。
+  const [settled, setSettled] = useState<string | null>(null);
   const text = q.trim();
 
   useEffect(() => {
     setTasks([]);
     setFiles([]);
     setBad(false);
+    setSettled(null);
     if (!open || !text) return;
     let alive = true;
     const t = setTimeout(() => {
-      getJson<SessionsPage>('/station/v3/sessions?' + new URLSearchParams({ q: text, limit: '8' })).then(
-        (p) => alive && setTasks(p.rows),
-        () => alive && (setBad(true), setTasks([])),
-      );
+      const asks = [
+        getJson<SessionsPage>('/station/v3/sessions?' + new URLSearchParams({ q: text, limit: '8' })).then(
+          (p) => alive && setTasks(p.rows),
+          () => alive && (setBad(true), setTasks([])),
+        ),
+      ];
       if (project) {
-        getJson<{ hits: Hit[] }>('/station/files/search?' + new URLSearchParams({ project, q: text, kind: 'name' })).then(
-          (r) => alive && setFiles(r.hits.slice(0, 8)),
-          () => alive && (setBad(true), setFiles([])),
+        asks.push(
+          getJson<{ hits: Hit[] }>('/station/files/search?' + new URLSearchParams({ project, q: text, kind: 'name' })).then(
+            (r) => alive && setFiles(r.hits.slice(0, 8)),
+            () => alive && (setBad(true), setFiles([])),
+          ),
         );
       }
+      void Promise.all(asks).then(() => alive && setSettled(text));
     }, 200);
     return () => {
       alive = false;
@@ -66,7 +74,7 @@ export function Palette({ open, onOpenChange, gates, project }: Props) {
         <CommandInput placeholder="搜尋任務名、session id、專案或檔名" value={q} onValueChange={setQ} className="rounded-sm focus-visible:ring-2 focus-visible:ring-ring/50" />
         <CommandList>
           {bad && <div role="alert" className="px-3 py-2 text-sm text-sd-warn">搜尋失敗，稍後再試</div>}
-          {!bad && <CommandEmpty>找不到符合的項目。試試任務名、session id 的前 8 碼或檔名。</CommandEmpty>}
+          {!bad && settled === text && <CommandEmpty>找不到符合的項目。試試任務名、session id 的前 8 碼或檔名。</CommandEmpty>}
           {shownGates.length > 0 && (
             <CommandGroup heading="等你決定">
               {shownGates.map((g) => (
