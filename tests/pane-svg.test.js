@@ -491,7 +491,7 @@ const layers = (tree) => flatten(tree).filter((n) => n.tag === 'Box' && n.childr
         return { box, svg: box.children[0], client: { props: Object.assign({}, c.props, c.props.props) } };
     });
 
-test('a press on the tab bar switches the Desktop Pane tab: Tasks lists the notes at its bottom, the overview carries the count cards', async () => {
+test('a press on the tab bar switches the Desktop Pane tab: Tasks lists the notes at its bottom, the overview carries the counts', async () => {
     const { pane, hooks, $ } = await drawn({ client: true });
     const { tabsSvg } = await load('pane-svg');
     const texts = async () => (await pane('desktop')).children.filter((c) => c.tag === 'Box').map(textOf);
@@ -501,12 +501,12 @@ test('a press on the tab bar switches the Desktop Pane tab: Tasks lists the note
     assert.equal(tabBar(before).children[1].props.position, 'absolute');
     assert.equal(tabBar(before).children[1].children[0].tag, 'Client');
     assert.ok(!(await texts()).some((r) => r.includes('終端維持文字')));
-    assert.ok(layers(before).some((l) => l.client.props.id === 'cards' && l.svg.props.alt.includes('筆記 1')));
+    assert.ok(layers(before).some((l) => l.client.props.id === 'jump-now' && l.svg.props.alt.includes('筆記 1')));
     assert.equal(await press(hooks, $, 'tabs', centre(tabsSvg('overview', 41).hits[3])), 'next');
     const after = await pane('desktop');
     assert.ok(tabBar(after).children[0].props.alt.includes('▸任務'));
     assert.ok((await texts()).some((r) => r.includes('終端維持文字')));
-    assert.ok(!layers(after).some((l) => l.client.props.id === 'cards'));
+    assert.ok(!layers(after).some((l) => l.client.props.id === 'jump-now'));
 });
 
 test('every Client hit layer lies over its Svg row for row, and a press at each target does what the target draws', async () => {
@@ -514,8 +514,9 @@ test('every Client hit layer lies over its Svg row for row, and a press at each 
     const tree = await pane('desktop');
     const found = layers(tree);
     // F12: the overview counts the plan steps in the summary row, so its tasks block and that fold head are gone.
-    // design §4: the ask row, hit layer remote, is the overview's first part, under the tab bar.
-    assert.deepEqual(found.map((l) => l.client.props.id), ['tabs', 'remote', 'jump-task', 'jump-limits', 'cards', 'foot']);
+    // design §4: the ask row, hit layer remote, is the overview's first part, under the tab bar. station-v3 §7: hooks/pane.ts
+    // passes pending, so the counts are 現在在做, the meters the spend part and the TODO its counts, in the mockup's order.
+    assert.deepEqual(found.map((l) => l.client.props.id), ['tabs', 'remote', 'jump-task', 'jump-now', 'jump-spend', 'jump-todo', 'foot']);
     for (const { box, svg, client } of found) {
         const [, w, h] = /^<svg [^>]*width="([\d.]+)" height="([\d.]+)"/.exec(svg.props.source).map(Number);
         // The Svg is as many 16px rows tall as the Box and its Client, and the Pane's 41 cells wide.
@@ -524,12 +525,11 @@ test('every Client hit layer lies over its Svg row for row, and a press at each 
         assert.equal(w, 41 * 8);
         for (const t of client.props.targets) assert.ok(t.x >= 0 && t.y >= 0 && t.x + t.w <= 41 && t.y + t.h <= box.props.height, `${client.props.id}: ${JSON.stringify(t)}`);
     }
-    // design-2 §2: the overview's notes card opens the tasks tab, where the notes now sit.
-    const cards = found.find((l) => l.client.props.id === 'cards').client.props.targets;
-    // Targets are in cells (centre takes px): with the Agents and Shell boxes always drawn, the notes card is not at 0,0.
-    const note = cards.find((t) => t.name.startsWith('筆記'));
-    await press(hooks, $, 'cards', { x: note.x + Math.floor(note.w / 2), y: note.y + Math.floor(note.h / 2) });
-    assert.ok(tabBar(await pane('desktop')).children[0].props.alt.includes('▸任務'));
+    // station-v3 §7: the spend part opens the spend tab.
+    const [go] = found.find((l) => l.client.props.id === 'jump-spend').client.props.targets;
+    assert.ok(go.name.endsWith('前往花費'), go.name);
+    await press(hooks, $, 'jump-spend', { x: go.x + Math.floor(go.w / 2), y: go.y + Math.floor(go.h / 2) });
+    assert.ok(tabBar(await pane('desktop')).children[0].props.alt.includes('▸花費'));
 });
 
 test('a ui.message that is not a numeric {x, y} reaches next and changes no tab', async () => {
@@ -731,7 +731,7 @@ test('overviewLimits: ctx in whole percent of the window, else of the compact th
     assert.deepEqual(overviewLimits(null, limits), { ctx: null, five: 46, seven: 64 });
 });
 
-test('F12: on Claude Desktop the overview draws the gate ring from the pending file\'s at to its until, and the ctx, 5h and 7d meters', async () => {
+test('F12: on Claude Desktop the overview draws the gate ring from the pending file\'s at to its until, and the ctx and 7d meters in its spend part', async () => {
     const { pane, store, tick } = await drawn({ client: true });
     const T = Date.now();
     store[ROOT + '/.fankeel/build/task-20261010T203351/build-pending.json'] = JSON.stringify({ questions: [{ question: 'Go on?', options: [{ label: 'Yes' }] }], at: T - 30000, until: T + 30000 });
@@ -742,9 +742,10 @@ test('F12: on Claude Desktop the overview draws the gate ring from the pending f
     // Half of the 60 seconds left, give or take the second the test took: about half a circle of 40.8.
     const share = Number(/stroke-dasharray="([\d.]+) 40\.8"/.exec(gate.props.source)[1]) / 40.8;
     assert.ok(share > 0.45 && share <= 0.53, String(share));
-    const meters = svgs.find((n) => words(n.props.source)[0] === 'ctx');
-    assert.ok(meters, 'no limits Svg');
-    for (const w of ['400k', '5h', '7d']) assert.ok(words(meters.props.source).includes(w), w);
+    // station-v3 §7: the v3 overview's spend part carries ctx and 7d; 5h is the spend tab's.
+    const meters = svgs.find((n) => words(n.props.source).includes('ctx 40%'));
+    assert.ok(meters, 'no spend Svg with the meters');
+    assert.ok(words(meters.props.source).includes('7d 64%'), words(meters.props.source).join(' | '));
 });
 
 // remoteOf through the Desktop overview's ask row, whose chip carries 遠端 (design §4), on a fake engine with just what the tick touches.

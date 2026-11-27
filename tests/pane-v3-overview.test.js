@@ -189,3 +189,11 @@ test('paneParts without pending keeps F12\'s overview: the donuts and the cards 
     assert.ok(ps.some((p) => p.source && p.source.includes('dn-sweep')));
     assert.ok(!ps.some((p) => p.id === 'jump-now'));
 });
+
+test('paneParts v3: the parts run 現在在做, then the spend, then the TODO counts (mockup-review-F6.md:31)', async () => {
+    const ids = (ps) => ps.map((p) => p.id).filter((id) => ['jump-now', 'jump-spend', 'jump-todo'].includes(id));
+    assert.deepEqual(ids(await draw(FRAMES.clear)), ['jump-now', 'jump-spend', 'jump-todo']);
+    // No priced spend yet: the spend part is drawn from the limits block alone, and keeps its place under 現在在做.
+    const bare = Object.assign({}, FRAMES.clear, { main: { model: 'opus 5.5', effort: 'high' }, agents: RUNNING.map((a) => Object.assign({}, a, { spend: null })) });
+    assert.deepEqual(ids(await draw(bare, { spend: null })), ['jump-now', 'jump-spend', 'jump-todo']);
+});

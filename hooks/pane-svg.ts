@@ -1268,8 +1268,8 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     const name = top.block
     if (overview && name === 'gate') continue
     if (name === 'spend') spent = true
-    // station-v3 §7: on the v3 overview the counts are 現在在做, the spend is three rows with ctx and 7d, the TODO
-    // one row of counts; each a drawing with its › and one press to its tab, as the other jumping blocks.
+    // station-v3 §7: on the v3 overview the counts are 現在在做, the spend is five rows (head, total, split, ctx and
+    // 7d), the TODO two (head and counts); each a drawing with its › and one press to its tab, as the other jumping blocks.
     if (v3 && entry && (name === 'summary' || name === 'spend' || name === 'limits' || name === 'todo')) {
       const tab: Tab = name === 'summary' ? 'agents' : name === 'todo' ? 'todo' : 'spend'
       const src = name === 'summary' ? nowSvg(input, !!st && st.kind !== 'clear', cols, lang) : name === 'todo' ? todoSumSvg(input.todos ?? [], cols, lang) : spendV3Svg(cats, input.limits, cols, lang)

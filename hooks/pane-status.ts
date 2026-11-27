@@ -1214,8 +1214,15 @@ export function statusRows(input: StatusInput): Row[] {
   // F12: the overview in OVERVIEW's order — the gate, the clash and away above the task. design §2: every block
   // but the clash and the foot is a press — the gate to the station's gate page, the rest to the tab that answers it.
   if (tab === 'overview') {
-    // The TODO block is not in OVERVIEW (lib/overview-fields.json mirrors it): it sits after the summary cards.
-    const at = (block: Row[]): number => (block[0].block === 'todo' ? (OVERVIEW as readonly string[]).indexOf('summary') + 0.5 : (OVERVIEW as readonly string[]).indexOf(block[0].block))
+    // The TODO block is not in OVERVIEW (lib/overview-fields.json mirrors it): it sits after the summary cards, and
+    // on the v3 overview (pending given) after the spend (mockup-review-F6.md:31). There the limits block is drawn as
+    // the spend part when no spend block is, so it takes the spend's place under 現在在做.
+    const v3 = input.pending !== undefined
+    const at = (block: Row[]): number => {
+      const name = block[0].block
+      if (name === 'todo') return (OVERVIEW as readonly string[]).indexOf(v3 ? 'spend' : 'summary') + 0.5
+      return (OVERVIEW as readonly string[]).indexOf(v3 && name === 'limits' ? 'spend' : name)
+    }
     blocks.sort((a, b) => at(a) - at(b))
     // pane-36: with a survey to show, the TODO block opens the TODO tab, where every entry of the round is listed; with
     // none it keeps its presses to the station's TODO panel.
