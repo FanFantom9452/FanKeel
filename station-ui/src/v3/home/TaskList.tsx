@@ -30,7 +30,8 @@ export default function TaskList({ query }: { id: string | null; query: URLSearc
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
-  const end = useRef<HTMLParagraphElement>(null);
+  const box = useRef<HTMLElement>(null);
+  const end = useRef<HTMLDivElement>(null);
   const load = useCallback(async (cursor: string | null) => {
     const my = ++seq.current;
     setBusy(true);
@@ -47,16 +48,17 @@ export default function TaskList({ query }: { id: string | null; query: URLSearc
     }
   }, [st, q]);
   // 換狀態或搜尋就清掉舊列：讀不到時不能把上一個搜尋的列當成這次的結果
-  useEffect(() => { setRows([]); setPage(null); void load(null); }, [load]);
+  useEffect(() => { setRows([]); setPage(null); setError(null); void load(null); }, [load]);
   useEffect(() => { const t = setTimeout(() => setQ(typed.trim()), 250); return () => clearTimeout(t); }, [typed]);
-  // 捲到底自動抓下一頁；jsdom 沒有 IntersectionObserver，下一頁鈕照樣在
+  // 捲到底自動抓下一頁：盯著表格框裡最後面的標記，root 是那個框（框外的東西永遠在畫面上）；
+  // 瀏覽器一 observe 就回報一次現況，所以讀錯後不自動重試，等人按「下一頁」。jsdom 沒有 IntersectionObserver，下一頁鈕照樣在
   useEffect(() => {
     const next = page?.next;
-    if (typeof IntersectionObserver === 'undefined' || !end.current || !next || busy) return;
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) void load(next); });
+    if (typeof IntersectionObserver === 'undefined' || !end.current || !next || busy || error) return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) void load(next); }, { root: box.current });
     io.observe(end.current);
     return () => io.disconnect();
-  }, [page, busy, load]);
+  }, [page, busy, error, load]);
   const label = TABS.find(([k]) => k === st)![1];
   const at = Date.now();
   // Shell 由 main.tsx 包在外面：這頁的根是 screen 的第一個子元素
@@ -81,7 +83,7 @@ export default function TaskList({ query }: { id: string | null; query: URLSearc
         <section className="tl-list" data-block="task-list" data-state="empty"><p className="tl-empty">
           {q ? <>沒有任務名、session id 或專案含「{q}」。換個字，或<a href="#/list" data-action="clear-search" onClick={() => setTyped('')}>清掉搜尋看全部 {page.counts.all} 個 ›</a></> : '這一類目前沒有 session。'}</p></section>
       ) : (
-        <section className="tl-list" data-block="task-list" data-job="spot" aria-label={label + '的任務，最近有動靜的在上面'} aria-busy={!page || undefined}>
+        <section className="tl-list" data-block="task-list" data-job="spot" aria-label={label + '的任務，最近有動靜的在上面'} aria-busy={!page || undefined} ref={box}>
           <table className="tl-t">
             <thead><tr><th scope="col"><span className="sr-only">狀態</span></th><th scope="col">任務</th><th scope="col">session</th><th scope="col">專案</th><th scope="col">最後一站</th><th scope="col">花費</th><th scope="col">結束</th></tr></thead>
             <tbody>
@@ -98,9 +100,10 @@ export default function TaskList({ query }: { id: string | null; query: URLSearc
               ))}
             </tbody>
           </table>
+          <div className="tl-end" ref={end} aria-hidden="true" />
         </section>
       )}
-      <p className="tl-page" data-block="list-pager" ref={end}>
+      <p className="tl-page" data-block="list-pager">
         {page && <span>{label} 1–{rows.length}，共 {page.total} 個 · 一次抓 50 列，捲到底自動抓下一頁</span>}
         {error && rows.length > 0 && <span role="alert">下一頁沒讀到：{error}</span>}
         {page?.next && <button type="button" data-action="next-page" disabled={busy} onClick={() => void load(page.next)}>下一頁 ›</button>}

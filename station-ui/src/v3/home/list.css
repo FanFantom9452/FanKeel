@@ -15,6 +15,7 @@
 .tl-t td:first-child { inline-size: 16px; padding-inline-end: 0; }
 .tl-t .mono, .tl-t .num { white-space: nowrap; font-variant-numeric: tabular-nums; } .tl-proj { max-inline-size: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-last { display: block; font-size: 12px; color: var(--sd-muted-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-inline-size: 72ch; }
+.tl-end { block-size: 1px; }
 .tl-page { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--sd-muted-ink); flex-shrink: 0; }
 .tl-page button, .tl-err button { min-block-size: 44px; min-inline-size: 44px; padding-inline: 12px; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--foreground); cursor: pointer; }
 .tl-err { font-size: 13px; line-height: 1.7; color: var(--destructive); } .tl-empty { margin: 0; padding: 16px 8px; font-size: 13px; color: var(--sd-muted-ink); }

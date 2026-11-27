@@ -17,8 +17,19 @@ const P = (rows: Row[], next: string | null = null): SessionsPage => ({ rows, ne
 const get = vi.mocked(getJson);
 const open = (state = 'down') => render(<TaskList id={null} query={new URLSearchParams({ state })} />);
 const asked = () => get.mock.calls.map((c) => new URL('http://x' + String(c[0])).searchParams);
-let seen: ((es: { isIntersecting: boolean }[]) => void) | null = null;
-beforeEach(() => { get.mockReset(); seen = null; });
+// 照真瀏覽器的樣子：observe() 一呼叫就回報目標此刻的交會狀態；有 root 時，只有 root 裡面、且 root 捲到了底的目標才算進畫面，沒 root 就看整個視窗（永遠在）
+type Cb = (es: { isIntersecting: boolean }[]) => void;
+let live: { cb: Cb; root: Element | null; target: Element | null }[] = [];
+let scrolledToEnd = false;
+const inView = (t: { root: Element | null; target: Element | null }) => !t.root || (t.root.contains(t.target) && scrolledToEnd);
+const scrollToEnd = async () => { scrolledToEnd = true; await act(async () => { for (const t of live) t.cb([{ isIntersecting: inView(t) }]); }); };
+const fakeObserver = () => vi.stubGlobal('IntersectionObserver', class {
+  t: (typeof live)[number];
+  constructor(cb: Cb, o?: { root?: Element | null }) { this.t = { cb, root: o?.root ?? null, target: null }; }
+  observe(el: Element) { this.t.target = el; live.push(this.t); queueMicrotask(() => { if (live.includes(this.t)) this.t.cb([{ isIntersecting: inView(this.t) }]); }); }
+  disconnect() { live = live.filter((x) => x !== this.t); }
+});
+beforeEach(() => { get.mockReset(); live = []; scrolledToEnd = false; });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('v3 task list', () => {
@@ -71,17 +82,42 @@ describe('v3 task list', () => {
     expect(asked()[1].get('cursor')).toBe('c2');
     expect(document.querySelectorAll('tbody tr')).toHaveLength(2);
   });
-  it('scrolling the end of the table into view loads the next page', async () => {
-    vi.stubGlobal('IntersectionObserver', class { constructor(cb: typeof seen) { seen = cb; } observe() {} disconnect() {} });
+  it('a first page whose end is out of view does not load the next page, and scrolling it into view does', async () => {
+    fakeObserver();
     get.mockResolvedValueOnce(P([R(1)], 'c2')).mockResolvedValueOnce(P([R(51)]));
     open();
     await screen.findByText('盤點已 LINK 資料 1');
-    await waitFor(() => expect(seen).toBeTruthy());
-    await act(async () => { seen!([{ isIntersecting: false }]); });
+    await waitFor(() => expect(live).toHaveLength(1));
+    expect(live[0].root).toBe(document.querySelector('[data-block="task-list"]'));
+    expect(live[0].root!.contains(live[0].target)).toBe(true);
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     expect(get).toHaveBeenCalledTimes(1);
-    await act(async () => { seen!([{ isIntersecting: true }]); });
+    await scrollToEnd();
     expect(await screen.findByText('盤點已 LINK 資料 51')).toBeTruthy();
     expect(asked()[1].get('cursor')).toBe('c2');
+  });
+  it('a failed next page is not retried on its own, only by the 下一頁 button', async () => {
+    fakeObserver();
+    get.mockResolvedValueOnce(P([R(1)], 'c2')).mockRejectedValue(new Error('回 503'));
+    open();
+    await screen.findByText('盤點已 LINK 資料 1');
+    await waitFor(() => expect(live).toHaveLength(1));
+    await scrollToEnd();
+    expect((await screen.findByRole('alert')).textContent).toContain('下一頁沒讀到：回 503');
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(get).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: '下一頁 ›' }));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(3));
+  });
+  it('changing the tab after a failed next page drops the old error while the new state loads', async () => {
+    get.mockResolvedValueOnce(P([R(1)], 'c2')).mockRejectedValueOnce(new Error('回 503')).mockReturnValue(new Promise(() => {}));
+    const { rerender } = open('all');
+    fireEvent.click(await screen.findByRole('button', { name: '下一頁 ›' }));
+    await screen.findByText(/下一頁沒讀到/);
+    rerender(<TaskList id={null} query={new URLSearchParams({ state: 'live' })} />);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(3));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.querySelector('[data-block="task-list"]')?.getAttribute('aria-busy')).toBe('true');
   });
   it('typing searches after a pause; nothing found says what was searched', async () => {
     get.mockResolvedValueOnce(P([R(1)])).mockResolvedValue(P([]));
