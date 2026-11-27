@@ -92,3 +92,100 @@ test('hooks/pane.ts passes the pending file it read into the draw\'s StatusInput
     const src = fs.readFileSync(path.join(__dirname, '..', 'hooks', 'pane.ts'), 'utf8');
     assert.match(src, /todoCur: state\.todo\.cur,\s*pending: seen\.pending,/);
 });
+
+// The mockup's three frames as paneParts input: the agents and shell of session 20e8a5f8, its spend and TODO.
+const words = (source) => [...source.matchAll(/<text [^>]*>(?:<title>[^<]*<\/title>)?([^<]*)<\/text>/g)].map((m) => m[1].replace(/&amp;/g, '&'));
+const node = (i, end, usd) => ({ id: 'a' + i, title: i < 3 ? ['mockup F6 Pane', 'mockup F5 review overview', 'mockup F4 review spend'][i] : 'agent ' + i, type: 'fankeel-mockup', model: 'opus 5.5', effort: 'medium', at: NOW - 30 * M, end, tokens: null, kids: [], stalled: false, spend: { peak: 1000, usd, written: 0 } });
+const RUNNING = [node(0, null, 0.49), node(1, null, 0.31), node(2, null, 0.65)];
+const DONE = Array.from({ length: 39 }, (_, i) => node(3 + i, NOW - M, 0.1));
+const SHELL = { id: 'b1', command: 'node scripts/serve.js', description: 'Serve project root on a free port', at: NOW - 138 * M, end: null, code: null };
+const cat = (usd, share) => ({ usd, share, reports: 1 });
+const SPEND = { main: cat(10.87, 29), foreground: null, background: cat(26.70, 71), workflow: null, total: 37.57 };
+const TODOS = [['ready', 16], ['decision', 6], ['blocked', 12], ['watch', 44]].flatMap(([state, n]) => Array.from({ length: n }, (_, i) => ({ id: `${state}-${i}`, title: state + i, state })));
+const frame = (over) => Object.assign({}, base, { room: 400, station: 'http://127.0.0.1:28888/', remote: true, version: '0.263.0', desktop: true, main: { model: 'opus 5.5', effort: 'high', spend: { usd: 10.87 } }, shells: [SHELL], todos: TODOS, pkey: 'F:/ymlab/fankeel', limits: { ctx: 19, five: null, seven: 10 } }, over);
+const FRAMES = {
+    count: frame({ gateAt: PENDING.at, pending: PENDING, agents: DONE }),
+    terminal: frame({ gateAt: NOW - 16 * M, pending: null, agents: DONE }),
+    clear: frame({ pending: null, agents: [...RUNNING, ...DONE] }),
+};
+const draw = async (input, more = {}) => {
+    const { paneParts } = await load('pane-svg');
+    const { statusRows } = await load('pane-status');
+    return paneParts(input, statusRows(input), Object.assign({ client: true, spend: SPEND, gate: input.pending && input.pending.until > NOW ? input.pending : null }, more));
+};
+const heightOf = (p) => ('rows' in p ? p.rows.length * 16 : Number(/height="([\d.]+)"/.exec(p.source)[1]));
+
+test('askSvg: the terminal wait reads 等你回答 and 已等 16 分 with a full ring; clear reads the word it is given', async () => {
+    const { askSvg } = await load('pane-svg');
+    const wait = askSvg({ gate: { label: '等你回答', secs: -1, waited: '已等 16 分' }, remote: 'on' }, 328);
+    assert.deepEqual(words(wait), ['等你回答', '已等 16 分', '遠端', '已連']);
+    assert.match(wait, /stroke-dasharray="40\.8 40\.8"/);
+    assert.deepEqual(words(askSvg({ gate: null, remote: 'on', clear: '不需要你' }, 328)).slice(0, 1), ['不需要你']);
+    // Without `clear` the word is F10's, as before.
+    assert.deepEqual(words(askSvg({ gate: null, remote: 'on' }, 328)).slice(0, 1), ['沒有要你處理的']);
+});
+
+test('paneParts v3: row one is the countdown, then the question block opening the gate page', async () => {
+    const ps = await draw(FRAMES.count);
+    assert.equal(ps[0].id, 'remote');
+    assert.deepEqual(words(ps[0].source).slice(0, 2), ['gate 在等', '還 253 秒']);
+    const q = ps.find((p) => p.id === 'jump-gate');
+    assert.ok(q, ps.map((p) => p.id).join(','));
+    assert.ok(words(q.source).some((w) => w.startsWith('額度長條')));
+    assert.ok(words(q.source).includes('在監控站回答；倒數完改在 terminal 問'));
+    assert.deepEqual(q.hits[0].act, { press: 'station', to: '#/s/20e8a5f8-8952-46ed-9fc3-d05ac8782b31/gate' });
+});
+
+test('paneParts v3: the terminal wait is 等你回答 · 已等 16 分 and clears when gateAt goes; clear says 不需要你 and why', async () => {
+    const wait = await draw(FRAMES.terminal);
+    assert.deepEqual(words(wait[0].source).slice(0, 2), ['等你回答', '已等 16 分']);
+    assert.deepEqual(wait[0].hits[1].act, { press: 'station', to: '#/s/20e8a5f8-8952-46ed-9fc3-d05ac8782b31/gate' });
+    const gone = await draw(Object.assign({}, FRAMES.terminal, { gateAt: undefined }));
+    assert.equal(words(gone[0].source)[0], '不需要你');
+    assert.equal(gone[0].hits.length, 1);
+    const clear = await draw(FRAMES.clear);
+    assert.equal(words(clear[0].source)[0], '不需要你');
+    assert.ok(words(clear[1].source).includes('沒有關卡在等，也沒有撞檔、卡住或離開中'));
+    assert.ok(!clear.some((p) => p.id === 'jump-gate'));
+});
+
+test('paneParts v3: 現在在做, the spend rows and the TODO counts replace the cards and both donuts', async () => {
+    const ps = await draw(FRAMES.clear);
+    const now = ps.find((p) => p.id === 'jump-now');
+    assert.ok(now, ps.map((p) => p.id).join(','));
+    assert.ok(words(now.source).includes('現在在做'));
+    assert.ok(words(now.source).includes('3 在跑 · 39 完成'));
+    assert.ok(words(now.source).includes('mockup F6 Pane'));
+    assert.ok(words(now.source).includes('Shell · 138 分'));
+    const idle = (await draw(FRAMES.terminal)).find((p) => p.id === 'jump-now');
+    assert.ok(words(idle.source).includes('等你，沒有代理在跑'));
+    const spend = ps.find((p) => p.id === 'jump-spend');
+    assert.ok(words(spend.source).includes('$37.57'));
+    assert.ok(words(spend.source).includes('主對話 $10.87 · 代理 $26.70'));
+    assert.ok(words(spend.source).includes('ctx 19%'));
+    assert.ok(words(spend.source).includes('7d 10%'));
+    const todo = ps.find((p) => p.id === 'jump-todo');
+    assert.deepEqual(words(todo.source), ['TODO', '78', '可做', '16', '待決定', '6', '卡住', '12', '觀察', '44']);
+    assert.ok(!ps.some((p) => p.source && p.source.includes('dn-sweep')), 'no donut on the v3 overview');
+    assert.ok(!ps.some((p) => p.id === 'cards'));
+    assert.ok(!ps.some((p) => p.source && /<text [^>]*>5h</.test(p.source)));
+});
+
+test('paneParts v3: each of the three frames fits 41×32 (328×512) under the tab bar with no scroll', async () => {
+    const { tabsSvg, tabCounts } = await load('pane-svg');
+    for (const [name, input] of Object.entries(FRAMES)) {
+        const ps = await draw(input);
+        const tabs = tabsSvg('overview', 41, 'zh', undefined, tabCounts(input)).rows * 16;
+        const sum = ps.reduce((n, p) => n + heightOf(p), 0);
+        assert.ok(tabs + sum <= 512, `${name}: tabs ${tabs} + parts ${sum} > 512 — ${ps.map((p) => `${p.id ?? 'rows'}:${heightOf(p)}`).join(' ')}`);
+        for (const p of ps) if (p.source) assert.ok(p.source.length < 131072, `${name}: ${p.id} over SVG_MAX`);
+    }
+});
+
+test('paneParts without pending keeps F12\'s overview: the donuts and the cards are drawn as before', async () => {
+    const input = Object.assign({}, FRAMES.clear);
+    delete input.pending;
+    const ps = await draw(Object.assign(input, { room: 400 }));
+    assert.ok(ps.some((p) => p.source && p.source.includes('dn-sweep')));
+    assert.ok(!ps.some((p) => p.id === 'jump-now'));
+});
