@@ -1,0 +1,67 @@
+// covers: v3-task#task-page
+// covers: v3-task#card-head
+// covers: v3-task#card-route
+// covers: v3-task#task-gate
+// covers: v3-task#card-tabs
+// station-ui/src/v3/task/TaskPage.test.tsx — G 組 Task 3：任務頁的頁首、路線、關卡、分頁切換與兩頁註冊；api、route、pages 換成假的。
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Card } from '../types';
+const api = vi.hoisted(() => ({ usePoll: vi.fn(), postAnswer: vi.fn() }));
+vi.mock('../api', () => api);
+const route = vi.hoisted(() => ({ goV3: vi.fn() }));
+vi.mock('../route', () => route);
+const pages = vi.hoisted(() => [] as string[]);
+vi.mock('../pages', () => ({ registerPage: (p: string) => { pages.push(p); } }));
+import './index';
+import { TaskPage } from './TaskPage';
+import { CARD_FX, GATE_FX } from './fixtures';
+const WITH_GATE: Card = { ...CARD_FX, gate: GATE_FX };
+beforeEach(() => { api.usePoll.mockReset(); route.goV3.mockReset(); });
+const poll = (card: Card | null, error: string | null = null) => api.usePoll.mockImplementation((p: string | null) => ({ data: p && p.endsWith('/card') ? card : null, error, loading: false }));
+describe('TaskPage', () => {
+  it('registers both pages, fetches only the card, shows the long name clamped, the route strip and the inline gate', () => {
+    expect(pages).toEqual(expect.arrayContaining(['task', 'gate']));
+    poll(WITH_GATE);
+    render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
+    expect(api.usePoll).toHaveBeenCalledWith('/station/v3/s/' + CARD_FX.row.id + '/card');
+    expect(api.usePoll.mock.calls.every(([p]) => !String(p).includes('station-data.js'))).toBe(true);
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1.className).toContain('clamp2');
+    expect(h1.getAttribute('title')).toBe(CARD_FX.row.task);
+    const strip = document.querySelectorAll('[data-block="card-route"] li');
+    expect([...strip].map((li) => li.getAttribute('data-at'))).toEqual(['done', 'now', 'todo']);
+    expect(strip[1].textContent).toContain('關卡 · 等你');
+    expect(document.querySelector('[data-block="task-gate"] [data-block="gate-answer"]')!.hasAttribute('data-compact')).toBe(true);
+    expect(screen.getByText('完整關卡頁 ›').getAttribute('href')).toBe('#/gate/' + CARD_FX.row.id);
+  });
+  it('every clamped line carries its own title', () => {
+    poll(WITH_GATE);
+    render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
+    const clamped = [...document.querySelectorAll('[class*="clamp"]')];
+    expect(clamped.length).toBeGreaterThan(2);
+    for (const el of clamped) expect(el.getAttribute('title')).toBeTruthy();
+  });
+  it('tab strip shows counts and switches through goV3; the query picks the panel', () => {
+    poll(CARD_FX);
+    render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams('tab=chat')} />);
+    expect(document.querySelector('[data-block="task-gate"]')).toBeNull();
+    expect(screen.getByRole('button', { name: /對話/ }).getAttribute('aria-current')).toBe('page');
+    expect(document.querySelector('[data-block="card-chat"]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /改的檔 13/ }));
+    expect(route.goV3.mock.calls[0].slice(0, 2)).toEqual(['task', CARD_FX.row.id]);
+    expect(String(route.goV3.mock.calls[0][2])).toBe('tab=files');
+  });
+  it('tells a gone task (404) from a failed read', () => {
+    poll(null, 'no such session');
+    render(<TaskPage id="ffffffff" query={new URLSearchParams()} />);
+    expect(document.querySelector('[data-block="task-page"]')!.getAttribute('data-state')).toBe('empty');
+    expect(screen.getByText('找不到這個任務')).toBeTruthy();
+  });
+  it('says why when station is not reachable', () => {
+    poll(null, 'network');
+    render(<TaskPage id="ffffffff" query={new URLSearchParams()} />);
+    expect(document.querySelector('[data-block="task-page"]')!.getAttribute('data-state')).toBe('error');
+    expect(screen.getByRole('alert').textContent).toContain('network');
+  });
+});

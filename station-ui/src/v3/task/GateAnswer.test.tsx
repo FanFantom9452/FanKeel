@@ -1,3 +1,4 @@
+// covers: v3-gate#gate-head
 // covers: v3-gate#gate-page
 // covers: v3-gate#gate-plain
 // covers: v3-gate#gate-basis

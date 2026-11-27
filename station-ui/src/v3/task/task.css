@@ -1,0 +1,37 @@
+/* station-ui/src/v3/task/task.css — 任務頁外框（mockup.html 的 tp、tp-head、tc-route、tp-gate、tp-tabs）：填滿 Shell 的 screen，不捲；分頁區吃剩下的高度。 */
+.tp { display: flex; flex-direction: column; gap: 16px; block-size: 100%; min-block-size: 0; padding: 16px; box-sizing: border-box; overflow: hidden; }
+.tp-skel { block-size: 160px; border-radius: 10px; background: var(--muted); }
+.tp-head { display: flex; align-items: flex-start; gap: 16px; min-inline-size: 0; flex-shrink: 0; }
+.tp-back { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-block-size: 44px; min-inline-size: 44px; padding-inline: 8px 16px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; color: var(--sd-muted-ink); flex-shrink: 0; }
+.tp-back svg { inline-size: 16px; block-size: 16px; }
+.tp-link { display: inline-flex; align-items: center; min-block-size: 44px; min-inline-size: 44px; text-decoration: underline; text-underline-offset: 3px; }
+.tp-ht { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
+.tp-head h1 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
+.tp-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; line-height: 1.5; color: var(--sd-muted-ink); }
+.tp-meta b { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tp-note { margin: 0; display: flex; gap: 8px; min-inline-size: 0; font-size: 12px; line-height: 1.5; color: var(--sd-muted-ink); }
+.tp-note > span:first-child { flex-shrink: 0; color: var(--foreground); }
+.tc-route { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--border); border-radius: 10px; overflow: clip; flex-shrink: 0; }
+.tc-route li { display: flex; flex-direction: column; gap: 4px; padding: 8px 16px; font-size: 12px; line-height: 1.7; color: var(--sd-muted-ink); font-variant-numeric: tabular-nums; min-inline-size: 0; }
+.tc-route li + li { border-inline-start: 1px solid var(--border); }
+.tc-route li b { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--foreground); }
+.tc-route li[data-at=todo] b { color: var(--sd-muted-ink); font-weight: 500; }
+.tc-route li[data-at=now] { background: color-mix(in oklch, var(--sd-warn) 10%, transparent); }
+.tc-route .w { color: var(--sd-warn); font-weight: 600; }
+.tp-dot { inline-size: 8px; block-size: 8px; border-radius: 50%; border: 1px solid var(--sd-muted-ink); flex-shrink: 0; }
+.tp-dot[data-at=done] { background: var(--sd-ok); border-color: var(--sd-ok); }
+.tp-dot[data-at=now] { background: var(--sd-warn); border-color: var(--sd-warn); }
+.tp-gate { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid color-mix(in oklch, var(--sd-warn) 45%, var(--border)); border-radius: 10px; background: var(--card); flex-shrink: 0; }
+.tp-gate-h { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; font-weight: 600; color: var(--sd-warn); }
+.tp-basis { margin-inline-start: auto; display: inline-flex; flex-wrap: wrap; gap: 4px 16px; font-weight: 400; color: var(--sd-muted-ink); }
+.tp-basis code { color: var(--foreground); }
+.tp-q { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.tp-full { align-self: flex-start; display: inline-flex; align-items: center; min-block-size: 44px; min-inline-size: 44px; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.tp-sent { margin: 0; flex-shrink: 0; font-size: 13px; color: var(--foreground); }
+.tp-sent b { color: var(--sd-ok); }
+.tp-detail { flex: 1; min-block-size: 0; display: flex; flex-direction: column; gap: 8px; }
+.tp-tabs { flex-shrink: 0; display: flex; gap: 8px; overflow-x: auto; padding-block-end: 8px; border-block-end: 1px solid var(--border); }
+.tp-tab { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-block-size: 44px; min-inline-size: 44px; padding-inline: 16px; border-radius: 6px; font-size: 14px; color: var(--sd-muted-ink); white-space: nowrap; }
+.tp-back:hover, .tp-tab:hover { background: var(--muted); color: var(--foreground); }
+.tp-tab[aria-current=page] { color: var(--foreground); font-weight: 600; background: color-mix(in oklch, var(--sd-warn) 12%, transparent); }
+.tp-n { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
