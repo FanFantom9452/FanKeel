@@ -17,6 +17,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { designSkillText } = require('./design-skill-text.js');
 
 const SRC = path.join(__dirname, '..', 'assets', 'tune', 'overlay.js');
 
@@ -128,8 +129,9 @@ test('the header says the button goes out only and the wheel goes both ways', ()
 
 test('the design and build skills and the mockup agent describe the assistant and items, not Alt', () => {
     const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8').replace(/\s+/g, ' ');
+    const design = designSkillText(path.join(__dirname, '..')).replace(/\s+/g, ' ');
     for (const p of ['skills/fankeel-design/SKILL.md', 'skills/fankeel-build/SKILL.md']) {
-        const text = read(p);
+        const text = p === 'skills/fankeel-design/SKILL.md' ? design : read(p);
         assert.doesNotMatch(text, /Alt\+click|Alt\+wheel|holding Alt/, p + ' still describes the Alt overlay');
         assert.match(text, /fankeel toolbar/, p + ' does not name the toolbar');
         assert.match(text, /全部送出/, p + ' does not say how the items are sent');
@@ -1045,7 +1047,7 @@ test('the marks are saved with the drafts and drawn again on a fresh page; Escap
 
 test('the design skill and the mockup agent say how to read an item\'s marks', () => {
     const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8').replace(/\s+/g, ' ');
-    assert.match(read('skills/fankeel-design/SKILL.md'), /An item may carry `marks`/);
+    assert.match(designSkillText(path.join(__dirname, '..')).replace(/\s+/g, ' '), /An item may carry `marks`/);
     assert.match(read('agents/fankeel-mockup.md'), /An item may also carry `marks`/);
 });
 

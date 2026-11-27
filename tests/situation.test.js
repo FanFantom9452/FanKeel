@@ -10,6 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { situationProblem, situationQuestions, entryLines, entryProblem } = require('../lib/situation.js');
+const { designSkillText } = require('./design-skill-text.js');
 
 const ROOT = path.join(__dirname, '..');
 const flat = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\s+/g, ' ');
@@ -153,7 +154,7 @@ test('entryProblem: no line asks gate A, none refuses, sketches wait for directi
 });
 
 test('design SKILL.md step 1 writes ## Situation, numbered Q<n>, ending in confirmed:', () => {
-    const skill = flat('skills/fankeel-design/SKILL.md');
+    const skill = designSkillText(ROOT).replace(/\s+/g, ' ');
     const step1 = skill.split('### 1. One question at a time')[1].split('### 2.')[0];
     assert.ok(step1.includes('**Situation before the mockup.**'));
     assert.ok(step1.includes('`## Situation`'));
@@ -162,7 +163,7 @@ test('design SKILL.md step 1 writes ## Situation, numbered Q<n>, ending in confi
 });
 
 test('design SKILL.md step 3 hands both reviews to the mockup agent, which saves mockup-review.md', () => {
-    const skill = flat('skills/fankeel-design/SKILL.md');
+    const skill = designSkillText(ROOT).replace(/\s+/g, ' ');
     const step3 = skill.split('### 3. The mockup')[1].split('### 4.')[0];
     assert.ok(step3.includes('The mockup agent dispatches its own reviews'));
     assert.ok(step3.includes('one `fankeel:fankeel-reviewer` per module'));
