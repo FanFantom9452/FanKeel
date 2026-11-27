@@ -77,6 +77,7 @@ function main(raw) {
         root = registry.rootFor(payload);
         mode = awayMode(registry.readSession(root, payload.session_id), payload);
     } catch (e) {
+        process.stderr.write('fankeel away-deny: session record not read, the prompt is shown: ' + ((e && e.message) || e) + '\n');
         return;
     }
     if (!mode) return;
@@ -89,11 +90,15 @@ function main(raw) {
     // hooks/guard.js:291-297: an intercept row, then the queued entry for the 收工清單.
     intercept(RULE, 'queued', { digest: subject, reason: message });
     const input = payload.tool_input && typeof payload.tool_input === 'object' ? payload.tool_input : {};
+    // The deny is already out; only the 收工清單 entry can be lost, so say so.
+    // setStopped returns false rather than throwing when the record cannot be written.
+    let why = 'the record was not written';
     try {
-        registry.setStopped(root, payload.session_id, RULE, subject, {
+        if (registry.setStopped(root, payload.session_id, RULE, subject, {
             why: input.description, cwd: payload.cwd, head: payload.cwd ? headAt(payload.cwd) : null, queued: true,
-        });
-    } catch (e) { /* housekeeping: the deny is out */ }
+        })) return;
+    } catch (e) { why = (e && e.message) || String(e); }
+    process.stderr.write('fankeel away-deny: denied, but not queued for the 收工清單: ' + why + '\n');
 }
 
 run(main);

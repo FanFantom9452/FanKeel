@@ -79,7 +79,7 @@ test('after task.js down a subagent is asked as usual too', () => {
     const root = seed({});
     registry.leave(root, MINE, { build: 'Recommended' }, null);
     registry.clearAway(root, MINE);
-    // task.js down (scripts/task.js:1764-1770): active false, and every away field deleted
+    // task.js down (scripts/task.js:1769-1774): active false, and every away field deleted
     registry.update(root, MINE, (d) => {
         d.active = false;
         delete d.preanswer; delete d.stopped; delete d.leavingAt; delete d.awayAt; delete d.handoverAt; delete d.gateAnswered;
@@ -87,6 +87,12 @@ test('after task.js down a subagent is asked as usual too', () => {
     });
     assert.equal(hook(root, CHILD), null);
     assert.equal(hook(root), null);
+    // a record that is stood down but still carries its pre-answer is not away either
+    const kept = seed({});
+    registry.leave(kept, MINE, { build: 'Recommended' }, null);
+    registry.clearAway(kept, MINE);
+    registry.update(kept, MINE, (d) => { d.active = false; return true; });
+    assert.equal(hook(kept, CHILD), null);
 });
 
 test('present: a session that never left is asked as usual, main thread and subagent', () => {
@@ -133,4 +139,32 @@ test('docs/90-agent/reference/away-stops.md: the cc row names the hook and why t
     const unresolved = text.slice(text.indexOf('## 未解'));
     assert.ok(/PermissionRequest hook 在 Desktop 主 session 與子 agent 會不會觸發/.test(unresolved) || /Desktop 實測/.test(row[0]),
         'either the gap is still listed or the row carries the Desktop result');
+});
+
+function hookRaw(root, preload) {
+    const pre = path.join(tmp('fankeel-away-pre-'), 'pre.js');
+    fs.writeFileSync(pre, 'const r = require(' + JSON.stringify(path.join(__dirname, '..', 'lib', 'registry.js')) + ');\n' + preload + '\n');
+    return spawnSync(process.execPath, [HOOK], {
+        cwd: root, encoding: 'utf8',
+        input: JSON.stringify(Object.assign({ session_id: MINE, cwd: root, hook_event_name: 'PermissionRequest' }, FETCH)),
+        env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root, NODE_OPTIONS: '--require ' + JSON.stringify(pre.replace(/\\/g, '/')) }),
+    });
+}
+
+test('a record read that throws: the prompt is shown and stderr says why', () => {
+    const root = seed({});
+    registry.leave(root, MINE, { build: 'Recommended' }, null);
+    const r = hookRaw(root, "r.readSession = () => { throw new Error('boom-read'); };");
+    assert.equal(r.status, 0);
+    assert.equal(r.stdout.trim(), '');
+    assert.match(r.stderr, /fankeel away-deny: session record not read.*boom-read/);
+});
+
+test('a queue write that fails: the deny still goes out and stderr says it was not queued', () => {
+    const root = seed({});
+    registry.leave(root, MINE, { build: 'Recommended' }, null);
+    const r = hookRaw(root, 'r.setStopped = () => false;');
+    assert.equal(r.status, 0);
+    assert.equal(JSON.parse(r.stdout).hookSpecificOutput.decision.behavior, 'deny');
+    assert.match(r.stderr, /fankeel away-deny: denied, but not queued/);
 });
