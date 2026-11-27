@@ -437,4 +437,4 @@ function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { STATES, LAYERS, MODULES, ROOT, DATA, SITE, DMHQ, JUDGEMENTS34, ids, target, numbered, designmotionhq, collect };
+module.exports = { STATES, LAYERS, JUDGEMENTS34, ids, target, numbered };

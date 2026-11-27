@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DIR = path.join(__dirname, '..', 'docs', '90-agent', 'reference', 'design-sources');
+const tmp = require('./tmp.js');
 const { STATES, LAYERS, JUDGEMENTS34, ids, target, numbered } = require('../docs/90-agent/reference/design-sources/build.js');
 
 const rows = fs.readFileSync(path.join(DIR, 'rows.jsonl'), 'utf8').trim().split(/\r?\n/).map((l) => JSON.parse(l));
@@ -74,14 +75,14 @@ test('target() turns the judgement short refs into paths', () => {
 });
 
 test('numbered names a page that has no Key insights section instead of skipping it', () => {
-  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'ds-'));
+  const dir = tmp('ds-');
   const f = path.join(dir, 'p-99-none.md');
   fs.writeFileSync(f, 'Title\n\nNo insights here\n');
-  try {
+  {
     assert.throws(() => numbered(f), /p-99-none\.md: no Key insights section/);
     fs.writeFileSync(f, 'Key insights\nOne\nTwo\n\n');
     assert.deepEqual(numbered(f).map((x) => x.text), ['One', 'Two']);
-  } finally { fs.rmSync(dir, { recursive: true }); }
+  }
 });
 
 // docs/90-agent/todo/design-23.md 完成條件：HTML 能依來源、層、狀態篩選。
