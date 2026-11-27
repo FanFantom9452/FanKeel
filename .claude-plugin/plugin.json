@@ -242,6 +242,18 @@
         ]
       }
     ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/away-deny.js\"",
+            "timeout": 5,
+            "statusMessage": "Checking whether the user is away before showing the permission prompt..."
+          }
+        ]
+      }
+    ],
     "SessionEnd": [
       {
         "hooks": [

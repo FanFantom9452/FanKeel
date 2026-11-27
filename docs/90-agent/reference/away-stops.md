@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-16
+last_verified: 2026-11-28
 source_of_truth: hooks/gate.js, hooks/guard.js, hooks/inject.js, hooks/wrap-up.js, hooks/stop.js, hooks/stop-failure.js, lib/guard.js, lib/stages.js, lib/stop.js, lib/intercepts.js, lib/queued.js, lib/registry.js, scripts/task.js, scripts/commit.js
 ---
 
@@ -35,6 +35,7 @@ away-12（2026-11-12 task-20261111T232250 build）：plan gate 已答「交棒�
 | gate | `gate19-format`、`no-report`、`unchanged` | 6 | 1 | 不等人：agent 補報告或改 gate 再問 |
 | ask | 交棒後的 AskUserQuestion（transcript） | 38 | 38 | 5 個交棒 session（其中 1 個 0 次）；8 次被 hook 拒、17 次 hook 作答，其餘到了使用者面前——2026-11-13 起這一類由 `away-unanswered` 擋下 |
 | ask | `judgement`（判官 `ask human:` 的題目） | — | — | 仍原樣問人（tests/gate-handover.test.js 釘住）；未解，見下 |
+| cc | Claude Code 自己的權限詢問（allow 清單外的呼叫） | — | — | 2026-11-27 判決（away-15）：交棒/away 中由 PermissionRequest hook 回 deny（不 interrupt）、附理由並排進收工清單；人在場或人已開口時 hook 不出聲，照常跳詢問。不採用 permissions.denyInsteadOfPrompting（CC 2.1.319）：它只能設在使用者層、managed 或 --settings，一開整台機器每個 session 都生效，而且會拿掉 AskUserQuestion，交棒的自動作答就沒了 |
 
 ## 方法
 
@@ -44,6 +45,7 @@ away-12（2026-11-12 task-20261111T232250 build）：plan gate 已答「交棒�
 
 ## 未解
 
+- PermissionRequest hook 在 Desktop 主 session 與子 agent 會不會觸發，官方文件沒明講，只有 issue #99887 的使用者回報；以攔截日誌第一次真的離開後的列數為準。
 - 判官 `ask human:` 的題目在交棒中仍等人：`tests/gate-handover.test.js:77-95` 釘住原樣問人，改它不在這批範圍。
 - `docs/90-agent/reference/enforcement.md` 換站順序的 scope 表，away 欄 `in-stage and hands questions` 仍寫 `held`；有預答的 away 現在是作答或拒絕。
 - `docs/01-guide/what-runs.md:36` 與 `docs/02-architecture/layout.md:112` 仍寫交棒或 away 中 wrap_up 帶 ask 會被拒絕「and AskUserQuestion asked for instead」，與現況不符：`hooks/wrap-up.js` 現在說取 `(Recommended)` 選項並記進收工清單（規則 `away-wrap-up`）。
