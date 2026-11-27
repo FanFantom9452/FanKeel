@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>草圖 H 自由設計 · Station 現在 + 關卡</title>
+<style>
+  :root {
+    --bg: #f7f9fa;
+    --surface: #ecf0f2;
+    --ink: #1f3038;
+    --muted: #5d6b72;
+    --accent: #0d7480;
+    --accent-ink: #f7f9fa;
+    --line: #d5dde0;
+    --warn: #9a3412;
+    --radius-lg: 10px;
+    --radius-sm: 6px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 0;
+    background: #d9e0e3;
+    font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+    color: var(--ink);
+  }
+  .sheet-label {
+    width: 1440px;
+    margin: 0 0 8px;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .frame {
+    width: 1440px;
+    height: 900px;
+    margin: 0 0 40px;
+    background: var(--bg);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    font-variant-numeric: tabular-nums;
+  }
+  .topbar {
+    height: 56px;
+    flex: none;
+    display: grid;
+    grid-template-columns: 280px 1fr 360px;
+    align-items: center;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .brand { font-weight: 700; font-size: 16px; display: flex; gap: 12px; align-items: center; }
+  .proj {
+    font-size: 14px; font-weight: 400; color: var(--muted);
+    border: 1px solid var(--line); border-radius: var(--radius-sm);
+    padding: 4px 10px;
+  }
+  .tabs { display: flex; gap: 28px; justify-content: center; font-size: 15px; color: var(--muted); }
+  .tabs .on { color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--ink); padding: 16px 2px 14px; }
+  .tabs span { padding: 16px 2px; }
+  .topright { display: flex; gap: 14px; justify-content: flex-end; align-items: center; font-size: 14px; color: var(--muted); }
+  .search {
+    border: 1px solid var(--line); border-radius: var(--radius-sm);
+    padding: 6px 10px; background: var(--surface); min-width: 150px;
+  }
+  .badge {
+    background: var(--ink); color: var(--bg);
+    border-radius: var(--radius-sm); padding: 2px 8px; font-weight: 700;
+  }
+  .live { display: inline-flex; align-items: center; gap: 6px; }
+  .live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+
+  .body { flex: 1; display: grid; grid-template-columns: 1fr 380px; gap: 24px; padding: 24px 32px; min-height: 0; }
+  .head { display: flex; align-items: baseline; gap: 16px; margin-bottom: 16px; }
+  h1 { margin: 0; font-size: 26px;  }
+  .sub { color: var(--muted); font-size: 15px; }
+
+  .gate {
+    background: #fdfefe;
+    border: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 16px 20px;
+    margin-bottom: 14px;
+  }
+  .gate-meta { display: flex; gap: 12px; align-items: center; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  .gate-title { font-size: 18px; font-weight: 700; color: var(--ink); }
+  .chip {
+    border: 1px solid var(--line); border-radius: var(--radius-sm);
+    padding: 2px 8px; font-size: 13px; color: var(--ink); background: var(--surface);
+  }
+  .question { font-size: 16px; margin: 8px 0 12px; }
+  .opts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    border: 1px solid var(--ink); background: #fdfefe; color: var(--ink);
+    border-radius: var(--radius-sm); padding: 9px 14px; min-height: 44px;
+    font: inherit; font-size: 15px; display: inline-flex; align-items: center;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+  .btn.ghost { border-color: var(--line); color: var(--muted); }
+  .read { margin-left: auto; font-size: 14px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+  .panel {
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 18px; }
+  .panel .stat { font-size: 14px; color: var(--muted); margin-bottom: 12px; }
+  .stat .warn { color: var(--warn); font-weight: 700; }
+  .run {
+    border-top: 1px solid var(--line);
+    padding: 10px 0;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 12px;
+    font-size: 15px;
+  }
+  .run .stage { font-size: 13px; color: var(--muted); }
+  .run .age { font-size: 13px; color: var(--muted); text-align: right; }
+  .run.flag .age, .run.flag .stage { color: var(--warn); font-weight: 700; }
+  .more { font-size: 14px; color: var(--ink); margin-top: 10px; text-decoration: underline; text-underline-offset: 3px; }
+  .strip {
+    flex: none;
+    height: 48px;
+    border-top: 1px solid var(--line);
+    display: flex; align-items: center; padding: 0 32px;
+    font-size: 14px; color: var(--muted);
+    background: var(--bg);
+  }
+
+  /* Frame 2: gate answer */
+  .crumb { font-size: 14px; color: var(--muted); }
+  .crumb b { color: var(--ink); }
+  .g2 { flex: 1; display: grid; grid-template-columns: 1fr 400px; gap: 24px; padding: 24px 32px; min-height: 0; }
+  .src { background: #fdfefe; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px 20px; font-size: 15px; }
+  .src .k { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; }
+  .src p { margin: 8px 0 0; line-height: 1.85; }
+  .qhead { margin: 18px 0 6px; font-size: 24px; }
+  .qsub { color: var(--muted); font-size: 15px; margin: 0 0 14px; }
+  .choice {
+    background: #fdfefe; border: 1px solid var(--line); border-radius: var(--radius-lg);
+    padding: 14px 18px; margin-bottom: 10px; display: grid; grid-template-columns: 22px 1fr; gap: 4px 12px;
+  }
+  .choice .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); margin-top: 3px; }
+  .choice.on { border: 2px solid var(--ink); padding: 13px 17px; }
+  .choice.on .dot { border-color: var(--ink); background: radial-gradient(var(--ink) 45%, transparent 50%); }
+  .choice .t { font-size: 16px; font-weight: 700; }
+  .choice .d { grid-column: 2; font-size: 14px; color: var(--muted); line-height: 1.5; }
+  .answer {
+    background: var(--surface); border-radius: var(--radius-lg); padding: 20px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .answer h2 { margin: 0; font-size: 18px; }
+  .answer .pick { font-size: 15px; }
+  .answer textarea {
+    font: inherit; font-size: 15px; min-height: 84px; border: 1px solid var(--line);
+    border-radius: var(--radius-sm); padding: 10px; background: #fdfefe; color: var(--ink); resize: none;
+  }
+  .answer .btns { display: flex; gap: 10px; }
+  .answer .btns .btn { flex: 1; justify-content: center; }
+  .answer .note { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .others { margin-top: auto; border-top: 1px solid var(--line); padding-top: 12px; font-size: 15px; }
+  .others div { padding: 6px 0; display: flex; justify-content: space-between; }
+  .others span { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<div class="sheet-label">畫面一 · 現在（桌面首屏，1440 寬，900 高）</div>
+<section class="frame" aria-label="現在" data-kind="dashboard">
+  <header class="topbar">
+    <div class="brand">fankeel <span class="proj">fankeel ▾</span></div>
+    <nav class="tabs"><span class="on">現在</span><span>工作</span><span>檔案</span><span>回顧</span></nav>
+    <div class="topright">
+      <span class="live">即時</span>
+      <span>關卡 <span class="badge">3</span></span>
+      <span class="search">搜尋 ⌘K</span>
+      <span>偏好</span>
+    </div>
+  </header>
+
+  <div class="body">
+    <main>
+      <div class="head">
+        <h1>等你的關卡</h1>
+        <span class="sub">3 個在等你 · 12 個在跑 · 950 個停著或已結束</span>
+      </div>
+
+      <article class="gate">
+        <div class="gate-meta"><span class="gate-title">Station 草圖重測</span><span class="chip">fankeel · 設計</span><span>關卡 B 選方向 · 等了 14 分</span></div>
+        <p class="question">四張草圖要用哪一個方向往下做？</p>
+        <div class="opts">
+          <span class="btn primary">(Recommended) 繞著等你的關卡</span>
+          <span class="btn">繞著專案</span>
+          <span class="btn">照既有畫面</span>
+          <span class="read">讀依據：設計報告第一節 →</span>
+        </div>
+      </article>
+
+      <article class="gate">
+        <div class="gate-meta"><span class="gate-title">TODO 全表盤點</span><span class="chip">fankeel · 規劃</span><span>關卡 C 分批 · 等了 6 分</span></div>
+        <p class="question">剩下 26 條分幾批執行？</p>
+        <div class="opts">
+          <span class="btn primary">(Recommended) 三批，按領域分</span>
+          <span class="btn">一批全做</span>
+          <span class="btn">逐條問我</span>
+          <span class="read">讀依據：計畫索引 →</span>
+        </div>
+      </article>
+
+      <article class="gate">
+        <div class="gate-meta"><span class="gate-title">Gate 回答同步修正</span><span class="chip">fankeel · 驗證</span><span>關卡 D 合併 · 等了 2 分</span></div>
+        <p class="question">驗證全綠，要合併進 main 嗎？</p>
+        <div class="opts">
+          <span class="btn primary">(Recommended) 合併</span>
+          <span class="btn">再跑一次驗證</span>
+          <span class="btn">先不合併</span>
+          <span class="read">讀依據：驗證證據表 →</span>
+        </div>
+      </article>
+    </main>
+
+    <aside class="panel">
+      <h2>在跑 12</h2>
+      <div class="stat">1 停了 11 分沒動靜 · <span class="warn">0 出錯</span></div>
+      <div class="run"><span>suite 補跑</span><span class="age">3 分</span><span class="stage">實作</span><span></span></div>
+      <div class="run"><span>TODO 分類 批次 2</span><span class="age">8 分</span><span class="stage">實作</span><span></span></div>
+      <div class="run"><span>docs 稽核</span><span class="age">21 分</span><span class="stage">稽核</span><span></span></div>
+      <div class="run"><span>land 清理 worktree</span><span class="age">4 分</span><span class="stage">收尾</span><span></span></div>
+      <div class="run flag"><span>SSE 推送 station</span><span class="age">停 11 分</span><span class="stage">實作 · 沒有動靜</span><span></span></div>
+      <div class="run"><span>judge 規劃題</span><span class="age">2 分</span><span class="stage">判斷</span><span></span></div>
+      <div class="more">還有 6 個在跑 ›</div>
+    </aside>
+  </div>
+
+  <footer class="strip">停著或已結束的 950 個不在這裡，到「工作」分頁逐頁看 ›</footer>
+</section>
+
+<div class="sheet-label">畫面二 · 關卡（主要操作：讀依據、回答、確認送出，1440 寬，900 高）</div>
+<section class="frame" aria-label="關卡" data-kind="decide">
+  <header class="topbar">
+    <div class="brand">fankeel <span class="proj">fankeel ▾</span></div>
+    <nav class="tabs"><span class="on">現在</span><span>工作</span><span>檔案</span><span>回顧</span></nav>
+    <div class="topright">
+      <span class="live">即時</span>
+      <span>關卡 <span class="badge">3</span></span>
+      <span class="search">搜尋 ⌘K</span>
+      <span>偏好</span>
+    </div>
+  </header>
+
+  <div class="g2">
+    <main>
+      <div class="crumb">現在 / Station 草圖重測 / <b>關卡 B · 選方向</b></div>
+      <h1 class="qhead">四張草圖要用哪一個方向往下做？</h1>
+      <p class="qsub">選一個就送出。session 接著做設計，到關卡 C 再停下來問你。</p>
+
+      <div class="choice on"><span class="dot"></span><span class="t">(Recommended) A 繞著等你的關卡組織</span><span class="d">首屏先列等你的關卡，問題與選項就在卡片上，在跑的縮成一欄。</span></div>
+      <div class="choice"><span class="dot"></span><span class="t">B 繞著專案組織</span><span class="d">首屏以專案分組，等你的關卡在每組裡標出來。</span></div>
+      <div class="choice"><span class="dot"></span><span class="t">C 照既有畫面</span><span class="d">沿用現在的現在頁，只把等你的那一塊移到最上面。</span></div>
+
+      <div class="src" style="margin-top:18px">
+        <div class="k"><span>依據：design.md · 第一節 Situation</span><span>全文 →</span></div>
+        <p>who: guest，本機唯一的使用者，同時開著很多個 session。</p>
+        <p>Q1 現在哪個 session 在等我？ Q2 它問什麼、選項有哪些、依據是什麼？ Q3 怎麼一下就回答，答完有沒有送出？ Q4 其他還在跑的 session 有沒有出事？</p>
+      </div>
+    </main>
+
+    <aside class="answer">
+      <h2>你的回答</h2>
+      <div class="pick">目前選：<b>A · 繞著等你的關卡組織</b></div>
+      <textarea aria-label="補充說明">或寫下你自己的方向（可省略）</textarea>
+      <div class="btns">
+        <span class="btn ghost">先不答</span>
+        <span class="btn primary">送出 A</span>
+      </div>
+      <div class="note">送出後寫進關卡記錄。session 收到回答才算送出；這裡會顯示「已送出 · 時間」。</div>
+      <div class="others">
+        <div>另外還有 2 個關卡在等你<span>›</span></div>
+        <div>TODO 全表盤點 · 關卡 C<span>等 6 分</span></div>
+        <div>Gate 回答同步修正 · 關卡 D<span>等 2 分</span></div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="strip">回到現在 ‹ · 在跑的 12 個沒有被打斷</footer>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station 草圖 O — 自由設計</title>
+<style>
+  :root {
+    --ink: #1d1f22;
+    --ink-2: #4a4e55;
+    --ink-3: #62666d;
+    --paper: #f6f5f2;
+    --sheet: #fdfdfb;
+    --rule: #e3e1dc;
+    --wait: #b4531c;
+    --wait-soft: #fbeee5;
+    --ok: #2f7a4f;
+    --ok-soft: #e7f3ec;
+    --bad: #b3261e;
+    --bad-soft: #fbe9e7;
+    --focus: #1f5fbf;
+    --r: 10px;
+    --r-s: 6px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #dcdad5;
+    color: var(--ink);
+    font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.75;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .label {
+    display: block;
+    max-width: 1440px;
+    margin: 24px auto 8px;
+    padding: 0 4px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .frame {
+    width: 1440px;
+    max-width: 100%;
+    margin: 0 auto 32px;
+    background: var(--paper);
+    display: flex;
+    flex-direction: column;
+  }
+  .frame-home { height: 900px; }
+  .frame-gate { min-height: 900px; }
+
+  /* top bar */
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    height: 56px;
+    padding: 0 24px;
+    background: var(--sheet);
+    border-bottom: 1px solid var(--rule);
+  }
+  .brand { font-weight: 700; font-size: 15px; }
+  .counts { display: flex; gap: 16px; font-size: 13px; color: var(--ink-2); }
+  .counts b { color: var(--ink); font-weight: 700; }
+  .counts .w b { color: var(--wait); }
+  .counts a { color: var(--ink-2); }
+  .bar-end { margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: 13px; color: var(--ink-3); }
+  .live::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 6px; }
+  .search {
+    width: 240px; height: 32px; padding: 0 12px;
+    border: 1px solid var(--rule); border-radius: var(--r-s);
+    display: flex; align-items: center; justify-content: space-between; color: var(--ink-3);
+  }
+  kbd {
+    font-family: inherit; font-size: 12px; padding: 0 6px;
+    border: 1px solid var(--rule); border-radius: var(--r-s); color: var(--ink-2); background: var(--paper);
+  }
+
+  /* home grid: Q1 | Q2+Q3 | Q4, read left to right */
+  .home {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr) 340px;
+  }
+  .col-h {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: 20px 20px 12px;
+    font-size: 13px; color: var(--ink-2);
+  }
+  .col-h h2 { margin: 0; font-size: 15px; color: var(--ink); }
+
+  .queue { border-right: 1px solid var(--rule); }
+  .queue ol { list-style: none; margin: 0; padding: 0; }
+  .q-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--rule);
+    color: inherit; text-decoration: none;
+  }
+  .q-row.on { background: var(--wait-soft); }
+  .q-task { font-weight: 700; }
+  .q-wait { font-weight: 700; color: var(--wait); text-align: right; }
+  .q-meta { font-size: 12px; color: var(--ink-3); }
+  .q-ask { grid-column: 1 / -1; font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stage {
+    display: inline-block; font-size: 12px; padding: 0 8px; border-radius: var(--r-s);
+    background: var(--paper); border: 1px solid var(--rule); color: var(--ink-2);
+  }
+  .rest { padding: 16px 20px; font-size: 13px; color: var(--ink-3); }
+  .rest a { color: var(--ink-2); }
+
+  /* the open gate: the one big block */
+  .gate {
+    background: var(--sheet);
+    padding: 28px 40px 24px;
+    display: flex; flex-direction: column; gap: 20px;
+    min-height: 0;
+  }
+  .g-meta { display: flex; gap: 12px; align-items: center; font-size: 13px; color: var(--ink-2); }
+  .g-meta .waited { margin-left: auto; color: var(--wait); font-weight: 700; font-size: 15px; }
+  .g-q { margin: 0; font-size: 24px; line-height: 1.45; font-weight: 700; max-width: 40em; }
+  .opts { display: grid; gap: 8px; }
+  .opt {
+    display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+    padding: 12px 16px; min-height: 56px;
+    border: 1px solid var(--rule); border-radius: var(--r);
+    background: var(--sheet); color: inherit; font: inherit; text-align: left;
+  }
+  .opt .k {
+    width: 28px; height: 28px; display: grid; place-items: center;
+    border-radius: var(--r-s); background: var(--paper); font-weight: 700; color: var(--ink-2);
+  }
+  .opt .t { font-weight: 700; }
+  .opt .d { display: block; font-weight: 400; font-size: 13px; color: var(--ink-2); }
+  .opt .rec { font-size: 12px; color: var(--ok); font-weight: 700; }
+  .opt.picked { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .opt.picked .k { background: var(--ink); color: var(--sheet); }
+  .opt:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .send-row { display: flex; align-items: center; gap: 16px; }
+  .btn {
+    height: 44px; padding: 0 20px; border-radius: var(--r-s);
+    border: 1px solid var(--ink); background: var(--ink); color: var(--sheet);
+    font: inherit; font-weight: 700;
+  }
+  .btn-ghost { background: transparent; color: var(--ink); border-color: var(--rule); }
+  .send-row .hint { font-size: 13px; color: var(--ink-3); }
+  .basis {
+    border-top: 1px solid var(--rule); padding-top: 16px;
+    display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 24px;
+  }
+  .basis h3 { margin: 0 0 6px; font-size: 13px; color: var(--ink-2); font-weight: 700; }
+  .basis p { margin: 0; font-size: 14px; color: var(--ink); max-width: 44em; }
+  .basis ul { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  .basis li { padding: 6px 0; border-bottom: 1px solid var(--rule); }
+  .basis a { color: var(--ink); }
+
+  /* running: Q4 */
+  .running { border-left: 1px solid var(--rule); display: flex; flex-direction: column; min-height: 0; }
+  .alert {
+    margin: 0 20px 12px; padding: 10px 12px; border-radius: var(--r-s);
+    background: var(--bad-soft); color: var(--bad); font-size: 13px; font-weight: 700;
+  }
+  .runs { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+  .r-row {
+    display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 0 10px; align-items: center;
+    padding: 8px 20px; border-bottom: 1px solid var(--rule); font-size: 13px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  .r-row.bad .dot { background: var(--bad); }
+  .r-row.bad .r-why { color: var(--bad); font-weight: 700; }
+  .r-task { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r-stage { color: var(--ink-3); font-size: 12px; text-align: right; }
+  .r-why { grid-column: 2 / -1; font-size: 12px; color: var(--ink-3); }
+
+  /* gate page */
+  .crumb { padding: 16px 40px 0; font-size: 13px; color: var(--ink-3); display: flex; gap: 8px; align-items: center; }
+  .crumb a { color: var(--ink-2); }
+  .crumb .pager { margin-left: auto; display: flex; gap: 8px; }
+  .gate-page {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 440px;
+    gap: 24px;
+    padding: 16px 40px 40px;
+    align-items: start;
+  }
+  .evidence { background: var(--sheet); border-radius: var(--r); padding: 0 0 24px; }
+  .tabs { display: flex; gap: 4px; padding: 12px 24px 0; border-bottom: 1px solid var(--rule); }
+  .tab { padding: 8px 14px; font-size: 13px; color: var(--ink-2); border-bottom: 2px solid transparent; }
+  .tab.on { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+  .doc { padding: 20px 32px 0; }
+  .doc h2 { margin: 0 0 4px; font-size: 20px; }
+  .doc .src { font-size: 12px; color: var(--ink-3); margin-bottom: 16px; }
+  .doc h3 { margin: 20px 0 6px; font-size: 15px; }
+  .doc p { margin: 0 0 10px; max-width: 42em; }
+  .sketches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 8px 0 16px; }
+  .sk { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  .sk .thumb {
+    aspect-ratio: 16 / 10; border-radius: var(--r-s); background: var(--paper);
+    border: 1px solid var(--rule); display: grid; grid-template-columns: 30% 1fr; gap: 4px; padding: 6px;
+  }
+  .sk .thumb i { display: block; background: var(--rule); border-radius: 2px; }
+  .sk b { font-weight: 700; }
+  .more { display: inline-block; margin-top: 4px; font-size: 13px; color: var(--ink); }
+
+  .answer {
+    position: sticky; top: 16px;
+    background: var(--sheet); border-radius: var(--r); padding: 24px;
+    display: flex; flex-direction: column; gap: 16px;
+    box-shadow: 0 1px 2px rgba(29, 31, 34, 0.08), 0 4px 16px rgba(29, 31, 34, 0.06);
+  }
+  .answer .g-q { font-size: 18px; }
+  .own label { display: block; font-size: 13px; color: var(--ink-2); margin-bottom: 4px; }
+  .own .box {
+    min-height: 44px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: var(--r-s);
+    font-size: 13px; color: var(--ink-3);
+  }
+  .receipt {
+    padding: 12px 14px; border-radius: var(--r-s);
+    background: var(--ok-soft); color: var(--ok);
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center;
+  }
+  .receipt b { font-size: 14px; }
+  .receipt span { grid-column: 1; font-size: 12px; color: var(--ink-2); }
+  .receipt .undo { grid-row: 1 / 3; grid-column: 2; height: 36px; padding: 0 12px; font-size: 13px; }
+  .next {
+    border-top: 1px solid var(--rule); padding-top: 12px;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; font-size: 13px;
+    color: inherit; text-decoration: none;
+  }
+  .next .lbl { grid-column: 1 / -1; color: var(--ink-3); font-size: 12px; }
+  .next .q-wait { font-size: 13px; }
+
+  @media (max-width: 1100px) {
+    .home { grid-template-columns: 1fr; }
+    .queue, .running { border: 0; }
+    .gate-page { grid-template-columns: 1fr; }
+    .answer { position: static; }
+    .basis { grid-template-columns: 1fr; }
+    .sketches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<span class="label">畫面 1 — 現在（首屏）：左到右依序是 Q1 誰在等 → Q2/Q3 它問什麼、直接答 → Q4 在跑的有沒有出事</span>
+<div class="frame frame-home">
+  <header class="bar">
+    <span class="brand">fankeel station</span>
+    <span class="counts num">
+      <span class="w"><b>3</b> 等你</span>
+      <span><b>12</b> 在跑</span>
+      <a href="#/sessions">950 停著或已結束 →</a>
+    </span>
+    <span class="bar-end">
+      <span class="live">即時</span>
+      <span class="search">找 session、任務、檔案 <kbd>⌘K</kbd></span>
+    </span>
+  </header>
+
+  <div class="home">
+    <section class="queue">
+      <div class="col-h"><h2>等你回答</h2><span class="num">3 · 等最久的在上</span></div>
+      <ol>
+        <li>
+          <a class="q-row on" href="#/s/a77ac400/gate">
+            <span class="q-task">TODO 全表盤點</span><span class="q-wait num">18 分</span>
+            <span class="q-meta">fankeel · <span class="stage">design · 關卡 B</span></span><span></span>
+            <span class="q-ask">四張方向草圖，要照哪一張往下畫？</span>
+          </a>
+        </li>
+        <li>
+          <a class="q-row" href="#/s/3c09e1f2/gate">
+            <span class="q-task">station 改 SSE 推送</span><span class="q-wait num">6 分</span>
+            <span class="q-meta">fankeel · <span class="stage">plan · 計畫審核</span></span><span></span>
+            <span class="q-ask">計畫分 3 組 11 個工作，照這樣開工嗎？</span>
+          </a>
+        </li>
+        <li>
+          <a class="q-row" href="#/s/b81d0c77/gate">
+            <span class="q-task">週報 11-24 那週</span><span class="q-wait num">2 分</span>
+            <span class="q-meta">ymlab-site · <span class="stage">land · 合併方式</span></span><span></span>
+            <span class="q-ask">直接合進 main，還是開 PR？</span>
+          </a>
+        </li>
+      </ol>
+      <p class="rest">答完一個，下一個自動打開。<br>其他 950 個停著或已結束的在 <a href="#/sessions">全部 sessions</a>，這頁不載。</p>
+    </section>
+
+    <section class="gate">
+      <div class="g-meta">
+        <strong>TODO 全表盤點</strong>
+        <span class="stage">design · 關卡 B 選方向</span>
+        <span>fankeel · Opus · 開始於 00:16</span>
+        <span class="waited num">等了 18 分</span>
+      </div>
+      <h1 class="g-q">四張方向草圖畫好了，要照哪一張往下畫完整 mockup？</h1>
+      <div class="opts">
+        <button class="opt picked"><span class="k">1</span><span><span class="t">A 鍵盤答題台</span><span class="d">繞著「回答」組織，1/2/3 選、J/K 換下一關</span></span><span class="rec">建議</span></button>
+        <button class="opt"><span class="k">2</span><span><span class="t">B 問題佇列</span><span class="d">繞著「待答的問題」，左列佇列、中間直接答</span></span><span></span></button>
+        <button class="opt"><span class="k">3</span><span><span class="t">C 等待時間軸</span><span class="d">繞著「等了多久」，越久越大</span></span><span></span></button>
+        <button class="opt"><span class="k">4</span><span><span class="t">都不要，重畫</span><span class="d">打字說要改什麼</span></span><span></span></button>
+      </div>
+      <div class="send-row">
+        <button class="btn">送出「A 鍵盤答題台」</button>
+        <span class="hint">按 1–4 選，Enter 送出 · <a href="#/s/a77ac400/gate">自己打字回答</a></span>
+      </div>
+      <div class="basis">
+        <div>
+          <h3>依據 · design.md ## Approach 第一節</h3>
+          <p>四個模型用同一份情境各畫一張，差在組織方式。A 把回答做成鍵盤操作，最快但要記快捷鍵；B 不用學；C 讓等最久的最顯眼，但答題要多點一下。</p>
+        </div>
+        <ul>
+          <li><a href="#/s/a77ac400/gate">看四張草圖並排 →</a></li>
+          <li><a href="#/s/a77ac400/gate">讀 design.md 全文 →</a></li>
+          <li><a href="#/s/a77ac400/gate">讀 survey.md →</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="running">
+      <div class="col-h"><h2>在跑</h2><span class="num">12 · 2 個要看</span></div>
+      <p class="alert">2 個可能出事：1 個 38 分沒輸出，1 個測試失敗</p>
+      <ul class="runs">
+        <li class="r-row bad"><span class="dot"></span><span class="r-task">pane 筆記分頁重排</span><span class="r-stage">build</span><span class="r-why num">38 分沒有輸出 · 最後一步 npm test</span></li>
+        <li class="r-row bad"><span class="dot"></span><span class="r-task">todo.js amend 子命令</span><span class="r-stage">verify</span><span class="r-why num">測試 3 個失敗 · tests/todo-amend.test.js</span></li>
+        <li class="r-row"><span class="dot"></span><span class="r-task">render.js 版面檢查</span><span class="r-stage">build</span><span class="r-why num">工作 4/7 · 2 分前</span></li>
+        <li class="r-row"><span class="dot"></span><span class="r-task">probe attach 重試</span><span class="r-stage">build</span><span class="r-why num">工作 2/5 · 剛剛</span></li>
+        <li class="r-row"><span class="dot"></span><span class="r-task">land 清理 worktree</span><span class="r-stage">land</span><span class="r-why num">跑 suite · 1 分前</span></li>
+        <li class="r-row"><span class="dot"></span><span class="r-task">design-24 場景欄位</span><span class="r-stage">design</span><span class="r-why num">畫 mockup · 剛剛</span></li>
+        <li class="r-row"><span class="dot"></span><span class="r-task">ymlab-site 首頁改版</span><span class="r-stage">survey</span><span class="r-why num">讀 6 個檔 · 剛剛</span></li>
+        <li class="r-row"><span class="dot"></span><span class="r-task">weekly 匯出 PDF</span><span class="r-stage">plan</span><span class="r-why num">寫第 2 組 · 3 分前</span></li>
+        <li class="r-row"><span class="dot"></span><span class="r-task">stall 報告推播</span><span class="r-stage">verify</span><span class="r-why num">證據 5/9 · 1 分前</span></li>
+        <li class="r-row"><span class="dot"></span><span class="r-task">卡片寫手 agent</span><span class="r-stage">build</span><span class="r-why num">工作 1/3 · 剛剛</span></li>
+        <li class="r-row"><span class="dot"></span><span class="r-task">gitea 推送重試</span><span class="r-stage">land</span><span class="r-why num">推 origin · 剛剛</span></li>
+        <li class="r-row"><span class="dot"></span><span class="r-task">audit 文件死連結</span><span class="r-stage">audit</span><span class="r-why num">掃 214 頁 · 4 分前</span></li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<span class="label">畫面 2 — 關卡頁（主要操作：讀依據、回答、確認送出）· 狀態：剛按下送出</span>
+<div class="frame frame-gate">
+  <header class="bar">
+    <span class="brand">fankeel station</span>
+    <span class="counts num">
+      <span class="w"><b>2</b> 等你</span>
+      <span><b>13</b> 在跑</span>
+      <a href="#/sessions">950 停著或已結束 →</a>
+    </span>
+    <span class="bar-end">
+      <span class="live">即時</span>
+      <span class="search">找 session、任務、檔案 <kbd>⌘K</kbd></span>
+    </span>
+  </header>
+  <nav class="crumb">
+    <a href="#/">現在</a> › <a href="#/">等你</a> › <span>TODO 全表盤點 · design · 關卡 B</span>
+    <span class="pager"><a href="#/s/3c09e1f2/gate">下一個等你 →</a></span>
+  </nav>
+
+  <div class="gate-page">
+    <article class="evidence">
+      <div class="tabs">
+        <span class="tab on">四張草圖</span>
+        <span class="tab">design.md</span>
+        <span class="tab">survey.md</span>
+      </div>
+      <div class="doc">
+        <h2>關卡 B：選一個方向</h2>
+        <div class="src">design.md ## Approach · 首段已載入，其餘點開才載</div>
+        <div class="sketches">
+          <div class="sk"><div class="thumb"><i></i><i></i></div><b>A 鍵盤答題台</b><span>繞著「回答」</span></div>
+          <div class="sk"><div class="thumb"><i></i><i></i></div><b>B 問題佇列</b><span>繞著「待答的問題」</span></div>
+          <div class="sk"><div class="thumb"><i></i><i></i></div><b>C 等待時間軸</b><span>繞著「等了多久」</span></div>
+          <div class="sk"><div class="thumb"><i></i><i></i></div><b>D 一次一關</b><span>繞著「一次只答一個」</span></div>
+        </div>
+        <h3>四張差在哪</h3>
+        <p>四張都把等最久的關卡放在第一眼最大的位置，差在怎麼組織：A 把回答做成鍵盤操作，熟了最快，但新手要先看提示；B 左列佇列、中間直接答，不用學；C 用大小表示等了多久，答題要多點一下；D 一次只顯示一關，看不到在跑的。</p>
+        <h3>建議 A 的理由</h3>
+        <p>情境是在兩件工作之間花 30 秒；A 讓手不離鍵盤，答完自動跳下一關，三關約 10 秒答完。代價是快捷鍵要畫在畫面上。</p>
+        <a class="more" href="#/s/a77ac400/gate">讀 design.md 全文（約 18 KB）→</a>
+      </div>
+    </article>
+
+    <aside class="answer">
+      <div class="g-meta"><span class="stage">design · 關卡 B</span><span class="waited num">等了 18 分</span></div>
+      <h1 class="g-q">要照哪一張往下畫完整 mockup？</h1>
+      <div class="opts">
+        <button class="opt picked"><span class="k">1</span><span><span class="t">A 鍵盤答題台</span></span><span class="rec">建議</span></button>
+        <button class="opt"><span class="k">2</span><span><span class="t">B 問題佇列</span></span><span></span></button>
+        <button class="opt"><span class="k">3</span><span><span class="t">C 等待時間軸</span></span><span></span></button>
+        <button class="opt"><span class="k">4</span><span><span class="t">都不要，重畫</span></span><span></span></button>
+      </div>
+      <div class="own">
+        <label>或自己打字回答</label>
+        <div class="box">例如：用 B，但把在跑的那欄放到下面</div>
+      </div>
+      <div class="receipt" role="status">
+        <b>已送出 · 00:34:12</b>
+        <span class="num">session 已收到「A 鍵盤答題台」，離開關卡，回到 design 畫 mockup</span>
+        <button class="btn btn-ghost undo">復原 4 秒</button>
+      </div>
+      <a class="next" href="#/s/3c09e1f2/gate">
+        <span class="lbl">下一個等你（還有 2 個）</span>
+        <span class="q-task">station 改 SSE 推送 · plan</span><span class="q-wait num">等了 6 分</span>
+      </a>
+    </aside>
+  </div>
+</div>
+
+</body>
+</html>

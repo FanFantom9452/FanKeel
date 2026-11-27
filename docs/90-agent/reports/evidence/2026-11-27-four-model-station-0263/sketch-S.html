@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station 草圖 S — 自由設計（0.263.0 重測）</title>
+<style>
+:root {
+  --bg: #efebe2;
+  --panel: #f9f7f1;
+  --ink: #211f1a;
+  --muted: #666155;
+  --line: #d9d3c4;
+  --wait: #9c4208;
+  --wait-bg: #f5e3cf;
+  --ok: #2c6a3c;
+  --ok-bg: #dcebdd;
+  --bad: #a1281d;
+  --bad-bg: #f4dad5;
+  --r: 10px;
+  --r-s: 6px;
+  --sans: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #e4dfd2; color: var(--ink); font: 13px/1.7 var(--sans); }
+.sheet { width: 1440px; margin: 0 auto; padding: 24px 0 48px; }
+.sheet > h2 { margin: 28px 0 10px; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--muted); }
+.sheet > h2:first-child { margin-top: 0; }
+.tnum { font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* one frame is one 1440 x 900 screen */
+.frame { width: 1440px; height: 900px; background: var(--bg); display: grid; grid-template-rows: 52px 1fr; overflow: hidden; border-radius: var(--r); }
+
+/* top bar */
+.bar { display: flex; align-items: center; gap: 28px; padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.brand { font-size: 15px; font-weight: 700; }
+.tabs { display: flex; gap: 4px; }
+.tabs a { padding: 6px 12px; border-radius: var(--r-s); color: var(--muted); text-decoration: none; font-weight: 500; }
+.tabs a[aria-current] { background: var(--ink); color: var(--panel); }
+.bar .sp { flex: 1; }
+.search { display: flex; align-items: center; gap: 8px; width: 240px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-s); color: var(--muted); background: var(--bg); }
+.search kbd { margin-left: auto; font: 11px var(--mono); }
+.live { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.bar .pref { color: var(--muted); }
+
+/* body: rail + gate */
+.body { display: grid; grid-template-columns: 380px 1fr; min-height: 0; }
+.rail { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.rail h3 { margin: 0; padding: 14px 20px 8px; display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 700; line-height: 1.4; }
+.rail h3 b { font-size: 18px; font-weight: 700; }
+.rail h3 span { color: var(--muted); font-weight: 400; margin-left: auto; font-size: 12px; }
+
+.waiting h3 b { color: var(--wait); }
+.wrow { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; width: 100%; padding: 9px 20px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
+.wrow[aria-current] { background: var(--panel); box-shadow: inset 0 0 0 1px var(--ink); }
+.wrow .t { font-weight: 600; line-height: 1.4; }
+.wrow .w { color: var(--wait); font-weight: 600; text-align: right; white-space: nowrap; }
+.wrow .m { grid-column: 1 / -1; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.chip { display: inline-block; padding: 0 6px; border-radius: 4px; background: #e2dccd; color: var(--ink); font-size: 12px; line-height: 18px; font-weight: 500; vertical-align: 1px; }
+
+.running { flex: 1; min-height: 0; }
+.rrow { display: grid; grid-template-columns: 8px 1fr 50px 64px; gap: 0 10px; align-items: center; padding: 6px 20px; border-top: 1px solid var(--line); line-height: 1.4; }
+.rrow i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.rrow .tm { text-align: right; color: var(--muted); white-space: nowrap; }
+.rrow .chip { text-align: center; }
+.rrow.flag, .rrow.fresh { padding-top: 7px; padding-bottom: 7px; }
+.rrow.flag { background: var(--bad-bg); }
+.rrow.flag i { background: var(--bad); }
+.rrow.flag .n { grid-column: 2 / -1; color: var(--bad); font-size: 12px; font-weight: 600; }
+.rrow.fresh { background: var(--ok-bg); }
+.rrow.fresh .n { grid-column: 2 / -1; color: var(--ok); font-size: 12px; font-weight: 600; }
+
+.more { margin-top: auto; padding: 12px 20px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; color: var(--muted); }
+.more a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* gate */
+.gate { padding: 24px 32px 28px; display: grid; grid-template-columns: 1fr 340px; grid-template-rows: auto auto auto 1fr; gap: 0 32px; align-content: start; min-height: 0; }
+.ghead { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.ghead .who { color: var(--ink); font-weight: 600; }
+.ghead .w { margin-left: auto; color: var(--wait); background: var(--wait-bg); border-radius: var(--r-s); padding: 2px 10px; font-weight: 600; }
+.ghead .w.ok { color: var(--ok); background: var(--ok-bg); }
+.gate h1 { grid-column: 1 / -1; margin: 10px 0 20px; font-size: 26px; line-height: 1.4; font-weight: 700; max-width: 30em; }
+
+.opts { display: flex; flex-direction: column; gap: 12px; align-content: start; }
+.opts h4, .evi h4 { margin: 0 0 2px; font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.5; }
+.opt { display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 12px; align-items: start; text-align: left; padding: 18px 18px; min-height: 84px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
+.opt .k { font: 600 12px/22px var(--mono); width: 24px; height: 24px; text-align: center; border: 1px solid var(--line); border-radius: var(--r-s); color: var(--muted); }
+.opt .t { font-weight: 600; font-size: 15px; line-height: 1.45; }
+.opt .d { grid-column: 2; color: var(--muted); line-height: 1.6; }
+.opt .tag { font-size: 12px; line-height: 20px; padding: 0 8px; border-radius: 4px; background: var(--ink); color: var(--panel); height: 20px; margin-top: 1px; }
+.opt.primary, .opt.chosen { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.opt.primary .k, .opt.chosen .k { border-color: #8d887a; color: var(--panel); }
+.opt.primary .d, .opt.chosen .d { color: #d6d1c3; }
+.opt.primary .tag, .opt.chosen .tag { background: var(--panel); color: var(--ink); }
+.opt.dim { opacity: .6; }
+.own { display: flex; gap: 10px; align-items: stretch; }
+.own input { flex: 1; font: inherit; padding: 10px 12px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); color: var(--ink); }
+.own button { padding: 0 18px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel); font-weight: 600; }
+.hint { color: var(--muted); font-size: 12px; margin: 2px 0 0; }
+
+.evi { border-left: 1px solid var(--line); padding-left: 28px; display: flex; flex-direction: column; gap: 14px; }
+.evi .doc { display: flex; flex-direction: column; gap: 2px; }
+.evi .doc a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.evi .doc small { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.first { padding: 14px 16px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); }
+.first h5 { margin: 0 0 6px; font-size: 13px; font-weight: 700; line-height: 1.5; }
+.first p { margin: 0 0 6px; line-height: 1.75; max-width: 45ch; }
+.first p:last-child { margin: 0; }
+.first .full { color: var(--muted); font-size: 12px; }
+
+/* frame 2: after answering */
+.sent { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; gap: 0 24px; align-items: center; padding: 16px 20px; border-radius: var(--r); background: var(--ok-bg); color: #17391f; margin-bottom: 20px; }
+.sent .big { font-size: 17px; font-weight: 700; line-height: 1.5; }
+.sent ol { grid-column: 1; list-style: none; margin: 8px 0 0; padding: 0; display: flex; gap: 22px; flex-wrap: wrap; line-height: 1.5; }
+.sent ol li::before { content: "✓ "; font-weight: 700; }
+.sent ol li.now::before { content: "… "; }
+.undo { grid-row: 1 / span 2; grid-column: 2; min-height: 44px; padding: 0 18px; border-radius: var(--r-s); border: 1px solid #17391f; background: transparent; font-weight: 600; }
+.next { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 14px 16px; border: 1px solid var(--wait); border-radius: var(--r); background: var(--panel); }
+.next .t { font-weight: 600; font-size: 15px; line-height: 1.45; }
+.next .m { grid-column: 1; color: var(--muted); }
+.next button { grid-column: 2; grid-row: 1 / span 2; min-height: 44px; padding: 0 18px; border-radius: var(--r-s); border: 1px solid var(--ink); background: var(--ink); color: var(--panel); font-weight: 600; }
+
+@media (max-width: 1100px) {
+  .sheet, .frame { width: auto; }
+  .body, .gate { grid-template-columns: 1fr; }
+  .evi { border-left: 0; padding-left: 0; }
+}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+<h2>畫面 1 · 首屏 1440×900：打開就看到誰在等、它問什麼、選項和依據；左欄下半是其他在跑的 session 有沒有出事（Q1 到 Q4）</h2>
+
+<div class="frame">
+  <header class="bar">
+    <span class="brand">Station</span>
+    <nav class="tabs" aria-label="主要分頁">
+      <a href="#" aria-current="page">現在</a><a href="#">工作</a><a href="#">檔案</a><a href="#">回顧</a>
+    </nav>
+    <span class="sp"></span>
+    <div class="search" role="search"><span>搜尋 session、任務</span><kbd>⌘K</kbd></div>
+    <span class="live"><i></i>即時 · 2 秒前</span>
+    <span class="pref">偏好</span>
+  </header>
+
+  <div class="body">
+    <aside class="rail" aria-label="所有活著的 session">
+      <section class="waiting">
+        <h3><b class="tnum">3</b>等你<span>等最久的在最上面</span></h3>
+        <button class="wrow" aria-current="true">
+          <span class="t">四模型 Station 草圖重測</span><span class="w tnum">2 時 05 分</span>
+          <span class="m">fankeel · <span class="chip">design</span> 方案關卡 · 選方向</span>
+        </button>
+        <button class="wrow">
+          <span class="t">登入頁改版</span><span class="w tnum">41 分</span>
+          <span class="m">ymlab-web · <span class="chip">plan</span> 計畫關卡 · 6 個任務要開工嗎</span>
+        </button>
+        <button class="wrow">
+          <span class="t">發佈 0.264.0</span><span class="w tnum">12 分</span>
+          <span class="m">fankeel-dist · <span class="chip">land</span> 整合關卡 · 合併或開 PR</span>
+        </button>
+      </section>
+
+      <section class="running">
+        <h3><b class="tnum">12</b>在跑<span>有狀況的排最上面</span></h3>
+        <div class="rrow flag"><i></i><span>結帳流程 · ymlab-web</span><span class="chip">build</span><span class="tm tnum">1 時 12 分</span><span class="n">安靜 14 分，最後一步是跑測試</span></div>
+        <div class="rrow flag"><i></i><span>TODO 巡邏 · fankeel</span><span class="chip">verify</span><span class="tm tnum">38 分</span><span class="n">2 項測試失敗</span></div>
+        <div class="rrow"><i></i><span>station-ui 分頁 · fankeel</span><span class="chip">build</span><span class="tm tnum">22 分</span></div>
+        <div class="rrow"><i></i><span>商品列表 · ymlab-web</span><span class="chip">plan</span><span class="tm tnum">6 分</span></div>
+        <div class="rrow"><i></i><span>文件稽核 · fankeel-dist</span><span class="chip">audit</span><span class="tm tnum">51 分</span></div>
+        <div class="rrow"><i></i><span>全站搜尋 · docs-site</span><span class="chip">survey</span><span class="tm tnum">3 分</span></div>
+        <div class="rrow"><i></i><span>速率限制 · ymlab-api</span><span class="chip">build</span><span class="tm tnum">14 分</span></div>
+        <div class="rrow"><i></i><span>Pane 計數 · fankeel</span><span class="chip">build</span><span class="tm tnum">33 分</span></div>
+        <div class="rrow"><i></i><span>圖片上傳 · ymlab-web</span><span class="chip">verify</span><span class="tm tnum">9 分</span></div>
+        <div class="rrow"><i></i><span>週報輸出 · tools</span><span class="chip">build</span><span class="tm tnum">18 分</span></div>
+        <div class="rrow"><i></i><span>報表匯出 · ymlab-api</span><span class="chip">design</span><span class="tm tnum">11 分</span></div>
+        <div class="rrow"><i></i><span>燈號文案 · fankeel</span><span class="chip">build</span><span class="tm tnum">7 分</span></div>
+      </section>
+
+      <div class="more"><span><b class="tnum">950</b> 個停著或已結束，不在首屏</span><a href="#">看全部</a></div>
+    </aside>
+
+    <main class="gate" aria-label="關卡">
+      <div class="ghead">
+        <span class="who">四模型 Station 草圖重測</span><span>fankeel</span><span class="chip">design</span><span>方案關卡</span>
+        <span class="w tnum">已等 2 時 05 分</span>
+      </div>
+      <h1>四張草圖畫好了。完整 mockup 要往哪個方向做？</h1>
+
+      <div class="opts">
+        <h4>選一個，按數字鍵或點一下就送出</h4>
+        <button class="opt primary"><span class="k">1</span><span class="t">自由設計全新 Station（草圖 S）</span><span class="tag">推薦</span><span class="d">以「誰在等我」為中心重排，舊樣式不沿用。</span></button>
+        <button class="opt"><span class="k">2</span><span class="t">維持現狀，只補首屏載入</span><span></span><span class="d">版型不動，首屏改抓 /station/now.json。</span></button>
+        <button class="opt"><span class="k">3</span><span class="t">只改 Pane 概覽</span><span></span><span class="d">Station 不動，先把 Pane 的關卡區做好。</span></button>
+        <div class="own"><input type="text" aria-label="自己輸入答案"><button>送出自己的答案</button></div>
+        <p class="hint">送出後 5 秒內可以復原，並會顯示 session 是否收到。</p>
+      </div>
+
+      <aside class="evi" aria-label="這題的依據">
+        <h4>這題依據的文件</h4>
+        <div class="first">
+          <h5>design.md · 方案</h5>
+          <p>首屏只抓在等的和在跑的 session，約 5 到 30 列，50 KB 以內。其餘 950 個停著或已結束的，放另一頁分頁載入。</p>
+          <p>更新改成 SSE，只推有變的那幾列，不再每 3 秒重抓 11 MB。</p>
+          <p class="full">只顯示第一節 · 全文 3,214 字，點開才載</p>
+        </div>
+        <div class="doc"><a href="#">sketch-S.html</a><small>mockup · 本草圖的來源</small></div>
+        <div class="doc"><a href="#">survey.md</a><small>盤點報告 · 26 條 TODO 的分類</small></div>
+        <div class="doc"><a href="#">plan 草稿</a><small>還沒寫，選了方向才開始</small></div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+
+<h2>畫面 2 · 回答關卡：點了選項 1 之後，確認送出、左欄已更新、下一個等你就在眼前</h2>
+
+<div class="frame">
+  <header class="bar">
+    <span class="brand">Station</span>
+    <nav class="tabs" aria-label="主要分頁">
+      <a href="#" aria-current="page">現在</a><a href="#">工作</a><a href="#">檔案</a><a href="#">回顧</a>
+    </nav>
+    <span class="sp"></span>
+    <div class="search" role="search"><span>搜尋 session、任務</span><kbd>⌘K</kbd></div>
+    <span class="live"><i></i>即時 · 剛剛</span>
+    <span class="pref">偏好</span>
+  </header>
+
+  <div class="body">
+    <aside class="rail" aria-label="所有活著的 session">
+      <section class="waiting">
+        <h3><b class="tnum">2</b>等你<span>少了一個</span></h3>
+        <button class="wrow" aria-current="true">
+          <span class="t">登入頁改版</span><span class="w tnum">41 分</span>
+          <span class="m">ymlab-web · <span class="chip">plan</span> 計畫關卡 · 6 個任務要開工嗎</span>
+        </button>
+        <button class="wrow">
+          <span class="t">發佈 0.264.0</span><span class="w tnum">12 分</span>
+          <span class="m">fankeel-dist · <span class="chip">land</span> 整合關卡 · 合併或開 PR</span>
+        </button>
+      </section>
+
+      <section class="running">
+        <h3><b class="tnum">13</b>在跑<span>剛回答的在最上面</span></h3>
+        <div class="rrow fresh"><i></i><span>Station 草圖重測 · fankeel</span><span class="chip">plan</span><span class="tm tnum">剛剛</span><span class="n">收到你的答案，正在進 plan</span></div>
+        <div class="rrow flag"><i></i><span>結帳流程 · ymlab-web</span><span class="chip">build</span><span class="tm tnum">1 時 12 分</span><span class="n">安靜 14 分，最後一步是跑測試</span></div>
+        <div class="rrow flag"><i></i><span>TODO 巡邏 · fankeel</span><span class="chip">verify</span><span class="tm tnum">38 分</span><span class="n">2 項測試失敗</span></div>
+        <div class="rrow"><i></i><span>station-ui 分頁 · fankeel</span><span class="chip">build</span><span class="tm tnum">22 分</span></div>
+        <div class="rrow"><i></i><span>商品列表 · ymlab-web</span><span class="chip">plan</span><span class="tm tnum">6 分</span></div>
+        <div class="rrow"><i></i><span>文件稽核 · fankeel-dist</span><span class="chip">audit</span><span class="tm tnum">51 分</span></div>
+        <div class="rrow"><i></i><span>全站搜尋 · docs-site</span><span class="chip">survey</span><span class="tm tnum">3 分</span></div>
+        <div class="rrow"><i></i><span>速率限制 · ymlab-api</span><span class="chip">build</span><span class="tm tnum">14 分</span></div>
+        <div class="rrow"><i></i><span>Pane 計數 · fankeel</span><span class="chip">build</span><span class="tm tnum">33 分</span></div>
+        <div class="rrow"><i></i><span>圖片上傳 · ymlab-web</span><span class="chip">verify</span><span class="tm tnum">9 分</span></div>
+        <div class="rrow"><i></i><span>週報輸出 · tools</span><span class="chip">build</span><span class="tm tnum">18 分</span></div>
+        <div class="rrow"><i></i><span>報表匯出 · ymlab-api</span><span class="chip">design</span><span class="tm tnum">11 分</span></div>
+        <div class="rrow"><i></i><span>燈號文案 · fankeel</span><span class="chip">build</span><span class="tm tnum">7 分</span></div>
+      </section>
+
+      <div class="more"><span><b class="tnum">950</b> 個停著或已結束，不在首屏</span><a href="#">看全部</a></div>
+    </aside>
+
+    <main class="gate" aria-label="關卡">
+      <div class="ghead">
+        <span class="who">四模型 Station 草圖重測</span><span>fankeel</span><span class="chip">design</span><span>方案關卡</span>
+        <span class="w ok tnum">已回答 · 等了 2 時 05 分</span>
+      </div>
+      <h1>四張草圖畫好了。完整 mockup 要往哪個方向做？</h1>
+
+      <div class="sent" role="status">
+        <span class="big">已送出：自由設計全新 Station（草圖 S）</span>
+        <button class="undo">復原（還有 4 秒）</button>
+        <ol class="tnum">
+          <li>14:32:07 從 Station 送出</li>
+          <li>14:32:07 session 的 hook 已收到</li>
+          <li class="now">session 繼續：design → plan</li>
+        </ol>
+      </div>
+
+      <div class="opts">
+        <h4>你的答案</h4>
+        <button class="opt chosen"><span class="k">1</span><span class="t">自由設計全新 Station（草圖 S）</span><span class="tag">已選</span><span class="d">以「誰在等我」為中心重排，舊樣式不沿用。</span></button>
+        <button class="opt dim"><span class="k">2</span><span class="t">維持現狀，只補首屏載入</span><span></span></button>
+        <button class="opt dim"><span class="k">3</span><span class="t">只改 Pane 概覽</span><span></span></button>
+      </div>
+
+      <aside class="evi" aria-label="下一步">
+        <h4>下一個等你</h4>
+        <div class="next">
+          <span class="t">登入頁改版</span>
+          <span class="m">ymlab-web · plan 計畫關卡 · 等 41 分</span>
+          <button>讀它並回答</button>
+        </div>
+        <div class="doc"><a href="#">回到「現在」</a><small>2 個等你、13 個在跑；結帳流程安靜 14 分，TODO 巡邏有 2 項測試失敗</small></div>
+        <div class="doc"><a href="#">這題的依據（3 份）</a><small>design.md · sketch-S.html · survey.md</small></div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
