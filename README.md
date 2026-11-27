@@ -61,7 +61,7 @@ claude plugin marketplace remove fankeel
 
 ```
 npm test
-claude plugin validate .
+claude plugin validate . --strict
 ```
 
 一次只跑一個 `npm test`。

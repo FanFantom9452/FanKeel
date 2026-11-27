@@ -217,5 +217,5 @@ test('the init scout drafts suite task lines and init names --write-task', () =>
   assert.match(scout, /`suite task <dir> — npm run <name> — <path:line>` for each such line `onboard\.js` printed/);
   assert.match(scout, /"nightly": \[\.\.\.\], "task": \[\.\.\.\] \}`, which this scout never writes/);
   assert.match(init, /`suite task` lines go in by `node <plugin>\/scripts\/onboard\.js --root <project> --write-task`, the `task` key alone/);
-  assert.match(init, /only after the user approves it/);
+  assert.match(init, /write `\.fankeel\/suite\.json` only after the user approves it; `suite task` lines go in by/);
 });
