@@ -1,6 +1,6 @@
 # 任務卡：落地同類產品先例：direction.md 派 researcher、precedents: 三行與 situation.js 檢查，含 mobbin 判決的依據規則
 
-總耗時：1h5m　拆出任務：無
+總耗時：1h6m　拆出任務：無
 
 ## 要求
 
@@ -20,9 +20,9 @@
 | design | 2026-11-28 | 3m | — | [design-2.md](design-2.md) |
 | build | 2026-11-28 | 14m | 13k tok | [build-2.md](build-2.md) |
 | verify | 2026-11-28 | 11m | 3k tok | [verify-2.md](verify-2.md) |
-| land | 2026-11-28 | 22m | 7k tok | [land-2.md](land-2.md) |
+| land | 2026-11-28 | 23m | 7k tok | [land-2.md](land-2.md) |
 
-收尾距離：領先 0、落後 0、沒推 3557
+收尾距離：領先 0、落後 0、沒推 3558
 
 ## 攔截
 
