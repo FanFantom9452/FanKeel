@@ -367,6 +367,17 @@ function main(raw) {
         }
     }
 
+    // Design §9 (task-20261127T011637): a front-end file inside a task waits
+    // on design.md — frontendSituationReason below. After the controlled-stage
+    // deny and the pre-answer ask, which beat it as they beat the collision guard.
+    if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {
+        const reason = frontendSituationReason(root, mine, payload);
+        if (reason) {
+            refuse(reason);
+            return;
+        }
+    }
+
     // A fourth matcher, `Agent|Task` — both names, because which one the host
     // sends for the subagent tool was not verified when this was added. It
     // denies two dispatches before they start. A model-less MODEL_LESS one
@@ -493,6 +504,49 @@ function mockupSituationReason(root, mine, payload) {
     if (!problem) return null;
     return 'fankeel: no fankeel-mockup past the entry gate in ' + where + '. '
         + problem.replace(/^fankeel: /, '');
+}
+
+// Design §9 (task-20261127T011637), the user's 11-27 choice 分大小: an Edit or
+// Write of a front-end file — `station-ui/**`, or a render.json page's `src`
+// that `untraced` does not name — inside a task is held to this task's
+// design.md, as lib/situation.js frontendProblem judges it. An edit that adds
+// a `data-block` the file did not have is a new page or block and needs a
+// confirmed `## Situation` and a block table; any other needs only a
+// `fix: <page>#<block> · Q<n>` line. The path is tried against the launch
+// directory first, so a worktree session's file reads as its checkout's.
+// A session with no task, or a module that will not load, lets the edit through.
+function frontendSituationReason(root, mine, payload) {
+    if (!mine || typeof mine.task !== 'string' || !mine.task) return null;
+    const file = targetOf(payload);
+    if (!file) return null;
+    let situation;
+    try { situation = require('../lib/situation.js'); } catch (e) { return null; }
+    const launch = registry.launchRoot(payload);
+    let base = null;
+    let rel = null;
+    for (const dir of [launch, root]) {
+        rel = relPath(dir, file);
+        if (rel) { base = dir; break; }
+    }
+    if (!rel) return null;
+    let targets = null;
+    try {
+        targets = situation.targetsOf(fs.readFileSync(path.join(base, '.fankeel', 'render.json'), 'utf8'));
+    } catch (e) { targets = null; }
+    if (!situation.frontendFile(rel, targets)) return null;
+    const input = payload.tool_input || {};
+    let before = '';
+    try { before = fs.readFileSync(path.resolve(base, file), 'utf8'); } catch (e) { before = ''; }
+    const after = payload.tool_name === 'Write' ? input.content : input.new_string;
+    let design = null;
+    let text = '';
+    try {
+        design = handoffPath(root, withCheckout(root, mine, launch), 'design');
+        text = design ? fs.readFileSync(design, 'utf8') : '';
+    } catch (e) { text = ''; }
+    try {
+        return situation.frontendProblem(text, { rel, added: situation.newBlocks(rel, before, after), design: design || 'design.md' });
+    } catch (e) { return null; }
 }
 
 // Deliberately silent. Whatever went wrong, the edit still has to be allowed

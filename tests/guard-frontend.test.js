@@ -101,3 +101,94 @@ test('situationProblem keeps its words for the mockup refusal', () => {
     assert.match(situation.situationProblem(UNCONFIRMED), /^fankeel: design\.md's `## Situation` has no `confirmed:` line, so the user has not confirmed it\. Before the mockup/);
     assert.equal(situation.situationProblem(CONFIRMED), null);
 });
+
+// hooks/guard.js: the same judges, through the hook. The payload is a
+// subagent's (agent_id set), as a build implementer's is, so the
+// controlled-stage refusal for the controller's own writes does not answer first.
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const tmp = require('./tmp.js');
+
+const HOOK = path.join(__dirname, '..', 'hooks', 'guard.js');
+const SID = 'aaaaaaaa-0000-4000-8000-0000000000f9';
+const STARTED = '2026-11-27T09:00:00.000Z';
+const SPEND = 'station-ui/src/v3/home/Spend.tsx';
+
+function project(design, task = 'x') {
+    const root = tmp('fankeel-guard-frontend-');
+    fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.fankeel', 'sessions', SID + '.json'), JSON.stringify({
+        task, claims: [], stage: 'build', active: true, started: STARTED, updated: STARTED,
+    }));
+    fs.writeFileSync(path.join(root, '.fankeel', 'render.json'), JSON.stringify(RENDER));
+    const dir = path.join(root, '.fankeel', 'build', 'task-20261127T090000');
+    fs.mkdirSync(dir, { recursive: true });
+    if (design !== null) fs.writeFileSync(path.join(dir, 'design.md'), design);
+    fs.mkdirSync(path.join(root, 'station-ui', 'src', 'v3', 'home'), { recursive: true });
+    fs.writeFileSync(path.join(root, HOME), '<section data-block="home-waiting">\n</section>\n');
+    return root;
+}
+
+function write(root, tool, rel, input) {
+    const out = execFileSync(process.execPath, [HOOK], {
+        input: JSON.stringify({
+            session_id: SID, cwd: root, tool_name: tool,
+            agent_id: 'agt_k1', agent_type: 'fankeel:fankeel-implementer',
+            tool_input: Object.assign({ file_path: path.join(root, rel) }, input),
+        }),
+        encoding: 'utf8',
+        env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root, CLAUDE_CONFIG_DIR: tmp('fankeel-guard-frontend-cfg-') }),
+    });
+    return out ? JSON.parse(out).hookSpecificOutput : null;
+}
+
+const NEW_PAGE = { content: '<section data-block="home-spend"></section>\n' };
+const ADD_ROW = { old_string: '</section>', new_string: '<div data-block="home-row" /></section>' };
+const TOUCH = { old_string: '<section data-block="home-waiting">', new_string: '<section data-block="home-waiting" aria-busy="false">' };
+
+test('a Write of a new v3 page with no design.md is refused — the case nothing stopped before §9', () => {
+    const h = write(project(null), 'Write', SPEND, NEW_PAGE);
+    assert.ok(h && h.permissionDecision === 'deny');
+    assert.match(h.permissionDecisionReason, /^fankeel: station-ui\/src\/v3\/home\/Spend\.tsx adds `home-spend` — a new page or block/);
+    assert.match(h.permissionDecisionReason, /task-20261127T090000[\\/]design\.md/);
+});
+
+test('a confirmed ## Situation and a block table let a new page and a new block through', () => {
+    const root = project(CONFIRMED + TABLE);
+    assert.equal(write(root, 'Write', SPEND, NEW_PAGE), null);
+    assert.equal(write(root, 'Edit', HOME, ADD_ROW), null);
+});
+
+test('a confirmed ## Situation with no block table still refuses a new block', () => {
+    const h = write(project(CONFIRMED), 'Edit', HOME, ADD_ROW);
+    assert.equal(h.permissionDecision, 'deny');
+    assert.match(h.permissionDecisionReason, /no block table/);
+});
+
+test('an Edit inside an existing block passes on a fix line, and is refused with none', () => {
+    assert.equal(write(project(FIX), 'Edit', HOME, TOUCH), null);
+    const h = write(project('# design\n'), 'Edit', HOME, TOUCH);
+    assert.equal(h.permissionDecision, 'deny');
+    assert.match(h.permissionDecisionReason, /is a front-end file/);
+    assert.match(h.permissionDecisionReason, /`fix: <render\.json page>#<data-block>/);
+});
+
+test('a fix line does not cover an Edit that adds a block', () => {
+    const h = write(project(FIX), 'Edit', HOME, ADD_ROW);
+    assert.equal(h.permissionDecision, 'deny');
+    assert.match(h.permissionDecisionReason, /adds `home-row`/);
+});
+
+test('a render.json src file counts; untraced and other paths do not', () => {
+    const root = project(null);
+    const swap = { old_string: 'a', new_string: 'b' };
+    assert.equal(write(root, 'Edit', 'assets/weekly/report.css', swap).permissionDecision, 'deny');
+    assert.equal(write(root, 'Edit', 'scripts/station.js', swap), null);
+    assert.equal(write(root, 'Edit', 'lib/weekly-render.js', swap), null);
+    assert.equal(write(root, 'Write', 'docs/notes.md', { content: 'data-block="x"' }), null);
+});
+
+test('a session with no task is not asked', () => {
+    assert.equal(write(project(null, ''), 'Write', SPEND, NEW_PAGE), null);
+});
