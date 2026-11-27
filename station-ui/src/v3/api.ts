@@ -73,6 +73,8 @@ export function usePoll<T>(path: string | null, ms = POLL_MS): { data: T | null;
     const me = p;
     const sub = () => redraw();
     me.subs.add(sub);
+    // render 讀 pollers 在這個 effect 之前；中間有一拍回來就沒通知到這個元件，補畫一次拿最新的。
+    redraw();
     if (me.timer === null) {
       void tick(path, me);
       me.timer = setInterval(() => void tick(path, me), ms);

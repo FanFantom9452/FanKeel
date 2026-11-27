@@ -1,12 +1,13 @@
 // station-ui/src/v3/api.test.ts — v3 取資料層與路由（design §3）：ETag、共用輪詢、postForm 的 nonce、postAnswer 的 root、hash 路由、頁註冊。
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { createRoot } from 'react-dom/client';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createElement, Fragment } from 'react';
+import { createElement, Fragment, useEffect, useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getJson, postAnswer, postForm, resetApi, usePoll } from './api';
 import { clearPages, pageOf, registerPage } from './pages';
-import { hrefV3, parseV3 } from './route';
+import { goV3, hrefV3, parseV3, useV3Route } from './route';
 import type { GateSummary } from './types';
 
 type Reply = { status?: number; body?: unknown; etag?: string };
@@ -82,6 +83,45 @@ describe('api.ts', () => {
     expect(f).toHaveBeenCalledTimes(1);
   });
 
+  it('a component whose first fetch lands between its render and its effect still ends loaded', async () => {
+    // 決定性：B 用 createRoot 在 act 外以預設優先權畫出，passive effect 是下一個排程任務；
+    // 中間的 microtask 會跑完，所以在 B 的 layout effect 裡 resolve 抓取，tick 就在 B 的 effect 之前完成。
+    let release: () => void = () => {};
+    const gateP = new Promise<void>((r) => (release = r));
+    let parsed = false;
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      await gateP;
+      return { status: 200, ok: true, statusText: 'OK', headers: new Headers(), json: async () => ((parsed = true), { at: 7 }) };
+    }));
+    const Probe = ({ id }: { id: string }) => {
+      const { data } = usePoll<{ at: number }>('/station/v3/now.json');
+      return createElement('span', { id }, data ? 'at ' + data.at : 'wait');
+    };
+    render(createElement(Probe, { id: 'a' }));
+    let parsedAtEffect = false;
+    const B = () => {
+      useLayoutEffect(() => release(), []);
+      useEffect(() => {
+        parsedAtEffect = parsed;
+      }, []);
+      return createElement(Probe, { id: 'b' });
+    };
+    const host = document.body.appendChild(document.createElement('div'));
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const was = env.IS_REACT_ACT_ENVIRONMENT;
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    const root = createRoot(host);
+    try {
+      root.render(createElement(B));
+      await waitFor(() => expect(host.textContent).toBe('at 7'), { timeout: 1000 });
+      expect(parsedAtEffect).toBe(true);
+    } finally {
+      await act(async () => root.unmount());
+      env.IS_REACT_ACT_ENVIRONMENT = was;
+      host.remove();
+    }
+  });
+
   it('postForm adds the page nonce, asks for JSON and keeps the status', async () => {
     const done = withNonce('n0');
     const f = fakeFetch(() => ({ status: 200, body: { cleared: 2, refused: [] } }));
@@ -141,6 +181,45 @@ describe('route.ts', () => {
     expect([r.page, r.id, r.query.get('project')]).toEqual(['task', 'a b', 'F:/ws']);
     expect(hrefV3('spend')).toBe('#/review/spend');
     expect(hrefV3('home')).toBe('#/');
+  });
+});
+
+describe('route hook', () => {
+  afterEach(() => {
+    location.hash = '';
+  });
+
+  it('useV3Route re-renders with the new route on hashchange', async () => {
+    location.hash = '#/list';
+    const Probe = () => createElement('span', null, useV3Route().page);
+    render(createElement(Probe));
+    expect(screen.getByText('list')).toBeTruthy();
+    await act(async () => {
+      location.hash = '#/review';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(screen.getByText('review')).toBeTruthy();
+  });
+
+  it('goV3 sets the hash hrefV3 writes and leaves an equal hash alone', () => {
+    location.hash = '';
+    goV3('task', 'a b', { project: 'F:/ws' });
+    expect(location.hash).toBe(hrefV3('task', 'a b', { project: 'F:/ws' }));
+    const writes: string[] = [];
+    let hash = hrefV3('home');
+    vi.stubGlobal('location', {
+      get hash() {
+        return hash;
+      },
+      set hash(v: string) {
+        writes.push(v);
+        hash = v;
+      },
+    });
+    goV3('home');
+    expect(writes).toEqual([]);
+    goV3('list');
+    expect(writes).toEqual(['#/list']);
   });
 });
 
