@@ -828,6 +828,24 @@ test('every controlled stage\'s block stays under the 2,400-character cap at a r
   }
 });
 
+// gate-report §1 (docs/90-agent/plans/2026-11-28-gate-report-design.md): a
+// controlled stage's block carries the gate page links too, so its controller
+// has them when await.js prints none (a group brain's report, a workflow or a
+// fan-out hand-back). With no serve record nothing is added, which is how the
+// 2,400 cap above measures the block.
+test('every controlled stage carries the gate page: and phone: lines from serve.json; with no record, none', () => {
+  const on = { values: { 'stage.agents': NAMES.slice() }, sources: {}, unreadable: [] };
+  const serve = { pid: 1, port: 28888, url: 'http://127.0.0.1:28888/', remote: { url: 'https://box.tail1.ts.net/' } };
+  for (const stage of NAMES) {
+    const mine = entry(MINE, { stage, started: '2026-09-19T09:30:12.345Z' });
+    const out = render({ mine, others: [], now: NOW, root: '/r', profile: on, serve });
+    assert.ok(out.includes('fankeel:fankeel-brain'), stage + ' is not a controlled block');
+    assert.match(out, new RegExp('^gate page: http://127\\.0\\.0\\.1:28888/f/' + MINE + '/gate$', 'm'), stage);
+    assert.match(out, new RegExp('^phone: https://box\\.tail1\\.ts\\.net/m#/s/' + MINE + '/gate$', 'm'), stage);
+    assert.doesNotMatch(render({ mine, others: [], now: NOW, root: '/r', profile: on }), /^gate page:/m, stage);
+  }
+});
+
 // Option one no longer bakes the route's forward-next stage in at render time
 // — verify-3.md's own gate named `build` as option one while verify's
 // forward-next was `audit`, so a baked value could contradict the label the

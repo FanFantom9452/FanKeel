@@ -41,12 +41,14 @@ test('no station record, or one with no url: no lines at all', () => {
     assert.deepEqual(gateLinks(SERVE, null), []);
 });
 
-test('an in-session stage carries the lines; a controlled one, or a render with no serve, does not', () => {
+test('every stage carries the lines, a controlled one too; a render with no serve does not', () => {
     const own = render({ mine: entry('design'), others: [], now: Date.now(), profile: profileWith(['survey']), serve: SERVE });
     assert.match(own, /^gate page: http:\/\/127\.0\.0\.1:28888\/f\/aaaaaaaa-0000-4000-8000-000000000001\/gate$/m);
     assert.match(own, /^phone: https:\/\/box\.tail1\.ts\.net\/m#\/s\/aaaaaaaa-0000-4000-8000-000000000001\/gate$/m);
+    // gate-report §1: a controlled stage's controller prints these when await.js prints none.
     const controlled = render({ mine: entry('survey'), others: [], now: Date.now(), profile: profileWith(['survey']), serve: SERVE });
-    assert.doesNotMatch(controlled, /^gate page:/m);
+    assert.match(controlled, /^gate page: http:\/\/127\.0\.0\.1:28888\/f\/aaaaaaaa-0000-4000-8000-000000000001\/gate$/m);
+    assert.match(controlled, /^phone: https:\/\/box\.tail1\.ts\.net\/m#\/s\/aaaaaaaa-0000-4000-8000-000000000001\/gate$/m);
     const none = render({ mine: entry('design'), others: [], now: Date.now(), profile: profileWith(['survey']) });
     assert.doesNotMatch(none, /^gate page:/m, 'blockSizes renders this way, so the capped block does not move');
 });
