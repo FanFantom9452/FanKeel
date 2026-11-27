@@ -98,6 +98,13 @@ test('factsOf: a quota reset key narrows to the sessions accountQuota lists unde
     assert.deepEqual([...new Set(v3spend.factsOf(fixture(), '5 09:00').map((f) => f.sid))].sort(), [S1, S2]);
 });
 
+test('factsOf and spendOf: an accountQuota that throws surfaces when an account is asked for, and is not read otherwise', (t) => {
+    t.mock.method(require('../lib/station.js'), 'accountQuota', () => { throw new Error('limits unreadable'); });
+    assert.throws(() => v3spend.factsOf(fixture(), 'x'), /limits unreadable/);
+    assert.throws(() => v3spend.spendOf(fixture(), { account: 'x' }, NOW), /limits unreadable/);
+    assert.equal(v3spend.spendOf(fixture(), {}, NOW).total, 17);
+});
+
 const prices = require('../lib/prices.js');
 const ALL_KEYS = ['days', 'by', 'account', 'total', 'avgPerDay', 'rows', 'other', 'selected', 'detail'];
 
