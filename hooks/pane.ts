@@ -1,22 +1,32 @@
-import type { Register, EngineInterface, UiPressArgument } from 'claude-code'
+import type { Register, EngineInterface, UiPressArgument, RenderElement } from 'claude-code'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { parentOf, isActive, SESSION_ID, thresholdWith } from './compact.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { statusRows, ledgerDoneIds, planTasks, awaySince, picksFrom, since as stageSince } from './pane-status.ts'
 import type { Entry, Other, PlanInfo, PlanTask, Seg as StatusSeg, Row as StatusRow, StatusInput, Fold, TodoEntry, TodoPick, Tab } from './pane-status.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { limitOf } from './pane-bar.ts'
 import type { Context, Limit } from './pane-bar.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { taskDir, pendingName, parsePending } from './pane-gate.ts'
 import type { Pending } from './pane-gate.ts'
 // design-2 §2: the survey report and a TODO file, read the way group A1 wrote them down (the mod cannot read lib/).
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { surveyName, parseSurvey, parseTodoEntry } from './pane-survey.ts'
 import type { Survey, TodoEntry as TodoFile } from './pane-survey.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { settle, remember, TAIL } from './pane-shell.ts'
 import type { Shell } from './pane-shell.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { agentRan, agentStart, agentTree, orderAgents, workflowNode, agentTokens, agentSpend, modelAlias, mainCalls, spendCats } from './pane-agents.ts'
 import type { Ran, Spend, Calls, SpendCats } from './pane-agents.ts'
 import type { AgentFile, AgentNode } from './pane-agents.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { paneParts, tabsSvg, tabCounts, hitAt, cellsOf } from './pane-svg.ts'
 import type { Act, Hit, Mark } from './pane-svg.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { say, langAt } from './pane-lang.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { limitRow, appendRow, accountOf } from './pane-limits.ts'
 import type { Lang } from './pane-lang.ts'
 
@@ -150,7 +160,7 @@ function resolveIn(root: string, rel: string): string {
   const whole = /^[A-Za-z]:\/|^\//.test(r) ? r : `${root}/${r}`
   const m = /^([A-Za-z]:)?(\/?)(.*)$/.exec(whole) as RegExpExecArray
   const out: string[] = []
-  for (const seg of m[3].split('/')) {
+  for (const seg of (m[3] ?? '').split('/')) {
     if (seg === '..') out.pop()
     else if (seg && seg !== '.') out.push(seg)
   }
@@ -173,7 +183,7 @@ async function pkeyOf($: EngineInterface, root: string, entry: Entry): Promise<s
     rows = null
   }
   if (!Array.isArray(rows)) return `${root}/${name}`
-  const head = posix(name.trim()).replace(/^\.\//, '').replace(/\/+$/, '').split('/')[0].toLowerCase()
+  const head = (posix(name.trim()).replace(/^\.\//, '').replace(/\/+$/, '').split('/')[0] ?? '').toLowerCase()
   const row = rows.find((r) => r && typeof r.name === 'string' && typeof r.path === 'string' && r.name.trim() && r.path.trim() && r.name.trim().toLowerCase() === head)
   if (!row) return `${root}/${name}`
   return resolveIn(root, row.path)
@@ -403,7 +413,7 @@ export function labelOf(index: string, plan: string): string {
 export function groupSpend(label: string, agents: AgentNode[]): Pick<PlanGroup, 'at' | 'end' | 'tokens' | 'usd'> {
   const all = (list: AgentNode[]): AgentNode[] => list.flatMap((a) => [a, ...all(a.kids)])
   const want = label.toLowerCase()
-  const letter = want.split('-')[0].replace(/[^a-z0-9]/g, '')
+  const letter = (want.split('-')[0] ?? '').replace(/[^a-z0-9]/g, '')
   const byLetter = letter ? new RegExp(`\\bgroup\\s+${letter}\\b`, 'i') : null
   const mine = all(agents).filter((a) => !a.group && (String(a.title).toLowerCase().includes(want) || (!!byLetter && byLetter.test(String(a.title)))))
   if (!mine.length) return { at: null, end: null, tokens: null, usd: null }
@@ -463,7 +473,7 @@ async function indexFor($: EngineInterface, root: string, entry: Entry, cache: C
     for (const d of dirs) {
       const ledger = `${build}/${d.name}/progress.md`
       if (!(await $.fs.exists(ledger))) continue
-      const first = String(await $.fs.read(ledger)).split(/\r?\n/)[0]
+      const first = String(await $.fs.read(ledger)).split(/\r?\n/)[0] ?? ''
       if (!first.startsWith(LEDGER_HEAD)) continue
       for (const c of indexCandidates(first.slice(LEDGER_HEAD.length))) {
         if (await $.fs.exists(`${root}/${c}`)) {
@@ -662,7 +672,7 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
         const { tokens, started: begun, spend, ran } = await spentAt(`${dir}/agent-${m[1]}.jsonl`, at.get(`agent-${m[1]}.jsonl`))
         // wrote: the transcript's mtime, the agent's last report (AgentFile.wrote, P1's stall test); null with no transcript.
         const wrote = mtime.get(`agent-${m[1]}.jsonl`) ?? null
-        out.push({ id: m[1], at: f.mtimeMs, meta: await read(f.name, dir, at), prefix: await read(`agent-${m[1]}.prefix.json`, dir, at), tokens, started: begun, spend, ran, wrote })
+        out.push({ id: m[1] ?? '', at: f.mtimeMs, meta: await read(f.name, dir, at), prefix: await read(`agent-${m[1]}.prefix.json`, dir, at), tokens, started: begun, spend, ran, wrote })
       }
       return out
     }
@@ -679,7 +689,7 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
         // Spend is every transcript's, meta or none; the tree is the agents a meta names.
         for (const f of inRun) {
           const m = /^agent-(.+)\.jsonl$/.exec(f.name)
-          if (m && f.mtimeMs >= started) spent.push({ id: m[1], spend: (await spentAt(`${dir}/${f.name}`, `${f.mtimeMs}:${f.size}`)).spend, workflow: true })
+          if (m && f.mtimeMs >= started) spent.push({ id: m[1] ?? '', spend: (await spentAt(`${dir}/${f.name}`, `${f.mtimeMs}:${f.size}`)).spend, workflow: true })
         }
         const runFiles = await agentFiles(dir, inRun)
         if (runFiles.length) runs.push({ name: run.name, files: runFiles })
@@ -925,8 +935,8 @@ const TODO_ORDER = ['ready', 'decision', 'blocked', 'watch']
 // One frontmatter field of an entry file, as lib/docs.js frontmatter reads it: a `key: value` line between the opening `---` fences, quotes trimmed.
 function field(text: string, key: string): string {
   const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
-  const kv = fm ? new RegExp(`^${key}\\s*:\\s*(.*)$`, 'mi').exec(fm[1]) : null
-  return kv ? kv[1].trim().replace(/^["']|["']$/g, '') : ''
+  const kv = fm ? new RegExp(`^${key}\\s*:\\s*(.*)$`, 'mi').exec(fm[1] ?? '') : null
+  return kv ? (kv[1] ?? '').trim().replace(/^["']|["']$/g, '') : ''
 }
 
 // The project's TODO entries: the `todo` bucket `<dir>/.fankeel/docs.json` declares (lib/todo.js bucketPath), each
@@ -1443,7 +1453,7 @@ export const register: Register = (on) => {
         const at = t ? hits.indexOf(t) : -1
         if (at >= 0) {
           remark($, state, 'down', { id, at })
-          act = hits[at].act
+          act = hits[at]?.act ?? null
         }
       }
       if (act) await pressed($, state, act)
@@ -1451,7 +1461,7 @@ export const register: Register = (on) => {
     return next(e)
   })
 
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e): Promise<RenderElement> => {
     const { Box, Text, Button } = $.ui.resolve(e)
     const seen = state.seen
     const props = (e.props ?? {}) as { bodyColumns?: number; scroll?: { bodyRows?: number } }
@@ -1466,7 +1476,7 @@ export const register: Register = (on) => {
       try {
         const got = $.ui.resolve(e)
         bar = !!got.Svg && !!got.Client
-        if (!bar && got.Svg) logOnce($, state.logged, 'paneClient', 'fankeel pane: tab bar not drawn, the engine has no Client')
+        if (!bar && !!got.Svg) logOnce($, state.logged, 'paneClient', 'fankeel pane: tab bar not drawn, the engine has no Client')
       } catch { /* the Svg fall-back below says so */ }
     }
     const input: StatusInput = {
@@ -1547,11 +1557,11 @@ export const register: Register = (on) => {
           return [h(Svg, { source: part.source, alt: part.alt })]
         })
         state.hits = hits
-        return h(Box, { flexDirection: 'column' }, ...head, ...parts)
+        return h(Box, { flexDirection: 'column' }, ...head, ...parts) as RenderElement
       } catch (err) {
         logOnce($, state.logged, 'paneSvg', `fankeel pane: Pane Svg not drawn, ${String(err)}`)
       }
     }
-    return h(Box, { flexDirection: 'column' }, ...status.map(line))
+    return h(Box, { flexDirection: 'column' }, ...status.map(line)) as RenderElement
   })
 }
