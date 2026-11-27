@@ -28,7 +28,7 @@ test('the 23 number-only ids are filled, and each entry says why it is here', ()
 
 test('the unaccounted ones sit in p-16 to p-30', () => {
   const left = fill.filter((f) => f.why === 'unaccounted');
-  assert.ok(left.length >= 1, 'no unaccounted entry');
+  assert.deepEqual(left.map((f) => f.id).sort(), ['p-17#5', 'p-18#4', 'p-18#6', 'p-25#4', 'p-25#5', 'p-26#6']);
   for (const f of left) {
     const page = Number(f.id.slice(2, 4));
     assert.ok(/^p-\d\d#\d+$/.test(f.id) && page >= 16 && page <= 30, f.id);
@@ -50,4 +50,10 @@ test('every filled id is in rows.jsonl with a sentence, a state and a layer', ()
 test('no designmotionhq rule is left 沒讀到', () => {
   const left = rows.filter((r) => r.kind === 'rule' && r.source === 'designmotionhq' && r.state === '沒讀到');
   assert.deepEqual(left.map((r) => r.id), []);
+});
+
+test('p-18#4 is 待決 against universal.md:23', () => {
+  const r = byId.get('p-18#4');
+  assert.equal(r.state, '待決');
+  assert.match(r.note, /universal\.md:23/);
 });

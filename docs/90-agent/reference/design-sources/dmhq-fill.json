@@ -52,7 +52,7 @@
     "layer": "產品",
     "trigger": "universal",
     "where": ".fankeel/tmp/designmotionhq/site/p-35-serial-position.md:27",
-    "note": "對到 docs/90-agent/reference/ui-guide.md:101（判決 :540 給 p-35#1 的行號，沒開檔核對）"
+    "note": "對到 docs/90-agent/reference/ui-guide.md:101（列表開頭與結尾放關鍵資訊，已開檔核對）"
   },
   {
     "id": "p-35#3",
@@ -63,18 +63,18 @@
     "layer": "產品",
     "trigger": "landing",
     "where": ".fankeel/tmp/designmotionhq/site/p-35-serial-position.md:28",
-    "note": "對到 docs/90-agent/reference/ui-guide.md:101（判決 :540 給 p-35#1 的行號，沒開檔核對）"
+    "note": "對到 docs/90-agent/reference/ui-guide.md:344（導覽第一個與最後一個放最重要的）和 skills/fankeel-design/rules/landing.md:23（CTA 在右端）；「logo 開頭」是新增的細節"
   },
   {
     "id": "p-35#4",
     "why": "bare",
-    "status": "更精確",
+    "status": "新",
     "text": "落地頁開頭放最強的賣點，結尾放最強的證明（見證、數字、保證）",
     "state": "當參考",
     "layer": "產品",
     "trigger": "landing",
     "where": ".fankeel/tmp/designmotionhq/site/p-35-serial-position.md:29",
-    "note": "對到 skills/fankeel-design/rules/landing.md:40"
+    "note": "landing.md:40 只問區塊順序（what、proof、price、start），沒有「最強賣點開頭、最強證明結尾」的說法"
   },
   {
     "id": "p-36#2",
@@ -123,13 +123,13 @@
   {
     "id": "p-41#5",
     "why": "bare",
-    "status": "更精確",
+    "status": "新",
     "text": "開關翻轉時軌道色、旋鈕位置、旋鈕陰影和狀態字同時變，不依序變",
     "state": "當參考",
     "layer": "元件",
     "trigger": "—",
     "where": ".fankeel/tmp/designmotionhq/site/p-41-toggle-anatomy.md:28",
-    "note": "編號偏移：判決 #3（非同步開關）是網站第 5 條，本條推定是對調過來的第 3 條；網站第 4 條（Space、聚焦環、aria-checked）判決沒交代；對到 skills/fankeel-design/rules/motion.md:17"
+    "note": "編號偏移：判決 #3（非同步開關）是網站第 5 條，本條與 #3 對調只是依網站順序的推測；網站第 4 條（Space、聚焦環、aria-checked）判決沒交代；現有規則沒有「軌道、旋鈕、陰影、狀態字同時變」這句（motion.md:17 只管秒數）"
   },
   {
     "id": "p-42#5",
