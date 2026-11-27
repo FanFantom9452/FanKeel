@@ -5,7 +5,7 @@ description: 現在：fankeel 0.261.2 時 Fable、Opus、Sonnet、Haiku 各畫�
 state: watch
 link: docs/90-agent/reports/evidence/2026-11-27-four-model-station/compare.html
 group: 四模型 Station 重測
-timing: if: skills/fankeel-design/ 有改動並發版（例如 design-21 總整或 design-31 scenes 落地）
+timing: if: `skills/fankeel-design/` 有改動並發版（例如 design-21 總整或 design-31 scenes 落地）
 stamp: 2026-11-27
 ---
 

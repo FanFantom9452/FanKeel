@@ -1,7 +1,7 @@
 ---
 status: superseded-by docs/99-archive/2026-11-27-gate-diagram-fix-design.md
 task: task-20261125T045906
-mockup: .fankeel/build/2026-11-25-board-mermaid/mockup.html
+mockup: `.fankeel/build/2026-11-25-board-mermaid/mockup.html`
 ---
 
 # board 存資料、Mermaid 負責顯示（design）
