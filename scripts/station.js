@@ -113,6 +113,20 @@ function v2Phone() {
             + '<script>if (\'serviceWorker\' in navigator) navigator.serviceWorker.register(\'/sw.js\');</script>');
 }
 const V2_MISSING = 'no such asset: station v2 is not built (npm --prefix station-ui run build)';
+// Station v3 (docs/90-agent/plans/2026-11-27-station-v3-design.md §2, §3): the second front end
+// `npm --prefix station-ui run build` writes into assets/station-v3/, served by name the same closed-list
+// way as STATIC_V2. `/v3` is its index.html with the relative references pointed at /station-v3/ and
+// the empty `fk-nonce` meta filled with this run's nonce, which station-ui/src/v3/api.ts postForm reads
+// for every POST. `dir` is `opts.v3Assets` in tests. There is no phone copy: /m stays v2's (design, Cut).
+const V3_ASSETS = path.join(PLUGIN, 'assets', 'station-v3');
+const STATIC_V3 = /^\/station-v3\/(index\.html|app\.js|app\.css)$/;
+const v3File = (dir, name) => fs.readFileSync(path.join(dir, name), 'utf8');
+function v3Shell(dir, nonce) {
+    return v3File(dir, 'index.html')
+        .replace(/(src|href)="(?:\.\/)?app\./g, '$1="/station-v3/app.')
+        .replace('<meta name="fk-nonce" content="">', () => '<meta name="fk-nonce" content="' + nonce + '">');
+}
+const V3_MISSING = 'no such asset: station v3 is not built (npm --prefix station-ui run build)';
 
 // The phone's service worker, served at /sw.js so its scope can be the whole origin
 // (docs/90-agent/plans/2026-10-21-station-remote-design.md §4). It caches the shell only: /m, which
@@ -622,6 +636,11 @@ async function serve(opts) {
         // POST from there also needs the tailnet Origin.
         const kind = remote.hostKind(req.headers, tailnet.on ? tailnet.dnsName : null);
         if (!kind) return fail(421, 'this station answers on 127.0.0.1 only');
+        // `/v3` through the tailnet follows `/v2`'s rule: a paired phone asking `?full=1` gets the page,
+        // anything else goes to /m. It is asked here, ahead of the policy, because /v3 is not in
+        // lib/remote.js OPEN_GET, and an unpaired phone would otherwise meet the policy's 401 rather than /m.
+        if (kind === 'tailnet' && req.method === 'GET' && url.pathname === '/v3'
+            && !(url.searchParams.get('full') === '1' && remote.deviceFor(configDir, remote.tokenOf(req.headers.cookie), Date.now()))) return redirect('/m');
         let device = null;
         if (kind === 'tailnet') {
             const rule = remote.policy(req.method, url.pathname);
@@ -726,7 +745,7 @@ async function serve(opts) {
         // be the only one to have open. Through the tailnet `/` and `/v2` are the phone's
         // and the health route is closed, so only loopback asks.
         if (req.method === 'GET' && kind === 'loopback' && typeof opts.onStale === 'function' && closeAll
-            && (url.pathname === '/' || url.pathname === '/v2' || url.pathname.startsWith('/f/')) && (restarting || stale())) {
+            && (url.pathname === '/' || url.pathname === '/v2' || url.pathname === '/v3' || url.pathname.startsWith('/f/')) && (restarting || stale())) {
             res.on('finish', restart);
             return send(200, 'text/html; charset=utf-8', restartPage(process.pid), noStore);
         }
@@ -744,6 +763,20 @@ async function serve(opts) {
                 body = page ? v2Shell() : v2File(STATIC_V2.exec(url.pathname)[1]);
             } catch (e) {
                 return fail(404, V2_MISSING);
+            }
+            return send(200, page ? TYPES['.html'] : TYPES[path.extname(url.pathname)], body, noStore);
+        }
+        // Station v3 beside v2: `/v3` is index.html pointed at /station-v3/ with the nonce filled, and
+        // /station-v3/ answers the three built files by name. The tailnet rule for `/v3` ran above the
+        // policy; the assets need a device there.
+        if (req.method === 'GET' && (url.pathname === '/v3' || STATIC_V3.test(url.pathname))) {
+            const dir = typeof opts.v3Assets === 'string' ? opts.v3Assets : V3_ASSETS;
+            const page = url.pathname === '/v3';
+            let body;
+            try {
+                body = page ? v3Shell(dir, nonce) : v3File(dir, STATIC_V3.exec(url.pathname)[1]);
+            } catch (e) {
+                return fail(404, V3_MISSING);
             }
             return send(200, page ? TYPES['.html'] : TYPES[path.extname(url.pathname)], body, noStore);
         }

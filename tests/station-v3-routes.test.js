@@ -2,7 +2,7 @@
 // Station v3's routes (docs/90-agent/plans/2026-11-27-station-v3-design.md §2): every /station/v3/*
 // answer is JSON with a weak ETag of its body, a matching If-None-Match gets 304 with nothing after
 // the headers, and an id no registry has is 404 { error: 'no such session' }. One live session holds
-// a gate for the station, one has ended. The tailnet is faked as tests/station-mobile-route.test.js does.
+// a gate for the station, one has ended. The /v3 page tests fake the tailnet as tests/station-mobile-route.test.js does.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -96,10 +96,14 @@ async function served(on, f, extra) {
     // serve() adds the registry above process.cwd() to its roots; the checkout's own would put its
     // real sessions into now.waiting.
     const back = process.cwd();
+    let s;
     process.chdir(path.dirname(fx.cfg));
-    const s = await serve(Object.assign({ configDir: fx.cfg, port: 0, idleMs: 60e3, memoMs: 60e3, open: false,
-        clock: () => CLOCK, v3Assets: fx.v3 }, on ? { tailscaleRun: fakeTailscale() } : {}, extra || {}));
-    process.chdir(back);
+    try {
+        s = await serve(Object.assign({ configDir: fx.cfg, port: 0, idleMs: 60e3, memoMs: 60e3, open: false,
+            clock: () => CLOCK, v3Assets: fx.v3 }, on ? { tailscaleRun: fakeTailscale() } : {}, extra || {}));
+    } finally {
+        process.chdir(back);
+    }
     try {
         await f(Object.assign({ port: Number(new URL(s.url).port) }, fx));
     } finally {
@@ -119,7 +123,6 @@ const body = async (port, p) => {
     assert.equal(got.status, 200, p + ' — ' + got.text);
     return JSON.parse(got.text);
 };
-void TAILNET; void phone;
 
 const ROUTES = [
     '/station/v3/now.json',
@@ -212,4 +215,77 @@ test('a builder that throws is 500 with no ETag', () => served(false, async (s) 
     } finally {
         card.cardOf = real;
     }
+}));
+
+const post = (port, pathname, fields) => new Promise((resolve, reject) => {
+    const text = new URLSearchParams(fields).toString();
+    const req = http.request({ hostname: '127.0.0.1', port, path: pathname, method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', 'content-length': Buffer.byteLength(text) } }, (res) => {
+        let out = '';
+        res.setEncoding('utf8');
+        res.on('data', (c) => { out += c; });
+        res.on('end', () => resolve({ status: res.statusCode, text: out }));
+    });
+    req.on('error', reject);
+    req.end(text);
+});
+
+test('/v3 is the built index.html with its files under /station-v3/; no other name under /station-v3/ is served', () => served(false, async (s) => {
+    const page = await get(s.port, '/v3');
+    assert.equal(page.status, 200);
+    assert.equal(page.headers['content-type'], 'text/html; charset=utf-8');
+    const files = [...page.text.matchAll(/(?:src|href)="\/(station-v3\/app\.(?:js|css))"/g)].map((m) => m[1]).sort();
+    assert.deepEqual(files, ['station-v3/app.css', 'station-v3/app.js'], 'both relative references point at /station-v3/');
+    const js = await get(s.port, '/station-v3/app.js');
+    assert.equal(js.status, 200);
+    assert.equal(js.headers['content-type'], 'text/javascript; charset=utf-8');
+    assert.equal((await get(s.port, '/station-v3/app.css')).headers['content-type'], 'text/css; charset=utf-8');
+    for (const n of ['package.json', 'app.js.map', 'editor.js']) fs.writeFileSync(path.join(s.v3, n), 'x');
+    for (const p of ['/station-v3/package.json', '/station-v3/app.js.map', '/station-v3/editor.js']) assert.notEqual((await get(s.port, p)).status, 200, p);
+    const v2 = await get(s.port, '/v2');
+    assert.ok(!v2.text.includes('/station-v3/'), '/v2 is untouched');
+}));
+
+test('/v3 and its files say v3 is not built when the build directory is empty', () => served(false, async (s) => {
+    const page = await get(s.port, '/v3');
+    assert.equal(page.status, 404);
+    assert.ok(page.text.includes('station v3 is not built'), page.text);
+    assert.equal((await get(s.port, '/station-v3/app.js')).status, 404);
+}, { v3Assets: tmp('fankeel-station-v3-unbuilt-') }));
+
+test('/v3 fills fk-nonce with the server nonce; that nonce and the gate route root answer the held gate, which the route then returns answered', () => served(false, async (s) => {
+    const page = await get(s.port, '/v3');
+    assert.equal(page.status, 200);
+    const m = /<meta name="fk-nonce" content="([0-9a-f]{32})">/.exec(page.text);
+    assert.ok(m, 'the meta carries the 16-byte hex nonce: ' + page.text);
+    assert.ok(!page.text.includes('content=""'), 'no empty nonce is left');
+    const gate = await body(s.port, '/station/v3/s/' + HELD + '/gate');
+    const answers = JSON.stringify({ [Q[0].question]: Q[0].options[0].label });
+    const wrong = await post(s.port, '/answer', { nonce: '0'.repeat(32), root: gate.root, id: gate.id, answers });
+    assert.equal(wrong.status, 403, 'a nonce the page was not given is refused');
+    const sent = await post(s.port, '/answer', { nonce: m[1], root: gate.root, id: gate.id, answers });
+    assert.equal(sent.status, 201, sent.text);
+    const after = await body(s.port, '/station/v3/s/' + HELD + '/gate');
+    assert.notEqual(after, null, 'an answered gate is still the last gate, not null');
+    assert.equal(after.lastAnswer.text, Q[0].options[0].label);
+}));
+
+test('through the tailnet /v3 goes to /m unless a paired phone asks ?full=1, and /station/v3 needs a paired phone', () => served(true, async (s) => {
+    const bare = await get(s.port, '/v3', TAILNET);
+    assert.equal(bare.status, 303);
+    assert.equal(bare.headers.location, '/m');
+    const p = phone(s.cfg);
+    const plain = await get(s.port, '/v3', p);
+    assert.equal(plain.status, 303);
+    assert.equal(plain.headers.location, '/m');
+    const unpairedFull = await get(s.port, '/v3?full=1', TAILNET);
+    assert.equal(unpairedFull.status, 303);
+    const full = await get(s.port, '/v3?full=1', p);
+    assert.equal(full.status, 200, 'the page — never the policy 401 or /m');
+    assert.match(full.text, /<meta name="fk-nonce" content="[0-9a-f]{32}">/);
+    assert.equal((await get(s.port, '/station-v3/app.js', TAILNET)).status, 401);
+    assert.equal((await get(s.port, '/station/v3/now.json', TAILNET)).status, 401);
+    assert.equal((await get(s.port, '/station/v3/now.json', p)).status, 200);
+    const home = await get(s.port, '/v3');
+    assert.equal(home.status, 200, 'this machine is not sent to /m');
 }));
