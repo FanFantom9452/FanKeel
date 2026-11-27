@@ -1,0 +1,228 @@
+'use strict';
+// Station v3 (docs/90-agent/plans/2026-11-27-station-v3-design.md §3 and ## What proves it done):
+// assets/station-v3/ is the committed build of station-ui/src/v3/ — index.html, app.js and app.css,
+// nothing else — and app.js is a classic script that never names station-data.js. In a browser at
+// 1440×900, against an in-process serve() over 987 sessions (or the station FANKEEL_V3_BASE names):
+// no v3 page requests /station/station-data.js, the home's /station/ responses total ≤ 50,000 B,
+// a task card's and the list's first page's ≤ 100,000 B each, and no v3 page scrolls.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { spawn } = require('node:child_process');
+const { findBrowser } = require('../lib/browser.js');
+const { connect, launchArgs, browserEnv } = require('../scripts/render.js');
+const reap = require('../lib/reap.js');
+const registry = require('../lib/registry.js');
+const tmp = require('./tmp.js');
+
+const DIR = path.join(__dirname, '..', 'assets', 'station-v3');
+const FILES = ['app.css', 'app.js', 'index.html'];
+const read = (name) => fs.readFileSync(path.join(DIR, name), 'utf8');
+const SESSIONS = 987;
+const RUNNING = 12;
+const GATED = 3;
+const HOME_CAP = 50000;
+const PAGE_CAP = 100000;
+const W = 1440;
+const H = 900;
+// Shell.tsx's <main data-block="screen"> (index 共用介面) once it holds the page a group registered.
+const READY = '[data-block="screen"] [data-block]';
+const LIVE = process.env.FANKEEL_V3_BASE || '';
+const NO_BROWSER = !findBrowser() && 'no Chromium-family browser (set FANKEEL_BROWSER)';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const uuid = (i) => 'c3000000-0000-4000-8000-' + String(i).padStart(12, '0');
+// A src/href in index.html, by bare name or under /station-v3/.
+const refs = (html) => [...html.matchAll(/\b(?:src|href)="([^"]+)"/g)].map((m) => m[1].replace(/^\/station-v3\//, '')).sort();
+
+test('assets/station-v3 holds index.html, app.js and app.css, the three files /station-v3/ serves, and nothing else', () => {
+    assert.deepEqual(fs.readdirSync(DIR).sort(), FILES);
+});
+
+test('index.html loads app.css and app.js and nothing else, app.js as a classic script', () => {
+    const html = read('index.html');
+    assert.match(html, /<link rel="stylesheet" href="(?:\/station-v3\/)?app\.css">/);
+    assert.match(html, /<script src="(?:\/station-v3\/)?app\.js"><\/script>/);
+    assert.doesNotMatch(html, /type="module"/);
+    assert.deepEqual(refs(html), ['app.css', 'app.js']);
+});
+
+test('app.js is a classic script that never names station-data.js', () => {
+    const js = read('app.js');
+    assert.doesNotThrow(() => new vm.Script(js, { filename: 'app.js' }), 'app.js does not parse as a classic script');
+    assert.doesNotMatch(js, /import\.meta/);
+    assert.doesNotMatch(js, /\bimport\s*\(/);
+    assert.doesNotMatch(js, /process\.env/);
+    assert.doesNotMatch(js, /station-data\.js/, 'v3 must never fetch /station/station-data.js (spec §3: no lib/poll.js)');
+});
+
+test('app.js carries the screen block every v3 page is drawn inside', () => {
+    assert.match(read('app.js'), /["'`]data-block["'`]\s*:\s*["'`]screen["'`]/);
+});
+
+// 987 sessions in one project: 12 active, the first 3 of them at an open plan gate, the rest ended
+// an hour apart. Task names are as long as this task's own. roots.json is written first, so serve
+// does not walk the machine.
+function project() {
+    const base = tmp('fankeel-v3-budget-');
+    const cfg = path.join(base, 'cfg');
+    const ws = path.join(base, 'ws');
+    fs.mkdirSync(path.join(cfg, 'sessions'), { recursive: true });
+    fs.mkdirSync(ws, { recursive: true });
+    registry.ensureLayout(ws);
+    const now = Date.now();
+    const route = ['survey', 'design', 'plan', 'build', 'verify', 'land'];
+    for (let i = 1; i <= SESSIONS; i++) {
+        const live = i <= RUNNING;
+        const at = new Date(now - (live ? i * 60e3 : i * 3600e3)).toISOString();
+        const data = { task: 'v3 budget ' + i + ' — Station 前端重新設計：先談使用定義、使用者場景、每個功能做什麼', stage: live ? 'build' : 'land', route, active: live, claims: [], started: at, updated: at, configDir: cfg };
+        if (i <= GATED) Object.assign(data, { stage: 'plan', gateAt: now - i * 600e3, gateAsked: { stage: 'plan', hash: 'h' + i, at: now - i * 600e3 } });
+        registry.writeSession(ws, uuid(i), data);
+    }
+    fs.mkdirSync(path.join(cfg, 'fankeel'), { recursive: true });
+    fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), JSON.stringify({ [path.resolve(ws)]: new Date(now).toISOString() }, null, 2) + '\n');
+    return { cfg, ws };
+}
+
+async function devtoolsPort(profileDir, child) {
+    const file = path.join(profileDir, 'DevToolsActivePort');
+    const until = Date.now() + 15000;
+    for (;;) {
+        if (child.exitCode !== null) throw new Error('the browser exited before opening a DevTools port');
+        try {
+            const port = Number(fs.readFileSync(file, 'utf8').split('\n')[0]);
+            if (port) return port;
+        } catch (e) { /* not written yet */ }
+        if (Date.now() > until) throw new Error('the browser opened no DevTools port within 15 s');
+        await sleep(100);
+    }
+}
+
+// The ids the walk opens, read from the payloads (index 共用介面 NowPayload, SessionsPage):
+// a running row, else a recent one, else the newest session, for the card; the longest-waiting
+// gate for the gate page, else that same row.
+async function idsOf(base) {
+    const now = await (await fetch(base + 'station/v3/now.json')).json();
+    const page = await (await fetch(base + 'station/v3/sessions?limit=1')).json();
+    const row = now.running[0] || now.recent[0] || page.rows[0];
+    assert.ok(row, 'the station has no session to open a card on');
+    return { now, card: row.id, gate: now.waiting[0] ? now.waiting[0].id : row.id };
+}
+
+// serve() runs in this process over the fixture (or FANKEEL_V3_BASE names a running station);
+// the browser opens over DevTools at 1440×900 with Network on and its cache off, so every
+// request goes out whole. fn(cdp, base, ids) runs, then the browser and the server are reaped.
+async function withV3(fn) {
+    const prev = process.cwd();
+    const browser = findBrowser();
+    const profileDir = tmp('fankeel-v3-chrome-');
+    let s = null;
+    let ws = null;
+    try {
+        let base = LIVE ? (LIVE.endsWith('/') ? LIVE : LIVE + '/') : '';
+        if (!base) {
+            const f = project();
+            const { serve } = require('../scripts/station.js');
+            process.chdir(f.ws);
+            s = await serve({ configDir: f.cfg, port: 0, idleMs: 60e3, open: false });
+            base = s.url;
+        }
+        assert.equal((await fetch(base + 'v3')).status, 200, 'the station does not serve /v3');
+        assert.equal((await fetch(base + 'station-v3/app.js')).status, 200, 'the station does not serve /station-v3/app.js');
+        const ids = await idsOf(base);
+        if (s) assert.equal(ids.now.counts.all, SESSIONS, 'the fixture station does not count ' + SESSIONS + ' sessions');
+        const child = spawn(browser, launchArgs(browser, profileDir, W + ',' + H), { stdio: 'ignore', windowsHide: true, env: browserEnv(process.env) });
+        const port = await devtoolsPort(profileDir, child);
+        const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
+        ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
+        const cdp = await connect(ws);
+        for (const d of ['Page', 'Runtime', 'Network']) await cdp.send(d + '.enable');
+        await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+        await cdp.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+        return await fn(cdp, base, ids);
+    } finally {
+        if (ws) ws.close();
+        reap.kill(reap.select(reap.processes(), { marker: profileDir }));
+        if (s) s.close();
+        process.chdir(prev);
+    }
+}
+
+async function evaluate(cdp, expression) {
+    const r = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text);
+    return r.result.value;
+}
+
+// A Promise expression: resolves once sel is there and has text, rejects after ms.
+const WAIT = (sel, ms = 15000) => 'new Promise((ok, no) => { const t0 = performance.now(); (function f() {'
+    + ' const e = document.querySelector(' + JSON.stringify(sel) + ');'
+    + ' if (e && e.textContent.trim()) return ok(performance.now() - t0);'
+    + ' if (performance.now() - t0 > ' + ms + ') return no(new Error("never showed " + ' + JSON.stringify(sel) + '));'
+    + ' requestAnimationFrame(f); })(); })';
+
+// The page's own scroll box against the viewport: anything over by more than a pixel scrolls.
+const SCROLL = '(() => { const e = document.scrollingElement || document.documentElement;'
+    + ' return { sh: e.scrollHeight, ch: innerHeight, sw: e.scrollWidth, cw: e.clientWidth }; })()';
+
+// Every request since the last reset: its first url, encoded bytes once finished, and whether it ended.
+function recorder(cdp) {
+    const reqs = new Map();
+    cdp.on('Network.requestWillBeSent', (p) => { if (!reqs.has(p.requestId)) reqs.set(p.requestId, { url: p.request.url, bytes: 0, done: false }); });
+    cdp.on('Network.loadingFinished', (p) => { const r = reqs.get(p.requestId); if (r) Object.assign(r, { bytes: p.encodedDataLength, done: true }); });
+    cdp.on('Network.loadingFailed', (p) => { const r = reqs.get(p.requestId); if (r) r.done = true; });
+    return { reqs, reset: () => reqs.clear(), pending: () => [...reqs.values()].filter((r) => !r.done).length };
+}
+
+// Load /v3<hash> fresh, wait for the page, then for 500 ms with nothing in flight (at most 10 s,
+// well inside the first 3 s poll's repeat). `data` is every /station/ response, `bytes` their sum.
+let loads = 0;
+async function visit(cdp, rec, base, hash) {
+    rec.reset();
+    const loaded = cdp.once('Page.loadEventFired', 30000);
+    await cdp.send('Page.navigate', { url: base + 'v3?load=' + (++loads) + hash });
+    await loaded;
+    await evaluate(cdp, WAIT(READY));
+    const until = Date.now() + 10000;
+    for (let calm = 0; calm < 5 && Date.now() < until;) {
+        await sleep(100);
+        calm = rec.pending() ? 0 : calm + 1;
+    }
+    const all = [...rec.reqs.values()];
+    const data = all.filter((r) => new URL(r.url).pathname.startsWith('/station/'));
+    return { all, data, bytes: data.reduce((n, r) => n + r.bytes, 0), box: await evaluate(cdp, SCROLL) };
+}
+
+const pagesOf = (ids) => [
+    ['home', '#/'], ['list', '#/list'], ['task', '#/task/' + ids.card],
+    ['gate', '#/gate/' + ids.gate], ['review', '#/review'], ['spend', '#/review/spend'],
+];
+const listing = (v) => v.data.map((r) => r.bytes + ' B ' + new URL(r.url).pathname).join(', ');
+
+test('the v3 pages at 1440×900: no station-data.js, home ≤ 50,000 B, card and list ≤ 100,000 B, no page scroll @slow', { skip: NO_BROWSER, timeout: 300000 }, (t) => withV3(async (cdp, base, ids) => {
+    const rec = recorder(cdp);
+    const seen = {};
+    for (const [name, hash] of pagesOf(ids)) seen[name] = await visit(cdp, rec, base, hash);
+    t.diagnostic('v3 budget, ' + (LIVE || 'fixture of ' + SESSIONS + ' sessions') + ': ' + Object.entries(seen).map(([n, v]) => n + ' ' + v.bytes + ' B').join(', '));
+    await t.test('no v3 page requests /station/station-data.js', () => {
+        for (const [name, v] of Object.entries(seen)) {
+            assert.deepEqual(v.all.map((r) => r.url).filter((u) => /station-data\.js/.test(u)), [], name + ' requested station-data.js');
+        }
+    });
+    await t.test('the home loads ≤ 50,000 B of /station/ data', () => {
+        assert.ok(seen.home.bytes <= HOME_CAP, 'home ' + seen.home.bytes + ' B: ' + listing(seen.home));
+    });
+    await t.test('a task card and the list\'s first page each load ≤ 100,000 B', () => {
+        assert.ok(seen.task.bytes <= PAGE_CAP, 'task ' + seen.task.bytes + ' B: ' + listing(seen.task));
+        assert.ok(seen.list.bytes <= PAGE_CAP, 'list ' + seen.list.bytes + ' B: ' + listing(seen.list));
+    });
+    await t.test('no v3 page scrolls at 1440×900', () => {
+        for (const [name, v] of Object.entries(seen)) {
+            assert.ok(v.box.sh <= v.box.ch + 1, name + ' scrolls down: ' + v.box.sh + ' > ' + v.box.ch);
+            assert.ok(v.box.sw <= v.box.cw + 1, name + ' scrolls across: ' + v.box.sw + ' > ' + v.box.cw);
+        }
+    });
+}));
+
+module.exports = { DIR, READY, HOME_CAP, PAGE_CAP, withV3, visit, recorder };
