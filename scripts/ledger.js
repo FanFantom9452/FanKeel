@@ -856,6 +856,16 @@ function writeBrief(root, planOpt, n) {
     const stale = moved.length
         ? ['> **Changed since the plan was written** (`' + sha + '..HEAD`): ' + moved.map((f) => '`' + f + '`').join(', ') + ' — re-read them before trusting a line number in this brief.']
         : [];
+    // design-36: the cards the task names, under its body. A task naming
+    // none adds nothing, so its brief keeps every byte it had, and `prefix()`
+    // never sees the cards, so a group's cached prefix stays the same.
+    let specs;
+    try {
+        specs = plantasks.componentSpecs(task.components);
+    } catch (e) {
+        if (e.code !== 'FANKEEL_COMPONENT') throw e;
+        fail('brief: Task ' + n + ' ' + e.message);
+    }
     const out = [
         '# Task ' + n + ' — ' + task.name,
         ...stale,
@@ -870,6 +880,7 @@ function writeBrief(root, planOpt, n) {
         '',
         task.body,
         '',
+        ...specs,
         '## From the tasks this consumes',
         '',
         produced.length ? produced.join('\n') : 'Nothing consumed from an earlier task.',

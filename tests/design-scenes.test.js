@@ -18,6 +18,7 @@ const design = (scenes, { steps = 'open it', entry = 'list', col = true } = {}) 
 ].join('\n');
 const plan = ['# A plan', '', '**Spec:** design.md', '', '**Planned at:** 0123abc', '', '## Risks', '', '- none found', '',
   '## Task 1: s', '', '**Files:**', '- Modify: `lib/a.js`', '', '**Interfaces:**', '- Consumes: nothing.', '- Produces: nothing.', '', '**Flows:** F1', '',
+  '**Components:** none', '',
   '**Dispatch:** implementer, sonnet — x.', ''].join('\n');
 const scenes = (text, root) => plantasks.lint(plan, text, root).filter((l) => /^(scenes:|提醒：|flow F1 \(do it\): `scenes`)/.test(l));
 

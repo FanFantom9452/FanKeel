@@ -888,8 +888,9 @@ task whose `**Dispatch:**` line reads `user` is never sent: `task.js stage
 build` names it to the session holding `AskUserQuestion`, which asks the user at
 once and runs it with them after the other tasks, before the gate. The brief a dispatch carries is one file,
 written by `ledger.js brief <n>` from the plan — the constraints, the task's
-section, what it consumes, and the rules an implementer cannot infer — and a
-line saying where the task fits, none of it chosen per task. What is left to
+section, what it consumes, the rules an implementer cannot infer and the
+component cards the task's `**Components:**` line names — and a line saying
+where the task fits; only those cards are chosen per task. What is left to
 decide here is the ruling and the commit message; everything else the loop
 needs is a runtime fact taken when it is needed.
 

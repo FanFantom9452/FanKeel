@@ -39,6 +39,13 @@ is at most 3 tasks and 800 lines of code in its fences (`TASK_CAP`,
 `LINE_CAP`, `lib/planindex.js`); one that will not fit says why in the same
 notes file, not in a fourth task.
 
+A task that builds or changes a component carries a `**Components:**` line, like `**Components:** modal, button` — at
+most 3 words from docs/90-agent/reference/components/README.md — or
+`**Components:** none`.
+A screen task (`**Flows:**`, or a UI file under `Modify:`) has to carry the
+line, and `ledger.js lint` says so. `ledger.js brief` prints each named card
+into that task's brief under `## Component specs`; nothing else reads them.
+
 The plan path you are given carries the index's stem. The session names an
 index `<stem>-2-index.md` — the smallest free `<stem>-<n>` from 2 — when
 `<stem>-index.md` already holds another task's `task:` or none
