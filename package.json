@@ -1,6 +1,6 @@
 {
   "name": "fankeel",
-  "version": "0.263.0",
+  "version": "0.263.1",
   "private": true,
   "description": "Claude Code plugin: per-session task registry and development discipline.",
   "license": "MIT",
