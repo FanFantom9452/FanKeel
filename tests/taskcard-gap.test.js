@@ -27,7 +27,7 @@ test('cardInputs reads d.land.gap as the three numbers the card prints', () => {
 
 test('cardMd: one line after the 各站 table, a blank line before it so markdown keeps it out of the table', () => {
     const text = cardMd(inputs(entry({ gap: { ahead: 667, behind: 13, days: 8, unpushed: 1395 } })));
-    assert.match(text, /\| land \| 2026-11-16 \| 10m \| — \| \[land\.md\]\(land\.md\) \|\n\n收尾距離：領先 667、落後 13、沒推 1395\n\n## 攔截/);
+    assert.match(text, /\| land \| 2026-11-16 \| 10m \| — \| land\.md（還沒寫） \|\n\n收尾距離：領先 667、落後 13、沒推 1395\n\n## 攔截/);
 });
 
 test('an unpushed count git could not give prints ?', () => {

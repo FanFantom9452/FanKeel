@@ -193,3 +193,25 @@ test('blocks: a failed git read leaves no blocks and says 讀不到', () => {
     assert.deepEqual(c.blocks, []);
     assert.equal(typeof c.commitsError, 'string');
 });
+
+test('blocks: a renamed file keeps its lines, not an unmatched old => new numstat key', () => {
+    const root = tmp('fankeel-taskcard-rename-');
+    const git = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' });
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.email', 't@t');
+    git('config', 'user.name', 't');
+    fs.mkdirSync(path.join(root, 'lib'));
+    fs.writeFileSync(path.join(root, 'lib', 'old.js'), '1\n2\n3\n4\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+    git('checkout', '-q', '-b', 'fk/bbbbbbbb');
+    git('mv', 'lib/old.js', 'lib/new.js');
+    fs.appendFileSync(path.join(root, 'lib', 'new.js'), '5\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'refactor: rename');
+    git('checkout', '-q', 'main');
+    git('merge', '--no-ff', '-q', '-m', 'merge: 地圖', '-m', 'Fankeel-Task: task-20261106T100000', 'fk/bbbbbbbb');
+    registry.ensureLayout(root);
+    const c = taskcard.cardInputs(root, root, B, BDATA);
+    assert.deepEqual(c.blocks.map((b) => [b.name, b.files, b.add, b.del]), [['lib/', ['lib/new.js'], 5, 0]]);
+});
