@@ -1113,6 +1113,7 @@ is corrected by the next one, not by rewriting this.
 | 離開時，會跳權限詢問的工具呼叫要不要改成「直接拒絕、這一輪繼續」 | [90-agent/judgements/2026-11-26-away-deny-instead-of-prompting.md](90-agent/judgements/2026-11-26-away-deny-instead-of-prompting.md) — *judged 2026-11-26, fable 5.2* |
 | 設計提煉裡和現有規則相反的 9 條，每條怎麼定案 | [90-agent/judgements/2026-11-26-nine-contrary-rules.md](90-agent/judgements/2026-11-26-nine-contrary-rules.md) — *judged 2026-11-26, fable 5.2* |
 | 只講單一元件的設計規格，參考檔放哪、寫程式時怎麼查到 | [90-agent/judgements/2026-11-26-component-spec-home.md](90-agent/judgements/2026-11-26-component-spec-home.md) — *judged 2026-11-26, fable 5.2* |
+| 「約束下沉」影片：fankeel 還有什麼沒拿、值得拿？ | [90-agent/judgements/2026-11-27-constraint-sink-video.md](90-agent/judgements/2026-11-27-constraint-sink-video.md) — *judged 2026-11-27, fable 5.2* |
 
 ## The five scanners
 
