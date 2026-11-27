@@ -253,7 +253,7 @@ test('/v3 and its files say v3 is not built when the build directory is empty', 
     assert.equal((await get(s.port, '/station-v3/app.js')).status, 404);
 }, { v3Assets: tmp('fankeel-station-v3-unbuilt-') }));
 
-test('/v3 fills fk-nonce with the server nonce; that nonce and the gate route root answer the held gate, which the route then returns answered', () => served(false, async (s) => {
+test('/v3 fills fk-nonce with the server nonce, and that nonce answers the held gate', () => served(false, async (s) => {
     const page = await get(s.port, '/v3');
     assert.equal(page.status, 200);
     const m = /<meta name="fk-nonce" content="([0-9a-f]{32})">/.exec(page.text);
@@ -289,3 +289,42 @@ test('through the tailnet /v3 goes to /m unless a paired phone asks ?full=1, and
     const home = await get(s.port, '/v3');
     assert.equal(home.status, 200, 'this machine is not sent to /m');
 }));
+
+// onStale is only given by main(), so serve() in-process never restarts; this runs a real
+// station from a copy of the plugin, as tests/station-stale.test.js does, and loads /v3 from it.
+test('/v3 on a station whose code changed on disk answers the restart page, not the shell', async () => {
+    const plugin = tmp('fankeel-v3-stale-plugin-');
+    for (const name of ['lib', 'scripts', 'assets', 'hooks', 'skills', 'agents', '.claude-plugin']) {
+        fs.cpSync(path.join(__dirname, '..', name), path.join(plugin, name), { recursive: true });
+    }
+    fs.copyFileSync(path.join(__dirname, '..', 'package.json'), path.join(plugin, 'package.json'));
+    const cfg = tmp('fankeel-v3-stale-cfg-');
+    const first = require('node:child_process').spawn(process.execPath,
+        [path.join(plugin, 'scripts', 'station.js'), 'serve', '--port', '0', '--idle', '2'],
+        { cwd: cfg, env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg }), stdio: 'ignore', windowsHide: true });
+    const pids = [first.pid];
+    const record = async (notPid) => {
+        const until = Date.now() + 15000;
+        for (;;) {
+            const rec = require('../lib/serve.js').readServeRecord(cfg);
+            if (rec && typeof rec.url === 'string' && rec.pid !== notPid) return rec;
+            assert.ok(Date.now() < until, 'no serve.json');
+            await new Promise((r) => { setTimeout(r, 50); });
+        }
+    };
+    try {
+        const one = await record(null);
+        pids.push(one.pid);
+        const port = Number(new URL(one.url).port);
+        assert.doesNotMatch((await get(port, '/v3')).text, /data-fankeel-restart/, 'an unchanged station restarted');
+        fs.appendFileSync(path.join(plugin, 'assets', 'station-v2', 'app.css'), '\n/* v3 stale */\n');
+        const asked = await get(port, '/v3');
+        assert.equal(asked.status, 200);
+        assert.match(asked.text, /data-fankeel-restart/);
+        pids.push((await record(one.pid)).pid);
+    } finally {
+        for (const pid of pids) {
+            try { process.kill(pid); } catch (e) { /* already gone */ }
+        }
+    }
+});

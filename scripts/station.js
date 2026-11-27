@@ -741,8 +741,8 @@ async function serve(opts) {
         if (kind === 'tailnet' && req.method === 'GET' && url.pathname === '/'
             && !(url.searchParams.get('full') === '1' && remote.deviceFor(configDir, remote.tokenOf(req.headers.cookie), Date.now()))) return redirect('/m');
         // station-55, station-97: a page load from this machine is where a station finds
-        // out its code moved under it — `/`, a focus page, and `/v2`, which a browser may
-        // be the only one to have open. Through the tailnet `/` and `/v2` are the phone's
+        // out its code moved under it — `/`, `/v2`, `/v3` and a focus page, which a browser may
+        // be the only one to have open. Through the tailnet `/`, `/v2` and `/v3` are the phone's
         // and the health route is closed, so only loopback asks.
         if (req.method === 'GET' && kind === 'loopback' && typeof opts.onStale === 'function' && closeAll
             && (url.pathname === '/' || url.pathname === '/v2' || url.pathname === '/v3' || url.pathname.startsWith('/f/')) && (restarting || stale())) {
