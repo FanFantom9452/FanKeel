@@ -200,3 +200,10 @@ test('a root package.json drafts dir ., an empty task list is filled in place, a
   assert.equal(cli.main(['--root', bare, '--write-task']).code, 0);
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(bare, '.fankeel', 'suite.json'), 'utf8'))), ['task']);
 });
+
+test('a package.json that does not parse is reported by name, not skipped silently', () => {
+  const root = project({ 'broken/package.json': '{ "scripts": ', 'frontend/package.json': PKG });
+  const text = cli.main(['--root', root]).text;
+  assert.match(text, /^suite task: skipped broken\/package\.json — it does not parse as JSON$/m);
+  assert.equal(draftLines(text).length, 3);
+});

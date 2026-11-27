@@ -68,7 +68,9 @@ function main(argv) {
     const checks = values.full ? full(root, profile.configDirOf()) : base(root, profile.configDirOf());
     const lines = Object.keys(checks).map((k) => (checks[k].info ? 'info ' : checks[k].pass ? 'pass ' : 'fail ') + LABELS[k] + ' · ' + checks[k].evidence);
     // init-5: the task-tier draft, after the checks and never a fail of its own.
-    const drafts = onboard.taskCandidates(root).map(onboard.candidateLine);
+    const skipped = [];
+    const drafts = onboard.taskCandidates(root, skipped).map(onboard.candidateLine)
+        .concat(skipped.map((f) => 'suite task: skipped ' + f + ' — it does not parse as JSON'));
     return { text: lines.concat(drafts).join('\n'), code: Object.values(checks).every((c) => c.pass) ? 0 : 1 };
 }
 
