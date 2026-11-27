@@ -16,6 +16,7 @@ const { connect, launchArgs, browserEnv } = require('../scripts/render.js');
 const reap = require('../lib/reap.js');
 const registry = require('../lib/registry.js');
 const tmp = require('./tmp.js');
+const { parseTargets } = require('../lib/shots.js');
 
 const DIR = path.join(__dirname, '..', 'assets', 'station-v3');
 const FILES = ['app.css', 'app.js', 'index.html'];
@@ -224,5 +225,48 @@ test('the v3 pages at 1440×900: no station-data.js, home ≤ 50,000 B, card and
         }
     });
 }));
+
+const RENDER = path.join(__dirname, '..', '.fankeel', 'render.json');
+const ORIGIN = 'http://127.0.0.1:28888/v3';
+// This task's own session (task-20261127T011637): it stays in the live registry after it lands.
+const LIVE_ID = '20e8a5f8-8952-46ed-9fc3-d05ac8782b31';
+// [name, hash, the page group's directory its src must list]
+const ROWS = [
+    ['v3-home', '#/', 'station-ui/src/v3/home/**'],
+    ['v3-home-extreme', '#/', 'station-ui/src/v3/home/**'],
+    ['v3-list', '#/list', 'station-ui/src/v3/home/**'],
+    ['v3-task', '#/task/' + LIVE_ID, 'station-ui/src/v3/task/**'],
+    ['v3-gate', '#/gate/' + LIVE_ID, 'station-ui/src/v3/task/**'],
+    ['v3-review', '#/review', 'station-ui/src/v3/review/**'],
+    ['v3-spend', '#/review/spend', 'station-ui/src/v3/review/**'],
+];
+
+test('render.json shoots every v3 page at /v3 on the live station, 1440×900, waiting for the screen to hold a page', () => {
+    const text = fs.readFileSync(RENDER, 'utf8');
+    const t = parseTargets(text);
+    const byName = new Map(JSON.parse(text).pages.map((p) => [p.name, p]));
+    for (const [name, hash, dir] of ROWS) {
+        const p = byName.get(name);
+        assert.ok(p, name + ' is not declared');
+        assert.ok(t.pages.has(name), name + ' does not parse');
+        assert.equal(p.url, ORIGIN + hash, name);
+        assert.equal(p.viewport, '1440,900', name);
+        assert.equal(p.ready, READY, name);
+        assert.ok(p.src.includes(dir), name + ' does not list ' + dir);
+        assert.ok(p.src.includes('assets/station-v3/**'), name + ' does not list the v3 bundle');
+        assert.ok(!p.src.includes('assets/station-v2/**'), name + ' lists the v2 bundle, whose names it would be held to');
+        assert.ok(p.src.includes('scripts/station.js'), name + ' does not list the server that answers it');
+    }
+});
+
+test('every v3 row waits only on names the v3 bundle ships', () => {
+    const js = read('app.js');
+    const rows = JSON.parse(fs.readFileSync(RENDER, 'utf8')).pages.filter((p) => p.name.startsWith('v3-'));
+    const missing = [];
+    for (const p of rows) {
+        for (const m of String(p.ready).matchAll(/data-block="([^"]+)"/g)) if (!new RegExp('["\'`]' + m[1] + '["\'`]').test(js)) missing.push(p.name + ': ' + m[1]);
+    }
+    assert.deepEqual(missing, []);
+});
 
 module.exports = { DIR, READY, HOME_CAP, PAGE_CAP, withV3, visit, recorder };
