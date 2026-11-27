@@ -117,4 +117,25 @@ describe('TaskPage', () => {
     render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
     expect((document.querySelector('[data-block="card-route"]') as HTMLElement).style.gridTemplateColumns).toBe('repeat(1, minmax(0px, 1fr))');
   });
+  it('a card with blocks draws the change map above the tabs; one without draws none', () => {
+    const withBlocks = { ...CARD_FX, blocks: [{ name: 'lib/', kind: '~', files: ['lib/taskcard.js'], add: 3, del: 1, evidence: 'none', why: 'fix: card' }] };
+    poll(withBlocks);
+    const { unmount } = render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
+    const map = document.querySelector('[data-block="change-map"]')!;
+    expect(map).toBeTruthy();
+    const detail = document.querySelector('[data-block="card-detail"]')!;
+    expect(map.compareDocumentPosition(detail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /lib\// }));
+    expect(document.querySelector('[data-block="block-panel"]')!.textContent).toContain('fix: card');
+    unmount();
+    poll(CARD_FX);
+    render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
+    expect(document.querySelector('[data-block="change-map"]')).toBeNull();
+  });
+  it('a stage that ran with no recorded spend says 未記, never $0', () => {
+    poll({ ...CARD_FX, stages: [{ ...CARD_FX.stages[0], usd: null }, ...CARD_FX.stages.slice(1)] });
+    render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
+    const first = document.querySelector('[data-block="card-route"] li')!;
+    expect(first.querySelector('.tc-unk')!.textContent).toBe('未記');
+  });
 });

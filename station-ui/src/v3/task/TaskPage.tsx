@@ -7,6 +7,7 @@ import { registerPage } from '../pages';
 import { goV3 } from '../route';
 import type { Card } from '../types';
 import { GateAnswer, answered, hourMin, receiptOf, usdText, waitText } from './GateAnswer';
+import { ChangeMap, blocksOf } from './ChangeMap';
 import { TASK_TABS, TabPanel, tabBadge, tabKeyOf } from './Tabs';
 import './task.css';
 const STATE = { live: '在跑', stale: '停了', down: '已結束' } as const;
@@ -32,6 +33,7 @@ export function TaskPage({ id, query }: { id: string | null; query: URLSearchPar
   // 只在終端問的關卡，關卡頁比這裡多的只有依據檔；沒有依據就不放連結。
   const here = !!g && isAskable(g);
   const lastNote = card.notes[card.notes.length - 1];
+  const blocks = blocksOf(card);
   return (
     <div className="tp" data-block="task-page">
       <header className="tp-head" data-block="card-head">
@@ -49,7 +51,7 @@ export function TaskPage({ id, query }: { id: string | null; query: URLSearchPar
         {card.stages.map((s) => (
           <li key={s.name} data-at={s.state}>
             <b><span className="tp-dot" data-at={s.state} aria-hidden="true" />{s.name}</b>
-            <span>{s.state === 'todo' ? '還沒到' : waitText(s.ms) + ' · ' + usdText(s.usd)}</span>
+            <span>{s.state === 'todo' ? '還沒到' : <>{waitText(s.ms)} · {s.usd === null ? <span className="tc-unk" title="這站沒有記花費">未記</span> : usdText(s.usd)}</>}</span>
             {s.state === 'now' && g && <span className="w">關卡 · 等你 {waited}</span>}
           </li>
         ))}
@@ -65,6 +67,7 @@ export function TaskPage({ id, query }: { id: string | null; query: URLSearchPar
       ) : sent ? (
         <p className="tp-sent" role="status" data-block="task-gate" data-state="sent"><b>已送出</b>「{sent.what}」· {hourMin(sent.at)}，session 收到後接著做</p>
       ) : null}
+      {blocks.length > 0 && <ChangeMap blocks={blocks} />}
       <section className="tp-detail" data-block="card-detail" aria-label="任務細節分頁">
         <nav className="tp-tabs" data-block="card-tabs" aria-label="任務細節">
           {TASK_TABS.map((t) => {
