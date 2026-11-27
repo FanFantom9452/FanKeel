@@ -27,8 +27,17 @@ export function windowOf(days: number, now: number) {
   const d = new Date(now); d.setHours(0, 0, 0, 0); const from = d.getTime() - (days - 1) * DAY;
   return { from, to: d.getTime() + DAY - 1, prevFrom: from - days * DAY, prevTo: from - 1 };
 }
-/** 落地那天在期間裡的任務；還在跑（ended 是 null）的不算。 */
-export const landedIn = (ts: ReviewTask[], from: number, to: number) => ts.filter((t) => t.ended != null && t.ended >= from && t.ended <= to);
+/** 落地那天在期間裡的任務：停在 land 且結束（landed），和首頁「今日落地」同一條規則；中途停掉的不算。 */
+export const landedIn = (ts: ReviewTask[], from: number, to: number) => ts.filter((t) => t.landed && t.ended != null && t.ended >= from && t.ended <= to);
+/** '0.246.0' → '0.24x'：十個小版本一條版本線，和今天回顧頁的版本下拉同一條規則（components/Review.tsx bandOf；v3 不 import v2 的程式）。 */
+export const bandOf = (v: string) => { const m = /^(\d+)\.(\d+)/.exec(v); return m ? m[1] + '.' + Math.floor(+m[2] / 10) + 'x' : v; };
+/** 下拉的版本線，新的在前：versions 依發版日由舊到新，版本線跟著日期走。 */
+export const bandsOf = (versions: ReviewData['versions']) => [...new Set(versions.map((x) => bandOf(x.version)))].reverse();
+export const bandsIn = (q: URLSearchParams) => (q.get('v') ?? '').split(',').filter(Boolean);
+/** 只留版本在挑中的版本線裡的任務；沒挑就是全部。沒有版本的任務只在全部版本裡。 */
+export const inBands = (ts: ReviewTask[], picked: string[]) => (picked.length ? ts.filter((t) => t.version != null && picked.includes(bandOf(t.version))) : ts);
+/** 明細涵蓋：每一站的 agent 花費都拆得出類型（或沒有 agent 花費）的任務數；transcript 不在了就只剩每站合計。 */
+export const coveredOf = (ts: ReviewTask[]) => ts.filter((t) => t.stages.every((s) => s.agentUsd === 0 || Object.keys(s.types).length > 0)).length;
 const median = (xs: number[]): number | null => { if (!xs.length) return null; const v = [...xs].sort((a, b) => a - b), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
 export const num = (v: number) => Math.round(v).toLocaleString('en-US');
 export const money = (v: number) => '$' + (v >= 100 ? num(v) : v.toFixed(2));

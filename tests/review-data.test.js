@@ -127,6 +127,19 @@ test('ended is null while the newest session is active and not ended, else its e
     assert.equal(review.reviewData([r2], { now: S + 600_000 }).tasks[0].ended, S + 8000);
 });
 
+test('landed is the home 今日落地 rule: ended at land; a task that stopped at build or is still open at land is not landed', () => {
+    const r = tmp('fankeel-review-');
+    registry.writeSession(r, A, { task: 'shipped', stage: 'land', route: ['build', 'land'], active: false, started: iso(S), updated: iso(S + 9000) });
+    registry.writeSession(r, B, { task: 'eval stopped at build', stage: 'build', route: ['build', 'verify'], active: false, started: iso(S + 1), updated: iso(S + 9000) });
+    registry.writeSession(r, C, { task: 'landing now', stage: 'land', route: ['build', 'land'], active: true, started: iso(S + 2), updated: iso(S + 9000) });
+    const by = Object.fromEntries(review.reviewData([r], { now: S + 600_000 }).tasks.map((t) => [t.task, [t.landed, t.ended !== null]]));
+    assert.deepEqual(by, { shipped: [true, true], 'eval stopped at build': [false, true], 'landing now': [false, false] });
+});
+
+test('the payload carries at, the server clock it was read at, for the page to count its period from', () => {
+    assert.equal(review.reviewData([tmp('fankeel-review-')], { now: S + 5000 }).at, S + 5000);
+});
+
 test('a renamed task (same started, another task) is its own row; an entry with no task is skipped', () => {
     const r = tmp('fankeel-review-');
     registry.writeSession(r, C, { task: 'old name', stage: 'build', route: ['build'], active: false, started: iso(S), updated: iso(S + 10) });

@@ -5,10 +5,10 @@ import type { Got } from '@/lib/fetch';
 import { ROUTE } from '@/lib/sessions';
 
 export type ReviewStage = { stage: string; ms: number; usd: number; mainUsd: number; agentUsd: number; types: Record<string, number> };
-export type ReviewTask = { task: string; project: string; tier: string | null; route: string[]; version: string | null; started: number; ended: number | null;
+export type ReviewTask = { task: string; project: string; tier: string | null; route: string[]; version: string | null; started: number; ended: number | null; landed: boolean;
   usd: number; priced: boolean; ms: number; gateWaitMs: number | null; backs: number; sessions: string[]; stages: ReviewStage[] };
 export type ReviewMetric = { key: string; label: string; agg: 'median' | 'mean' | 'sum'; unit: 'usd' | 'ms' | 'n' };
-export type ReviewData = { tasks: ReviewTask[]; versions: Array<{ version: string; date: number }>; metrics: ReviewMetric[]; missing: string[] };
+export type ReviewData = { at: number; tasks: ReviewTask[]; versions: Array<{ version: string; date: number }>; metrics: ReviewMetric[]; missing: string[] };
 export type Range = { from: number; to: number; versions?: [string, string] };
 export type Split = 'version' | 'tier' | 'route' | 'project' | 'stage' | 'type';
 export type Group = { key: string; value: number | null; n: number; tasks: ReviewTask[] };

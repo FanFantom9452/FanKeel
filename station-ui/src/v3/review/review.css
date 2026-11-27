@@ -3,6 +3,8 @@
 .ro .rv-sub { flex-shrink: 0; }
 /* Review.css、Spend.css 已給 44px 高與 8px 間距，只缺寬：分頁和期間鈕至少 44px 寬 */
 .rv-tab, .sp-seg button { min-inline-size: 44px; }
+/* 版本下拉與明細涵蓋（mockup-F5 的 rv-subnav）和分頁、期間鈕同一個字級；Review.css 沒給，會吃到 16px 的 body */
+.ro .rv-sub .rv-chip, .ro .rv-sub .rv-cov, .ro .rv-opt { font-size: 14px; }
 .ro-body { flex: 1; min-block-size: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 16px; padding: 16px 24px 24px; }
 .ro-kpi { display: grid; gap: 8px; min-inline-size: 0; }
 .ro-big { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -25,7 +27,7 @@
 .ro-st { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--sd-muted-ink); white-space: nowrap; }
 .ro-main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; min-block-size: 0; }
 .ro-ins, .ro-chart { display: flex; flex-direction: column; gap: 8px; min-block-size: 0; min-inline-size: 0; }
-.ro-h2 { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0; font-size: 16px; font-weight: 600; }
+.ro-h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0; font-size: 16px; font-weight: 600; }
 .ro-h2 span { font-size: 13px; font-weight: 400; color: var(--sd-muted-ink); }
 .ro-ins ul { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
 .ro-ins li { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, max-content) auto; align-items: center; gap: 16px; min-block-size: 44px; padding-inline-start: 8px; border-block-end: 1px solid var(--border); }
@@ -34,6 +36,8 @@
 .ro-in-n { max-inline-size: 240px; font-size: 12px; color: var(--sd-muted-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ro-link { display: inline-flex; align-items: center; gap: 4px; min-block-size: 44px; min-inline-size: 44px; padding-inline: 8px; border: 0; border-radius: 6px; background: none; color: var(--foreground); font-size: 13px; white-space: nowrap; cursor: pointer; }
 .ro-chart-h { display: flex; align-items: center; gap: 8px; min-block-size: 44px; }
+/* 只在圖的標題列裡撐開把連結推到右邊；在重點那欄（直的 flex）裡 flex: 1 會和清單平分高度，清單上方空出約 230px（render 審查第 3 點） */
+.ro-chart-h .ro-h2 { flex: 1; }
 .ro-plot { position: relative; flex: 1; min-block-size: 0; }
 .ro-bars { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; padding-block-start: 32px; }
 .ro-cols, .ro-xl { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }

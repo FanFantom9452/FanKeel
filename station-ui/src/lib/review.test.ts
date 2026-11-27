@@ -9,7 +9,7 @@ const st = (stage: string, usd: number, types: Record<string, number> = {}) => {
   return { stage, ms: H, usd, mainUsd: usd - agent, agentUsd: agent, types };
 };
 const task = (name: string, version: string | null, usd: number, day: number, over: Partial<ReviewTask> = {}): ReviewTask => ({
-  task: name, project: 'fankeel', tier: 'bounded', route: ['plan', 'build', 'land'], version, started: D0 + day * DAY, ended: D0 + day * DAY + H,
+  task: name, project: 'fankeel', tier: 'bounded', route: ['plan', 'build', 'land'], version, started: D0 + day * DAY, ended: D0 + day * DAY + H, landed: true,
   usd, priced: true, ms: 2 * H, gateWaitMs: null, backs: 0, sessions: ['s-' + name], stages: [st('build', usd / 2, { implementer: usd / 4 }), st('plan', usd / 2)], ...over,
 });
 const USD: ReviewMetric = { key: 'usd', label: '$/任務', agg: 'median', unit: 'usd' };

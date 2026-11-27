@@ -37,10 +37,10 @@ beforeEach(() => { down = ''; fetchMock.mockClear(); vi.stubGlobal('fetch', fetc
 afterEach(() => vi.unstubAllGlobals());
 const local = (day: string) => new Date(day + 'T00:00:00').getTime();
 const RANGE: Range = { from: local(d(-29)), to: NOW };
-const rt = (task: string, usd: number, k: number): ReviewTask => ({ task, project: 'fankeel', tier: 'bounded', route: ['plan', 'build', 'land'], version: '0.246.0', started: local(d(k)) + 36e6, ended: local(d(k)) + 43e6,
+const rt = (task: string, usd: number, k: number): ReviewTask => ({ task, project: 'fankeel', tier: 'bounded', route: ['plan', 'build', 'land'], version: '0.246.0', started: local(d(k)) + 36e6, ended: local(d(k)) + 43e6, landed: true,
   usd, priced: true, ms: 72e5, gateWaitMs: null, backs: 0, sessions: ['s-' + task.slice(0, 1)],
   stages: [{ stage: 'build', ms: 36e5, usd: usd / 2, mainUsd: usd / 4, agentUsd: usd / 4, types: { implementer: usd / 4 } }, { stage: 'plan', ms: 36e5, usd: usd / 2, mainUsd: usd / 2, agentUsd: 0, types: {} }] });
-const REVIEW: ReviewData = { tasks: [rt('甲任務', 10, -1), rt('乙任務', 30, -2)], versions: [], metrics: [], missing: [] };
+const REVIEW: ReviewData = { at: NOW, tasks: [rt('甲任務', 10, -1), rt('乙任務', 30, -2)], versions: [], metrics: [], missing: [] };
 function draw(over: { view?: string; data?: StationData | null; load?: PageProps['load']; range?: Range; review?: ReviewData } = {}) {
   const props: PageProps = { data: over.data === undefined ? DATA : over.data, load: over.load ?? OK, now: NOW, route: { page: 'review', tab: 'spend', query: new URLSearchParams('view=' + (over.view ?? 'day')), legacy: 'spend', parts: [] },
     go: vi.fn(), reload: vi.fn(), openGate: vi.fn() };

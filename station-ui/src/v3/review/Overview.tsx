@@ -2,14 +2,14 @@
 // /station/review.json、/station/docs-health 與 /station/v3/now.json（額度）各讀一次，不進 3 秒輪詢；期間 p 與選中的那格 pick 在 hash query。
 import { useEffect, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { ChevronRight, CircleAlert, CircleCheck, CircleDashed, Coins, Gauge, HeartPulse, Hourglass, Inbox, Minus, PackageCheck, RefreshCw, Timer, TrendingDown, TrendingUp, Undo2, Wallet } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, Coins, Database, Gauge, HeartPulse, Hourglass, Inbox, Minus, PackageCheck, RefreshCw, Tag, Timer, TrendingDown, TrendingUp, Undo2, Wallet } from 'lucide-react';
 import '@/components/Spend.css';
 import type { ReviewData } from '@/lib/review';
 import { getJson } from '../api';
 import { goV3 } from '../route';
 import type { NowPayload } from '../types';
 import { SubNav } from './SubNav';
-import { bigOf, daysOf, fmt, healthOf, insightsOf, KIND_LABEL, landedIn, markerOf, num, pickOf, quotaOf, smallOf, V2, weeksOf, windowOf } from './model';
+import { bandsIn, bandsOf, bigOf, coveredOf, daysOf, fmt, healthOf, inBands, insightsOf, KIND_LABEL, landedIn, markerOf, num, pickOf, quotaOf, smallOf, V2, weeksOf, windowOf } from './model';
 import type { Health, Pick, Quota, TaskPick, Tone } from './model';
 import './review.css';
 type Got<T> = { st: 'loading' } | { st: 'error'; why: string } | { st: 'ok'; data: T };
@@ -76,14 +76,37 @@ function Chart({ pick, data, health, quota, from, now, retry }: { pick: Pick; da
   return <section className="ro-chart" data-block="rv-chart" data-state={empty ? 'empty' : undefined} aria-labelledby="h-chart"><div className="ro-chart-h"><h2 className="ro-h2" id="h-chart">{t}<span>{sub}</span></h2><a className="ro-link" href={href} data-action="open-detail">{goL}<ChevronRight aria-hidden="true" /></a></div>{body}</section>;
 }
 
+function Versions({ bands, picked, set }: { bands: string[]; picked: string[]; set(v: string): void }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); document.getElementById('rv-ver-btn')?.focus(); } };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [open]);
+  const label = !picked.length ? '全部版本' : picked.length === 1 ? picked[0] : (bands.find((b) => picked.includes(b)) ?? picked[0]) + ' 等 ' + picked.length + ' 條';
+  return (
+    <div className="rv-pop-at">
+      <button id="rv-ver-btn" type="button" className="rv-chip" data-action="version-filter" aria-haspopup="listbox" aria-expanded={open} aria-controls="rv-ver" title="版本線：只算版本在這幾條線上的任務" onClick={() => setOpen(!open)}><Tag aria-hidden="true" /><span>{label}</span><ChevronDown aria-hidden="true" /></button>
+      {open && (
+        <div className="rv-pop" id="rv-ver" role="listbox" aria-label="版本線" aria-multiselectable="true">
+          <button type="button" role="option" className="rv-opt" aria-selected={!picked.length} data-action="version-all" onClick={() => set('')}><Check aria-hidden="true" className="rv-ck" />全部版本</button>
+          {bands.map((b) => <button key={b} type="button" role="option" className="rv-opt" aria-selected={picked.includes(b)} data-action="version-pick" onClick={() => set((picked.includes(b) ? picked.filter((x) => x !== b) : [...picked, b]).join(','))}><Check aria-hidden="true" className="rv-ck" /><span className="tabular-nums">{b}</span></button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+const COV = '依 agent 類型的花費只在 transcript 還在時拆得出來；其餘任務只剩每站的合計。';
+
 export function ReviewOverview({ query }: { id: string | null; query: URLSearchParams }) {
   const [tick, setTick] = useState(0), retry = () => setTick((n) => n + 1);
   const rv = useOnce<ReviewData>('/station/review.json', tick), hl = useOnce<Health>('/station/docs-health', tick), nw = useOnce<NowPayload>('/station/v3/now.json', tick);
-  const days = daysOf(query), pick = pickOf(query), now = Date.now(), w = windowOf(days, now);
-  const set = (k: 'p' | 'pick', v: string) => { const n = new URLSearchParams(query); n.set(k, v); goV3('review', undefined, n); };
+  const days = daysOf(query), pick = pickOf(query), picked = bandsIn(query);
+  const set = (k: 'p' | 'pick' | 'v', v: string) => { const n = new URLSearchParams(query); if (v) n.set(k, v); else n.delete(k); goV3('review', undefined, n); };
   const health = hl.st === 'ok' ? hl.data : null, quota = nw.st === 'ok' ? nw.data.quota : null;
   const seg = <div className="sp-seg" role="group" aria-label="期間">{(['7d', '30d', '90d'] as const).map((p) => <button key={p} type="button" data-action="set-period" aria-pressed={days === parseInt(p, 10)} onClick={() => set('p', p)}>{p}</button>)}</div>;
-  let body: ReactNode;
+  let body: ReactNode, cov: ReactNode = null;
   if (rv.st === 'loading') body = <>
     <div className="ro-kpi" data-block="rv-kpi">
       <section className="ro-big" data-block="rv-big" data-state="loading" aria-busy="true">
@@ -98,7 +121,10 @@ export function ReviewOverview({ query }: { id: string | null; query: URLSearchP
   </>;
   else if (rv.st === 'error') body = <State s={rv} what="回顧紀錄" retry={retry} />;
   else {
-    const cur = landedIn(rv.data.tasks, w.from, w.to), prev = landedIn(rv.data.tasks, w.prevFrom, w.prevTo), ins = insightsOf(rv.data, health, quota, days, now), miss = rv.data.missing;
+    // 期間從 review.json 讀到的那一刻往回算（伺服器的鐘，和首頁「今日落地」同一個），不用瀏覽器的 Date.now()。
+    const now = rv.data.at, w = windowOf(days, now), data = { ...rv.data, tasks: inBands(rv.data.tasks, picked) };
+    const cur = landedIn(data.tasks, w.from, w.to), prev = landedIn(data.tasks, w.prevFrom, w.prevTo), ins = insightsOf(data, health, quota, days, now), miss = data.missing, covered = coveredOf(cur);
+    cov = <span className="rv-cov" title={COV}><Database aria-hidden="true" /><span>明細涵蓋 <b className="tabular-nums">{covered}/{cur.length}</b> 任務</span><span className="sr-only">{COV}</span></span>;
     const gap = miss[0] + ' 等 ' + miss.length + ' 項', longer = days === 7 ? '30d' : days === 30 ? '90d' : null;
     const failed = ([['文件健康', hl], ['額度', nw]] as [string, Got<unknown>][]).flatMap(([what, g]) => (g.st === 'error' ? [[what, g.why]] : [])), pending = hl.st === 'loading' || nw.st === 'loading';
     body = <>
@@ -136,9 +162,9 @@ export function ReviewOverview({ query }: { id: string | null; query: URLSearchP
             </li>))}</ul> : pending ? <div aria-busy="true">{[0, 1, 2, 3].map((i) => <Sk key={i} w="90%" h={24} mb={16} />)}</div>
             : !failed.length && <p className="ro-state"><CircleCheck aria-hidden="true" />沒有要注意的事：文件沒有問題，額度還沒有 7d 讀數；這段期間落地的任務太少，算不出版本前後的差別。{days < 90 && '把期間拉長到 90 天再看。'}</p>}
         </section>
-        <Chart pick={pick} data={rv.data} health={hl} quota={nw} from={w.from} now={now} retry={retry} />
+        <Chart pick={pick} data={data} health={hl} quota={nw} from={w.from} now={now} retry={retry} />
       </div>
     </>;
   }
-  return <div className="ro" data-block="review-overview"><SubNav at="overview">{seg}</SubNav><div className="ro-body">{body}</div></div>;
+  return <div className="ro" data-block="review-overview"><SubNav at="overview"><Versions bands={rv.st === 'ok' ? bandsOf(rv.data.versions) : []} picked={picked} set={(v) => set('v', v)} />{seg}{cov}</SubNav><div className="ro-body">{body}</div></div>;
 }

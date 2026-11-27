@@ -18,11 +18,11 @@ const css = readFileSync(resolve(__dirname, 'Review.css'), 'utf8');
 const NOW = new Date(2026, 10, 19, 12).getTime();
 const DAY = 864e5;
 const T = (k: number, usd: number, version: string, extra: Partial<ReviewTask> = {}): ReviewTask => ({
-  task: '任務' + k, project: 'fankeel', tier: null, route: ['build'], version, started: NOW - k * DAY - 36e5, ended: NOW - k * DAY,
+  task: '任務' + k, project: 'fankeel', tier: null, route: ['build'], version, started: NOW - k * DAY - 36e5, ended: NOW - k * DAY, landed: true,
   usd, priced: true, ms: 36e5 * (k + 1), gateWaitMs: 6e5, backs: k % 3 === 0 ? 1 : 0, sessions: ['s' + k],
   stages: [{ stage: 'build', ms: 36e5, usd, mainUsd: usd / 2, agentUsd: usd / 2, types: { implementer: usd / 2 } }], ...extra,
 });
-const DATA: ReviewData = {
+const DATA: ReviewData = { at: NOW,
   tasks: [T(1, 10, '0.246.0'), T(2, 20, '0.241.0'), T(3, 30, '0.235.0'), T(4, 40, '0.231.0'), T(40, 99, '0.200.0'), { ...T(5, 5, '0.246.0'), ended: null }, T(6, 0, '0.246.0', { priced: false })],
   versions: [{ version: '0.231.0', date: NOW - 10 * DAY }, { version: '0.241.0', date: NOW - 3 * DAY }, { version: '0.246.0', date: NOW - 1.5 * DAY }],
   metrics: [], missing: ['verify 失敗'],

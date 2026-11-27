@@ -7,8 +7,8 @@ import type { ReviewData, ReviewStage, ReviewTask } from '@/lib/review';
 const H = 36e5, DAY = 864e5, D0 = new Date(2026, 10, 1).getTime();
 const st = (stage: string, usd: number, impl = 0): ReviewStage => ({ stage, ms: H, usd, mainUsd: usd - impl, agentUsd: impl, types: impl ? { implementer: impl } : {} });
 const task = (name: string, version: string, usd: number, day: number): ReviewTask => ({ task: name, project: 'fankeel', tier: 'bounded', route: ['plan', 'build', 'land'], version,
-  started: D0 + day * DAY, ended: D0 + day * DAY + H, usd, priced: true, ms: 2 * H, gateWaitMs: H, backs: 0, sessions: ['s-' + name], stages: [st('plan', usd / 2), st('build', usd / 2, usd / 4)] });
-const DATA: ReviewData = {
+  started: D0 + day * DAY, ended: D0 + day * DAY + H, landed: true, usd, priced: true, ms: 2 * H, gateWaitMs: H, backs: 0, sessions: ['s-' + name], stages: [st('plan', usd / 2), st('build', usd / 2, usd / 4)] });
+const DATA: ReviewData = { at: 0,
   tasks: [task('甲', '0.245.0', 10, 1), task('乙', '0.245.0', 30, 2), task('丙', '0.246.0', 8, 3), task('戊', '0.245.0', 4, -5)],
   versions: [{ version: '0.245.0', date: D0 }, { version: '0.246.0', date: D0 + 3 * DAY }],
   metrics: [{ key: 'usd', label: '$/任務', agg: 'median', unit: 'usd' }, { key: 'gateWaitMs', label: 'gate 等待', agg: 'median', unit: 'ms' }],

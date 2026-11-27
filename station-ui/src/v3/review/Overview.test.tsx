@@ -5,11 +5,16 @@
 // covers: v3-review#rv-insights
 // covers: v3-review#rv-chart
 // station-ui/src/v3/review/Overview.test.tsx — 回顧總覽：四個大數字、重點注意在前、按一格換圖、期間與子分頁連結；只讀三個小端點。
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { getJson } from '../api';
 import { goV3 } from '../route';
 import { HEALTH, NOW, QUOTA, REVIEW, task } from './fixtures';
+const DAY = 864e5;
+// Vite 會改寫字面的 new URL('…', import.meta.url)；經過變數才保留 file:。
+const here = import.meta.url;
 import { ReviewOverview } from './Overview';
 vi.mock('../api', () => ({ getJson: vi.fn() }));
 vi.mock('../route', () => ({ goV3: vi.fn() }));
@@ -127,6 +132,60 @@ describe('ReviewOverview', () => {
     expect(tile.textContent).not.toContain('還沒有 7d 讀數');
     fireEvent.click(within(alert).getByRole('button', { name: /重新讀取/ }));
     expect(vi.mocked(getJson).mock.calls.filter((c) => c[0] === '/station/v3/now.json')).toHaveLength(2);
+  });
+  it("counts the period back from review.json's at (the server clock now.json uses), not the browser's Date", async () => {
+    // render.js freezes the page's Date at 2026-01-01; the home's 今日落地 still counts by the server, so this page must too.
+    vi.setSystemTime(Date.UTC(2026, 0, 1, 12));
+    page();
+    expect(await screen.findByText('近 30 天落地 7 個，比前 30 天多 4 個')).toBeTruthy();
+    expect(screen.queryByText(/沒有落地的任務/)).toBeNull();
+  });
+  it('a task that ended without reaching land is not counted as landed', async () => {
+    vi.mocked(getJson).mockImplementation(((p: string) => Promise.resolve(p === '/station/review.json' ? { ...REVIEW, tasks: [task('評測停在 build', 1, 3, { landed: false }), task('甲', 1, 10)] } : BODY[p])) as never);
+    page();
+    expect(await screen.findByText(/^近 30 天落地 1 個，/)).toBeTruthy();
+  });
+  it('the version chip lists the bands newest first, filters every figure to the picked ones, and clears with 全部版本', async () => {
+    const data = { ...REVIEW, versions: [{ version: '0.250.0', date: NOW - 40 * DAY }, { version: '0.255.0', date: NOW - 20 * DAY }, ...REVIEW.versions], tasks: [...REVIEW.tasks, task('舊線', 2, 5, { version: '0.251.3' })] };
+    vi.mocked(getJson).mockImplementation(((p: string) => Promise.resolve(p === '/station/review.json' ? data : BODY[p])) as never);
+    const { unmount } = page('v=0.25x');
+    expect(await screen.findByText(/^近 30 天落地 1 個，/)).toBeTruthy();
+    const chip = screen.getByRole('button', { name: /0\.25x/ });
+    expect(chip.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(chip);
+    const box = within(screen.getByRole('listbox', { name: '版本線' }));
+    expect(box.getAllByRole('option').map((o) => [o.textContent, o.getAttribute('aria-selected')])).toEqual([['全部版本', 'false'], ['0.26x', 'false'], ['0.25x', 'true']]);
+    fireEvent.click(box.getByRole('option', { name: '0.26x' }));
+    expect(String(vi.mocked(goV3).mock.calls[0][2])).toBe('v=0.25x%2C0.26x');
+    fireEvent.click(box.getByRole('option', { name: '全部版本' }));
+    expect(String(vi.mocked(goV3).mock.calls[1][2])).toBe('');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    unmount();
+    page();
+    expect(await screen.findByText(/^近 30 天落地 8 個，/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /全部版本/ })).toBeTruthy();
+  });
+  it('the coverage chip counts the landed tasks of the period whose agent spend splits by type', async () => {
+    const bare = task('沒有類型', 3, 9, { stages: [{ stage: 'build', ms: 36e5, usd: 9, mainUsd: 4, agentUsd: 5, types: {} }] });
+    vi.mocked(getJson).mockImplementation(((p: string) => Promise.resolve(p === '/station/review.json' ? { ...REVIEW, tasks: [...REVIEW.tasks, bare] } : BODY[p])) as never);
+    const { container } = page();
+    await screen.findByText(/^近 30 天落地 8 個，/);
+    const cov = container.querySelector('[data-block="rv-subnav"] .rv-cov')!;
+    expect(cov.textContent).toContain('明細涵蓋 7/8 任務');
+    expect(cov.getAttribute('title')).toMatch(/transcript 還在時/);
+  });
+  it('the 重點 heading does not grow: only the chart heading takes the spare width, so no blank band sits above the 重點 rows', async () => {
+    // jsdom has no layout; the cascade of review.css is what put flex: 1 on the column-flex 重點 heading (about 230px at 1440x900).
+    const css = document.createElement('style');
+    css.textContent = readFileSync(fileURLToPath(new URL('./review.css', here)), 'utf8');
+    document.head.appendChild(css);
+    try {
+      const { container } = page();
+      await screen.findByText('最嚴重是 Telung：55,170 條壞連結');
+      const grow = (sel: string) => getComputedStyle(container.querySelector(sel)!).flexGrow;
+      expect([grow('[data-block="rv-insights"] > .ro-h2'), grow('[data-block="rv-insights"] > ul'), grow('.ro-chart-h > .ro-h2')]).toEqual(['0', '1', '1']);
+    } finally { css.remove(); }
   });
   it('every truncated element carries its own title', async () => {
     const { container } = page('pick=quota');
