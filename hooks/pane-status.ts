@@ -3,13 +3,17 @@
 // it under plain node. What each block holds is
 // docs/99-archive/2026-10-12-pane-band-design.md section 3.
 
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { str, list, width, cut, WIDE, DIM, minutes, bar, pct, fivePaint, weekPaint, secondsLeft } from './pane-bar.ts'
 import type { Pending } from './pane-gate.ts'
 import type { Paint } from './pane-bar.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { tokenLabel, spendLabel } from './pane-agents.ts'
 import type { AgentNode, Spend } from './pane-agents.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { cutShells, shellLabel, KEEP_MS } from './pane-shell.ts'
 import type { Shell } from './pane-shell.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { say } from './pane-lang.ts'
 import type { Lang, Word } from './pane-lang.ts'
 // pane-31: the groups of an index-plus-groups build, as hooks/pane.ts groupsOf and groupTotals make them. A type
@@ -44,7 +48,7 @@ export const INK = '#000000'
 export const CONNECTED = '#87af5f'
 
 // A stage off the ramp (init, or one a later version adds) is drawn as secondary text.
-export const stageColor = (stage: string): string => (Object.hasOwn(RAMP, stage) ? RAMP[stage] : WHERE)
+export const stageColor = (stage: string): string => (Object.hasOwn(RAMP, stage) ? RAMP[stage] ?? WHERE : WHERE)
 
 export const claimsOf = (entry: Entry): string[] => list(entry.claims ?? entry.scope)
 
@@ -269,7 +273,7 @@ export function askRows(st: AskState, inner: number, lang?: Lang): Row[] {
   if (st.question) {
     const lines = wrap(st.question, inner)
     const rest = lines.slice(1).join(WIDE.test(lines[1] ?? '') ? '' : ' ')
-    const two = lines.length > 2 ? [lines[0], cut(rest, inner)] : lines
+    const two = lines.length > 2 ? [lines[0] ?? '', cut(rest, inner)] : lines
     for (const t of two) rows.push(row('gate', { text: t, bold: true, title: st.question }))
   }
   if (st.meta) rows.push(row('gate', { ...dim(cut(st.meta, inner)), title: st.meta }))
@@ -453,7 +457,7 @@ export function planTasks(text: string): PlanTask[] {
     const line = raw.trim()
     const t = fence ? null : /^##\s+Task\s+(\d+):\s*(.*)$/.exec(line)
     if (t) {
-      task = { n: Number(t[1]), name: t[2].trim(), user: false, dispatch: '' }
+      task = { n: Number(t[1]), name: (t[2] ?? '').trim(), user: false, dispatch: '' }
       said = false
       tasks.push(task)
       continue
@@ -469,9 +473,10 @@ export function planTasks(text: string): PlanTask[] {
     const d = /^\*\*Dispatch:\*\*\s*(.*)$/.exec(line)
     if (!d) continue
     said = true
-    task.dispatch = d[1].split(' — ')[0].trim()
-    const word = /^([a-z][a-z-]*)/i.exec(d[1])
-    task.user = !!word && word[1].toLowerCase() === 'user'
+    const line1 = d[1] ?? ''
+    task.dispatch = (line1.split(' — ')[0] ?? '').trim()
+    const word = /^([a-z][a-z-]*)/i.exec(line1)
+    task.user = !!word && (word[1] ?? '').toLowerCase() === 'user'
   }
   return tasks
 }
@@ -598,7 +603,7 @@ export function agentOf(nodes: AgentNode[], n: number): AgentNode | null {
 // `in-session` is itself; any other line is ''.
 export function dispatchModel(dispatch: string): string {
   const m = /^implementer,\s*([a-z][a-z0-9.-]*)/i.exec(dispatch)
-  if (m) return m[1]
+  if (m && m[1] !== undefined) return m[1]
   return /^in-session\b/i.test(dispatch) ? 'in-session' : ''
 }
 
@@ -642,7 +647,7 @@ function picksBlock(picks: TodoPick[] | null, ids: string[], pkey: string, inner
       rows.push(row('tasks', ...lead, { text: t, color: ink }))
     })
     const last = rows[rows.length - 1]
-    if (width(last.segs.slice(1).map((s) => s.text).join('')) + width(idt) <= inner) last.segs.push(dim(idt))
+    if (last && width(last.segs.slice(1).map((s) => s.text).join('')) + width(idt) <= inner) last.segs.push(dim(idt))
     else rows.push(row('tasks', indent, dim(`(${p.id})`)))
   }
   const lost = picks.filter((p) => p.missing).length
@@ -755,7 +760,8 @@ function detailBlock(open: { id: string; entry: TodoFile | null | undefined }, w
   const para = (s: string, seg: Partial<Seg> = {}): void => {
     for (const t of wrap(s, inner - 1)) rows.push(row('survey', pad, { text: t, ...seg }))
   }
-  const state = Object.hasOwn(STATE_WORD, e.state) ? say(lang, STATE_WORD[e.state]) : e.state
+  const stateWord = Object.hasOwn(STATE_WORD, e.state) ? STATE_WORD[e.state] : undefined
+  const state = stateWord ? say(lang, stateWord) : e.state
   rows.push(row('survey', pad, dim(cut([e.id, state, e.label, e.group].filter(Boolean).join(' · '), inner - 1))))
   para(e.title, { bold: true })
   if (why) para(`${say(lang, 'survey.pick')}${why}`, { color: WHERE })
@@ -1129,6 +1135,8 @@ export function statusRows(input: StatusInput): Row[] {
   }
   // 1: the cell every drawn row opens with, its block's rail or the space under it.
   const inner = Math.max(4, cols - 1)
+  // A block's name: its first row's block. A block is never empty, but the index type says it may be.
+  const nameOf = (block: Row[]): string => block[0]?.block ?? ''
   const folded = input.folded ?? {}
   const tab = input.tab
   // F12: the overview's spend row carries the main session's spend, and mockup-F12 shows each item once; at 41
@@ -1182,8 +1190,8 @@ export function statusRows(input: StatusInput): Row[] {
     // the bottom of Tasks, and the TODO tab draws the survey block.
     const OWN: Record<Tab, string[]> = { overview: [], agents: ['agents'], shell: ['shells'], tasks: ['tasks', 'away', 'notes'], todo: ['survey'], spend: ['limits', 'spend'] }
     const VIEW: Record<Tab, string[]> = { ...OWN, overview: ['task', 'away', 'limits', 'todo'], tasks: ['task', ...OWN.tasks] }
-    const alarm = (block: Row[]): boolean => ['gate', 'clash'].includes(block[0].block)
-    const kept = blocks.filter((block) => alarm(block) || VIEW[tab].includes(block[0].block))
+    const alarm = (block: Row[]): boolean => ['gate', 'clash'].includes(nameOf(block))
+    const kept = blocks.filter((block) => alarm(block) || VIEW[tab].includes(nameOf(block)))
     blocks.length = 0
     // The gate and the clash first, then the tab's own blocks in the order they were made.
     blocks.push(...kept.filter(alarm), ...kept.filter((block) => !alarm(block)))
@@ -1192,7 +1200,7 @@ export function statusRows(input: StatusInput): Row[] {
       if (spend.length) blocks.push(spend)
     }
     // A tab with nothing of its own says what fills it, so a press on it shows it changed.
-    if (tab !== 'overview' && !blocks.some((block) => OWN[tab].includes(block[0].block))) {
+    if (tab !== 'overview' && !blocks.some((block) => OWN[tab].includes(nameOf(block)))) {
       // F4: the tasks tab with no picks and no plan says both fill it (mockup-F4.html, 0 條).
       const words = tab === 'tasks' ? pickSay(lang, 'empty') : say(lang, `view.${tab}` as Word)
       blocks.push(wrap(words, inner).map((t) => row('view', dim(t))))
@@ -1235,7 +1243,7 @@ export function statusRows(input: StatusInput): Row[] {
     // none it keeps its presses to the station's TODO panel.
     const JUMP: Record<string, Tab | 'gate'> = { gate: 'gate', task: 'tasks', away: 'tasks', limits: 'spend', spend: 'spend', ...(input.survey ? { todo: 'todo' as const } : {}) }
     blocks.forEach((block, i) => {
-      const to = Object.hasOwn(JUMP, block[0].block) ? JUMP[block[0].block] : undefined
+      const to = Object.hasOwn(JUMP, nameOf(block)) ? JUMP[nameOf(block)] : undefined
       if (to) blocks[i] = block.map((r) => ({ ...r, jump: to }))
     })
   }
@@ -1243,19 +1251,21 @@ export function statusRows(input: StatusInput): Row[] {
   // Every block but the first costs a blank row above it.
   const size = (): number => blocks.reduce((n, block) => n + block.length, blocks.length - 1)
   // Before any block goes, the agents' own agents do: every row below a root, and the 還有 N 個 rows under them.
-  const ag = blocks.findIndex((block) => block[0].block === 'agents')
+  const ag = blocks.findIndex((block) => nameOf(block) === 'agents')
   const whole = !!tab && tab !== 'overview'
-  if (!whole && size() > room && ag >= 0) blocks[ag] = blocks[ag].filter((r) => (r.agent ? r.agent.depth === 0 : !/^\s*[├└] /.test(r.segs[1]?.text ?? '')))
+  if (!whole && size() > room && ag >= 0) blocks[ag] = (blocks[ag] ?? []).filter((r) => (r.agent ? r.agent.depth === 0 : !/^\s*[├└] /.test(r.segs[1]?.text ?? '')))
   for (const name of DROP) {
     if (whole || size() <= room) break
-    const at = blocks.findIndex((block) => block[0].block === name)
+    const at = blocks.findIndex((block) => nameOf(block) === name)
     if (at < 0) continue
+    const hit = blocks[at]
+    const head0 = hit?.[0]
     if (name === 'notes' || name === 'spend') blocks.splice(at, 1)
     // A head cut down to itself says so: its ▾ is the fold's, and would read as open and empty.
-    else if (blocks[at].length > 1) blocks[at] = [{ ...blocks[at][0], segs: [...blocks[at][0].segs, dim(say(lang, 'status.noRoom'))] }]
+    else if (hit && head0 && hit.length > 1) blocks[at] = [{ ...head0, segs: [...head0.segs, dim(say(lang, 'status.noRoom'))] }]
   }
   // A section's rail is on its first drawn row alone: the rows under it open
   // with one plain space instead, so `inner` holds and no wrap or cut moves.
-  const railed = blocks.map((block) => (ALARMS.includes(block[0].block) ? block : block.map((r, i) => (i ? { ...r, segs: [{ text: ' ' }, ...r.segs.slice(1)] } : r))))
-  return railed.flatMap((block, i) => (i ? [{ block: block[0].block, segs: [] }, ...block] : block)).map((r) => fit(r, cols))
+  const railed = blocks.map((block) => (ALARMS.includes(nameOf(block)) ? block : block.map((r, i) => (i ? { ...r, segs: [{ text: ' ' }, ...r.segs.slice(1)] } : r))))
+  return railed.flatMap((block, i) => (i ? [{ block: nameOf(block), segs: [] }, ...block] : block)).map((r) => fit(r, cols))
 }

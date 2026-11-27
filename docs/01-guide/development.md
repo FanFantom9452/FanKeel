@@ -12,7 +12,7 @@ describes.
 
 ```
 npm test
-claude plugin validate .
+claude plugin validate . --strict
 knip
 ```
 
