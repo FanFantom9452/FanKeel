@@ -5,7 +5,7 @@ last_verified: 2026-11-28
 
 # land 測試落差盤點（suite-12）
 
-一句話：11 份 land-log 裡有 10 次 test 步是紅的，分在 5 個任務；全部在共用的 main 資料夾 F:\ymlab\fankeel 跑。最常見的兩類是「main 本來就紅」（5 個任務都有）和「共用資料夾裡沒進 git 的檔」（4 個任務）；「verify 沒跑到的 @slow」與「對照組跳過算通過」各一次。
+一句話：11 份 land-log 裡有 10 次 test 步是紅的，分在 5 個任務；全部在共用的 main 資料夾 F:\ymlab\fankeel 跑。最常見的兩類是「main 本來就紅」（4 個任務都有）和「共用資料夾裡沒進 git 的檔」（4 個任務）；「verify 沒跑到的 @slow」與「對照組跳過算通過」各一次。
 
 資料來源：`.fankeel/build/<task>/land-log.jsonl` 的 `"step":"test"` 且 `ok:false` 的行（scripts/land.js:353 寫入），原因取自同目錄的 land.md 與 suite.tap；沒有 land.md 寫明的，依失敗測試名推斷，證據欄註明。
 

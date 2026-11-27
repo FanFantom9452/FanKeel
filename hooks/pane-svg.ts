@@ -1307,7 +1307,7 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     // pane-37 (.fankeel/build/2026-11-28-pane-merged/mockup.html, and the user's 11-28 addition): under the v3 gate
     // block the previous overview's graphics — the old limitsSvg (ctx against the window with its compact line, 5h and
     // 7d with their pace ticks and 7d's deviation; 5h unread a dashed row), the agents and shell cards, then the TODO
-    // and spend rings side by side, drawn on the TODO block with the spend block's rows in their alt. Each ends on
+    // and spend rings side by side, drawn on the TODO block, with the donut pair's own alt (d.alt) as their text. Each ends on
     // its hairline.
     if (graphic && entry) {
       if (name === 'limits') {
