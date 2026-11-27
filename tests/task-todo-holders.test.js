@@ -29,11 +29,22 @@ function neighbour(w, id, data, isRunning) {
   if (isRunning) fs.writeFileSync(path.join(w.cfg, 'sessions', id + '.json'), JSON.stringify({ sessionId: id, pid: process.pid }));
 }
 
-function start(w, todo, extra, session) {
+function start(w, todo, extra, session, env) {
   const args = [SCRIPT, 'start', '--task', 'mine', '--route', 'build,land', '--session', session || A,
     '--root', w.root, '--claude-dir', w.cfg, ...extra];
   for (const t of todo) args.push('--todo', t);
-  return spawnSync(process.execPath, args, { encoding: 'utf8', cwd: w.root, env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: w.cfg }) });
+  return spawnSync(process.execPath, args, { encoding: 'utf8', cwd: w.root,
+    env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: w.cfg }, env || {}) });
+}
+
+// A git repo with one commit and worktree: 'true', so openWorktree succeeds
+// whenever start gets that far.
+function repo(w) {
+  const git = (...a) => execFileSync('git', a, { cwd: w.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  git('init', '-q');
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base');
+  fs.writeFileSync(path.join(w.root, '.fankeel', 'profile.json'), JSON.stringify({ worktree: 'true' }));
+  return git;
 }
 
 test('one held id of several refuses, naming only the held one, and writes no entry', () => {
@@ -74,18 +85,28 @@ test('a handed-off holder refuses with no process running', () => {
 
 test('a refusal opens no worktree', () => {
   const w = world();
-  // a real repo with a commit: openWorktree would succeed if the refusal came after it
-  const git = (...a) => execFileSync('git', a, { cwd: w.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  git('init', '-q');
-  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base');
+  const git = repo(w);
   neighbour(w, B, { todo: ['t-1'] }, true);
-  fs.writeFileSync(path.join(w.root, '.fankeel', 'profile.json'), JSON.stringify({ worktree: 'true' }));
   const r = start(w, ['t-1'], []);
   assert.notEqual(r.status, 0);
   assert.doesNotMatch(git('worktree', 'list'), /worktrees/);
   assert.equal(git('branch', '--list', 'fk/*').trim(), '');
   assert.equal(fs.existsSync(path.join(w.root, '.fankeel', 'worktrees')), false);
   assert.equal(registry.readSession(w.root, A), null);
+});
+
+// start-1: the control. The same fixture and the same held id with --force
+// does open a worktree, so the refusal above is what kept it closed.
+test('the same held start with --force opens the worktree the refusal kept closed', () => {
+  const w = world();
+  const git = repo(w);
+  neighbour(w, B, { todo: ['t-1'] }, true);
+  const r = start(w, ['t-1'], ['--force']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(git('worktree', 'list'), /worktrees[\\/]aaaaaaaa/);
+  assert.equal(git('branch', '--list', '--format=%(refname:short)', 'fk/*').trim(), 'fk/aaaaaaaa');
+  assert.equal(fs.existsSync(path.join(w.root, '.fankeel', 'worktrees', 'aaaaaaaa')), true);
+  assert.equal(registry.readSession(w.root, A).worktree.branch, 'fk/aaaaaaaa');
 });
 
 test('a neighbour with no configDir, running in CLAUDE_CONFIG_DIR, still refuses', () => {
@@ -109,4 +130,19 @@ test('liveness that cannot be read does not refuse', () => {
   neighbour(w, B, { todo: ['t-1'], configDir: path.join(w.cfg, 'no-such-dir') }, false);
   const r = start(w, ['t-1'], []);
   assert.equal(r.status, 0, r.stderr);
+});
+
+// task-6: --claude-dir names where a neighbour that recorded no configDir
+// runs. CLAUDE_CONFIG_DIR points elsewhere — A is alive there too, so
+// requireSession passes, and B is not — and the refusal still finds B.
+test('--claude-dir, not CLAUDE_CONFIG_DIR, is where a neighbour with no configDir is looked for', () => {
+  const w = world();
+  const elsewhere = path.join(w.root, 'cfg-env');
+  fs.mkdirSync(path.join(elsewhere, 'sessions'), { recursive: true });
+  fs.writeFileSync(path.join(elsewhere, 'sessions', A + '.json'), JSON.stringify({ sessionId: A, pid: process.pid }));
+  neighbour(w, B, { todo: ['t-1'], configDir: undefined }, true);
+  const r = start(w, ['t-1'], [], A, { CLAUDE_CONFIG_DIR: elsewhere });
+  assert.notEqual(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout + r.stderr, /refused: t-1 held by live session bbbbbbbb \(other work\)/);
+  assert.equal(registry.readSession(w.root, A), null);
 });

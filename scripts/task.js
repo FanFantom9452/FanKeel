@@ -677,7 +677,11 @@ function cmdStart(root, opts) {
     // so a patrol can rerun with the rest. Two starts in the same instant both
     // pass: accepted, no lock.
     if (opts.todo && opts.todo.length && opts.force !== true) {
-        const held = require('../lib/todoholders.js').todoHolders(root, id, live.liveConfigDir());
+        // task-6: a neighbour whose entry names no configDir is looked for
+        // under the config dir this command was given — --claude-dir, else
+        // the environment's (claudeDir) — not CLAUDE_CONFIG_DIR alone, or a
+        // --claude-dir run never sees the session that holds the id.
+        const held = require('../lib/todoholders.js').todoHolders(root, id, claudeDir(opts));
         const byHolder = new Map();
         for (const t of opts.todo) {
             if (!held[t]) continue;
