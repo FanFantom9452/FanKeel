@@ -1061,7 +1061,7 @@ The pages poll small JSON answers rather than `station-data.js`. All are GET onl
 - `/station/v3/now.json` — the 現在 page's one answer.
 - `/station/v3/sessions` — the session list; `state` is `all`, `live`, `stale` or `down`, `limit` is 1 to 100, `cursor` and `q` page and filter it.
 - `/station/v3/spend` — the spend page; `days` is 7, 30 or 90, `by` is `task`, `kind`, `model`, `session`, `stage` or `agent`, with `account` and `row` narrowing it.
-- `/station/v3/s/<id>/card`, `/station/v3/s/<id>/gate` and `/station/v3/s/<id>/tab/<tab>` — one session opened; `tab` is `files`, `diff`, `chat`, `dispatch` or `spend`. An id no session has answers `404`; a session with no gate report answers `/gate` with `200` and `null`.
+- `/station/v3/s/<id>/card`, `/station/v3/s/<id>/gate` and `/station/v3/s/<id>/tab/<tab>` — one session opened; `tab` is `files`, `diff`, `chat`, `dispatch` or `spend`. An id no session has answers `404`; `/gate` answers `200` and `null` only when the session has no gate report and no gate out; a live session with a gate report (`gateAt`) but no question answers a gate whose `question` is `''` and `options` is `[]`.
 
 ## Answering a gate from the page
 
