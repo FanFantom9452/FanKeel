@@ -183,6 +183,16 @@ test('the payloads carry the fixture: the held gate waits on the home with its r
     assert.equal((await body(s.port, '/station/v3/s/' + HELD + '/tab/spend')).spend.by, 'session');
 }));
 
+test('a session waiting on a bare ask the station holds no question for: /gate is its gate, not null, and the card carries it', () => served(false, async (s) => {
+    const ASK = 'abcdabcd-4444-4444-8444-444444444444';
+    registry.writeSession(s.r1, ASK, { task: '', stage: 'ask', route: [], active: true, claims: [], configDir: s.cfg,
+        started: new Date(CLOCK - 120e3).toISOString(), updated: new Date(CLOCK - 60e3).toISOString(), gateAt: CLOCK - 60e3 });
+    const gate = await body(s.port, '/station/v3/s/' + ASK + '/gate');
+    assert.notEqual(gate, null, 'waiting: gateAt on a live session');
+    assert.deepEqual([gate.id, gate.stage, gate.question, gate.options, gate.askedAt], [ASK, 'ask', '', [], CLOCK - 60e3]);
+    assert.deepEqual((await body(s.port, '/station/v3/s/' + ASK + '/card')).gate, gate);
+}));
+
 test('an id no registry has is 404 { error: no such session }; a bad tab or query is 400; a POST is 405; none has an ETag', () => served(false, async (s) => {
     for (const p of ['/card', '/gate', '/tab/files']) {
         const got = await get(s.port, '/station/v3/s/' + NOBODY + p);

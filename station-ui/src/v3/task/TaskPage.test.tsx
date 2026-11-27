@@ -35,6 +35,20 @@ describe('TaskPage', () => {
     expect(document.querySelector('[data-block="task-gate"] [data-block="gate-answer"]')!.hasAttribute('data-compact')).toBe(true);
     expect(screen.getByText('完整關卡頁 ›').getAttribute('href')).toBe('#/gate/' + CARD_FX.row.id);
   });
+  it('a gate asked in the terminal only shows the terminal line, no form, and no 完整關卡頁 link unless it has a basis to read', () => {
+    const bare = { ...GATE_FX, stage: 'ask', header: '', question: '', options: [], plain: null, lastAnswer: null, basis: [] };
+    poll({ ...CARD_FX, gate: bare });
+    const { unmount } = render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
+    const gate = document.querySelector('[data-block="task-gate"]')!;
+    expect(gate.getAttribute('data-state')).toBe('terminal');
+    expect(gate.textContent).toContain('到這個 session 的終端回答');
+    expect(gate.querySelector('[data-block="gate-answer"]')).toBeNull();
+    expect(screen.queryByText('完整關卡頁 ›')).toBeNull();
+    unmount();
+    poll({ ...CARD_FX, gate: { ...bare, basis: GATE_FX.basis } });
+    render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
+    expect(screen.getByText('完整關卡頁 ›').getAttribute('href')).toBe('#/gate/' + CARD_FX.row.id);
+  });
   it('every clamped line carries its own title', () => {
     poll(WITH_GATE);
     render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);

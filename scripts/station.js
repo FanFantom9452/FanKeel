@@ -973,7 +973,7 @@ async function serve(opts) {
                 if (!root) return v3(404, { error: 'no such session' });
                 const card = require('../lib/station-v3-card.js');
                 // gateOf's last gate, waiting or answered (its lastAnswer then set); null only when the
-                // session has no gate report. No gate is an answer, not a miss: 200 with null.
+                // session has no gate report and no gate out. No gate is an answer, not a miss: 200 with null.
                 if (v3Hit[3] === 'gate') return v3(200, card.gateOf(root, id, { memo: focusMemo }));
                 const with3 = { model: sharedModel(), memo: focusMemo, nowMs };
                 const out = tab === undefined ? card.cardOf(root, id, with3) : card.tabOf(root, id, tab, with3);

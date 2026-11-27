@@ -2,6 +2,7 @@
 // 停在關卡時的回答框、六個分頁。只抓 /station/v3/s/<id>/card；分頁點開才抓自己的 tab。1440×900 不捲，分頁在自己的框裡捲。
 import { ChevronLeft } from 'lucide-react';
 import { usePoll } from '../api';
+import { TERMINAL_HELP, TERMINAL_Q, isAskable } from '../gates';
 import { registerPage } from '../pages';
 import { goV3 } from '../route';
 import type { Card } from '../types';
@@ -28,6 +29,8 @@ export function TaskPage({ id, query }: { id: string | null; query: URLSearchPar
   const g = card.gate && !answered(card.gate) ? card.gate : null;
   const sent = receiptOf(card.gate, id);
   const waited = g ? waitText(Date.now() - g.askedAt) : '';
+  // 只在終端問的關卡，關卡頁比這裡多的只有依據檔；沒有依據就不放連結。
+  const here = !!g && isAskable(g);
   const lastNote = card.notes[card.notes.length - 1];
   return (
     <div className="tp" data-block="task-page">
@@ -52,12 +55,12 @@ export function TaskPage({ id, query }: { id: string | null; query: URLSearchPar
         ))}
       </ol>
       {g ? (
-        <section className="tp-gate" data-block="task-gate" aria-labelledby="tp-gq">
+        <section className="tp-gate" data-block="task-gate" data-state={here ? undefined : 'terminal'} aria-labelledby="tp-gq">
           <p className="tp-gate-h"><span>{g.stage} 關卡 · 等你 {waited}</span>
             {g.basis.length > 0 && <span className="tp-basis" data-block="gate-basis">依據 {g.basis.slice(0, 3).map((b) => <code key={b.path} className="mono" dir="ltr" title={b.path}>{b.label}</code>)}</span>}</p>
-          <h2 id="tp-gq" className="tp-q clamp2" dir="auto" title={g.question}>{g.question}</h2>
-          <GateAnswer gate={g} compact />
-          <a className="tp-full" href={'#/gate/' + id} data-action="expand-gate">完整關卡頁 ›</a>
+          <h2 id="tp-gq" className="tp-q clamp2" dir="auto" title={here ? g.question : TERMINAL_Q}>{here ? g.question : TERMINAL_Q}</h2>
+          {here ? <GateAnswer gate={g} compact /> : <p className="tp-empty">{TERMINAL_HELP}</p>}
+          {(here || g.basis.length > 0) && <a className="tp-full" href={'#/gate/' + id} data-action="expand-gate">完整關卡頁 ›</a>}
         </section>
       ) : sent ? (
         <p className="tp-sent" role="status" data-block="task-gate" data-state="sent"><b>已送出</b>「{sent.what}」· {hourMin(sent.at)}，session 收到後接著做</p>

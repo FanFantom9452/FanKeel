@@ -1,6 +1,7 @@
 // station-ui/src/v3/task/GatePage.tsx — v3 關卡頁 #/gate/<id>（design §5）：題目、白話四行、依據、選項、自己打字、送出與回條。
 // 只抓 /station/v3/s/<id>/gate；答過的關卡與 200 null 只畫回條、不畫表單，找不到 session（404）另外說。
 import { usePoll } from '../api';
+import { TERMINAL_HELP, TERMINAL_Q, isAskable } from '../gates';
 import { registerPage } from '../pages';
 import type { GateSummary } from '../types';
 import { GateAnswer, answered, hourMin, receiptOf, waitText } from './GateAnswer';
@@ -23,13 +24,14 @@ export function GatePage({ id }: { id: string | null }) {
       </div>
     );
   }
+  const here = isAskable(g);
   return (
-    <div className="gp3" data-block="gate-page">
+    <div className="gp3" data-block="gate-page" data-state={here ? undefined : 'terminal'}>
       <header className="gp3-head" data-block="gate-head">
         <nav aria-label="位置" className="gp3-crumb"><a href="#/">首頁</a><span aria-hidden="true">›</span>
           <a href={'#/task/' + encodeURIComponent(g.id)} dir="auto" className="clamp1" title={g.task}>{g.task || '沒有任務名 ' + g.sid8}</a><span aria-hidden="true">›</span><span aria-current="page">關卡</span></nav>
         <p className="gp3-meta"><span>{g.stage + (g.next ? ' → ' + g.next : '')}</span><span className="mono">{g.sid8}</span><b>等了 {waitText(Date.now() - g.askedAt)}</b>{g.header && <span dir="auto">{g.header}</span>}</p>
-        <h1 className="gp3-q" dir="auto">{g.question}</h1>
+        <h1 className="gp3-q" dir="auto">{here ? g.question : TERMINAL_Q}</h1>
       </header>
       <div className="gp3-body">
         <div className="gp3-read">
@@ -42,7 +44,7 @@ export function GatePage({ id }: { id: string | null }) {
               : <p className="gp3-help">這關沒有附依據檔。</p>}
           </section>
         </div>
-        <section className="gp3-ans" aria-label="回答這關"><GateAnswer gate={g} /></section>
+        <section className="gp3-ans" aria-label="回答這關">{here ? <GateAnswer gate={g} /> : <p className="gp3-help">{TERMINAL_HELP}</p>}</section>
       </div>
     </div>
   );

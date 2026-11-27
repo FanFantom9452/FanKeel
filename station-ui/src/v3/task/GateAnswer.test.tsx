@@ -163,6 +163,17 @@ describe('GatePage', () => {
     expect(document.querySelector('[data-block="gate-answer"]')).toBeTruthy();
     expect(pages).toContain('gate');
   });
+  it('a waiting gate the station holds no question for (bare ask) says it was asked in the terminal, keeps the basis, and draws no form', () => {
+    api.usePoll.mockReturnValue({ data: { ...GATE_FX, stage: 'ask', header: '', question: '', options: [], plain: null, lastAnswer: null }, error: null, loading: false });
+    render(<GatePage id={GATE_FX.id} />);
+    const page = document.querySelector('[data-block="gate-page"]')!;
+    expect(page.getAttribute('data-state')).toBe('terminal');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('這一關在終端問的，station 沒拿到題目');
+    expect(screen.getByText(/到這個 session 的終端回答/)).toBeTruthy();
+    expect(screen.getByText(GATE_FX.basis[0].path)).toBeTruthy();
+    expect(document.querySelector('[data-block="gate-answer"]')).toBeNull();
+    expect(screen.queryByText(/現在沒有停在關卡/)).toBeNull();
+  });
   it('tells 200 null (no gate report) from 404 (no such session)', () => {
     api.usePoll.mockReturnValue({ data: null, error: null, loading: false });
     const { rerender } = render(<GatePage id="ffffffff-0000" />);

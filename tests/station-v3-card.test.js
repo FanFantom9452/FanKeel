@@ -397,6 +397,19 @@ test('a hook-held question with no gate block: gateOf returns it while held and 
     assert.equal(card.cardOf(f.root, SID, { model: null }).gate, null);
 });
 
+// 8ec96464 on 2026-11-26: a bare `ask` waiting in the terminal has gateAt but no pending file and no
+// report, so now.json listed it waiting while /gate answered null.
+test('a live session waiting on a question the station never got: gateOf and the card gate have no question, no options, gateAt as askedAt', () => {
+    const f = fixture({ task: '', stage: 'ask', route: [], gateAt: 5000 });
+    const got = card.gateOf(f.root, SID, {});
+    assert.notEqual(got, null);
+    assert.deepEqual([got.id, got.stage, got.header, got.question, got.options, got.plain, got.basis, got.askedAt],
+        [SID, 'ask', '', '', [], null, [], 5000]);
+    assert.deepEqual(card.cardOf(f.root, SID, { model: null }).gate, got);
+    const down = fixture({ task: '', stage: 'ask', route: [], gateAt: 5000, active: false });
+    assert.equal(card.gateOf(down.root, SID, {}), null, 'a down session\'s gateAt is a leftover');
+});
+
 test('a hook-held question over a filed gate block: gateOf still returns the filed gate once answered', () => {
     const f = gated();
     const held = handoff.pendingPath(f.root, f.data, 'design');
