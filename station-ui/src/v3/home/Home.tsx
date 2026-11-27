@@ -3,6 +3,7 @@
 import { CircleCheck, CircleX, Hand, LoaderCircle, Maximize2 } from 'lucide-react';
 import { getJson, postForm, usePoll } from '../api';
 import { useGateDrawer } from '../Shell';
+import { askable } from '../gates';
 import { GateAnswer } from '../task/GateAnswer';
 import type { GateSummary, NowPayload, Row, SessionsPage } from '../types';
 import { Cost, Dots, dur, endLabel, hhmm, Name, tip } from './bits';
@@ -141,7 +142,7 @@ export async function clearStale(): Promise<string> {
 export function HomeBody({ now, error, onMore }: { now: NowPayload; error: string | null; onMore(): void }) {
   return (
     <div className="hm" data-block="screen-home">
-      <Waiting gates={now.waiting} at={now.at} onMore={onMore} />
+      <Waiting gates={askable(now.waiting)} at={now.at} onMore={onMore} />
       <Running now={now} />
       <aside className="hm-col hm-rail" data-block="home-rail" aria-label="額度、花費、落地、停了沒收">
         <QuotaBars quota={now.quota} />

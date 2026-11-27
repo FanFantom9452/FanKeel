@@ -237,6 +237,15 @@ describe('V3App and Shell', () => {
     await waitFor(() => expect(document.querySelector('[data-block="gate-drawer"] [href="#/gate/g1aaaaaaaa"]')).not.toBeNull());
   });
 
+  it('the bell does not count a waiting gate that has no question and no options', async () => {
+    fakeFetch(() => ({ body: nowFixture([{ ...gateFixture('g2aaaaaaaa', '', Date.now()), question: '', options: [] }, gateFixture('g1aaaaaaaa', '改首頁', Date.now())], []), etag: 'W/"s"' }));
+    clearPages();
+    registerPage('list', () => <p>清單頁</p>);
+    location.hash = '#/list';
+    render(<V3App />);
+    await waitFor(() => expect(document.querySelector('[data-count="waiting"]')?.textContent).toBe('1'));
+  });
+
   it('a page opens the drawer through useGateDrawer, and Shell is drawn once around it', async () => {
     serve();
     clearPages();

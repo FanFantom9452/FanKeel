@@ -233,11 +233,14 @@ const LIVE_ID = '20e8a5f8-8952-46ed-9fc3-d05ac8782b31';
 const SCREEN = '[data-block="screen"] ';
 const NOT_LOADING = ':not([data-state="loading"]):not([data-state="error"])';
 // [name, hash, the page group's directory its src must list, the `ready` selector: matches only once the page's data is in]
+// A task tab row waits for its panel to leave 讀取中…, not only for the card: the panel mounts with its own loading line.
+const TAB = SCREEN + '[data-block="task-page"]:has(.tp-panel):not(:has(.tp-panel [data-state="loading"])):not(:has(.tp-panel [data-state="error"]))';
+const TABS = ['files', 'diff', 'chat', 'dispatch', 'spend'];
 const ROWS = [
     ['v3-home', '#/', 'station-ui/src/v3/home/**', SCREEN + '[data-block="home-rail"]'],
-    ['v3-home-extreme', '#/', 'station-ui/src/v3/home/**', SCREEN + '[data-block="home-rail"]'],
     ['v3-list', '#/list', 'station-ui/src/v3/home/**', SCREEN + '[data-block="task-list"]:not([aria-busy="true"]):not([data-state="error"])'],
     ['v3-task', '#/task/' + LIVE_ID, 'station-ui/src/v3/task/**', SCREEN + '[data-block="task-page"]' + NOT_LOADING],
+    ...TABS.map((t) => ['v3-task-' + t, '#/task/' + LIVE_ID + '?tab=' + t, 'station-ui/src/v3/task/**', TAB]),
     ['v3-gate', '#/gate/' + LIVE_ID, 'station-ui/src/v3/task/**', SCREEN + '[data-block="gate-page"]' + NOT_LOADING],
     ['v3-review', '#/review', 'station-ui/src/v3/review/**', SCREEN + '[data-block="review-overview"]:has([data-block="rv-big"]):not(:has([data-state="loading"]))'],
     ['v3-spend', '#/review/spend', 'station-ui/src/v3/review/**', SCREEN + '[data-block="spend-table"]' + NOT_LOADING],
@@ -274,7 +277,7 @@ test('every v3 row waits only on names the v3 bundle ships', () => {
 // What each page draws inside <main data-block="screen"> (station-ui/src/v3/**): while its data loads,
 // when the read fails, and once it is in. [rows it serves, loading, error, loaded...]
 const SCREENS = [
-    [['v3-home', 'v3-home-extreme'],
+    [['v3-home'],
         '<div data-block="screen-home" aria-busy="true"><p>讀取中…</p></div>',
         '<div data-block="screen-home"><div role="alert">首頁沒讀到</div></div>',
         ['<div data-block="screen-home"><section data-block="list-waiting"></section><aside data-block="home-rail"></aside></div>']],
@@ -286,6 +289,10 @@ const SCREENS = [
         '<div data-block="task-page" data-state="loading" aria-busy="true"></div>',
         '<div data-block="task-page" data-state="error"></div>',
         ['<div data-block="task-page"><header data-block="card-head"></header></div>']],
+    [TABS.map((t) => 'v3-task-' + t),
+        '<div data-block="task-page"><section class="tp-panel"><p data-state="loading" aria-busy="true">讀取中…</p></section></div>',
+        '<div data-block="task-page"><section class="tp-panel"><p data-state="error">讀不到這個分頁</p></section></div>',
+        ['<div data-block="task-page"><section class="tp-panel"><table></table></section></div>', '<div data-block="task-page"><section class="tp-panel"><p>這個任務還沒有改到檔案。</p></section></div>']],
     [['v3-gate'],
         '<div data-block="gate-page" data-state="loading" aria-busy="true"></div>',
         '<div data-block="gate-page" data-state="error"></div>',

@@ -442,6 +442,23 @@ test('stage time and cost come from the gathered row\'s clock windows, an open o
     assert.deepEqual(card.cardOf(f.root, SID, { model }), got, 'one model, one body');
 });
 
+test('an unpriced header and unpriced done stages read the figures the spend tab totals', () => {
+    const f = gated();
+    const station = require('../lib/station.js');
+    const NOW = Date.UTC(2026, 10, 27, 9);
+    const day = detail.dayOf(NOW);
+    const cost = { input: 1, output: 2, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 };
+    const base = station.focusOf(f.root, SID, {}).row;
+    const row = Object.assign({}, base, { stages: [], cost: null, detail: { days: [{ day, stage: 'survey', model: 'claude-opus-5-5', who: 'main', type: null, tokens: null, cost }] } });
+    const model = { generatedAt: new Date(NOW).toISOString(), registries: [{ root: f.root, gone: false, profiles: {}, list: null, sessions: [row] }] };
+    const got = card.cardOf(f.root, SID, { model });
+    const total = card.tabOf(f.root, SID, 'spend', { model }).spend.total;
+    assert.equal(total, 3);
+    assert.equal(got.row.usd, total);
+    assert.equal(got.stages[0].usd, 3);
+    assert.equal(got.stages[1].usd, null, 'a stage with no spend stays null');
+});
+
 // The row a session the model has not gathered gets follows lib/station-v3.js rowOf's rules.
 test('with no gathered row, an empty-task init session is labelled 初始化中 and is not an ask', () => {
     const f = fixture({ task: '', stage: 'init', route: [] });

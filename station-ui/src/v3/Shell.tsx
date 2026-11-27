@@ -8,6 +8,7 @@ import { Bell, ChevronDown, Clock3, FolderGit2, HistoryIcon, Search, Settings, S
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { usePoll } from './api';
+import { askable } from './gates';
 import { GateDrawer } from './GateDrawer';
 import { Palette, pkeyOf } from './Palette';
 import { goV3, hrefV3, useV3Route } from './route';
@@ -68,7 +69,7 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const gates = now?.waiting ?? [];
+  const gates = askable(now?.waiting ?? []);
   const waiting = gates.length;
   const projects = useMemo(() => projectsOf(now), [now]);
   const project = route.query.get('project');

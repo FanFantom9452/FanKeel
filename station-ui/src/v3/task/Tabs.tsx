@@ -55,7 +55,7 @@ function Files({ items, onPick }: { items: { path: string; adds: number; dels: n
   return (
     <>
       <p className="tp-older">共 {items.length} 個檔；路徑太長從中間省略，滑過看全名，點一個看它的 diff</p>
-      <table className="tc-trail">
+      <table className="tc-trail tc-files">
         <thead><tr><th scope="col">檔案</th><th scope="col" className="num">加</th><th scope="col" className="num">刪</th></tr></thead>
         <tbody>{items.map((f) => (
           <tr key={f.path}>

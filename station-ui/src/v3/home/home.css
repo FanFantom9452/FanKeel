@@ -1,5 +1,6 @@
 /* station-ui/src/v3/home/home.css — v3 首頁三欄（mockup.html 的 .hm）：1440×900 不捲，欄位在自己的框裡捲。可按的東西一律 44×44、彼此 8px。 */
 .hm { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); gap: 32px; padding: 24px; box-sizing: border-box; block-size: 100%; }
+.hm-rail { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .hm-col { display: flex; flex-direction: column; gap: 16px; min-block-size: 0; min-inline-size: 0; } .hm-h { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; }
 .hm-hic { inline-size: 18px; block-size: 18px; color: var(--sd-muted-ink); flex-shrink: 0; } .hm-hic.wait, .hm-hand { color: var(--sd-warn); }
 .hm-count { display: inline-flex; align-items: center; min-block-size: 44px; font-variant-numeric: tabular-nums; color: inherit; } span.hm-count { min-block-size: 0; } a.hm-count { min-inline-size: 44px; justify-content: center; }

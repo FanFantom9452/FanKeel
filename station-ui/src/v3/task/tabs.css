@@ -11,6 +11,7 @@
 .tc-trail tbody th { font-weight: 600; white-space: nowrap; }
 .tc-trail .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tc-trail small { display: block; font-size: 12px; font-weight: 400; color: var(--sd-muted-ink); }
+.tc-files th, .tc-files td { vertical-align: middle; }
 .tc-trail td .clamp2 { max-inline-size: 60ch; }
 .tc-trail tr[data-at=todo] th, .tc-trail tr[data-at=todo] td { padding-block: 4px; color: var(--sd-muted-ink); font-weight: 500; }
 .tc-trail tr[data-at=now] th { color: var(--sd-warn); }
