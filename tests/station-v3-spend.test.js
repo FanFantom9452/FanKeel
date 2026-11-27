@@ -90,6 +90,14 @@ test('factsOf: account narrows to the sessions under it, by uuid or its first 8'
     assert.deepEqual(v3spend.factsOf(fixture(), 'cccccccc'), []);
 });
 
+test('factsOf: a quota reset key narrows to the sessions accountQuota lists under it, by uuids or bySession', (t) => {
+    t.mock.method(require('../lib/station.js'), 'accountQuota', () => ({
+        accounts: [{ key: '5 09:00', uuids: ['aaaaaaaa-0000-4000-8000-000000000001'] }],
+        bySession: { [S2]: '5 09:00' },
+    }));
+    assert.deepEqual([...new Set(v3spend.factsOf(fixture(), '5 09:00').map((f) => f.sid))].sort(), [S1, S2]);
+});
+
 const prices = require('../lib/prices.js');
 const ALL_KEYS = ['days', 'by', 'account', 'total', 'avgPerDay', 'rows', 'other', 'selected', 'detail'];
 
