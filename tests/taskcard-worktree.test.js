@@ -65,6 +65,17 @@ test('決定 lists a gate the registry recorded even with no answer file', () =>
     assert.match(cardMd(got), /^- design：照這樣進 plan？ → Go to Plan \(Recommended\)$/m);
 });
 
+test('a report whose path cannot be worked out says why, not 還沒寫', () => {
+    const root = seed(true);
+    const real = handoff.handoffPath;
+    handoff.handoffPath = () => { throw new Error('boom-path'); };
+    try {
+        const text = cardMd(cardInputs(root, root, SID, DATA));
+        assert.match(text, /\| land\.md（讀不到：boom-path） \|$/m);
+        assert.doesNotMatch(text, /（還沒寫）/);
+    } finally { handoff.handoffPath = real; }
+});
+
 test('a report not written yet is named, not linked; once written it is a link', () => {
     const root = seed(true);
     assert.match(cardMd(cardInputs(root, root, SID, DATA)), /\| land\.md（還沒寫） \|$/m);
