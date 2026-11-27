@@ -40,14 +40,20 @@ test('design.phone only picks gate A question 2\'s recommended option, and never
     assert.doesNotMatch(desc, /寫回|問一次/);
 });
 
-test('profile-keys.md cites the SKILL.md line that holds the 關卡 A 題 2 sentence', () => {
+test('profile-keys.md cites the design skill line that holds the 關卡 A 題 2 sentence', () => {
     const ROOT = path.join(__dirname, '..');
-    const skill = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8').split(/\r?\n/);
-    const hits = skill.map((l, i) => (l.includes('關卡 A 題 2') ? i + 1 : 0)).filter(Boolean);
-    assert.equal(hits.length, 1, 'SKILL.md holds the 關卡 A 題 2 sentence once: ' + hits.join(', '));
+    const hits = [];
+    for (const name of ['SKILL.md', 'mockup.md']) {
+        const file = path.join(ROOT, 'skills', 'fankeel-design', name);
+        if (!fs.existsSync(file)) continue;
+        fs.readFileSync(file, 'utf8').split(/\r?\n/).forEach((l, i) => {
+            if (l.includes('關卡 A 題 2')) hits.push(name + ':' + (i + 1));
+        });
+    }
+    assert.equal(hits.length, 1, 'the design skill holds the 關卡 A 題 2 sentence once: ' + hits.join(', '));
     const page = fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'profile-keys.md'), 'utf8');
     const row = page.split(/\r?\n/).find((l) => l.startsWith('| `design.phone` |'));
     assert.ok(row, 'profile-keys.md has no design.phone row');
-    assert.ok(row.includes('`skills/fankeel-design/SKILL.md:' + hits[0] + '`'), 'the row cites SKILL.md:' + hits[0] + ': ' + row);
+    assert.ok(row.includes('`skills/fankeel-design/' + hits[0] + '`'), 'the row cites ' + hits[0] + ': ' + row);
     assert.doesNotMatch(row, /問一次並寫回/);
 });
