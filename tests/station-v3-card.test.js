@@ -41,18 +41,23 @@ function fixture(extra) {
 }
 
 // The session's transcript under cfg/projects/<slug>/, `n` typed messages each answered once.
-function talk(f, n) {
+// `pad` characters are added to each reply.
+function talk(f, n, pad) {
     const dir = path.join(f.data.configDir, 'projects', 'F--v3');
     fs.mkdirSync(dir, { recursive: true });
     let text = '';
     for (let i = 0; i < n; i++) {
         const at = new Date(Date.UTC(2026, 10, 27, 9, 0, i)).toISOString();
         text += line({ type: 'user', timestamp: at, message: { role: 'user', content: 'message ' + i } });
-        text += line({ type: 'assistant', timestamp: at, requestId: 'r' + i, message: { id: 'm' + i, model: 'claude-sonnet-5-5', content: [{ type: 'text', text: 'reply ' + i }], usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0 } } });
+        text += line({ type: 'assistant', timestamp: at, requestId: 'r' + i, message: { id: 'm' + i, model: 'claude-sonnet-5-5', content: [{ type: 'text', text: 'reply ' + i + 'x'.repeat(pad || 0) }], usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0 } } });
     }
     fs.writeFileSync(path.join(dir, SID + '.jsonl'), text);
     return dir;
 }
+
+const gitIn = (root) => (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: root, stdio: 'ignore' });
+// Set a file's mtime to a fixed second, so a rewrite of the same size keeps the stat a memo key is made of.
+const stamp = (file, sec) => fs.utimesSync(file, sec, sec);
 
 test('files lists each claimed file with its counts since the task began; a new ignored one is all added', () => {
     const f = fixture();
@@ -146,6 +151,154 @@ test('a claimed tracked file git sees no change in is left out of files', () => 
     g('add', 'b.txt');
     g('commit', '-q', '-m', 'b');
     assert.deepEqual(card.tabOf(f.root, SID, 'files', {}).items.map((i) => i.path), ['a.txt']);
+});
+
+test('a held files and diff answer is the one read first while the claimed files keep their stat', () => {
+    const f = fixture();
+    const memo = new Map();
+    const a = path.join(f.root, 'a.txt');
+    const note = path.join(f.root, '.fankeel', 'build', 'note.md');
+    stamp(a, 1e9);
+    stamp(note, 1e9);
+    const files = card.tabOf(f.root, SID, 'files', { memo });
+    const diff = card.tabOf(f.root, SID, 'diff', { memo });
+    assert.equal(files.items[0].adds, 1);
+    fs.writeFileSync(a, 'one\ntwo\nthree\n');
+    stamp(a, 1e9);
+    assert.deepEqual(card.tabOf(f.root, SID, 'files', { memo }), files);
+    assert.deepEqual(card.tabOf(f.root, SID, 'diff', { memo }), diff);
+    assert.match(diff.text, /^\+TWO$/m);
+    assert.deepEqual(card.tabOf(f.root, SID, 'files', {}).items.map((i) => i.path), ['.fankeel/build/note.md']);
+});
+
+test('a held chat answer is the one read first while the transcript keeps its stat', () => {
+    const f = fixture();
+    const dir = talk(f, 2);
+    const file = path.join(dir, SID + '.jsonl');
+    stamp(file, 1e9);
+    const memo = new Map();
+    const first = card.tabOf(f.root, SID, 'chat', { memo });
+    assert.equal(first.items[0].text, 'message 0');
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('message 0', 'MESSAGE 0'));
+    stamp(file, 1e9);
+    assert.deepEqual(card.tabOf(f.root, SID, 'chat', { memo }), first);
+    assert.equal(card.tabOf(f.root, SID, 'chat', {}).items[0].text, 'MESSAGE 0');
+});
+
+test('300 long messages are cut from the oldest to fit 200 KB and say truncated', () => {
+    const f = fixture();
+    talk(f, 150, 2000);
+    const got = card.tabOf(f.root, SID, 'chat', {});
+    assert.ok(Buffer.byteLength(JSON.stringify(got.items)) <= 200 * 1024);
+    assert.ok(got.items.length < card.CHAT_MAX && got.items.length > 100, String(got.items.length));
+    assert.equal(got.truncated, true);
+    assert.equal(got.items[got.items.length - 1].text.slice(0, 9), 'reply 149');
+    assert.notEqual(got.items[0].text, 'message 0');
+});
+
+// Three agents whose files list in an order other than their time: a1 the later and priced, a2 the
+// earlier with an unpriced model and no type, and a workflow agent that left no transcript.
+function dispatchFixture() {
+    const f = fixture();
+    const dir = talk(f, 1);
+    const sub = path.join(dir, SID, 'subagents');
+    fs.mkdirSync(sub, { recursive: true });
+    const agent = (id, at, model, meta) => {
+        fs.writeFileSync(path.join(sub, 'agent-' + id + '.jsonl'), line({ type: 'assistant', isSidechain: true, requestId: 'x' + id, timestamp: at,
+            message: { model, usage: { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 0 } } }));
+        fs.writeFileSync(path.join(sub, 'agent-' + id + '.meta.json'), JSON.stringify(meta));
+    };
+    agent('a1', '2026-11-27T09:10:00.000Z', 'claude-sonnet-5-5', { agentType: 'fankeel:fankeel-implementer', description: 'second' });
+    agent('a2', '2026-11-27T09:05:00.000Z', 'claude-nonesuch-1', { description: 'first' });
+    fs.mkdirSync(path.join(dir, SID, 'workflows'), { recursive: true });
+    fs.writeFileSync(path.join(dir, SID, 'workflows', 'run1.json'), JSON.stringify({ runId: 'run1', workflowName: 'wf', workflowProgress: [{ type: 'workflow_agent', agentId: 'w1', label: 'wf step', model: 'haiku' }] }));
+    return { f, sub };
+}
+
+test('dispatch is oldest first, priced rows carry usd, an unpriced one null, and a nameless one is agent or workflow', () => {
+    const { f } = dispatchFixture();
+    const got = card.tabOf(f.root, SID, 'dispatch', {}).items;
+    assert.deepEqual(got.map((r) => [r.agent, r.model, r.at, r.desc]), [
+        ['workflow', 'haiku', 0, 'wf step'],
+        ['agent', 'claude-nonesuch-1', Date.parse('2026-11-27T09:05:00.000Z'), 'first'],
+        ['fankeel-implementer', 'claude-sonnet-5-5', Date.parse('2026-11-27T09:10:00.000Z'), 'second'],
+    ]);
+    assert.equal(got[0].usd, null);
+    assert.equal(got[1].usd, null);
+    assert.ok(got[2].usd > 0, String(got[2].usd));
+});
+
+test('a held dispatch answer is the one read first while the agents\' files keep their stat', () => {
+    const { f, sub } = dispatchFixture();
+    const memo = new Map();
+    const first = card.tabOf(f.root, SID, 'dispatch', { memo });
+    fs.rmSync(detail.cachePath(f.data.configDir, SID), { force: true });
+    fs.writeFileSync(path.join(sub, 'agent-a2.meta.json'), JSON.stringify({ description: 'changed' }));
+    assert.deepEqual(card.tabOf(f.root, SID, 'dispatch', { memo }), first);
+    assert.ok(card.tabOf(f.root, SID, 'dispatch', {}).items.some((r) => r.desc === 'changed'));
+});
+
+test('spend with neither nowMs nor a model clock is measured from today', () => {
+    const f = fixture();
+    const cost = { input: 1, output: 2, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 };
+    const before = detail.dayOf(Date.now());
+    const model = { registries: [{ root: f.root, gone: false, profiles: {}, list: null, sessions: [
+        { sessionId: SID, task: 'v3 card fixture', detail: { days: [{ day: before, stage: 'design', model: 'claude-opus-5-5', who: 'main', type: null, tokens: null, cost }] } },
+    ] }] };
+    const got = card.tabOf(f.root, SID, 'spend', { model }).spend;
+    assert.ok([before, detail.dayOf(Date.now())].includes(got.detail.daily[89].day), got.detail.daily[89].day);
+    assert.equal(got.total, 3);
+});
+
+test('a binary file git does not track is listed with no lines and shown as binary in the diff', () => {
+    const f = fixture({ claims: ['blob.bin'] });
+    fs.writeFileSync(path.join(f.root, 'blob.bin'), Buffer.from([1, 0, 2, 10, 3, 10]));
+    assert.deepEqual(card.tabOf(f.root, SID, 'files', {}).items, [{ path: 'blob.bin', adds: 0, dels: 0 }]);
+    assert.match(card.tabOf(f.root, SID, 'diff', {}).text, /^\+\+\+ b\/blob\.bin\nBinary file\n$/m);
+});
+
+test('a tracked binary file git counts as - is listed with no lines', () => {
+    const f = fixture({ claims: ['blob.bin'] });
+    const g = gitIn(f.root);
+    fs.writeFileSync(path.join(f.root, 'blob.bin'), Buffer.from([1, 0, 2]));
+    g('add', 'blob.bin');
+    g('commit', '-q', '-m', 'bin');
+    fs.writeFileSync(path.join(f.root, 'blob.bin'), Buffer.from([1, 0, 2, 3, 0]));
+    assert.deepEqual(card.tabOf(f.root, SID, 'files', {}).items, [{ path: 'blob.bin', adds: 0, dels: 0 }]);
+    assert.match(card.tabOf(f.root, SID, 'diff', {}).text, /^Binary files /m);
+});
+
+test('a task begun before the first commit counts a tracked file from the empty tree', () => {
+    const f = fixture({ started: '2000-01-01T00:00:00.000Z', claims: ['a.txt'] });
+    assert.deepEqual(card.tabOf(f.root, SID, 'files', {}).items, [{ path: 'a.txt', adds: 3, dels: 0 }]);
+    assert.match(card.tabOf(f.root, SID, 'diff', {}).text, /^\+one$/m);
+});
+
+test('a claim named relative to the session\'s project is found there', () => {
+    const f = fixture({ project: 'proj', claims: ['p.txt'] });
+    const g = gitIn(f.root);
+    fs.mkdirSync(path.join(f.root, 'proj'));
+    fs.writeFileSync(path.join(f.root, 'proj', 'p.txt'), 'a\n');
+    g('add', 'proj/p.txt');
+    g('commit', '-q', '-m', 'p');
+    fs.writeFileSync(path.join(f.root, 'proj', 'p.txt'), 'a\nb\n');
+    assert.deepEqual(card.tabOf(f.root, SID, 'files', {}).items, [{ path: 'proj/p.txt', adds: 1, dels: 0 }]);
+});
+
+test('over 100 claimed files are all counted and all in the diff', () => {
+    const names = Array.from({ length: 230 }, (_, i) => 'f' + String(i).padStart(3, '0') + '.txt');
+    const f = fixture({ claims: names });
+    const g = gitIn(f.root);
+    for (const n of names) fs.writeFileSync(path.join(f.root, n), 'x\n');
+    g('add', ...names);
+    g('commit', '-q', '-m', 'many');
+    for (const n of names) fs.writeFileSync(path.join(f.root, n), 'x\ny\n');
+    const files = card.tabOf(f.root, SID, 'files', {}).items;
+    assert.deepEqual(files.map((i) => i.path), names);
+    assert.ok(files.every((i) => i.adds === 1 && i.dels === 0));
+    const diff = card.tabOf(f.root, SID, 'diff', {});
+    assert.equal(diff.truncated, false);
+    assert.match(diff.text, /^\+\+\+ b\/f229\.txt$/m);
 });
 
 test('an unknown tab, an unknown id and a non-id are null', () => {
