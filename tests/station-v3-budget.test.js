@@ -230,28 +230,30 @@ const RENDER = path.join(__dirname, '..', '.fankeel', 'render.json');
 const ORIGIN = 'http://127.0.0.1:28888/v3';
 // This task's own session (task-20261127T011637): it stays in the live registry after it lands.
 const LIVE_ID = '20e8a5f8-8952-46ed-9fc3-d05ac8782b31';
-// [name, hash, the page group's directory its src must list]
+const SCREEN = '[data-block="screen"] ';
+const NOT_LOADING = ':not([data-state="loading"]):not([data-state="error"])';
+// [name, hash, the page group's directory its src must list, the `ready` selector: matches only once the page's data is in]
 const ROWS = [
-    ['v3-home', '#/', 'station-ui/src/v3/home/**'],
-    ['v3-home-extreme', '#/', 'station-ui/src/v3/home/**'],
-    ['v3-list', '#/list', 'station-ui/src/v3/home/**'],
-    ['v3-task', '#/task/' + LIVE_ID, 'station-ui/src/v3/task/**'],
-    ['v3-gate', '#/gate/' + LIVE_ID, 'station-ui/src/v3/task/**'],
-    ['v3-review', '#/review', 'station-ui/src/v3/review/**'],
-    ['v3-spend', '#/review/spend', 'station-ui/src/v3/review/**'],
+    ['v3-home', '#/', 'station-ui/src/v3/home/**', SCREEN + '[data-block="home-rail"]'],
+    ['v3-home-extreme', '#/', 'station-ui/src/v3/home/**', SCREEN + '[data-block="home-rail"]'],
+    ['v3-list', '#/list', 'station-ui/src/v3/home/**', SCREEN + '[data-block="task-list"]:not([aria-busy="true"]):not([data-state="error"])'],
+    ['v3-task', '#/task/' + LIVE_ID, 'station-ui/src/v3/task/**', SCREEN + '[data-block="task-page"]' + NOT_LOADING],
+    ['v3-gate', '#/gate/' + LIVE_ID, 'station-ui/src/v3/task/**', SCREEN + '[data-block="gate-page"]' + NOT_LOADING],
+    ['v3-review', '#/review', 'station-ui/src/v3/review/**', SCREEN + '[data-block="review-overview"]:has([data-block="rv-big"]):not(:has([data-state="loading"]))'],
+    ['v3-spend', '#/review/spend', 'station-ui/src/v3/review/**', SCREEN + '[data-block="spend-table"]' + NOT_LOADING],
 ];
 
-test('render.json shoots every v3 page at /v3 on the live station, 1440×900, waiting for the screen to hold a page', () => {
+test('render.json shoots every v3 page at /v3 on the live station, 1440×900, waiting for the page data to be in', () => {
     const text = fs.readFileSync(RENDER, 'utf8');
     const t = parseTargets(text);
     const byName = new Map(JSON.parse(text).pages.map((p) => [p.name, p]));
-    for (const [name, hash, dir] of ROWS) {
+    for (const [name, hash, dir, ready] of ROWS) {
         const p = byName.get(name);
         assert.ok(p, name + ' is not declared');
         assert.ok(t.pages.has(name), name + ' does not parse');
         assert.equal(p.url, ORIGIN + hash, name);
         assert.equal(p.viewport, '1440,900', name);
-        assert.equal(p.ready, READY, name);
+        assert.equal(p.ready, ready, name);
         assert.ok(p.src.includes(dir), name + ' does not list ' + dir);
         assert.ok(p.src.includes('assets/station-v3/**'), name + ' does not list the v3 bundle');
         assert.ok(!p.src.includes('assets/station-v2/**'), name + ' lists the v2 bundle, whose names it would be held to');
@@ -267,6 +269,71 @@ test('every v3 row waits only on names the v3 bundle ships', () => {
         for (const m of String(p.ready).matchAll(/data-block="([^"]+)"/g)) if (!new RegExp('["\'`]' + m[1] + '["\'`]').test(js)) missing.push(p.name + ': ' + m[1]);
     }
     assert.deepEqual(missing, []);
+});
+
+// What each page draws inside <main data-block="screen"> (station-ui/src/v3/**): while its data loads,
+// when the read fails, and once it is in. [rows it serves, loading, error, loaded...]
+const SCREENS = [
+    [['v3-home', 'v3-home-extreme'],
+        '<div data-block="screen-home" aria-busy="true"><p>讀取中…</p></div>',
+        '<div data-block="screen-home"><div role="alert">首頁沒讀到</div></div>',
+        ['<div data-block="screen-home"><section data-block="list-waiting"></section><aside data-block="home-rail"></aside></div>']],
+    [['v3-list'],
+        '<div data-block="screen-list"><section data-block="task-list" data-job="spot" aria-busy="true"><table></table></section></div>',
+        '<div data-block="screen-list"><section data-block="task-list" data-state="error"></section></div>',
+        ['<div data-block="screen-list"><section data-block="task-list" data-job="spot"><table></table></section></div>', '<div data-block="screen-list"><section data-block="task-list" data-state="empty"></section></div>']],
+    [['v3-task'],
+        '<div data-block="task-page" data-state="loading" aria-busy="true"></div>',
+        '<div data-block="task-page" data-state="error"></div>',
+        ['<div data-block="task-page"><header data-block="card-head"></header></div>']],
+    [['v3-gate'],
+        '<div data-block="gate-page" data-state="loading" aria-busy="true"></div>',
+        '<div data-block="gate-page" data-state="error"></div>',
+        ['<div data-block="gate-page"><header data-block="gate-head"></header></div>', '<div data-block="gate-page" data-state="answered"></div>']],
+    [['v3-review'],
+        '<div data-block="review-overview"><div data-block="rv-kpi"><section data-block="rv-big" data-state="loading" aria-busy="true"></section></div><section data-block="rv-insights" data-state="loading"></section></div>',
+        '<div data-block="review-overview"><p role="alert">讀不到回顧紀錄</p></div>',
+        ['<div data-block="review-overview"><div data-block="rv-kpi"><section data-block="rv-big"></section></div><section data-block="rv-insights"></section></div>']],
+    [['v3-spend'],
+        '<div data-block="review-spend"><section data-block="spend-table" data-state="loading" aria-busy="true"></section></div>',
+        '<div data-block="review-spend"><section data-block="spend-table" data-state="error"></section></div>',
+        ['<div data-block="review-spend"><section data-block="spend-table"></section></div>', '<div data-block="review-spend"><section data-block="spend-table" data-state="empty"></section></div>']],
+];
+// Review draws its big numbers before the two reads that feed the insights come back; the chart too can still be reading.
+const PARTIAL = [['v3-review',
+    '<div data-block="review-overview"><div data-block="rv-kpi"><section data-block="rv-big"></section></div><section data-block="rv-insights" data-state="loading" aria-busy="true"></section></div>',
+    '<div data-block="review-overview"><div data-block="rv-kpi"><section data-block="rv-big"></section></div><section data-block="rv-chart"><div data-state="loading" aria-busy="true"></div></section></div>']];
+
+// Each row's `ready`, asked of Chrome (:has and :not need a real selector engine) over the markup its page draws.
+test('every v3 row is ready on its loaded page and not on its loading placeholder or its error page', { skip: NO_BROWSER, timeout: 60000 }, async () => {
+    const rows = new Map(JSON.parse(fs.readFileSync(RENDER, 'utf8')).pages.filter((p) => p.name.startsWith('v3-')).map((p) => [p.name, p.ready]));
+    const profileDir = tmp('fankeel-v3-ready-');
+    const browser = findBrowser();
+    const child = spawn(browser, launchArgs(browser, profileDir, W + ',' + H), { stdio: 'ignore', windowsHide: true, env: browserEnv(process.env) });
+    let ws = null;
+    try {
+        const port = await devtoolsPort(profileDir, child);
+        const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
+        ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
+        const cdp = await connect(ws);
+        const matches = (sel, html) => evaluate(cdp, '(() => { document.body.innerHTML = ' + JSON.stringify('<main data-block="screen">' + html + '</main>') + '; return document.querySelector(' + JSON.stringify(sel) + ') !== null; })()');
+        const seen = new Set();
+        for (const [names, loading, error, loaded] of SCREENS) {
+            for (const name of names) {
+                seen.add(name);
+                const sel = rows.get(name);
+                assert.ok(sel, name + ' has no ready selector');
+                assert.equal(await matches(sel, loading), false, name + ' is ready on its loading placeholder: ' + sel);
+                assert.equal(await matches(sel, error), false, name + ' is ready on its error page: ' + sel);
+                for (const html of loaded) assert.equal(await matches(sel, html), true, name + ' is not ready on a loaded page ' + html);
+            }
+        }
+        for (const [name, ...partial] of PARTIAL) for (const html of partial) assert.equal(await matches(rows.get(name), html), false, name + ' is ready while a read is still out: ' + html);
+        assert.deepEqual([...seen].sort(), [...rows.keys()].sort(), 'a v3 row has no markup to test its ready on');
+    } finally {
+        if (ws) ws.close();
+        reap.kill(reap.select(reap.processes(), { marker: profileDir }));
+    }
 });
 
 module.exports = { DIR, READY, HOME_CAP, PAGE_CAP, withV3, visit, recorder };
