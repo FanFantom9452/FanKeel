@@ -92,6 +92,15 @@ describe('GateDrawer', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('closes with a 44 px button of its own, and every truncated span carries its full text as a title', () => {
+    render(<GateDrawer open onClose={() => {}} gates={[gateFixture('s1aaaaaaaa', '改 Station 首頁', Date.now())]} />);
+    const close = screen.getAllByRole('button', { name: /關閉|Close/ });
+    expect(close).toHaveLength(1);
+    expect(close[0].className).toContain('min-h-11');
+    const bare = [...document.querySelectorAll('[data-block="gate-drawer"] .truncate')].filter((e) => !e.getAttribute('title'));
+    expect(bare).toEqual([]);
+  });
+
   it('says so when nothing waits', () => {
     render(<GateDrawer open onClose={() => {}} gates={[]} />);
     expect(screen.getByText('沒有關卡在等你。')).toBeTruthy();
@@ -116,6 +125,37 @@ describe('Palette', () => {
     fireEvent.click(screen.getByText('pane 改版'));
     expect(location.hash).toBe('#/task/s1aaaaaaaa');
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('a failed search says so instead of 找不到符合的項目, and a new query drops the old rows at once', async () => {
+    const ok = { rows: [rowFixture('s1aaaaaaaa', 'pane 改版')], next: null, total: 1, counts: { all: 1, live: 1, stale: 0, down: 0 } };
+    let mode: 'ok' | 'hang' | 'fail' = 'ok';
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      if (mode === 'hang') return new Promise<Response>(() => {});
+      if (mode === 'fail') return Promise.reject(new Error('net'));
+      return Promise.resolve(new Response(JSON.stringify(String(input).startsWith('/station/v3/sessions') ? ok : { hits: [{ path: 'hooks/pane.ts', line: null, text: null }] })));
+    }));
+    render(<Palette open onOpenChange={() => {}} gates={[]} project="F:/ws/fankeel" />);
+    const box = screen.getByPlaceholderText('搜尋任務名、session id、專案或檔名');
+    fireEvent.change(box, { target: { value: 'pane' } });
+    await waitFor(() => expect(screen.getByText('pane 改版')).toBeTruthy());
+    mode = 'hang';
+    fireEvent.change(box, { target: { value: 'pan' } });
+    expect(screen.queryByText('pane 改版')).toBeNull();
+    expect(screen.queryByText('hooks/pane.ts')).toBeNull();
+    mode = 'fail';
+    fireEvent.change(box, { target: { value: 'zzz' } });
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('搜尋失敗，稍後再試'));
+    expect(screen.queryByText(/找不到符合的項目/)).toBeNull();
+    mode = 'ok';
+    fireEvent.change(box, { target: { value: '' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('every truncated palette span carries its full text as a title', () => {
+    render(<Palette open onOpenChange={() => {}} gates={[gateFixture('s1aaaaaaaa', '', 0)]} project={null} />);
+    const bare = [...document.querySelectorAll('[data-block="cmdk-palette"] .truncate')].filter((e) => !e.getAttribute('title'));
+    expect(bare).toEqual([]);
   });
 
   it('with no project it says files need one, and the pages are always there', async () => {

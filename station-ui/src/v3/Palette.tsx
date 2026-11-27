@@ -25,24 +25,24 @@ export function Palette({ open, onOpenChange, gates, project }: Props) {
   const [q, setQ] = useState('');
   const [tasks, setTasks] = useState<Row[]>([]);
   const [files, setFiles] = useState<Hit[]>([]);
+  const [bad, setBad] = useState(false);
   const text = q.trim();
 
   useEffect(() => {
-    if (!open || !text) {
-      setTasks([]);
-      setFiles([]);
-      return;
-    }
+    setTasks([]);
+    setFiles([]);
+    setBad(false);
+    if (!open || !text) return;
     let alive = true;
     const t = setTimeout(() => {
       getJson<SessionsPage>('/station/v3/sessions?' + new URLSearchParams({ q: text, limit: '8' })).then(
         (p) => alive && setTasks(p.rows),
-        () => alive && setTasks([]),
+        () => alive && (setBad(true), setTasks([])),
       );
       if (project) {
         getJson<{ hits: Hit[] }>('/station/files/search?' + new URLSearchParams({ project, q: text, kind: 'name' })).then(
           (r) => alive && setFiles(r.hits.slice(0, 8)),
-          () => alive && setFiles([]),
+          () => alive && (setBad(true), setFiles([])),
         );
       }
     }, 200);
@@ -65,14 +65,15 @@ export function Palette({ open, onOpenChange, gates, project }: Props) {
       <Command data-block="cmdk-palette" shouldFilter={false}>
         <CommandInput placeholder="搜尋任務名、session id、專案或檔名" value={q} onValueChange={setQ} className="rounded-sm focus-visible:ring-2 focus-visible:ring-ring/50" />
         <CommandList>
-          <CommandEmpty>找不到符合的項目。試試任務名、session id 的前 8 碼或檔名。</CommandEmpty>
+          {bad && <div role="alert" className="px-3 py-2 text-sm text-sd-warn">搜尋失敗，稍後再試</div>}
+          {!bad && <CommandEmpty>找不到符合的項目。試試任務名、session id 的前 8 碼或檔名。</CommandEmpty>}
           {shownGates.length > 0 && (
             <CommandGroup heading="等你決定">
               {shownGates.map((g) => (
                 <CommandItem key={'g' + g.id} value={'gate ' + g.id} onSelect={() => go(hrefV3('gate', g.id))} className={ITEM}>
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span dir="auto" className="truncate">{g.task || '未命名的任務'}</span>
-                    <span dir="auto" className="truncate text-xs text-muted-foreground">{g.question}</span>
+                    <span dir="auto" title={g.task || '未命名的任務'} className="truncate">{g.task || '未命名的任務'}</span>
+                    <span dir="auto" title={g.question} className="truncate text-xs text-muted-foreground">{g.question}</span>
                   </span>
                   <span className="shrink-0 font-mono text-xs text-muted-foreground">{g.sid8}</span>
                 </CommandItem>
@@ -84,8 +85,8 @@ export function Palette({ open, onOpenChange, gates, project }: Props) {
               {tasks.map((r) => (
                 <CommandItem key={'t' + r.id} value={'task ' + r.id} onSelect={() => go(hrefV3('task', r.id))} className={ITEM}>
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span dir="auto" className="truncate">{r.task || r.sid8}</span>
-                    <span dir="auto" className="truncate text-xs text-muted-foreground">{r.project}{r.stage ? ' · ' + r.stage : ''}</span>
+                    <span dir="auto" title={r.task || r.sid8} className="truncate">{r.task || r.sid8}</span>
+                    <span dir="auto" title={r.project + (r.stage ? ' · ' + r.stage : '')} className="truncate text-xs text-muted-foreground">{r.project}{r.stage ? ' · ' + r.stage : ''}</span>
                   </span>
                   <span className="shrink-0 font-mono text-xs text-muted-foreground">{r.sid8}</span>
                 </CommandItem>
@@ -96,7 +97,7 @@ export function Palette({ open, onOpenChange, gates, project }: Props) {
             <CommandGroup heading="檔案">
               {files.map((h) => (
                 <CommandItem key={'f' + h.path} value={'file ' + h.path} onSelect={() => go('/#/files?' + new URLSearchParams({ project, path: h.path, mode: 'content' }))} className={ITEM}>
-                  <span dir="auto" className="min-w-0 flex-1 truncate font-mono text-sm">{h.path}</span>
+                  <span dir="auto" title={h.path} className="min-w-0 flex-1 truncate font-mono text-sm">{h.path}</span>
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -110,7 +111,7 @@ export function Palette({ open, onOpenChange, gates, project }: Props) {
             <CommandGroup heading="頁面">
               {shownPages.map((p) => (
                 <CommandItem key={'p' + p.page} value={'page ' + p.page} onSelect={() => go(hrefV3(p.page))} className={ITEM}>
-                  <span className="min-w-0 flex-1 truncate">{p.label}</span>
+                  <span title={p.label} className="min-w-0 flex-1 truncate">{p.label}</span>
                 </CommandItem>
               ))}
             </CommandGroup>
