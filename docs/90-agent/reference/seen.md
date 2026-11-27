@@ -11,6 +11,7 @@ source_of_truth: generated-by scripts/seen.js
 
 | 來源 | 第一次看 | 最近一次看 | 看到哪版 | 結論一句 | 備註 | 紀錄 |
 |---|---|---|---|---|---|---|
+| [mobbin/skills](https://github.com/mobbin/skills) | 2026-11-27 | 2026-11-27 | 29833bd81a9d40dc35b95f5a591b4561787f040a | B（只借做法、不裝）：不裝 mobbin plugin、不列進 design.skill；先把 11-25 已判但還沒落地的「畫草圖前查三個同類產品」做出來，連同 redesign-screen 的四個做法寫進 fankeel-design（有看過的畫面才算依據、改既有畫面前先列 keep: 不准動清單、改前改後逐塊… |  | [2026-11-27](../judgements/2026-11-27-mobbin-mobile-design.md) |
 | [All-Hands-AI/OpenHands](https://github.com/All-Hands-AI/OpenHands) | 2026-11-26 | 2026-11-26 | 6deb332c3602329306180fd7a99b3534753909df | 不借為主（選項 D），外加選項 B 的一小塊當「先量再決定」的候選：OpenHands 和 fankeel 不在同一層（它是代替工程師動手的執行引擎，對應的是 Claude Code 那一層），沙箱（A）與無人值守（C）都不借；只留一條候選「規則改成碰到那個檔才給」，本次不開 TODO、不實作。 |  | [2026-11-26](../judgements/2026-11-26-openhands-vs-fankeel.md) |
 | [anthropics/claude-code](https://github.com/anthropics/claude-code) | 2026-11-26 | 2026-11-26 |  | B（精簡版）— 現在只做三件小事：(1) 手機站認得 Claude Code 的「等你輸入」狀態（lib/mobile.js 第275行 現在把它畫成停著）；(2) 在 2.1.332 跑一次 `claude plugin validate . --strict` 檢查 mod 的型別，乾淨就把 docs/01-gu… |  | [2026-11-26](../judgements/2026-11-26-cc-2-1-317-332.md) |
 | [github/spec-kit](https://github.com/github/spec-kit) | 2026-11-26 | 2026-11-26 | f2010547121b3351e4923fe467205079e4593a32 | D — 借 checklist 的「需求的單元測試」：由作者以外的審稿者檢查設計文字本身（有沒有兩種讀法、量不量得出來、缺不缺情境），落在 skills/fankeel-design/SKILL.md 第 8 步（:296-301，現為作者自審），並比照 scripts/gate-check.js 第39行 讓 de… |  | [2026-11-26](../judgements/2026-11-26-spec-kit.md) |
