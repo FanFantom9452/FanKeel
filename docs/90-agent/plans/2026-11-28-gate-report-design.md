@@ -13,7 +13,7 @@ mockup：`.fankeel/build/2026-11-28-gate-report/mockup-D.html`，新舊對照 `c
 ## 1. 終端只印 station 連結
 
 - 主控在七站（含 audit）gate 前對人只印 `gate page:` 與 `phone:` 兩行；兩行都由 `lib/render.js` 的 `gateLinks`（:299）組出，`scripts/await.js` 的 `pageLine`（:405-413）改用它，所以 await 也印 `phone:`。
-- `pageLine` 現在回空字串的情況（group brain、workflow、fanout 交回，或 probe 不通）維持不印；那時主控照每個 prompt 注入的 `gate page:`／`phone:` 行印（`gateLinks` 已注入）。
+- `pageLine` 現在回空字串的情況（group brain、workflow、fanout 交回，或 probe 不通）維持不印；那時主控照注入的 `gate page:`／`phone:` 行印。`lib/render.js:395` 現在只對非 controlled 的站注入，改成每一站都注入；`:759` 給 stage agent 的「The user sees the path」句改成使用者只看連結。
 - station 沒開（`gateLinks` 回空）時，主控只印一行「station 沒開，啟動：`node <plugin>/scripts/station.js serve`」，不印 md 路徑、不印全文。
 - `lib/stages.js` 的 `LINK_RULE`、`REPORT_RULE`、`SURVEY_LINKS_RULE`（:891-900）與「Print a returned path」（:939）改成上面三條；`scripts/await.js:366` 的「print this path」拿掉。
 - `lib/profile.js:63` 的 `station.link` 保留這個鍵，預設改成七站全列，說明句刪掉「station 沒開時照樣印報告」。
@@ -31,7 +31,7 @@ mockup：`.fankeel/build/2026-11-28-gate-report/mockup-D.html`，新舊對照 `c
 ## 3. gate 頁顯示排好版的本文
 
 - `lib/gatereport.js:502` 的 gate 回應多帶 `html`（server 端用 §2 轉好），`text` 保留；路由與參數不變。
-- 現行版 `station-ui/src/components/GatePage.tsx:165-168` 的報告摺疊把 `<pre>` 換成 `html`，上方一列「跳到」目錄，摺疊標題列加「看原稿」入口（打開時顯示 `text`）；版面其他部分不動。
+- 現行版 `station-ui/src/components/GatePage.tsx:165-168` 的報告摺疊把 `<pre>` 換成 `html`，上方一列「跳到」目錄，「跳到」列尾加「看原稿」（`data-action="raw-open"`），打開第二層原稿摺疊顯示 `text`（照 mockup-D）；版面其他部分不動。
 - 回應沒有 `html`（舊 server）時退回原稿 `<pre>`，這時不顯示「看原稿」；讀取中、空報告、讀取錯誤各有一種畫法。
 - v3 的 `gateFrom`（`lib/station-v3-card.js:297-320`）同樣帶 `html`（server 端，可測）；v3 gate 卡顯示 `html` 只做到「有就顯示、沒有照舊」，不改 v3 其他部分。
 
