@@ -54,6 +54,8 @@ test('three example: lines, one product on three lines, and a missing 不同： 
 test('precedents: none passes with a reason of 20 characters or more and is refused with less', () => {
     assert.equal(precedentsProblem(design(['precedents: none — 查了 Mobbin 與 Page Flows，沒有同類的任務排程畫面'])), null);
     assert.ok(precedentsProblem(design(['precedents: none — 找不到'])));
+    assert.ok(precedentsProblem(design(['precedents: none — ' + 'x'.repeat(19)])));
+    assert.equal(precedentsProblem(design(['precedents: none — ' + 'x'.repeat(20)])), null);
 });
 
 test('only the last ## Situation is read', () => {
