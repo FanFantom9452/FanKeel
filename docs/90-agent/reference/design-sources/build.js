@@ -335,7 +335,8 @@ function numbered(file) {
     const all = fs.readFileSync(file, 'utf8').split(/\r?\n/);
     const from = all.findIndex((l) => l.trim() === 'Key insights');
     const out = [];
-    if (from < 0) return out;
+    // A page without Key insights would otherwise drop out of --list unseen; name it instead.
+    if (from < 0) throw new Error(file + ': no Key insights section');
     let dos = false;
     for (let i = from + 1; i < all.length; i++) {
         const t = all[i].trim();
