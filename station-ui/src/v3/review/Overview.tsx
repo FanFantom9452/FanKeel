@@ -32,6 +32,7 @@ const TITLE: Record<Pick, [string, string]> = { usd: ['每週：每個任務花�
 const GO: Record<Pick, [string, string]> = { usd: ['#/review/spend', '到花費拆開看'], total: ['#/review/spend', '到花費拆開看'], ms: [V2 + 'explore', '到探索逐筆看'], gateWaitMs: [V2 + 'explore', '到探索逐筆看'], backs: [V2 + 'explore', '到探索逐筆看'],
   landed: [V2 + 'weekly', '到週報看做了什麼'], quota: [V2 + 'spend?view=use', '到花費看用量與額度'], health: [V2 + 'health', '到文件健康逐條修'] };
 const md = (t: number) => { const d = new Date(t); return d.getMonth() + 1 + '/' + d.getDate(); };
+const Sk = ({ w, h, mb = 0 }: { w: string; h: number; mb?: number }) => <span className="ro-sk" style={{ inlineSize: w, blockSize: h, marginBlockEnd: mb }} />;
 function State({ s, what, retry }: { s: Got<unknown>; what: string; retry(): void }) {
   if (s.st === 'loading') return <div data-state="loading" aria-busy="true"><span className="ro-sk" /><span className="sr-only">讀取{what}</span></div>;
   if (s.st === 'error') return <p className="ro-state" role="alert"><CircleAlert aria-hidden="true" />讀不到{what}：{s.why}。確認 station serve 在跑，再讀一次。<button type="button" className="ro-link" data-action="retry" onClick={retry}><RefreshCw aria-hidden="true" />重新讀取</button></p>;
@@ -65,11 +66,14 @@ function QuotaBars({ q }: { q: Quota[] }) {
 }
 function Chart({ pick, data, health, quota, from, now, retry }: { pick: Pick; data: ReviewData; health: Got<Health>; quota: Got<NowPayload>; from: number; now: number; retry(): void }) {
   const [t, sub] = TITLE[pick], [href, goL] = GO[pick];
-  let body: ReactNode;
+  let body: ReactNode, empty = false;
   if (pick === 'health') body = health.st === 'ok' ? <HealthBars h={health.data} /> : <State s={health} what="文件健康" retry={retry} />;
   else if (pick === 'quota') body = quota.st === 'ok' ? <QuotaBars q={quota.data.quota} /> : <State s={quota} what="額度" retry={retry} />;
-  else body = <Bars k={pick} data={data} from={from} now={now} />;
-  return <section className="ro-chart" data-block="rv-chart" aria-labelledby="h-chart"><div className="ro-chart-h"><h2 className="ro-h2" id="h-chart">{t}<span>{sub}</span></h2><a className="ro-link" href={href} data-action="open-detail">{goL}<ChevronRight aria-hidden="true" /></a></div>{body}</section>;
+  else if (weeksOf(data.tasks, pick, from, now).every((x) => x.v == null || !x.n)) {
+    empty = true;
+    body = <p className="ro-state"><Inbox aria-hidden="true" />{pick === 'usd' || pick === 'total' ? '這幾週落地的任務都沒有花費明細，畫不出每週花費。明細從 0.198.0 起才記，把期間拉長或改看「落地」。' : '這幾週沒有落地的任務有這個值，畫不出「' + t + '」。把期間拉長或改看「落地」。'}</p>;
+  } else body = <Bars k={pick} data={data} from={from} now={now} />;
+  return <section className="ro-chart" data-block="rv-chart" data-state={empty ? 'empty' : undefined} aria-labelledby="h-chart"><div className="ro-chart-h"><h2 className="ro-h2" id="h-chart">{t}<span>{sub}</span></h2><a className="ro-link" href={href} data-action="open-detail">{goL}<ChevronRight aria-hidden="true" /></a></div>{body}</section>;
 }
 
 export function ReviewOverview({ query }: { id: string | null; query: URLSearchParams }) {
@@ -80,14 +84,28 @@ export function ReviewOverview({ query }: { id: string | null; query: URLSearchP
   const health = hl.st === 'ok' ? hl.data : null, quota = nw.st === 'ok' ? nw.data.quota : null;
   const seg = <div className="sp-seg" role="group" aria-label="期間">{(['7d', '30d', '90d'] as const).map((p) => <button key={p} type="button" data-action="set-period" aria-pressed={days === parseInt(p, 10)} onClick={() => set('p', p)}>{p}</button>)}</div>;
   let body: ReactNode;
-  if (rv.st !== 'ok') body = <State s={rv} what="回顧紀錄" retry={retry} />;
+  if (rv.st === 'loading') body = <>
+    <div className="ro-kpi" data-block="rv-kpi">
+      <section className="ro-big" data-block="rv-big" data-state="loading" aria-busy="true">
+        {[0, 1, 2, 3].map((i) => <div key={i} className="rv-m ro-bm"><Sk w="40%" h={20} /><Sk w="50%" h={38} /><Sk w="90%" h={48} /></div>)}
+        <span className="sr-only">讀取回顧紀錄</span>
+      </section>
+    </div>
+    <div className="ro-main" data-block="rv-main">
+      <section className="ro-ins" data-block="rv-insights" data-state="loading" aria-busy="true">{[0, 1, 2, 3].map((i) => <Sk key={i} w="90%" h={24} mb={16} />)}</section>
+      <section className="ro-chart" data-block="rv-chart" data-state="loading" aria-busy="true"><Sk w="50%" h={24} mb={16} /><div className="ro-sk-bars">{[60, 80, 45, 90, 30].map((h, i) => <span key={i} className="ro-sk" style={{ blockSize: h + '%' }} />)}</div></section>
+    </div>
+  </>;
+  else if (rv.st === 'error') body = <State s={rv} what="回顧紀錄" retry={retry} />;
   else {
     const cur = landedIn(rv.data.tasks, w.from, w.to), prev = landedIn(rv.data.tasks, w.prevFrom, w.prevTo), ins = insightsOf(rv.data, health, quota, days, now), miss = rv.data.missing;
-    const gap = miss[0] + ' 等 ' + miss.length + ' 項';
+    const gap = miss[0] + ' 等 ' + miss.length + ' 項', longer = days === 7 ? '30d' : days === 30 ? '90d' : null;
+    const failed = ([['文件健康', hl], ['額度', nw]] as [string, Got<unknown>][]).flatMap(([what, g]) => (g.st === 'error' ? [[what, g.why]] : [])), pending = hl.st === 'loading' || nw.st === 'loading';
     body = <>
       <div className="ro-kpi" data-block="rv-kpi">
-        <section className="ro-big" data-block="rv-big" aria-label="這段期間：落地、額度、文件健康、花費。按一格，右下的圖換成它；右上角 › 點進細節頁">
-          {bigOf(cur, prev, days, health, quota).map((b) => { const I = BIG_ICON[b.k]; return (
+        <section className="ro-big" data-block="rv-big" data-state={cur.length ? undefined : 'empty'} aria-label="這段期間：落地、額度、文件健康、花費。按一格，右下的圖換成它；右上角 › 點進細節頁">
+          {bigOf(cur, prev, days, health, quota).map((b0) => { const I = BIG_ICON[b0.k], bad = b0.k === 'health' ? hl : b0.k === 'quota' ? nw : null;
+            const b = bad?.st === 'error' ? { ...b0, v: '—', unit: '', tone: 'flat' as Tone, s: '讀不到' + (b0.k === 'health' ? '文件健康' : '額度') + '：' + bad.why } : b0; return (
             <div key={b.k} className="ro-t">
               <button type="button" className="rv-m ro-bm" data-action="pick-metric" aria-pressed={pick === b.k} onClick={() => set('pick', b.k)}>
                 <span className="ro-bm-l"><St tone={b.tone} /><span aria-hidden="true">·</span><I aria-hidden="true" />{b.label}</span>
@@ -96,6 +114,7 @@ export function ReviewOverview({ query }: { id: string | null; query: URLSearchP
               </button>
               <a className="ro-go" href={b.go} data-action="open-detail" aria-label={b.label + '：' + b.goL} title={b.goL}><ChevronRight aria-hidden="true" /></a>
             </div>); })}
+          {!cur.length && <p className="ro-state"><Inbox aria-hidden="true" /><span>近 {days} 天沒有落地的任務，所以落地和花費都是 0；額度和文件健康照常顯示。把期間拉長再看。</span>{longer && <button type="button" className="rv-chip" data-action="set-period" onClick={() => set('p', longer)}>看近 {parseInt(longer, 10)} 天</button>}</p>}
         </section>
         <div className="ro-small" data-block="rv-metrics" role="group" aria-label="其他指標，按一格，右下的圖換成它的每週長條">
           {smallOf(cur, prev).map((m) => { const I = SMALL_ICON[m.k], D = m.tone === 'flat' ? Minus : m.up ? TrendingUp : TrendingDown; return (
@@ -107,13 +126,15 @@ export function ReviewOverview({ query }: { id: string | null; query: URLSearchP
         </div>
       </div>
       <div className="ro-main" data-block="rv-main">
-        <section className="ro-ins" data-block="rv-insights" aria-labelledby="h-ins">
+        <section className="ro-ins" data-block="rv-insights" data-state={ins.length ? undefined : pending ? 'loading' : failed.length ? 'error' : 'empty'} aria-labelledby="h-ins">
           <h2 className="ro-h2" id="h-ins">重點<span>近 {days} 天 · 注意 {ins.filter((x) => x.tone === 'bad').length} 句排在前面 · 右邊點進證明它的那頁</span></h2>
-          {ins.length ? <ul tabIndex={0} aria-label="重點，注意的排在前面">{ins.map((x, i) => (
+          {failed.length > 0 && <p className="ro-state" role="alert"><CircleAlert aria-hidden="true" />讀不到{failed.map(([what, why]) => what + '：' + why).join('；')}。重點裡少了它們的句子。<button type="button" className="rv-chip" data-action="retry" onClick={retry}><RefreshCw aria-hidden="true" />重新讀取</button></p>}
+          {ins.length ?<ul tabIndex={0} aria-label="重點，注意的排在前面">{ins.map((x, i) => (
             <li key={i} data-tone={x.tone} data-split={x.tone === 'bad' && ins[i + 1]?.tone !== 'bad' ? '' : undefined}>
               <St tone={x.tone} /><span className="ro-in-t" dir="auto" title={x.text}>{x.text}</span><span className="ro-in-n" title={x.n}>{x.n}</span>
               <a className="ro-link" data-action="open-insight" href={x.href} aria-label={'看' + x.tab + '：「' + x.text.slice(0, 40) + '」的依據'}>看{x.tab}<ChevronRight aria-hidden="true" /></a>
-            </li>))}</ul> : <p className="ro-state" data-state="empty"><Inbox aria-hidden="true" />這段期間沒有落地的任務。把期間拉長到 90d 看看。</p>}
+            </li>))}</ul> : pending ? <div aria-busy="true">{[0, 1, 2, 3].map((i) => <Sk key={i} w="90%" h={24} mb={16} />)}</div>
+            : !failed.length && <p className="ro-state"><CircleCheck aria-hidden="true" />沒有要注意的事：文件沒有問題，額度還沒有 7d 讀數；這段期間落地的任務太少，算不出版本前後的差別。{days < 90 && '把期間拉長到 90 天再看。'}</p>}
         </section>
         <Chart pick={pick} data={rv.data} health={hl} quota={nw} from={w.from} now={now} retry={retry} />
       </div>

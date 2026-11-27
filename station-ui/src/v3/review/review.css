@@ -1,9 +1,8 @@
 /* station-ui/src/v3/review/review.css — 回顧總覽（mockup-F5.html）：KPI 兩列，重點與每週長條並排；1440×900 不捲頁，重點清單在自己的框裡捲。 */
 .ro { display: flex; flex-direction: column; block-size: 100%; min-block-size: 0; }
 .ro .rv-sub { flex-shrink: 0; }
-/* 每個控制至少 44×44、彼此相隔 8px（頁面規則，蓋過 Review.css、Spend.css 的較小數字） */
-.rv-tabs, .sp-seg { gap: 8px; }
-.rv-tab, .sp-seg button { min-block-size: 44px; min-inline-size: 44px; }
+/* Review.css、Spend.css 已給 44px 高與 8px 間距，只缺寬：分頁和期間鈕至少 44px 寬 */
+.rv-tab, .sp-seg button { min-inline-size: 44px; }
 .ro-body { flex: 1; min-block-size: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 16px; padding: 16px 24px 24px; }
 .ro-kpi { display: grid; gap: 8px; min-inline-size: 0; }
 .ro-big { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -58,6 +57,10 @@
 .ro-hb .vl { font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
 .ro-hb .vl small { display: block; max-inline-size: 16rem; font-size: 12px; color: var(--sd-muted-ink); overflow: hidden; text-overflow: ellipsis; }
 .ro-foot { margin: 0; font-size: 13px; line-height: 1.7; color: var(--sd-muted-ink); }
+.ro-big { position: relative; }
+.ro-big > .ro-state { grid-column: 1 / -1; }
+.ro-sk-bars { display: flex; align-items: flex-end; gap: 16px; flex: 1; min-block-size: 0; }
+.ro-sk-bars .ro-sk { flex: 1; inline-size: auto; }
 .ro-sk { display: block; inline-size: 60%; block-size: 24px; border-radius: 6px; background: var(--muted); }
 .ro-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; font-size: 14px; line-height: 1.7; }
 .ro-state svg { inline-size: 18px; block-size: 18px; flex-shrink: 0; }
