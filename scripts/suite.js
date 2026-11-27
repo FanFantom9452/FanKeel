@@ -34,6 +34,9 @@
 // suite-11: every clean checkout — --baseline's and the whole run's — gets this tree's
 // node_modules linked in (linkModules), top level and beside each package.json one level
 // down, and the links come off before the checkout is removed.
+// --baseline also keeps what the base run skipped in suite-base-skipped.json beside
+// suite.json, and names a red test of the last run here that the base skipped as
+// ` — not run at base: <names>`; a refused --check names them the same way.
 // --concurrency <n|share> passes node --test --test-concurrency: a whole number of
 // workers, or a share between 0 and 1 of os.availableParallelism(); without it,
 // .fankeel/suite.json's `concurrency` key, else node's own default (test-19).
@@ -349,6 +352,37 @@ function commitIn(tree, given) {
 
 const BASE_NAMES = 10;
 
+// suite-11: the names a node --test TAP run skipped — its `ok N - <name> # SKIP` points —
+// once each, in the order they came.
+function skippedNames(text) {
+    const out = [];
+    for (const line of String(text || '').split(/\r?\n/)) {
+        const m = /^\s*ok \d+ - (.+?)\s+#\s*SKIP\b/i.exec(line);
+        if (m && !out.includes(m[1])) out.push(m[1]);
+    }
+    return out;
+}
+
+// suite-11: beside suite.json, what the last --baseline run skipped: { sha, skipped }.
+const skipsPath = (file) => path.join(path.dirname(file), 'suite-base-skipped.json');
+
+// suite-11: on a refused --check, the red names not red at the base that the base run
+// skipped rather than passed — ` — not run at base <sha8> (skipped there, so not this
+// branch's): <names> — …` — or ''. lib/suite.js blocker still refuses them: land's
+// check is its, and this line only says what the base could not see.
+function notRunAtBase(root, data, projectRoot) {
+    const rec = suite.readRecord(root, data);
+    const file = suite.recordPath(root, data);
+    if (!rec || rec.unreadable || !file) return '';
+    const cmp = suite.againstBase(rec, projectRoot);
+    const kept = readObject(skipsPath(file));
+    if (!cmp || !kept || kept.sha !== cmp.base || !Array.isArray(kept.skipped)) return '';
+    const names = cmp.fresh.filter((n) => kept.skipped.includes(n));
+    if (!names.length) return '';
+    return ' — not run at base ' + cmp.base.slice(0, 8) + " (skipped there, so not this branch's): " + names.join('; ')
+        + ' — the base checkout lacked what they skip without; install it in ' + projectRoot + ' so suite.js links it in, then run --baseline again';
+}
+
 // suite-11: the node_modules directories tree has and a clean checkout lacks — at the
 // top and one directory down, beside a package.json the checkout holds — linked into
 // dir (a junction on Windows, which needs no rights), so a test that skips without its
@@ -499,9 +533,16 @@ function baselineRun(values, root, data, tree) {
     // suite-6: after a run still red in a few files, the base runs only those, each alone.
     const rec = suite.readRecord(root, data);
     const only = rec && !rec.unreadable && rec.ok === false && rec.command === command && Array.isArray(rec.redFiles) && rec.redFiles.length ? rec.redFiles : null;
+    // suite-11: every runSuite of the base reports what it skipped; runFiles keeps only red stdout.
+    const skipped = [];
+    const watch = (t, c, e, o) => {
+        const r = suite.runSuite(t, c, e, o);
+        skipped.push(...skippedNames(r.stdout));
+        return r;
+    };
     const ran = inCleanTree(tree, sha, mine ? (dir) => revertMine(dir, values.session, data.started) : null, (base) => withLock({ session: values.session, tree: base, command }, (env, held) => {
         const opts = { lock: held };
-        return only ? suite.runFiles(base, command, only, env, opts) : suite.retryOnce(base, suite.runSuite(base, command, env, opts), env, opts);
+        return only ? suite.runFiles(base, command, only, env, opts, watch) : suite.retryOnce(base, watch(base, command, env, opts), env, opts);
     }));
     if (ran.fail) return { text: ran.fail, ok: false };
     const result = ran.value;
@@ -512,7 +553,12 @@ function baselineRun(values, root, data, tree) {
     const more = names.length > BASE_NAMES ? ' and ' + (names.length - BASE_NAMES) + ' more' : '';
     const red = names.length ? ' — red at base: ' + names.slice(0, BASE_NAMES).join('; ') + more : '';
     const scope = only ? ' — only ' + only.join(', ') : '';
-    return { text: 'suite: baseline ' + lineOf(result).slice('suite: '.length) + scope + red + ' — in ' + file, ok: true };
+    const skips = [...new Set(skipped)];
+    fs.writeFileSync(skipsPath(file), JSON.stringify({ sha: result.sha, skipped: skips }, null, 2) + '\n');
+    const here = rec && !rec.unreadable && rec.command === command && Array.isArray(rec.failed) ? rec.failed : [];
+    const notRun = here.filter((n) => skips.includes(n));
+    const unrun = notRun.length ? ' — not run at base: ' + notRun.join('; ') : '';
+    return { text: 'suite: baseline ' + lineOf(result).slice('suite: '.length) + scope + red + unrun + ' — in ' + file, ok: true };
 }
 
 // --task and --task-baseline. A usage error exits 2, so a caller tells it from a red check.
@@ -703,7 +749,7 @@ function main(argv) {
     const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
     if (values.check) {
         const why = suite.blocker(root, data, projectRoot);
-        if (why) return { text: 'suite: ' + why, ok: false };
+        if (why) return { text: 'suite: ' + why + notRunAtBase(root, data, projectRoot), ok: false };
         const rec = suite.readRecord(root, data);
         const ran = rec && 'ok' in rec;
         const cmp = ran && rec.ok !== true ? suite.againstBase(rec, projectRoot) : null;
@@ -792,4 +838,4 @@ if (require.main === module) {
     process.exit(r.code != null ? r.code : r.ok ? 0 : 1);
 }
 
-module.exports = { main, waitLine, browserProblem, stallOf, stallLine, busiestNow, uncommittedClaims, linkModules, unlinkModules };
+module.exports = { main, waitLine, browserProblem, stallOf, stallLine, busiestNow, uncommittedClaims, linkModules, unlinkModules, skippedNames };
