@@ -558,3 +558,21 @@ test('cardOf is null for an unknown id', () => {
     const f = fixture();
     assert.equal(card.cardOf(f.root, 'aaaaaaaa-1111-4111-8111-111111111111', { model: null }), null);
 });
+
+// The task card's change map (plan 2026-11-28-todo-patrol-6 共用介面 `blocks` and `Card`): cardOf carries
+// lib/taskcard.js blocksFor's answer. The fixture has no merge and no fk/ branch, so the task's commits
+// are HEAD's commits with its Fankeel-Task trailer; a held answer is read again once the reflog moves.
+const stampOf = (data) => String(data.started).replace(/[-:]/g, '').slice(0, 15);
+test('cardOf carries the change map of the commits the task made, and [] before it made any', () => {
+    const f = fixture();
+    const memo = new Map();
+    assert.deepEqual(card.cardOf(f.root, SID, { model: null, memo }).blocks, []);
+    const g = gitIn(f.root);
+    fs.mkdirSync(path.join(f.root, 'lib'), { recursive: true });
+    fs.writeFileSync(path.join(f.root, 'lib', 'x.js'), 'x\ny\n');
+    g('add', 'lib/x.js');
+    g('commit', '-q', '-m', 'feat: x', '-m', 'Fankeel-Task: task-' + stampOf(f.data));
+    const got = card.cardOf(f.root, SID, { model: null, memo }).blocks;
+    assert.deepEqual(got, [{ name: 'lib/', kind: '+', files: ['lib/x.js'], add: 2, del: 0, evidence: 'none', why: 'feat: x' }]);
+    assert.deepEqual(card.cardOf(f.root, SID, { model: null }).blocks, got, 'the held answer and a fresh read agree');
+});

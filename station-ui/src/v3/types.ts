@@ -83,12 +83,17 @@ export type SpendPayload = {
   };
 };
 
+// B 的 station-ui/src/v3/task/ChangeMap.tsx 的 Block 尚未落地：先照 index 介面表內嵌同形狀，落地後換成 import type。
+type Block = { name: string; kind: '+' | '~' | '-'; files: string[]; add: number; del: number; evidence: 'verified' | 'partial' | 'none'; why: string };
+
 export type Card = {
   row: Row;
   stages: { name: string; state: 'done' | 'now' | 'todo'; ms: number | null; usd: number | null; files: number; outputs: string[]; decision: string | null }[];
   gate: GateSummary | null;
   notes: string[];
   counts: { files: number; diffLines: number; chat: number; dispatch: number };
+  // 第六輪 L 組：lib/station-v3-card.js cardOf 接上 lib/taskcard.js blocksFor；沒有任務 commit 時是空陣列。
+  blocks?: Block[];
 };
 
 export type TabPayload =
