@@ -1083,7 +1083,7 @@ function nowSvg(input: StatusInput, waiting: boolean, cols: number, lang?: Lang)
   let b = text(10, 12, askSay(lang, 'now'), { fill: LIT, bold: true })
   if (run.length) {
     const n = askSay(lang, 'nowRun', { r: run.length, d: agents.length - run.length })
-    b += text(W - px(n), 12, n)
+    b += text(W - px(n), 12, n, { fill: LIT })
   }
   let y = ROW_PX
   const line = (name: string, meta: string): void => {
@@ -1262,7 +1262,11 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     if (v3 && hasSpend && block.some((r) => r.block === 'limits' && r.segs.length)) continue
     const lead = first.segs.length ? [] : [first]
     const body = block.slice(lead.length)
-    keep(lead)
+    // station-v3 §7: the gate question and the task title are both bold at one size, so on the v3 overview the task
+    // block opens on a drawn 16px rule (the blank row it would open on, or one more under 不需要你's why row); the
+    // collapsed blank row of a static page is no gap.
+    if (v3 && body[0]?.block === 'task') parts.push({ source: svgDoc(paneW(cols), ROW_PX, `<line x1="10" y1="8.5" x2="${r1(paneW(cols) - 10)}" y2="8.5" stroke="${LINE}" stroke-width="1"/>`), alt: '', id: 'rule-task' })
+    else keep(lead)
     const top = body[0]
     if (!top) continue
     const name = top.block

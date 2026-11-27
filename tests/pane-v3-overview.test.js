@@ -182,6 +182,23 @@ test('paneParts v3: each of the three frames fits 41×32 (328×512) under the ta
     }
 });
 
+test('paneParts v3: a drawn 16px rule, not a blank row, sits between the gate block and the task title', async () => {
+    for (const name of ['count', 'terminal', 'clear']) {
+        const ps = await draw(FRAMES[name]);
+        const at = ps.findIndex((p) => p.id === 'jump-task');
+        assert.ok(at > 0, name);
+        const gap = ps[at - 1];
+        assert.equal(gap.id, 'rule-task', `${name}: ${ps.map((p) => p.id ?? 'rows').join(',')}`);
+        assert.equal(heightOf(gap), 16, name);
+        assert.match(gap.source, /<line [^>]*stroke-width="1"/, name);
+        // What is above the rule is the gate block (or 不需要你's why row), never the title itself.
+        assert.notEqual(ps[at - 2].id, 'jump-task', name);
+    }
+    // The 不需要你 count row is LIT like the agent rows, not the grey of a meta line.
+    const now = (await draw(FRAMES.clear)).find((p) => p.id === 'jump-now');
+    assert.match(now.source, /<text [^>]*fill="#e4e4e4"[^>]*>3 在跑 · 39 完成</);
+});
+
 test('paneParts without pending keeps F12\'s overview: the donuts and the cards are drawn as before', async () => {
     const input = Object.assign({}, FRAMES.clear);
     delete input.pending;
@@ -206,9 +223,9 @@ async function overviewPage(input, title, more) {
     const { tabsSvg, tabCounts } = await load('pane-svg');
     const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const tabs = tabsSvg('overview', 41, 'zh', undefined, tabCounts(input));
-    const body = (await draw(input, more)).map((x) => ('source' in x ? '<div>' + x.source + '</div>' : '<pre>' + x.rows.map((r) => esc(r.segs.map((g) => g.text).join(''))).join('\n') + '</pre>')).join('');
+    const body = (await draw(input, more)).map((x) => ('source' in x ? '<div>' + x.source + '</div>' : '<pre>' + x.rows.map((r) => esc(r.segs.map((g) => g.text).join('') || ' ')).join('\n') + '</pre>')).join('');
     return '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>' + title + '</title><style>' +
-        'body{margin:0;background:#1f1e1d;color:#e4e4e4;font:12px ui-monospace,Consolas,monospace}.pane{width:328px}pre{margin:0;white-space:pre;color:#8a8a8a}div>svg{display:block}' +
+        'body{margin:0;background:#1f1e1d;color:#e4e4e4;font:12px ui-monospace,Consolas,monospace}.pane{width:328px}pre{margin:0;white-space:pre;color:#8a8a8a;line-height:16px}div>svg{display:block}' +
         '</style></head><body><main data-block="pane-overview"><div class="pane">' + tabs.source + body + '</div></main></body></html>';
 }
 
