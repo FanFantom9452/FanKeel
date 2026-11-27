@@ -4,6 +4,13 @@
 // the source rather than written by hand (design 2026-11-27-station-v3 §10).
 //
 //   node scripts/blocks.js [--root <dir>] [--json]
+//   node scripts/blocks.js [--root <dir>] --affected <page>
+//   node scripts/blocks.js [--root <dir>] --range <a>..<b>
+//
+// `--affected` prints the page's covers whose block its source no longer has
+// (`gone:`): a test guarding a removed or renamed block. It exits 1 when there
+// is one. `--range` does that for every page whose `src` the range's changed
+// paths reach (`pagesTouched`, lib/shots.js), as verify-map.js picks features.
 //
 // A page is a `.fankeel/render.json` page with `src`. Its blocks are the
 // literal `data-block` attributes in the tracked files its `src` globs match;
@@ -16,7 +23,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgsOrExit } = require('../lib/cli.js');
-const { loadTargets } = require('../lib/shots.js');
+const { execFileSync } = require('node:child_process');
+const { loadTargets, pagesTouched } = require('../lib/shots.js');
 const { trackedFiles } = require('../lib/tracked.js');
 
 const SOURCE = /\.(?:[cm]?[jt]sx?|html|vue|svelte)$/i;
@@ -181,13 +189,55 @@ function tableText(model) {
     return out.join('\n');
 }
 
+function affected(model, page) {
+    const p = model.pages.find((x) => x.page === page);
+    if (!p) return null;
+    const have = new Set(p.blocks.map((b) => b.block));
+    return {
+        page,
+        gone: p.covers.filter((c) => !have.has(c.block)),
+        guards: p.covers.filter((c) => have.has(c.block)),
+        unguarded: p.blocks.filter((b) => !b.tests.length).map((b) => b.block),
+    };
+}
+
+function affectedText(a) {
+    const out = ['fankeel blocks --affected ' + a.page + ' — ' + a.gone.length + ' gone, ' + a.guards.length + ' guarded, ' + a.unguarded.length + ' unguarded'];
+    for (const c of a.gone) out.push('gone: ' + a.page + '#' + c.block + ' — ' + c.test);
+    for (const c of a.guards) out.push('guards: ' + a.page + '#' + c.block + ' — ' + c.test);
+    if (a.unguarded.length) out.push('unguarded: ' + a.unguarded.map((b) => a.page + '#' + b).join(', '));
+    if (a.gone.length) out.push('', 'A gone: test covers a block this page no longer renders: point its covers: line at the new name, or retire the test.');
+    return out.join('\n');
+}
+
 function main(argv) {
-    const { values } = parseArgsOrExit('blocks', argv, { root: { type: 'string' }, json: { type: 'boolean' } });
+    const { values } = parseArgsOrExit('blocks', argv, {
+        root: { type: 'string' }, json: { type: 'boolean' }, affected: { type: 'string' }, range: { type: 'string' },
+    });
     const root = path.resolve(values.root || process.cwd());
+    const asked = values.affected !== undefined || values.range !== undefined;
     const loaded = load(root);
-    if (!loaded) return { text: 'fankeel blocks: no .fankeel/render.json under ' + root + ', so there are no pages to read.', code: 0 };
+    if (!loaded) return { text: 'fankeel blocks: no .fankeel/render.json under ' + root + ', so there are no pages to read.', code: asked ? 2 : 0 };
     if (loaded.refusal) return { text: 'fankeel blocks: ' + loaded.refusal, code: 2 };
     const model = table(root, loaded.targets);
+    if (values.affected !== undefined) {
+        const a = affected(model, values.affected);
+        if (!a) return { text: 'fankeel blocks: render.json has no page "' + values.affected + '" with a src; it has ' + model.pages.map((p) => p.page).join(', '), code: 2 };
+        return { text: affectedText(a), code: a.gone.length ? 1 : 0 };
+    }
+    if (values.range !== undefined) {
+        let changed;
+        try {
+            changed = execFileSync('git', ['diff', '--name-only', '--relative', values.range],
+                { windowsHide: true, cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/).filter(Boolean);
+        } catch (e) {
+            return { text: 'fankeel blocks: git could not read ' + values.range, code: 2 };
+        }
+        const pages = pagesTouched(loaded.targets, changed);
+        if (!pages.length) return { text: 'fankeel blocks --range ' + values.range + " — no render.json page's src reaches the changed paths", code: 0 };
+        const all = pages.map((p) => affected(model, p));
+        return { text: all.map(affectedText).join('\n\n'), code: all.some((a) => a.gone.length) ? 1 : 0 };
+    }
     if (values.json) return { text: JSON.stringify(model, null, 2), code: 0 };
     return { text: tableText(model), code: 0 };
 }
@@ -198,4 +248,4 @@ if (require.main === module) {
     process.exitCode = r.code;
 }
 
-module.exports = { load, scanSource, coversOf, table, tableText, main, GENERATED_LINE };
+module.exports = { load, scanSource, coversOf, table, tableText, affected, affectedText, main, GENERATED_LINE };

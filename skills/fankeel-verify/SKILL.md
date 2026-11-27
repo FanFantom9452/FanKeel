@@ -61,10 +61,9 @@ Skipping any step is not verifying.
 | A cost, token or count figure | one command's raw, unpiped, untruncated output, pasted verbatim | a model's estimate, a retyped command, a number carried over from an earlier run |
 
 A figure here has broken three ways on this repository alone: a report's own
-number cut to ten by a piped `head`, a rewritten regex that miscounted twice
-running, and a number retyped from memory instead of re-run. The row above is
-what stops all three — the evidence cell is the command's own output, not a
-description of what it should have said.
+number cut to ten by a piped `head`, a regex that miscounted twice, and a
+number retyped from memory. The row above stops all three: the evidence cell
+is the command's own output.
 
 **The upstream table.** Where `sources` prints a `judgement` line, the report
 carries a table headed `| 上游 path:行 | 證據 |`: one row per rule in each
@@ -286,6 +285,8 @@ table: the `F<n>`, its `done when`, and the reviewer's `walk F<n>: ok` or
 `stuck:` line as the evidence; a `stuck:` row is a defeated row.
 Before it goes out, run `node <plugin>/scripts/render.js preflight` and start each `down:` origin's `start:` in your own background Bash (where it reads `start: none declared`, ask now); one refused is asked now with its `allow:` line, never queued.
 Leave it off a change with no screen behind it.
+Each changed page: `node <plugin>/scripts/blocks.js --range <base>..HEAD` lists
+tests guarding a removed block; a `gone:` line is a defeated row.
 No `.fankeel/render.json` is not a reason to skip the render reviewer: give it a page path. It has no way past: not a ruling, and never a gate option such as "look manually" or "back to build".
 Its return, saved under `.fankeel/build/task-<started>/`, is the file build
 passes as `ledger.js --plan <file> --range <BASE>..<sha> --render <file> fix "<what>"`

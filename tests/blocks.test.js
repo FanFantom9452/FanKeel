@@ -151,3 +151,77 @@ test('blocks.js refuses an unknown flag with exit 2', () => {
   assert.equal(r.status, 2);
   assert.match(r.stderr, /^blocks: unknown argument --nope/);
 });
+
+const commit = (root, msg) => {
+  execFileSync('git', ['add', '-A'], { cwd: root });
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', msg], { cwd: root });
+};
+
+test('removing a data-block makes --affected name the test that covers it, and exit 1', () => {
+  const root = repo({ 'ui/home/Home.tsx': HOME, 'tests/home.test.js': HOME_TEST });
+  const before = run(root, '--affected', 'home');
+  assert.equal(before.status, 0, before.stdout);
+  assert.match(before.stdout, /^fankeel blocks --affected home — 0 gone, 2 guarded, 2 unguarded\n/);
+  write(root, { 'ui/home/Home.tsx': HOME.replace('    <div data-block={"quota-bars"} />\n', '') });
+  const after = run(root, '--affected', 'home');
+  assert.equal(after.status, 1, after.stdout);
+  assert.match(after.stdout, /^fankeel blocks --affected home — 1 gone, 1 guarded, 2 unguarded\n/);
+  assert.match(after.stdout, /\ngone: home#quota-bars — tests\/home\.test\.js:1\n/);
+  assert.match(after.stdout, /\nguards: home#gate-card — tests\/home\.test\.js:1\n/);
+  assert.match(after.stdout, /\nunguarded: home#home, home#spend-bars\n/);
+});
+
+test('a renamed block reads as gone under its old name and unguarded under its new one', () => {
+  const root = repo({ 'ui/home/Home.tsx': HOME.replace("data-block='gate-card'", "data-block='gate'"), 'tests/home.test.js': HOME_TEST });
+  const r = run(root, '--affected', 'home');
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /\ngone: home#gate-card — tests\/home\.test\.js:1\n/);
+  assert.match(r.stdout, /\nunguarded: home#home, home#gate, home#spend-bars\n/);
+});
+
+test('--affected on a page with no src in render.json exits 2 and names the pages it has', () => {
+  const r = run(repo({}), '--affected', 'nope');
+  assert.equal(r.status, 2);
+  assert.match(r.stdout, /^fankeel blocks: render\.json has no page "nope" with a src; it has home, list\n/);
+});
+
+test('--range checks every page the changed paths reach and only those', () => {
+  const root = repo({ 'ui/home/Home.tsx': HOME, 'ui/list/List.tsx': LIST, 'tests/home.test.js': HOME_TEST });
+  commit(root, 'one');
+  write(root, { 'ui/list/List.tsx': LIST.replace('<ul data-block="rows"', '<ul data-block="items"') });
+  commit(root, 'two');
+  const r = run(root, '--range', 'HEAD~1..HEAD');
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /^fankeel blocks --affected list — 1 gone, 0 guarded, 1 unguarded\n/);
+  assert.match(r.stdout, /\ngone: list#rows — tests\/home\.test\.js:2\n/);
+  assert.doesNotMatch(r.stdout, /--affected home/);
+});
+
+test('--range that reaches no page says so and exits 0; one git cannot read exits 2', () => {
+  const root = repo({ 'ui/home/Home.tsx': HOME, 'README.md': 'a\n' });
+  commit(root, 'one');
+  write(root, { 'README.md': 'b\n' });
+  commit(root, 'two');
+  const r = run(root, '--range', 'HEAD~1..HEAD');
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /^fankeel blocks --range HEAD~1\.\.HEAD — no render\.json page's src reaches the changed paths\n/);
+  const bad = run(root, '--range', 'nope..HEAD');
+  assert.equal(bad.status, 2);
+  assert.match(bad.stdout, /^fankeel blocks: git could not read nope\.\.HEAD\n/);
+});
+
+test('on this repository the v3 home page has blocks and none of its covers is gone', () => {
+  const loaded = blocks.load(ROOT);
+  assert.ok(loaded && loaded.targets, 'this repository has a readable .fankeel/render.json');
+  const home = blocks.table(ROOT, loaded.targets).pages.find((p) => p.page === 'v3-home');
+  assert.ok(home, 'render.json gives v3-home a src');
+  assert.ok(home.blocks.length > 0, 'v3-home has no data-block in its src');
+  const r = run(ROOT, '--affected', 'v3-home');
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /^fankeel blocks --affected v3-home — 0 gone, /);
+});
+
+test('fankeel-verify runs blocks.js over the range and reads gone: as a defeated row', () => {
+  const flat = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-verify', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.match(flat, /Leave it off a change with no screen behind it\. Each changed page: `node <plugin>\/scripts\/blocks\.js --range <base>\.\.HEAD` lists tests guarding a removed block; a `gone:` line is a defeated row\./);
+});
