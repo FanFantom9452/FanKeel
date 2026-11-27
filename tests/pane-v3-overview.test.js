@@ -1,7 +1,7 @@
 'use strict';
 // covers: pane#pane-ask
-// station-v3 §7 (.fankeel/build/2026-11-27-station-redesign/mockup-F6.html): the overview's first row is the gate
-// countdown, the terminal wait keyed on gateAt, or 不需要你; the rows under it fit 41×32.
+// station-v3 §7 kept for the gate block (countdown, terminal wait keyed on gateAt, or 不需要你); pane-37
+// (.fankeel/build/2026-11-28-pane-merged/mockup.html): under it the previous overview's graphics, all in 41×32.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -108,10 +108,20 @@ const FRAMES = {
     terminal: frame({ gateAt: NOW - 16 * M, pending: null, agents: DONE }),
     clear: frame({ pending: null, agents: [...RUNNING, ...DONE] }),
 };
+// design.md Pane 總覽資料, extreme column: four questions of 80 characters, 999 agents, 999 TODO, $9,999.99.
+const LONG_Q = (i) => ({ question: ('第' + i + '題' + '很長的題目'.repeat(16)).slice(0, 80), header: 'design', options: [{ label: '照這樣，畫其餘 (Recommended)' }, { label: '改圖' }, { label: '暫停' }] });
+const MANY = Array.from({ length: 999 }, (_, i) => node(100 + i, i < 3 ? null : NOW - M, 0.1));
+const TODOS_999 = [['ready', 210], ['decision', 87], ['blocked', 102], ['watch', 600]].flatMap(([state, n]) => Array.from({ length: n }, (_, i) => ({ id: `${state}-${i}`, title: state + i, state })));
+const SPEND_MAX = { main: cat(2899.99, 29), foreground: null, background: cat(7100, 71), workflow: null, total: 9999.99 };
+// The user's 11-28 limits: ctx 640k of a 1M window compacting at 780k, 5h 62% resetting in 110 min, 7d 48% resetting in
+// three days (4 of 7 days gone, so 9 points under pace). paneParts reads them from more.context and more.limits.
+const CTX = { tokens: 640000, at: 780000, window: 1000000 };
+const LIMS = [{ kind: 'five_hour', percentUsed: 62, resetsAt: new Date(NOW + 110 * M).toISOString() }, { kind: 'seven_day', percentUsed: 48, resetsAt: new Date(NOW + 3 * 1440 * M).toISOString() }];
+const EXTREME = frame({ gateAt: PENDING.at, pending: { questions: [1, 2, 3, 4].map(LONG_Q), at: PENDING.at, until: PENDING.until }, agents: MANY, todos: TODOS_999 });
 const draw = async (input, more = {}) => {
     const { paneParts } = await load('pane-svg');
     const { statusRows } = await load('pane-status');
-    return paneParts(input, statusRows(input), Object.assign({ client: true, spend: SPEND, gate: input.pending && input.pending.until > NOW ? input.pending : null }, more));
+    return paneParts(input, statusRows(input), Object.assign({ client: true, spend: SPEND, context: CTX, limits: LIMS, gate: input.pending && input.pending.until > NOW ? input.pending : null }, more));
 };
 const heightOf = (p) => ('rows' in p ? p.rows.length * 16 : Number(/height="([\d.]+)"/.exec(p.source)[1]));
 
@@ -149,39 +159,73 @@ test('paneParts v3: the terminal wait is 等你回答 · 已等 16 分 and clear
     assert.ok(!clear.some((p) => p.id === 'jump-gate'));
 });
 
-test('paneParts v3: 現在在做, the spend rows and the TODO counts replace the cards and both donuts', async () => {
+test('paneParts v3 (pane-37): under the gate block the ctx/5h/7d row, the two cards and the TODO and spend rings', async () => {
     const ps = await draw(FRAMES.clear);
-    const now = ps.find((p) => p.id === 'jump-now');
-    assert.ok(now, ps.map((p) => p.id).join(','));
-    assert.ok(words(now.source).includes('現在在做'));
-    assert.ok(words(now.source).includes('3 在跑 · 39 完成'));
-    assert.ok(words(now.source).includes('mockup F6 Pane'));
-    assert.ok(words(now.source).includes('Shell · 138 分'));
-    const idle = (await draw(FRAMES.terminal)).find((p) => p.id === 'jump-now');
-    assert.ok(words(idle.source).includes('等你，沒有代理在跑'));
-    const spend = ps.find((p) => p.id === 'jump-spend');
-    assert.ok(words(spend.source).includes('$37.57'));
-    assert.ok(words(spend.source).includes('主對話 $10.87 · 代理 $26.70'));
-    assert.ok(words(spend.source).includes('ctx 19%'));
-    assert.ok(words(spend.source).includes('7d 10%'));
-    const todo = ps.find((p) => p.id === 'jump-todo');
-    assert.deepEqual(words(todo.source), ['TODO', '78', '可做', '16', '待決定', '6', '卡住', '12', '觀察', '44']);
-    assert.ok(!ps.some((p) => p.source && p.source.includes('dn-sweep')), 'no donut on the v3 overview');
-    assert.ok(!ps.some((p) => p.id === 'cards'));
-    assert.ok(!ps.some((p) => p.source && /<text [^>]*>5h</.test(p.source)));
+    const ids = ps.map((p) => p.id ?? 'rows');
+    assert.ok(!ids.includes('jump-now') && !ids.includes('jump-todo') && !ids.includes('jump-spend'), ids.join(','));
+    const meters = ps.find((p) => p.id === 'jump-limits');
+    assert.ok(meters, ids.join(','));
+    // The old limitsSvg, unchanged: one 22px row a meter (80px, three rows), ctx against the window with the grey
+    // compact-point line, 5h and 7d with their even-pace ticks, 7d's signed deviation.
+    assert.deepEqual(words(meters.source).filter((w) => ['ctx', '5h', '7d'].includes(w)), ['ctx', '5h', '7d']);
+    for (const w of ['640k', '/1M', '62%', '48%', '-9%']) assert.ok(words(meters.source).includes(w), `${w}: ${words(meters.source).join(' | ')}`);
+    assert.equal((meters.source.match(/width="2" height="18" rx="1"/g) || []).length, 1, 'the compact line inside the window');
+    assert.equal((meters.source.match(/width="1.5" height="16"/g) || []).length, 2, 'the 5h and 7d pace ticks');
+    assert.equal(heightOf(meters), 80);
+    assert.deepEqual(meters.hits[0].act, { press: 'tab', tab: 'spend' });
+    // 5h unread: a dashed well and a grey —, never left out; the alt says it too.
+    const unread = (await draw(FRAMES.clear, { limits: LIMS.slice(1) })).find((p) => p.id === 'jump-limits');
+    assert.ok(words(unread.source).includes('5h') && words(unread.source).includes('—'), words(unread.source).join(' | '));
+    assert.match(unread.source, /stroke-dasharray="2 2"/);
+    assert.match(unread.alt, /5h\s+—/);
+    const cards = ps.find((p) => p.id === 'cards');
+    assert.ok(cards, ids.join(','));
+    assert.deepEqual(cards.hits.map((h) => h.act.tab), ['agents', 'shell']);
+    assert.equal(heightOf(cards), 64);
+    assert.match(cards.source, /font-size="16" font-weight="700" text-anchor="end">42</);
+    assert.match(cards.alt, /代理 42 · 39 完成/);
+    assert.match(cards.alt, /背景終端 1 · 1 在跑/);
+    const rings = ps.find((p) => p.id === 'donuts');
+    assert.ok(rings, ids.join(','));
+    assert.equal((rings.source.match(/class="dn-arc"/g) || []).length, 6, 'four TODO arcs and two spend arcs');
+    assert.ok(rings.source.includes('dn-sweep'));
+    assert.ok(words(rings.source).includes('78'));
+    assert.ok(words(rings.source).includes('$37.57'));
+    assert.ok(words(rings.source).includes('已知'));
+    assert.deepEqual(rings.hits.map((h) => h.act), [{ press: 'tab', tab: 'todo' }, { press: 'tab', tab: 'spend' }]);
+    assert.match(rings.alt, /可做 16、待決定 6、卡住 12、觀察 44/);
+    assert.match(rings.alt, /主對話 \$10\.87、代理 \$26\.70/);
+    assert.equal(heightOf(rings), 80);
 });
 
-test('paneParts v3: each of the three frames fits 41×32 (328×512) under the tab bar with no scroll', async () => {
+test('paneParts v3 (pane-37): a 1px LINE hairline between every block — gate | task | limits | cards | TODO+spend | foot', async () => {
+    for (const name of ['count', 'terminal', 'clear']) {
+        const ps = await draw(FRAMES[name]);
+        const ids = ps.map((p) => p.id ?? 'rows').join(',');
+        // gate | task is rule-task; the others are drawn at the bottom of the part above the boundary.
+        assert.ok(ps.some((p) => p.id === 'rule-task'), `${name}: ${ids}`);
+        for (const id of ['jump-task', 'jump-limits', 'cards', 'donuts']) {
+            const p = ps.find((x) => x.id === id);
+            assert.ok(p, `${name}: no ${id} in ${ids}`);
+            assert.match(p.source, /<line x1="10" [^>]*stroke="#7a7a7a" stroke-width="1"\/>/, `${name}: ${id}`);
+        }
+    }
+});
+test('paneParts v3: count, terminal wait, clear, empty and the extreme data each fit 41×32 (328×512) under the tab bar with no scroll', async () => {
     const { tabsSvg, tabCounts } = await load('pane-svg');
-    for (const [name, input] of Object.entries(FRAMES)) {
-        const ps = await draw(input);
+    const cases = [...Object.entries(FRAMES).map(([name, input]) => [name, input, {}]), ['empty', OVERVIEW_EMPTY, {}], ['extreme', EXTREME, { spend: SPEND_MAX }]];
+    for (const [name, input, more] of cases) {
+        const ps = await draw(input, more);
         const tabs = tabsSvg('overview', 41, 'zh', undefined, tabCounts(input)).rows * 16;
         const sum = ps.reduce((n, p) => n + heightOf(p), 0);
         assert.ok(tabs + sum <= 512, `${name}: tabs ${tabs} + parts ${sum} > 512 — ${ps.map((p) => `${p.id ?? 'rows'}:${heightOf(p)}`).join(' ')}`);
         for (const p of ps) if (p.source) assert.ok(p.source.length < 131072, `${name}: ${p.id} over SVG_MAX`);
     }
+    const rings = (await draw(EXTREME, { spend: SPEND_MAX })).find((p) => p.id === 'donuts');
+    assert.ok(words(rings.source).includes('999'));
+    // $9,999.99 rounds to whole dollars at 1000 and up, as spendSvg's centre does.
+    assert.ok(words(rings.source).includes('$10,000'));
 });
-
 test('paneParts v3: a drawn 16px rule, not a blank row, sits between the gate block and the task title', async () => {
     for (const name of ['count', 'terminal', 'clear']) {
         const ps = await draw(FRAMES[name]);
@@ -194,9 +238,11 @@ test('paneParts v3: a drawn 16px rule, not a blank row, sits between the gate bl
         // What is above the rule is the gate block (or 不需要你's why row), never the title itself.
         assert.notEqual(ps[at - 2].id, 'jump-task', name);
     }
-    // The 不需要你 count row is LIT like the agent rows, not the grey of a meta line.
-    const now = (await draw(FRAMES.clear)).find((p) => p.id === 'jump-now');
-    assert.match(now.source, /<text [^>]*fill="#e4e4e4"[^>]*>3 在跑 · 39 完成</);
+    // pane-37: below the task every block opens on no blank row; the hairlines sit inside the parts.
+    const clear = await draw(FRAMES.clear);
+    const from = clear.findIndex((p) => p.id === 'jump-task');
+    const blanks = clear.slice(from, clear.findIndex((p) => p.id === 'foot')).filter((p) => 'rows' in p && p.rows.every((r) => !r.segs.length));
+    assert.equal(blanks.length, 0, clear.map((p) => p.id ?? 'rows').join(','));
 });
 
 test('paneParts without pending keeps F12\'s overview: the donuts and the cards are drawn as before', async () => {
@@ -207,14 +253,15 @@ test('paneParts without pending keeps F12\'s overview: the donuts and the cards 
     assert.ok(!ps.some((p) => p.id === 'jump-now'));
 });
 
-test('paneParts v3: the parts run 現在在做, then the spend, then the TODO counts (mockup-review-F6.md:31)', async () => {
-    const ids = (ps) => ps.map((p) => p.id).filter((id) => ['jump-now', 'jump-spend', 'jump-todo'].includes(id));
-    assert.deepEqual(ids(await draw(FRAMES.clear)), ['jump-now', 'jump-spend', 'jump-todo']);
-    // No priced spend yet: the spend part is drawn from the limits block alone, and keeps its place under 現在在做.
+test('paneParts v3: the parts run the meters, the cards, the rings, then the foot (mockup.html pane-limits, pane-cards, pane-donuts)', async () => {
+    const ids = (ps) => ps.map((p) => p.id).filter((id) => ['jump-limits', 'cards', 'donuts', 'foot'].includes(id));
+    assert.deepEqual(ids(await draw(FRAMES.clear)), ['jump-limits', 'cards', 'donuts', 'foot']);
+    // No priced spend: the spend ring is the grey track with a dash, and keeps its place beside the TODO ring.
     const bare = Object.assign({}, FRAMES.clear, { main: { model: 'opus 5.5', effort: 'high' }, agents: RUNNING.map((a) => Object.assign({}, a, { spend: null })) });
-    assert.deepEqual(ids(await draw(bare, { spend: null })), ['jump-now', 'jump-spend', 'jump-todo']);
+    const ps = await draw(bare, { spend: null });
+    assert.deepEqual(ids(ps), ['jump-limits', 'cards', 'donuts', 'foot']);
+    assert.ok(words(ps.find((p) => p.id === 'donuts').source).includes('—'));
 });
-
 // The pages .fankeel/render.json shoots as `pane-overview` (count, plus its empty state), `pane-overview-terminal` and
 // `pane-overview-clear`: the Pane is drawn inside Claude Code and served nowhere, so this writes each frame's overview
 // at 328 wide, as paneParts makes it, into a static page (the way tests/pane-todo-press.test.js writes pane-todo).

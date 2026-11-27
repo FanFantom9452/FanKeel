@@ -501,7 +501,7 @@ test('a press on the tab bar switches the Desktop Pane tab: Tasks lists the note
     assert.equal(tabBar(before).children[1].props.position, 'absolute');
     assert.equal(tabBar(before).children[1].children[0].tag, 'Client');
     assert.ok(!(await texts()).some((r) => r.includes('終端維持文字')));
-    assert.ok(layers(before).some((l) => l.client.props.id === 'jump-now' && l.svg.props.alt.includes('筆記 1')));
+    assert.ok(layers(before).some((l) => l.client.props.id === 'cards' && l.svg.props.alt.includes('筆記 1')));
     assert.equal(await press(hooks, $, 'tabs', centre(tabsSvg('overview', 41).hits[3])), 'next');
     const after = await pane('desktop');
     assert.ok(tabBar(after).children[0].props.alt.includes('▸任務'));
@@ -514,9 +514,9 @@ test('every Client hit layer lies over its Svg row for row, and a press at each 
     const tree = await pane('desktop');
     const found = layers(tree);
     // F12: the overview counts the plan steps in the summary row, so its tasks block and that fold head are gone.
-    // design §4: the ask row, hit layer remote, is the overview's first part, under the tab bar. station-v3 §7: hooks/pane.ts
-    // passes pending, so the counts are 現在在做, the meters the spend part and the TODO its counts, in the mockup's order.
-    assert.deepEqual(found.map((l) => l.client.props.id), ['tabs', 'remote', 'jump-task', 'jump-now', 'jump-spend', 'jump-todo', 'foot']);
+    // design §4: the ask row, hit layer remote, is the overview's first part, under the tab bar. pane-37: hooks/pane.ts
+    // passes pending, so under the task come the ctx/5h/7d row, the two cards and the TODO and spend rings.
+    assert.deepEqual(found.map((l) => l.client.props.id), ['tabs', 'remote', 'jump-task', 'jump-limits', 'cards', 'donuts', 'foot']);
     for (const { box, svg, client } of found) {
         const [, w, h] = /^<svg [^>]*width="([\d.]+)" height="([\d.]+)"/.exec(svg.props.source).map(Number);
         // The Svg is as many 16px rows tall as the Box and its Client, and the Pane's 41 cells wide.
@@ -525,13 +525,13 @@ test('every Client hit layer lies over its Svg row for row, and a press at each 
         assert.equal(w, 41 * 8);
         for (const t of client.props.targets) assert.ok(t.x >= 0 && t.y >= 0 && t.x + t.w <= 41 && t.y + t.h <= box.props.height, `${client.props.id}: ${JSON.stringify(t)}`);
     }
-    // station-v3 §7: each part of the overview opens its own tab: 現在在做 the agents, the TODO counts the todo, the spend the spend tab.
-    for (const [id, word, tab] of [['jump-now', '前往代理', '▸代理'], ['jump-todo', '前往TODO', '▸TODO'], ['jump-spend', '前往花費', '▸花費']]) {
+    // pane-37: the meters open the spend tab, the agents card the agents tab, the TODO ring the TODO tab, the spend ring the spend tab.
+    for (const [id, at, word, tab] of [['jump-limits', 0, '前往花費', '▸花費'], ['cards', 0, '前往代理', '▸代理'], ['donuts', 0, '前往TODO', '▸TODO'], ['donuts', 1, '前往花費', '▸花費']]) {
         const fresh = await drawn({ client: true });
-        const [go] = layers(await fresh.pane('desktop')).find((l) => l.client.props.id === id).client.props.targets;
+        const go = layers(await fresh.pane('desktop')).find((l) => l.client.props.id === id).client.props.targets[at];
         assert.ok(go.name.endsWith(word), go.name);
         await press(fresh.hooks, fresh.$, id, { x: go.x + Math.floor(go.w / 2), y: go.y + Math.floor(go.h / 2) });
-        assert.ok(tabBar(await fresh.pane('desktop')).children[0].props.alt.includes(tab), id);
+        assert.ok(tabBar(await fresh.pane('desktop')).children[0].props.alt.includes(tab), `${id} ${at}`);
     }
 });
 
@@ -734,7 +734,7 @@ test('overviewLimits: ctx in whole percent of the window, else of the compact th
     assert.deepEqual(overviewLimits(null, limits), { ctx: null, five: 46, seven: 64 });
 });
 
-test('F12: on Claude Desktop the overview draws the gate ring from the pending file\'s at to its until, and the ctx and 7d meters in its spend part', async () => {
+test('F12: on Claude Desktop the overview draws the gate ring from the pending file\'s at to its until, and ctx in the limits block', async () => {
     const { pane, store, tick } = await drawn({ client: true });
     const T = Date.now();
     store[ROOT + '/.fankeel/build/task-20261010T203351/build-pending.json'] = JSON.stringify({ questions: [{ question: 'Go on?', options: [{ label: 'Yes' }] }], at: T - 30000, until: T + 30000 });
@@ -745,10 +745,10 @@ test('F12: on Claude Desktop the overview draws the gate ring from the pending f
     // Half of the 60 seconds left, give or take the second the test took: about half a circle of 40.8.
     const share = Number(/stroke-dasharray="([\d.]+) 40\.8"/.exec(gate.props.source)[1]) / 40.8;
     assert.ok(share > 0.45 && share <= 0.53, String(share));
-    // station-v3 §7: the v3 overview's spend part carries ctx and 7d; 5h is the spend tab's.
-    const meters = svgs.find((n) => words(n.props.source).includes('ctx 40%'));
-    assert.ok(meters, 'no spend Svg with the meters');
-    assert.ok(words(meters.props.source).includes('7d 64%'), words(meters.props.source).join(' | '));
+    // pane-37: the v3 overview draws the old limitsSvg on its own again: ctx as tokens against the window.
+    const meters = svgs.find((n) => /<text [^>]*>ctx<\/text>/.test(n.props.source) && words(n.props.source).includes('/1M'));
+    assert.ok(meters, 'no limits Svg');
+    assert.ok(words(meters.props.source).includes('400k'), words(meters.props.source).join(' | '));
 });
 
 // remoteOf through the Desktop overview's ask row, whose chip carries 遠端 (design §4), on a fake engine with just what the tick touches.

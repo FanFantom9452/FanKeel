@@ -3,15 +3,19 @@
 // docs/90-agent/plans/2026-10-14-pane-svg-design.md is the design; the overview that took in the band's fields
 // (2026-11-17, F12) is .fankeel/build/2026-11-17-station-v2/mockup-F12.html.
 
-// tsc under .claude-plugin/types/tsconfig.json reports TS5097 on each import below: that config lacks
-// allowImportingTsExtensions, and Node's type stripping needs the .ts extension to load these files. It is the
-// config's diagnostic, not this file's; every other diagnostic here is fixed (docs/90-agent/todo/pane-svg-1.md).
+// `claude plugin validate` reports TS5097 on each value import below: its compiler options lack
+// allowImportingTsExtensions, and Node's type stripping needs the .ts extension to load these files. A tsconfig.json
+// at the plugin root or in hooks/ is not read by it (tried on 2.1.332), so each value import carries mod.ts's @ts-ignore.
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { TODO, GUARD, CONNECTED, FLAG, WHERE, INK, RAMP, stageColor, claimsOf, ago, DONE, OUT, TABS, RAILS, todoCount, TODO_STATES, pickSay, handed, askState, askSay } from './pane-status.ts'
 import type { Entry, Other, Row, Seg, StatusInput, Tab, Fold, TodoEntry } from './pane-status.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { str, list, kilo, ctxPaint, ctxWindowPaint, fivePaint, weekPaint, deviation, elapsed, FIVE_HOURS, limitOf, signed, minutes, secondsLeft, DIM } from './pane-bar.ts'
 import type { Context, Limit } from './pane-bar.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { KEEP_MS, shellLabel } from './pane-shell.ts'
 import type { AgentNode, SpendCat, SpendCats, SpendWho } from './pane-agents.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { say } from './pane-lang.ts'
 import type { Lang, Word } from './pane-lang.ts'
 
@@ -129,7 +133,7 @@ export function gateSvg(gate: { until: number; at: number | null }, now: number,
 // with neither the count alone; 5h and 7d carry a thin grey tick at the even pace. '' with nothing to draw.
 const LIMIT_ROW = 22
 const LIMIT_X = 36
-export function limitsSvg(context: Context | null, limits: Limit[], now: number, cols: number, inset = 0): string {
+export function limitsSvg(context: Context | null, limits: Limit[], now: number, cols: number, inset = 0, fiveNone = false): string {
   const W = paneW(cols)
   const LW = Math.max(40, W - LIMIT_X - 124 - inset)
   let b = ''
@@ -170,6 +174,13 @@ export function limitsSvg(context: Context | null, limits: Limit[], now: number,
     const paint = fivePaint(five.percentUsed)
     const gone = elapsed(five, now, FIVE_HOURS)
     meter('5h', five.percentUsed / 100, paint.color, gone === null ? '' : pace(gone), [{ s: `${Math.round(five.percentUsed)}%`, bold: true }, ...warn(paint.mark, paint.color)])
+  }
+  else if (fiveNone) {
+    // pane-37: 5h unread keeps its row on the v3 overview, a dashed well and a grey —.
+    b += text(10, y + 15, '5h')
+    b += `<rect x="${r1(LIMIT_X + 0.5)}" y="${y + 6.5}" width="${r1(LW - 1)}" height="9" rx="2" fill="none" stroke="${LINE}" stroke-width="1" stroke-dasharray="2 2"/>`
+    b += text(LIMIT_X + LW + 6, y + 15, '—')
+    y += LIMIT_ROW
   }
   const week = limitOf(limits, 'seven_day')
   if (week) {
@@ -509,7 +520,7 @@ function cardsOf(input: StatusInput): Card[] {
 
 // The count cards, two to a row and an odd last one the width of the Pane: an icon, the block's name, a big
 // number, a bar of its parts and the parts in words; a press on a card opens its tab.
-function cardsSvg(cards: Card[], cols: number, lang?: Lang, mark?: Mark): { source: string; hits: Hit[] } | null {
+function cardsSvg(cards: Card[], cols: number, lang?: Lang, mark?: Mark, size = 20): { source: string; hits: Hit[] } | null {
   if (!cards.length) return null
   const W = paneW(cols)
   const X0 = 3
@@ -555,7 +566,7 @@ function cardsSvg(cards: Card[], cols: number, lang?: Lang, mark?: Mark): { sour
       b += icon(c.k, x + PADX, y + 7, ink)
       b += text(x + PADX + 20, y + 18, label, { fill: ink })
       b += icon('go', x + PADX + 20 + px(label) + 2 + (state === 'hover' ? 2 : 0), y + 8, ink, 12)
-      b += `<text x="${r1(x + c.cw - PADX)}" y="${y + 22}" fill="${ink}" font-size="20" font-weight="700" text-anchor="end">${c.n}</text>`
+      b += `<text x="${r1(x + c.cw - PADX)}" y="${y + 22}" fill="${ink}" font-size="${size}" font-weight="700" text-anchor="end">${c.n}</text>`
       const bx = x + PADX
       const bw = c.cw - 2 * PADX
       const by = y + 29
@@ -876,7 +887,7 @@ export function footSvg(station: Seg | null, next: Seg | null, idle: string, col
   const ver = version === undefined ? '' : `v${version ?? '?'}`
   const verW = ver ? 10 + px(ver) + 8 : 0
   const opts = (live ? [{ en: true, full: true }, { en: false, full: true }] : [{ en: true, full: true }, { en: false, full: true }, { en: false, full: false }]).map((o) => ({ ...o, ver: false }))
-  if (ver) opts.unshift({ ...opts[0], ver: true })
+  if (ver) opts.unshift({ en: true, full: true, ...opts[0], ver: true })
   const leftW = (o: { full: boolean }): number => (live ? btnW : idle ? hintW(o.full) : 0)
   const rightW = (o: { en: boolean }): number => (next ? langW(o.en) : 0)
   const g = opts.find((o) => (o.ver ? verW : 0) + leftW(o) + 4 + rightW(o) <= W) ?? { en: false, full: false, ver: false }
@@ -1071,89 +1082,112 @@ function routeSpan(rows: Row[], entry: Entry): [number, number] {
   return [from, to]
 }
 
-// station-v3 §7 (mockup-F6.html pane-now): 現在在做 and, right, N 在跑 · N 完成; then up to three running agents, each
-// its title and `model · $`; with none running, 等你 while a gate waits, else nothing runs; then the newest running
-// shell with Shell · N 分. 16px between a cut name and its meta (mockup-review-F6.md).
-function nowSvg(input: StatusInput, waiting: boolean, cols: number, lang?: Lang): string {
-  const W = paneW(cols) - GO_PX
-  const all = (l: AgentNode[]): AgentNode[] => l.flatMap((a) => [a, ...all(a.kids)])
-  const agents = all(input.agents ?? []).filter((a) => !a.group)
-  const run = agents.filter((a) => a.end === null)
-  const shell = (input.shells ?? []).filter((s) => s.end === null).sort((a, b) => b.at - a.at)[0]
-  let b = text(10, 12, askSay(lang, 'now'), { fill: LIT, bold: true })
-  if (run.length) {
-    const n = askSay(lang, 'nowRun', { r: run.length, d: agents.length - run.length })
-    b += text(W - px(n), 12, n, { fill: LIT })
-  }
-  let y = ROW_PX
-  const line = (name: string, meta: string): void => {
-    b += text(10, y + 12, fitPx(name, Math.max(12, W - 10 - px(meta) - 16)), { fill: LIT, title: name })
-    b += text(W - px(meta), y + 12, meta)
-    y += ROW_PX
-  }
-  for (const a of run.slice(0, 3)) line(a.title, `${a.model}${a.spend && Number.isFinite(a.spend.usd) ? ` · $${a.spend.usd.toFixed(2)}` : ''}`)
-  if (!run.length) {
-    b += text(10, y + 12, fitPx(askSay(lang, waiting ? 'nowIdle' : 'nowNone'), W - 10))
-    y += ROW_PX
-  }
-  if (shell) line(shellLabel(shell.command, shell.description), askSay(lang, 'shellMin', { n: Math.max(0, Math.floor((input.now - shell.at) / 60000)) }))
-  return svgDoc(paneW(cols), y, b)
+// pane-37 (user, 11-28): a 1px LINE hairline between every block of the v3 overview, drawn inside the part's own
+// spare bottom pixels (as rule-task's line, x 10 to W - 10) so it costs no row. `y` defaults to 3.5px above the bottom.
+function ruleAt(source: string, y?: number): string {
+  const h = Number(/height="([\d.]+)"/.exec(source)?.[1] ?? 0)
+  const w = Number(/width="([\d.]+)"/.exec(source)?.[1] ?? 0)
+  const at = y ?? h - 3.5
+  return source.slice(0, -6) + `<line x1="10" y1="${r1(at)}" x2="${r1(w - 10)}" y2="${r1(at)}" stroke="${LINE}" stroke-width="1"/></svg>`
 }
 
-// pane-spend: 花費 grey at the left and the total 16px bold at the right, two rows tall; then 主對話 $ · 代理 $; then
-// ctx and 7d, each its percent and a short well, side by side. No spend read, the meters alone; neither, ''.
-function spendV3Svg(cats: SpendCats | null, limits: StatusInput['limits'], cols: number, lang?: Lang): string {
-  const W = paneW(cols) - GO_PX
-  const usd = (n: number): string => `$${n.toFixed(2)}`
+// pane-37 (mockup.html pane-donuts): the small ring's arcs, r 26 and 8 wide on a 64px box, one dash a part in
+// order from the top, 2px of track between parts, none shorter than 3px; class dn-arc so DN_CSS sweeps them.
+const PR_R = 26, PR_SW = 8, PR_TOP = 0
+function pairArcs(cx: number, cy: number, parts: [number, string][]): string {
+  const C = 2 * Math.PI * PR_R
+  const live = parts.filter(([v]) => v > 0)
+  const total = live.reduce((s, [v]) => s + v, 0)
+  if (!total) return ''
+  const gap = live.length > 1 ? 2 : 0
+  const avail = C - gap * live.length
+  let at = gap / 2
   let b = ''
-  let y = 0
-  if (cats) {
-    b += text(10, 20, say(lang, 'spend.head'))
-    b += `<text x="${r1(W)}" y="21" fill="${LIT}" font-size="16" font-weight="700" text-anchor="end">${esc(usd(cats.total))}</text>`
-    const theirs = (['foreground', 'background', 'workflow'] as const).reduce((n, k) => n + (cats[k]?.usd ?? 0), 0)
-    const split = askSay(lang, 'spendSplit', { m: usd(cats.main?.usd ?? 0), a: usd(theirs) })
-    b += text(10, 2 * ROW_PX + 12, fitPx(split, W - 10), { title: split })
-    y = 3 * ROW_PX
+  for (const [v, ink] of live) {
+    const L = Math.max(3, (avail * v) / total)
+    b += `<circle cx="${r1(cx)}" cy="${cy}" r="${PR_R}" stroke-width="${PR_SW}" fill="none" stroke="${ink}" class="dn-arc" stroke-dasharray="${r1(L)} ${r1(C)}" transform="rotate(${r1(-90 + (360 * at) / C)} ${r1(cx)} ${cy})" style="--len: ${r1(L)}; --d: 0ms; --t: 500ms"/>`
+    at += L + gap
   }
-  const meters: [string, number | null | undefined, (v: number) => string][] = [
-    ['ctx', limits?.ctx, (v) => fivePaint(v).color],
-    ['7d', limits?.seven, (v) => weekPaint(v, null).color],
-  ]
-  const half = (W - 10) / 2
-  let drawn = 0
-  for (const [label, v, paint] of meters) {
-    if (typeof v !== 'number' || !Number.isFinite(v)) continue
-    const x0 = 10 + drawn * half
-    const said = `${label} ${Math.round(v)}%`
-    b += text(x0, y + 15, said)
-    b += well(x0 + px(said) + 8, y, Math.max(24, half - px(said) - 16), v / 100, paint(v))
-    drawn++
-  }
-  if (drawn) y += LIMIT_ROW
-  return y ? svgDoc(paneW(cols), y, b) : ''
+  return b
 }
 
-// pane-todo-sum: TODO, the open count 16px bold, then each state's word and count on one row; a pair that does not
-// fit is left off (the alt has them all). None open, todos.none.
-function todoSumSvg(todos: TodoEntry[], cols: number, lang?: Lang): string {
-  const W = paneW(cols) - GO_PX
-  const head = askSay(lang, 'todo')
-  let b = text(10, 20, head, { fill: LIT, bold: true })
-  let x = 10 + px(head) + 8
-  const n = String(todos.length)
-  b += `<text x="${r1(x)}" y="21" fill="${LIT}" font-size="16" font-weight="700">${n}</text>`
-  x += px(n, 16) + 12
-  if (!todos.length) b += text(x, 20, fitPx(say(lang, 'todos.none'), Math.max(12, W - x)))
-  for (const [state, word] of todos.length ? TODO_STATES : []) {
-    const w = say(lang, word)
-    const c = String(todos.filter((t) => t.state === state).length)
-    if (x + px(w) + 4 + px(c) > W) break
-    b += text(x, 20, w)
-    x += px(w) + 4
-    b += text(x, 20, c, { fill: LIT, bold: true })
-    x += px(c) + 10
+// pane-37 (mockup.html pane-donuts): the TODO ring and the spend ring side by side, 80px tall (the ring 18 to 78). Each column: its name
+// bold, its aside grey, a ›, then the ring at the left and its legend at the right. TODO: the four states, each its
+// square (dashed at 0), name and count, the open count and 條 in the centre. Spend: 主對話 and 代理 (foreground,
+// background and workflow summed), each its share over its dollars, the total in the centre with 已知 over it while
+// a category is unread, a — with none. A press on a column opens its tab; `swept` leaves the sweep out.
+function donutPairSvg(todos: TodoEntry[], cats: SpendCats | null, cols: number, lang?: Lang, mark?: Mark, swept = false): { source: string; alt: string; hits: Hit[] } {
+  const W = paneW(cols)
+  const X0 = 3
+  const GAP = 6
+  const colW = (W - 2 * X0 - GAP) / 2
+  const top = PR_TOP + 16
+  const cy = top + 32
+  const H = 80
+  const dash = (x: number, y: number): string => `<rect x="${r1(x + 0.5)}" y="${y + 4.5}" width="7" height="7" rx="1.5" fill="none" stroke="${LINE}" stroke-width="1" stroke-dasharray="2 2"/>`
+  // What each column says, worked out before either is drawn: the alt and the hit names carry it.
+  const n = (k: string): number => todos.filter((t) => t.state === k).length
+  const total = TODO_STATES.reduce((s, [k]) => s + n(k), 0)
+  const todoAlt = `TODO ${todoCount(total, lang)}：${TODO_STATES.map(([k, w]) => `${say(lang, w)} ${n(k).toLocaleString('en-US')}`).join('、')}`
+  const theirs = (['foreground', 'background', 'workflow'] as const).filter((k) => !!cats?.[k])
+  const mainUsd = cats?.main ? cats.main.usd : null
+  const agentUsd = theirs.length ? theirs.reduce((s, k) => s + (cats?.[k]?.usd ?? 0), 0) : null
+  const shown = (mainUsd ?? 0) + (agentUsd ?? 0)
+  const partial = SPEND_KEYS.some(([k]) => !cats?.[k])
+  const money = shown >= 1000 ? `$${Math.round(shown).toLocaleString('en-US')}` : usd(shown)
+  const known = mainUsd !== null || agentUsd !== null
+  const spendRows: [string, number | null, string][] = [[say(lang, 'spend.main'), mainUsd, spendInk('main')], [say(lang, 'spend.agents'), agentUsd, spendInk('background')]]
+  const spendAlt = `${say(lang, 'spend.head')} ${known ? (partial ? say(lang, 'spend.known', { t: money }) : money) : '—'}：${spendRows.map(([name, v]) => `${name} ${v !== null ? usd(v) : say(lang, 'spend.none')}`).join('、')}`
+  const hits: Hit[] = []
+  let b = ''
+  const column = (i: number, name: string, aside: string, tab: Tab, said: string): number => {
+    const x = X0 + i * (colW + GAP)
+    const state = stateOf(mark, 'donuts', i)
+    if (state) b += `<rect x="${r1(x)}" y="0" width="${r1(colW)}" height="${H}" rx="3" fill="${WHERE}" fill-opacity="${tintOf(state, 0)}"/>`
+    b += text(x + 4, PR_TOP + 12, name, { fill: LIT, bold: true })
+    const room = colW - 4 - px(name) - 6 - 18
+    if (room >= 24) b += text(x + 4 + px(name) + 6, PR_TOP + 12, fitPx(aside, room), { title: aside })
+    b += icon('go', x + colW - 16, PR_TOP + 2, state ? LIT : WHERE, 12)
+    b += `<circle cx="${r1(x + 36)}" cy="${cy}" r="${PR_R}" stroke-width="${PR_SW}" fill="none" stroke="${DIM}"/>`
+    hits.push({ x, y: 0, w: colW, h: H, act: { press: 'tab', tab }, name: `${said}。${say(lang, 'card.go', { w: say(lang, `tab.${tab}` as Word) })}` })
+    return x
   }
-  return svgDoc(paneW(cols), 2 * ROW_PX, b)
+  // The TODO column.
+  const tx = column(0, 'TODO', say(lang, 'todos.aside'), 'todo', todoAlt)
+  b += pairArcs(tx + 36, cy, TODO_STATES.map(([k]): [number, string] => [n(k), todoInk(k)]))
+  const big = total.toLocaleString('en-US')
+  b += `<text x="${r1(tx + 36)}" y="${cy + 1}" fill="${LIT}" font-size="${px(big, 16) > 2 * (PR_R - PR_SW / 2) - 4 ? 13 : 16}" font-weight="700" text-anchor="middle">${esc(big)}</text>`
+  if (say(lang, 'todos.word')) b += text(tx + 36, cy + 15, say(lang, 'todos.word'), { anchor: 'middle' })
+  const tl = tx + 76
+  const tr = tx + colW - 4
+  TODO_STATES.forEach(([k, w], i) => {
+    const y = top + i * 16
+    const v = n(k)
+    const c = v.toLocaleString('en-US')
+    b += v ? sq(tl, y + 4, todoInk(k)) : dash(tl, y)
+    b += text(tl + 12, y + 12, fitPx(say(lang, w), tr - tl - 12 - px(c) - 4), { fill: v ? LIT : WHERE, title: say(lang, w) })
+    b += text(tr, y + 12, c, { fill: v ? LIT : WHERE, bold: true, anchor: 'end' })
+  })
+  // The spend column.
+  const sx = column(1, say(lang, 'spend.head'), say(lang, 'spend.aside'), 'spend', spendAlt)
+  b += pairArcs(sx + 36, cy, spendRows.map(([, v, ink]): [number, string] => [v ?? 0, ink]))
+  if (known) {
+    const size = px(money) > 40 ? 10 : 12
+    if (partial) b += text(sx + 36, cy - 3, say(lang, 'spend.known', { t: '' }).trim(), { anchor: 'middle' })
+    b += `<text x="${r1(sx + 36)}" y="${partial ? cy + 12 : cy + 5}" fill="${LIT}" font-size="${size}" font-weight="700" text-anchor="middle">${esc(money)}</text>`
+  } else b += text(sx + 36, cy + 4, '—', { anchor: 'middle' })
+  const sl = sx + 76
+  const sr = sx + colW - 4
+  spendRows.forEach(([name, v, ink], i) => {
+    const y = top + i * 32
+    const share = v !== null && shown > 0 ? `${Math.round((v / shown) * 100)}%` : '—'
+    const amt = v !== null ? usd(v) : say(lang, 'spend.none')
+    b += v !== null && v > 0 ? sq(sl, y + 4, ink) : dash(sl, y)
+    b += text(sl + 12, y + 12, fitPx(name, sr - sl - 12 - px(share) - 4), { fill: v !== null ? LIT : WHERE, title: name })
+    b += text(sr, y + 12, share, { anchor: 'end' })
+    b += text(sl + 12, y + 28, fitPx(amt, sr - sl - 12), { fill: v !== null ? LIT : TODO, bold: v !== null })
+  })
+  return { source: svgDoc(W, H, (SWEEP && !swept ? DN_CSS : '') + b), alt: `${todoAlt}\n${spendAlt}`, hits }
 }
 
 // One piece of the desktop Pane, top to bottom: rows drawn as Text, as the terminal draws them, or one Svg.
@@ -1247,8 +1281,6 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
   const spendBefore = !cats || !entry ? [] : input.tab === 'overview' ? ['foot'] : []
   // The v3 overview draws its spend from its spend or limits block, never the donut above the foot.
   let spent = v3 || !spendBefore.length
-  // The v3 overview's spend rows carry ctx and 7d, so the limits block is not drawn on its own while a spend block is.
-  const hasSpend = rows.some((r) => r.block === 'spend' && r.segs.length)
   // A block opens with the blank row above it, but for the first.
   const blocks: Row[][] = []
   for (const r of rows) {
@@ -1259,29 +1291,42 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
   for (const block of blocks) {
     const first = block[0]
     if (!first) continue
-    if (v3 && hasSpend && block.some((r) => r.block === 'limits' && r.segs.length)) continue
     const lead = first.segs.length ? [] : [first]
     const body = block.slice(lead.length)
-    // station-v3 §7: the gate question and the task title are both bold at one size, so on the v3 overview the task
-    // block opens on a drawn 16px rule (the blank row it would open on, or one more under 不需要你's why row); the
-    // collapsed blank row of a static page is no gap.
+    // pane-37: the limits, the cards, the rings and the foot open on no blank row on the v3 overview; the hairline above
+    // each is drawn in the bottom of the part before it (ruleAt), so the three gate states fit 41×32.
+    const flush = v3 && !!entry && ['limits', 'summary', 'todo', 'spend', 'foot'].includes(body[0]?.block ?? '')
+    const graphic = flush && body[0]?.block !== 'foot'
     if (v3 && body[0]?.block === 'task') parts.push({ source: svgDoc(paneW(cols), ROW_PX, `<line x1="10" y1="8.5" x2="${r1(paneW(cols) - 10)}" y2="8.5" stroke="${LINE}" stroke-width="1"/>`), alt: '', id: 'rule-task' })
-    else keep(lead)
+    else if (!flush) keep(lead)
     const top = body[0]
     if (!top) continue
     const name = top.block
     if (overview && name === 'gate') continue
     if (name === 'spend') spent = true
-    // station-v3 §7: on the v3 overview the counts are 現在在做, the spend is five rows (head, total, split, ctx and
-    // 7d), the TODO two (head and counts); each a drawing with its › and one press to its tab, as the other jumping blocks.
-    if (v3 && entry && (name === 'summary' || name === 'spend' || name === 'limits' || name === 'todo')) {
-      const tab: Tab = name === 'summary' ? 'agents' : name === 'todo' ? 'todo' : 'spend'
-      const src = name === 'summary' ? nowSvg(input, !!st && st.kind !== 'clear', cols, lang) : name === 'todo' ? todoSumSvg(input.todos ?? [], cols, lang) : spendV3Svg(cats, input.limits, cols, lang)
-      if (!src) continue
-      const id = `jump-${name === 'summary' ? 'now' : name === 'limits' ? 'spend' : name}`
-      const s = whole(src)
-      const cells = tall(s)
-      draw(goOver(s, cols, stateOf(more.mark, id, 0)), body, { id, cells, hits: [{ x: 0, y: 0, w: paneW(cols), h: cells * ROW_PX, act: { press: 'tab', tab }, name: `${altOf([top.segs])}。${say(lang, 'card.go', { w: say(lang, `tab.${tab}` as Word) })}` }] })
+    // pane-37 (.fankeel/build/2026-11-28-pane-merged/mockup.html, and the user's 11-28 addition): under the v3 gate
+    // block the previous overview's graphics — the old limitsSvg (ctx against the window with its compact line, 5h and
+    // 7d with their pace ticks and 7d's deviation; 5h unread a dashed row), the agents and shell cards, then the TODO
+    // and spend rings side by side, drawn on the TODO block with the spend block's rows in their alt. Each ends on
+    // its hairline.
+    if (graphic && entry) {
+      if (name === 'limits') {
+        const src = limitsSvg(more.context ?? null, more.limits ?? [], now, cols, GO_PX, true)
+        if (!src) continue
+        const s = ruleAt(whole(src))
+        const cells = tall(s)
+        draw(goOver(s, cols, stateOf(more.mark, 'jump-limits', 0)), body, { id: 'jump-limits', cells, hits: [{ x: 0, y: 0, w: paneW(cols), h: cells * ROW_PX, act: { press: 'tab', tab: 'spend' }, name: `${altOf(body.map((r) => r.segs))}。${say(lang, 'card.go', { w: say(lang, 'tab.spend') })}` }] })
+      } else if (name === 'summary') {
+        const c = cardsSvg(cardsOf(input).filter((k) => k.k !== 'notes'), cols, lang, more.mark, 16)
+        if (c) draw(ruleAt(c.source), body, { id: 'cards', cells: tall(c.source), hits: c.hits })
+        else keep(body)
+      } else if (name === 'todo') {
+        const spendRows = rows.filter((r) => r.block === 'spend' && r.segs.length)
+        const d = donutPairSvg(input.todos ?? [], cats, cols, lang, more.mark, !!more.swept)
+        const source = ruleAt(d.source, 79.5)
+        if (source.length > SVG_MAX) keep([...body, ...spendRows])
+        else parts.push({ source, alt: d.alt, id: 'donuts', cells: tall(source), hits: d.hits })
+      }
       continue
     }
     // F2, F5-F8: an overview block that opens a page is one drawing with its › and one target over it all. The cards
@@ -1298,6 +1343,7 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
         src = stack(cols, [linesSvg(plain.slice(0, from), cols, GO_PX), routeSvg(entry, now, cols, lang), linesSvg(plain.slice(to), cols, GO_PX)])
       } else src = linesSvg(plain, cols, GO_PX)
       src = src ? whole(src) : ''
+      if (src && v3 && name === 'task') src = ruleAt(src)
       if (src && src.length < SVG_MAX - 2048) {
         const id = `jump-${name}`
         const cells = tall(src)
@@ -1403,6 +1449,7 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
       }
       for (let i = 0; i < rest.length; i++) {
         const r = rest[i]
+        if (!r) continue
         if (r.segs[1]?.press === 'fold' && r.segs[1]?.fold) {
           flush()
           if (readsHead(r, rest[i + 1])) i++

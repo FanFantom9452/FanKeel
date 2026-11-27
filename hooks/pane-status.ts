@@ -1074,8 +1074,9 @@ function awayBrief(entry: Entry, inner: number, now: number, lang?: Lang): Row[]
 }
 
 // F12: what the band's second row drew — ctx, 5h, 7d — a row each: the label, a bar of the percent used, the
-// percent, and ⚠ where the paint has a mark. A reading that is null is not drawn; none at all, no block.
-function limitsBlock(limits: StatusInput['limits'], inner: number): Row[] {
+// percent, and ⚠ where the paint has a mark. A reading that is null is not drawn, but with `all` (the v3 overview,
+// pane-37) it is a row of its label and a grey —, the alt of the meter row's dashed well; none at all, no block.
+function limitsBlock(limits: StatusInput['limits'], inner: number, all = false): Row[] {
   if (!limits) return []
   const meters: [string, number | null, (v: number) => Paint][] = [
     ['ctx', limits.ctx, fivePaint],
@@ -1086,7 +1087,10 @@ function limitsBlock(limits: StatusInput['limits'], inner: number): Row[] {
   const cells = Math.max(4, Math.min(10, inner - 4 - 5 - 2))
   const rows: Row[] = []
   for (const [label, v, paintOf] of meters) {
-    if (typeof v !== 'number' || !Number.isFinite(v)) continue
+    if (typeof v !== 'number' || !Number.isFinite(v)) {
+      if (all) rows.push(row('limits', dim(label.padEnd(4)), dim('—')))
+      continue
+    }
     const paint = paintOf(v)
     const { fill, track } = bar(v, 100, cells)
     const ink = (text: string): Seg => ({ text, color: paint.color, ...(paint.bold ? { bold: true } : {}) })
@@ -1143,7 +1147,7 @@ export function statusRows(input: StatusInput): Row[] {
   const away = tab === 'overview' ? awayBrief(entry, inner, now, lang) : awayBlock(entry, inner, now, lang)
   if (away.length) blocks.push(away)
   // F12: ctx, 5h and 7d, which the band drew; the overview and the terminal keep them, the other tabs do not.
-  const limits = limitsBlock(input.limits, inner)
+  const limits = limitsBlock(input.limits, inner, tab === 'overview' && input.pending !== undefined)
   if (limits.length) blocks.push(limits)
   const many = !!input.groups && input.groups.length >= 2 && !!input.total
   const tasks = many ? groupsBlock(input.groups as PlanGroup[], input.total as GroupTotal, inner, now, !!folded.tasks, lang) : tasksBlock(entry, input.plan, input.agents ?? [], inner, now, !!folded.tasks, lang)
@@ -1202,7 +1206,13 @@ export function statusRows(input: StatusInput): Row[] {
       const sum = many ? (input.total as GroupTotal) : null
       const parts: [string, Tab][] = sum ? [[say(lang, 'summary.tasks', { d: sum.done, n: sum.total }), 'tasks']] : plan && plan.tasks.length ? [[say(lang, 'summary.tasks', { d: plan.tasks.filter((t) => plan.done.includes(t.n)).length, n: plan.tasks.length }), 'tasks']] : []
       const counts: [Word, number, Tab][] = [['summary.agents', (input.agents ?? []).length, 'agents'], ['summary.shells', (input.shells ?? []).length, 'shell'], ['summary.notes', allNotes.length, 'tasks']]
-      for (const [word, n, to] of counts) if (n > 0) parts.push([say(lang, word, { n }), to])
+      // pane-37: on the v3 overview the counts are the cards' alt, so they carry what the cards draw: the agents done,
+      // the shells running.
+      const flat = (l: AgentNode[]): AgentNode[] => l.flatMap((a) => [a, ...flat(a.kids)])
+      const done = flat(input.agents ?? []).filter((a) => !a.group && a.end !== null).length
+      const running = (input.shells ?? []).filter((s) => s.end === null).length
+      const tail: Partial<Record<Word, string>> = input.pending !== undefined ? { 'summary.agents': ` · ${say(lang, 'card.done', { n: done })}`, 'summary.shells': ` · ${say(lang, 'card.run', { n: running })}` } : {}
+      for (const [word, n, to] of counts) if (n > 0) parts.push([say(lang, word, { n }) + (tail[word] ?? ''), to])
       if (parts.length) blocks.push(parts.map(([t, to]): Row => ({ ...row('summary', dim(cut(t, inner))), jump: to })))
       else if (input.pending !== undefined) blocks.push([{ ...row('summary', dim(cut(askSay(lang, 'nowNone'), inner))), jump: 'agents' }])
     }
@@ -1214,14 +1224,11 @@ export function statusRows(input: StatusInput): Row[] {
   // F12: the overview in OVERVIEW's order — the gate, the clash and away above the task. design §2: every block
   // but the clash and the foot is a press — the gate to the station's gate page, the rest to the tab that answers it.
   if (tab === 'overview') {
-    // The TODO block is not in OVERVIEW (lib/overview-fields.json mirrors it): it sits after the summary cards, and
-    // on the v3 overview (pending given) after the spend (mockup-review-F6.md:31). There the limits block is drawn as
-    // the spend part when no spend block is, so it takes the spend's place under 現在在做.
-    const v3 = input.pending !== undefined
+    // The TODO block is not in OVERVIEW (lib/overview-fields.json mirrors it): it sits after the summary cards. pane-37:
+    // the v3 overview keeps this order too — the meters, the cards, then the TODO and spend rings side by side.
     const at = (block: Row[]): number => {
-      const name = block[0].block
-      if (name === 'todo') return (OVERVIEW as readonly string[]).indexOf(v3 ? 'spend' : 'summary') + 0.5
-      return (OVERVIEW as readonly string[]).indexOf(v3 && name === 'limits' ? 'spend' : name)
+      const name = block[0]?.block ?? ''
+      return name === 'todo' ? (OVERVIEW as readonly string[]).indexOf('summary') + 0.5 : (OVERVIEW as readonly string[]).indexOf(name)
     }
     blocks.sort((a, b) => at(a) - at(b))
     // pane-36: with a survey to show, the TODO block opens the TODO tab, where every entry of the round is listed; with
