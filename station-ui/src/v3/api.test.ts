@@ -186,6 +186,7 @@ describe('route.ts', () => {
 
 describe('route hook', () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     location.hash = '';
   });
 
