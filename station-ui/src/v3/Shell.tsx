@@ -11,6 +11,8 @@ import { usePoll } from './api';
 import { askable } from './gates';
 import { GateDrawer } from './GateDrawer';
 import { Palette, pkeyOf } from './Palette';
+import { RestartBanner, useBootWatch } from './now/boot';
+import type { Boot } from './now/boot';
 import { goV3, hrefV3, useV3Route } from './route';
 import type { V3Page } from './route';
 import type { NowPayload } from './types';
@@ -54,7 +56,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const route = useV3Route();
   const page = SHELL[route.page];
   // 讀不到時 usePoll 留著上一份 data，error 就是「即時」燈的錯。
-  const { data: now, error: live } = usePoll<NowPayload>(NOW_PATH);
+  const { data: now, error: live } = usePoll<NowPayload & NonNullable<Boot>>(NOW_PATH);
+  // station-118：輪詢到別的 boot（station 重啟過）或 stale（程式已換）就在頂列下畫橫幅。
+  const boot = useBootWatch(now);
   const [palette, setPalette] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const drawerApi = useMemo(() => ({ open: () => setDrawer(true) }), []);
@@ -127,6 +131,7 @@ export function Shell({ children }: { children: ReactNode }) {
               讀不到 station：{live}。station 還在跑的話，3 秒後會自己再讀。
             </div>
           )}
+          <RestartBanner state={boot} />
         </header>
         <main data-block="screen" data-page={page} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</main>
         <GateDrawer open={drawer} onClose={() => setDrawer(false)} gates={gates} />

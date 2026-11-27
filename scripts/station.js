@@ -487,6 +487,10 @@ async function serve(opts) {
     // this on every `/station/health` request would answer a question the
     // files on disk can no longer help this process answer honestly.
     const fingerprint = diskFingerprint(PLUGIN);
+    // station-118: this serve()'s name in /station/v3/now.json. A /v3 tab polls only the JSON, so a
+    // tab that remembers one boot and reads another knows the station restarted under it. The pid
+    // alone repeats when one process serves twice (the tests), so six random bytes go after it.
+    const boot = process.pid + '-' + crypto.randomBytes(6).toString('hex');
     // station-55: `/fankeel` is not the only one who asks whether this process
     // is running old code — a page load from this machine asks too, below in
     // the handler, when `opts.onStale` is given (only `main()` gives it; the
@@ -949,7 +953,11 @@ async function serve(opts) {
             const nowMs = Math.floor(clock() / V3_TICK) * V3_TICK;
             const q = url.searchParams;
             try {
-                if (v3Hit[1] === 'now.json') return v3(200, require('../lib/station-v3.js').nowOf(sharedModel(), nowMs));
+                // station-118: `boot` and `stale` ride on now.json only, the one route every /v3 tab
+                // polls; `stale` asks the disk (diskFingerprint) per poll, the same question a page
+                // load asks above, so the banner and the restart page agree.
+                if (v3Hit[1] === 'now.json') return v3(200, Object.assign({ boot, stale: restarting || stale() },
+                    require('../lib/station-v3.js').nowOf(sharedModel(), nowMs)));
                 if (v3Hit[1] === 'sessions') {
                     const state = q.get('state') || 'all';
                     if (!V3_STATES.includes(state)) return v3(400, { error: 'state is all, live, stale or down' });
