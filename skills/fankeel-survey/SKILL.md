@@ -393,9 +393,9 @@ and its disposition — `do now`, `needs the user`, `waiting on <what>`, or
 line, `entries: <n> listed, <m> in TODO`, where `<m>` is the total on the
 last line of `node <plugin>/scripts/todo.js list` in folder mode, and what
 `grep -c '^- ' TODO.md` prints in a hand-written one; the two are equal, or the missing entries are
-named under it. A controlled survey's controller prints the report above its
-gate block as written (`controlRules` in `lib/stages.js`), so this list is
-what the user reads before the gate.
+named under it. A controlled survey's controller prints only the gate page
+links (`controlRules` in `lib/stages.js`), so this list is what the user
+reads on that page.
 
 A script holds this now. `readGate` (`lib/handoff.js`) refuses a patrol's
 survey gate while any open entry has no line, above the gate block, naming it
@@ -413,8 +413,9 @@ the report carries a `- do now：<id> <title>；<id> <title>` line above its
 first `## ` heading and its first entry line, each item opening with its
 entry's id (`doNowProblem`, `lib/handoff.js`; `TODO.md` has none: the
 title), on any route starting survey with plan and build: the Pane and
-gate page open an item by it. Print the report as written; `hooks/gate.js`
-sends the gate back once with the gate page lines to print above it.
+gate page open an item by it. The report is read on the gate page;
+`hooks/gate.js` sends the gate back once with the gate page lines to print
+above it.
 
 **Ready and Needs a decision.** Each entry is re-checked in the code it links
 to: still true, already done, a bug rather than a decision, or a duplicate of

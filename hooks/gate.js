@@ -610,7 +610,7 @@ function adoptWorktreeReport(root, mine, file) {
 // `- do now：` line above its gate block, the line the station's gate page
 // draws — always hands the user the gate page url. It is sent back once with
 // the lines for the session to print just above the question, in session and
-// on a controlled survey (whose rule, lib/stages.js SURVEY_LINKS_RULE, asks the
+// on a controlled survey (whose rule, lib/stages.js LINK_RULE, asks the
 // same and was not checked). The lines are lib/render.js gateLinks from
 // serve.json, never a probe; with none, the desk line at the station's default
 // url (scripts/station.js:186), which answers once a station starts, and the
