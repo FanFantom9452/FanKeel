@@ -8,6 +8,7 @@ source_of_truth: generated-by docs/90-agent/reference/design-sources/build.js
 程式生成，不要手改：改 `docs/90-agent/reference/design-sources/build.js` 的來源表或 `docs/90-agent/reference/design-sources/dmhq-fill.json`，再跑 `node docs/90-agent/reference/design-sources/build.js`。
 逐條的索引是 `docs/90-agent/reference/design-sources/rows.jsonl`，一列一條規則或一個來源。
 欄位是 id、source、kind、text、state、where、layer、trigger、note。
+依來源、層、狀態篩選的頁：[design-sources/index.html](design-sources/index.html)。
 
 狀態五種：已收進（寫 path:line）、當參考（有檔案但沒有 agent 載入）、排除（附原因）、待決、沒讀到。
 條數照 census 判決第一節原表抄（`docs/90-agent/judgements/2026-11-26-design-extract-census.md:213`），不重新數。

@@ -83,3 +83,36 @@ test('numbered names a page that has no Key insights section instead of skipping
     assert.deepEqual(numbered(f).map((x) => x.text), ['One', 'Two']);
   } finally { fs.rmSync(dir, { recursive: true }); }
 });
+
+// docs/90-agent/todo/design-23.md 完成條件：HTML 能依來源、層、狀態篩選。
+const { page } = require('../docs/90-agent/reference/design-sources/html.js');
+const html = fs.readFileSync(path.join(DIR, 'index.html'), 'utf8');
+
+function embedded(text) {
+  const m = text.match(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/);
+  assert.ok(m, 'no embedded data');
+  return JSON.parse(m[1]);
+}
+
+test('index.html carries every row of rows.jsonl', () => {
+  assert.equal(embedded(html).length, rows.length);
+});
+
+test('it filters by source, layer and state, offering every value', () => {
+  for (const key of ['source', 'layer', 'state']) {
+    const sel = html.match(new RegExp('<select data-key="' + key + '">([\\s\\S]*?)</select>'));
+    assert.ok(sel, 'no ' + key + ' filter');
+    for (const v of new Set(rows.map((r) => r[key]))) assert.ok(sel[1].includes('<option>' + v + '</option>'), key + ' lacks ' + v);
+  }
+});
+
+test('text from a corpus cannot close the data block', () => {
+  const evil = '</script><img src=x onerror=alert(1)>';
+  const out = page([{ id: 'x', source: 's', kind: 'rule', text: evil, state: '當參考', where: 'w', layer: '參考', trigger: '—', note: '' }]);
+  assert.equal(out.split('</script>').length - 1, 2);
+  assert.equal(embedded(out)[0].text, evil);
+});
+
+test('design-sources.md links the page', () => {
+  assert.match(fs.readFileSync(path.join(DIR, '..', 'design-sources.md'), 'utf8'), /\(design-sources\/index\.html\)/);
+});
