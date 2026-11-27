@@ -5,7 +5,7 @@ task: task-20261127T011637
 
 # Station v3: overview first, details one click away
 
-Approach: first land the three flow pieces: staged design rules, a front-end guard that requires scenarios, and a generated page ↔ route ↔ test table. Then build the redesigned Station with them, as a second front end at `/v3` beside the current one, out of the five approved mockups. Its pages read new small endpoints and never the 12.9 MB `station-data.js`, and are then tuned on live data.
+Approach: build the redesigned Station first, as a second front end at `/v3` beside the current one, out of the five approved mockups. Its pages read new small endpoints and never the 12.9 MB `station-data.js`, and the user tunes them on live data as each page lands. After that, land the three flow pieces: staged design rules, a front-end guard that requires scenarios, and a generated page ↔ route ↔ test table.
 
 Source of record: `.fankeel/build/task-20261127T011637/design-2.md`. It holds the scope (items 1–4, with item 4 「用前三件重做 Station」), the Situation (Q1–Q8, confirmed), ## Use, the flow table F1–F6, the data tables, ## 功能切割, the measured load, the user's feedback and ## 圖表規則.
 
@@ -28,6 +28,7 @@ The user's decisions, in their words:
 - 「額度表可以用 長條圖」 and 「近期花費表」: quota as bars, plus a 30-day spend chart on the home.
 - No 3D charts: use top-N plus 其他, sparklines, heat grids, at most 5 colours.
 - 「真的做 /v3」: build it for real and tune it there, with no throwaway prototype.
+- 「阿我現在不能看 V3 馬上做調整嗎?」 (at the Design→Plan gate): `/v3` comes first, and the three flow pieces follow. This reverses design-2 scope item 4's 「用前三件重做 Station」.
 
 ## Files
 
@@ -55,7 +56,7 @@ The user's decisions, in their words:
 | `scripts/blocks.js` (new) | builds the table from page `data-block`, `fetch('/station/…')` and test `// covers: <page>#<block>`; `--affected <page>` lists the tests guarding removed or renamed blocks | implementer, sonnet |
 | `skills/fankeel-verify/SKILL.md` | verify runs `blocks.js --affected` on changed pages | same task |
 
-### Piece 4: Station v3 (built with pieces 1–3)
+### Piece 4: Station v3 (first)
 
 | file | change | dispatch |
 |---|---|---|
@@ -67,7 +68,7 @@ The user's decisions, in their words:
 | `hooks/pane-status.ts`, `hooks/pane.ts`, `hooks/pane-svg.ts` | overview first row: gate countdown, terminal wait, or 不需要你. Terminal wait is keyed on `gateAt` (gateClose deletes it, lib/registry.js:802), not `gateAsked`. | implementer, sonnet |
 | `.fankeel/render.json` | v3-home, v3-task, v3-list, v3-gate, v3-review, v3-spend, plus extreme states | with each page |
 
-Order: piece 1 → 2 → 3 → v3 endpoints → home → task, list and gate page → 回顧 → Pane. `/` and `/v2` stay untouched until the user switches.
+Order: v3 endpoints → home → task, list and gate page → 回顧 → Pane, with the user tuning each page on `/v3` as it lands. Then piece 1 → 2 → 3. Piece 3's table is generated from the v3 pages that already exist. `/` and `/v2` stay untouched until the user switches.
 
 Cut, with reasons:
 - The Pane's other five tabs keep today's look. The TODO 「Pane TODO｜其餘畫面沒畫」 stays open.
