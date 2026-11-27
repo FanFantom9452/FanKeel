@@ -3,7 +3,8 @@
 // it under plain node. What each block holds is
 // docs/99-archive/2026-10-12-pane-band-design.md section 3.
 
-import { str, list, width, cut, WIDE, DIM, minutes, bar, pct, fivePaint, weekPaint } from './pane-bar.ts'
+import { str, list, width, cut, WIDE, DIM, minutes, bar, pct, fivePaint, weekPaint, secondsLeft } from './pane-bar.ts'
+import type { Pending } from './pane-gate.ts'
 import type { Paint } from './pane-bar.ts'
 import { tokenLabel, spendLabel } from './pane-agents.ts'
 import type { AgentNode, Spend } from './pane-agents.ts'
@@ -185,6 +186,97 @@ const PICK_EN: Record<PickWord, string> = {
 export function pickSay(lang: Lang | null | undefined, key: PickWord, vars: Record<string, string | number> = {}): string {
   return (lang === 'en' ? PICK_EN : PICK_ZH)[key].replace(/\{(\w+)\}/g, (m: string, k: string) => (Object.hasOwn(vars, k) ? String(vars[k]) : m))
 }
+
+// station-v3 §7 (.fankeel/build/2026-11-27-station-redesign/mockup-F6.html): the overview's first row and the rows
+// under it. hooks/pane-lang.ts is not this change's file, so the words sit here as F4's did; `both` draws the Chinese.
+const ASK_ZH = {
+  count: 'gate 在等',
+  left: '還 {n} 秒',
+  terminal: '等你回答',
+  waited: '已等 {n} 分',
+  clear: '不需要你',
+  clearWhy: '沒有關卡在等，也沒有撞檔、卡住或離開中',
+  meta: '{s} 站 · {n} 個選項 · 建議：{r}',
+  metaNone: '{s} 站 · {n} 個選項',
+  atStation: '在監控站回答；倒數完改在 terminal 問',
+  atTerminal: '在 terminal 回答；這台沒開監控站倒數',
+  now: '現在在做',
+  nowRun: '{r} 在跑 · {d} 完成',
+  nowIdle: '等你，沒有代理在跑',
+  nowNone: '沒有代理或背景指令在跑',
+  shellMin: 'Shell · {n} 分',
+  spendSplit: '主對話 {m} · 代理 {a}',
+  todo: 'TODO',
+}
+export type AskWord = keyof typeof ASK_ZH
+const ASK_EN: Record<AskWord, string> = {
+  count: 'gate waiting',
+  left: '{n}s left',
+  terminal: 'waiting for your answer',
+  waited: '{n} min so far',
+  clear: 'Nothing needs you',
+  clearWhy: 'no gate waiting, no shared files, nothing stuck, not away',
+  meta: '{s} · {n} options · recommended: {r}',
+  metaNone: '{s} · {n} options',
+  atStation: 'answer in the station; after the countdown the terminal asks',
+  atTerminal: 'answer in the terminal; no station countdown here',
+  now: 'Now',
+  nowRun: '{r} running · {d} done',
+  nowIdle: 'waiting for you, no agent running',
+  nowNone: 'no agent or background command running',
+  shellMin: 'Shell · {n} min',
+  spendSplit: 'main {m} · agents {a}',
+  todo: 'TODO',
+}
+export const ASK_KEYS = Object.keys(ASK_ZH) as AskWord[]
+export function askSay(lang: Lang | null | undefined, key: AskWord, vars: Record<string, string | number> = {}): string {
+  return (lang === 'en' ? ASK_EN : ASK_ZH)[key].replace(/\{(\w+)\}/g, (m: string, k: string) => (Object.hasOwn(vars, k) ? String(vars[k]) : m))
+}
+
+// station-v3 §7: which first row the overview draws. A pending file whose until is still ahead is the countdown; else
+// a gateAt on the entry (lib/registry.js gateOpen stamps it, gateClose deletes it) is the terminal wait; else nothing
+// needs the user. The question is the pending file's first; with gate.station off there is no file, so none.
+export type AskState =
+  | { kind: 'count'; secs: number; whole: number | null; question: string | null; meta: string | null }
+  | { kind: 'terminal'; mins: number; question: string | null; meta: string | null }
+  | { kind: 'clear' }
+export function askState(input: { now: number; gateAt?: number | null; pending?: Pending | null; entry: Entry | null; lang?: Lang }): AskState {
+  const { now, pending, lang } = input
+  const q = pending && Array.isArray(pending.questions) ? pending.questions[0] : undefined
+  const question = q && typeof q.question === 'string' && q.question ? q.question : null
+  const own = input.entry && typeof input.entry.stage === 'string' ? input.entry.stage : ''
+  const stage = own || (q && typeof q.header === 'string' ? q.header : '')
+  const opts = q && Array.isArray(q.options) ? q.options : []
+  const REC = /\s*\(Recommended\)\s*$/
+  const rec = opts.find((o) => o && typeof o.label === 'string' && REC.test(o.label))
+  const meta = q ? askSay(lang, rec ? 'meta' : 'metaNone', { s: stage, n: opts.length, r: rec ? rec.label.replace(REC, '') : '' }) : null
+  if (pending && pending.until > now) {
+    const whole = pending.at !== null && pending.until > pending.at ? Math.round((pending.until - pending.at) / 1000) : null
+    return { kind: 'count', secs: secondsLeft(pending.until, now), whole, question, meta }
+  }
+  const at = input.gateAt
+  if (typeof at === 'number' && Number.isFinite(at)) return { kind: 'terminal', mins: Math.max(0, Math.floor((now - at) / 60000)), question: null, meta: null }
+  return { kind: 'clear' }
+}
+
+// The overview's gate block from an AskState: the head (its words and the seconds left or the minutes waited), the
+// question on two rows at most, cut on the second with the whole in `title`, the meta, and where to answer. Clear
+// has no rows: hooks/pane-svg.ts draws 不需要你 in the ask row itself.
+export function askRows(st: AskState, inner: number, lang?: Lang): Row[] {
+  if (st.kind === 'clear') return []
+  const head = st.kind === 'count' ? `${askSay(lang, 'count')} · ${askSay(lang, 'left', { n: st.secs })}` : `${askSay(lang, 'terminal')} · ${askSay(lang, 'waited', { n: st.mins })}`
+  const rows: Row[] = [row('gate', title('gate', cut(head, inner)))]
+  if (st.question) {
+    const lines = wrap(st.question, inner)
+    const rest = lines.slice(1).join(WIDE.test(lines[1] ?? '') ? '' : ' ')
+    const two = lines.length > 2 ? [lines[0], cut(rest, inner)] : lines
+    for (const t of two) rows.push(row('gate', { text: t, bold: true, title: st.question }))
+  }
+  if (st.meta) rows.push(row('gate', { ...dim(cut(st.meta, inner)), title: st.meta }))
+  const where = askSay(lang, st.kind === 'count' ? 'atStation' : 'atTerminal')
+  rows.push(row('gate', { ...dim(cut(where, inner)), title: where }))
+  return rows
+}
 // design §3: an agents-block row's agent — the tree's id (hooks/pane.ts collapses by it), its level (0 a root),
 // how many agents hang under it, its own dollars and its subtree's (0 where unpriced), whether it is collapsed,
 // and whether it is stalled. The 還有 N 個 row has none.
@@ -214,6 +306,10 @@ export type StatusInput = {
   probe?: string | null
   // When the question the pending file holds went out; the band reads the same, so both stop together.
   gateAt?: number | null
+  // station-v3 §7: the pending file hooks/gate.js writes, as hooks/pane-gate.ts parsePending read it, null with none.
+  // Given, the overview's gate block is askRows and its summary says when nothing runs; absent keeps F12's rows, so a
+  // caller that does not read the file draws what it drew before.
+  pending?: Pending | null
   // This task's subagents as a tree (hooks/pane-agents.ts agentTree); absent or empty draws no block.
   agents?: AgentNode[]
   // This session's background shells (hooks/pane.ts shellsOf); absent, or none running or lately ended, draws no block.
@@ -1039,7 +1135,7 @@ export function statusRows(input: StatusInput): Row[] {
   const picksRow = tab === 'overview' ? picksLine(input.picks ?? null, ids, inner, lang) : []
   const blocks: Row[][] = [[...taskBlock(entry, inner, folded, lang, picksRow), ...(folded.task || input.desktop ? [] : mainRow(main, inner, lang))]]
   // F12: an open gate, then the clash, then away, above the tab's list: what needs the user goes first.
-  const gate = gateBlock(input.gateAt, inner, now, lang)
+  const gate = tab === 'overview' && input.pending !== undefined ? askRows(askState(input), inner, lang) : gateBlock(input.gateAt, inner, now, lang)
   if (gate.length) blocks.push(gate)
   const clash = clashBlock(entry, others, inner, now, lang)
   if (clash.length) blocks.push(clash)
@@ -1108,6 +1204,7 @@ export function statusRows(input: StatusInput): Row[] {
       const counts: [Word, number, Tab][] = [['summary.agents', (input.agents ?? []).length, 'agents'], ['summary.shells', (input.shells ?? []).length, 'shell'], ['summary.notes', allNotes.length, 'tasks']]
       for (const [word, n, to] of counts) if (n > 0) parts.push([say(lang, word, { n }), to])
       if (parts.length) blocks.push(parts.map(([t, to]): Row => ({ ...row('summary', dim(cut(t, inner))), jump: to })))
+      else if (input.pending !== undefined) blocks.push([{ ...row('summary', dim(cut(askSay(lang, 'nowNone'), inner))), jump: 'agents' }])
     }
   }
 

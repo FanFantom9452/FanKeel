@@ -1501,6 +1501,7 @@ export const register: Register = (on) => {
       todoOpen: state.todo.open ? { id: state.todo.open, entry: seen.todoEntry && seen.todoEntry.id === state.todo.open ? seen.todoEntry.file : undefined } : null,
       todoGroup: state.todo.group,
       todoCur: state.todo.cur,
+      pending: seen.pending,
     }
     const status = statusRows(input)
     const blankRow = () => h(Text, {}, ' ')
