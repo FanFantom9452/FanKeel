@@ -118,7 +118,7 @@ describe('TaskPage', () => {
     expect((document.querySelector('[data-block="card-route"]') as HTMLElement).style.gridTemplateColumns).toBe('repeat(1, minmax(0px, 1fr))');
   });
   it('a card with blocks draws the change map above the tabs; one without draws none', () => {
-    const withBlocks = { ...CARD_FX, blocks: [{ name: 'lib/', kind: '~', files: ['lib/taskcard.js'], add: 3, del: 1, evidence: 'none', why: 'fix: card' }] };
+    const withBlocks = { ...CARD_FX, blocks: [{ name: 'lib/', kind: '~' as const, files: ['lib/taskcard.js'], add: 3, del: 1, evidence: 'none' as const, why: 'fix: card' }] };
     poll(withBlocks);
     const { unmount } = render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
     const map = document.querySelector('[data-block="change-map"]')!;

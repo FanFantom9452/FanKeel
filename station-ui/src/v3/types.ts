@@ -1,4 +1,6 @@
 // station-ui/src/v3/types.ts — v3 端點回的形狀，照 2026-11-27-station-v3-index.md 的 ## 共用介面，一字不改。
+import type { Block } from './task/ChangeMap';
+
 export type Kind = 'input' | 'output' | 'cacheRead' | 'cacheWrite5m' | 'cacheWrite1h';
 export type By = 'task' | 'kind' | 'model' | 'session' | 'stage' | 'agent';
 export type Counts = { all: number; live: number; stale: number; down: number };
@@ -82,9 +84,6 @@ export type SpendPayload = {
     heat: { stages: string[]; days: string[]; cells: number[][] };
   };
 };
-
-// B 的 station-ui/src/v3/task/ChangeMap.tsx 的 Block 尚未落地：先照 index 介面表內嵌同形狀，落地後換成 import type。
-type Block = { name: string; kind: '+' | '~' | '-'; files: string[]; add: number; del: number; evidence: 'verified' | 'partial' | 'none'; why: string };
 
 export type Card = {
   row: Row;

@@ -76,7 +76,10 @@ describe('RestartBanner', () => {
     const onReload = vi.fn();
     render(<RestartBanner state="restarted" onReload={onReload} />);
     const button = document.querySelector('[data-action="reload"]') as HTMLElement;
-    expect(button.className).toContain('min-h-11');
+    const classes = button.className.split(/\s+/);
+    expect(classes).toContain('min-h-11');
+    expect(classes).toContain('min-w-11');
+    expect(document.querySelector('[data-block="shell-restart"]')?.textContent).toContain('station 重新啟動過了');
     fireEvent.click(button);
     expect(onReload).toHaveBeenCalledTimes(1);
   });
