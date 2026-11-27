@@ -1,0 +1,45 @@
+/* station-ui/src/v3/task/tabs.css — 任務頁分頁內容（mockup.html 的 tp-panel、tc-trail、tp-diff、tp-msgs、tp-spend）；每個分頁在自己的框裡捲。 */
+.tp-panel { flex: 1; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; }
+.tp-panel-diff { overflow: hidden; display: flex; }
+.tp-empty, .tp-older { margin: 0 0 8px; font-size: 13px; color: var(--sd-muted-ink); }
+.dash { color: var(--sd-muted-ink); }
+.tc-trail { inline-size: 100%; border-collapse: collapse; font-size: 14px; }
+.tc-trail caption { padding-block: 8px; font-size: 13px; font-weight: 600; text-align: start; }
+.tc-trail th, .tc-trail td { padding: 8px 16px; border-block-end: 1px solid var(--border); text-align: start; vertical-align: top; line-height: 1.5; }
+.tc-trail thead th { position: sticky; inset-block-start: 0; background: var(--background); font-size: 12px; font-weight: 500; color: var(--sd-muted-ink); }
+.tc-trail tbody th { font-weight: 600; white-space: nowrap; }
+.tc-trail .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tc-trail small { display: block; font-size: 12px; font-weight: 400; color: var(--sd-muted-ink); }
+.tc-trail td .clamp2 { max-inline-size: 60ch; }
+.tc-trail tr[data-at=todo] th, .tc-trail tr[data-at=todo] td { padding-block: 4px; color: var(--sd-muted-ink); font-weight: 500; }
+.tc-trail tr[data-at=now] th { color: var(--sd-warn); }
+.add { color: var(--sd-ok); }
+.del { color: var(--destructive); }
+.tp-fn { font-weight: 400; text-align: start; text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--foreground) 35%, transparent); text-underline-offset: 3px; min-block-size: 44px; min-inline-size: 44px; }
+.tp-diff { flex: 1; min-block-size: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; }
+.tp-dl { list-style: none; margin: 0; padding: 0; overflow-y: auto; border-inline-end: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.tp-dl button { inline-size: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-block-size: 44px; min-inline-size: 44px; padding-inline: 8px; border-radius: 6px; text-align: start; }
+.tp-dl button:hover { background: var(--muted); }
+.tp-dl button[aria-current] { background: var(--muted); font-weight: 600; }
+.tp-dl .mono { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-ad { flex-shrink: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.tp-dv { min-inline-size: 0; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.tp-dvh { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.tp-code { margin: 0; padding: 8px 0; border: 1px solid var(--border); border-radius: 6px; font-family: var(--font-mono); font-size: 13px; line-height: 1.7; }
+.tp-code .ln { display: block; padding-inline: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tp-code .ln[data-k=a] { background: color-mix(in oklch, var(--sd-ok) 14%, transparent); }
+.tp-code .ln[data-k=d] { background: color-mix(in oklch, var(--destructive) 14%, transparent); }
+.tp-code .ln[data-k=h] { color: var(--sd-muted-ink); background: var(--muted); }
+.tp-msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.tp-msgs li { display: flex; flex-direction: column; gap: 4px; padding-inline-start: 16px; border-inline-start: 1px solid var(--border); }
+.tp-msgs li[data-who=user] { border-inline-start-color: var(--sd-warn); }
+.tp-mh { margin: 0; display: flex; gap: 8px; font-size: 12px; color: var(--sd-muted-ink); }
+.tp-mh b { color: var(--foreground); font-weight: 600; }
+.tp-mx { margin: 0; font-size: 14px; line-height: 1.7; max-inline-size: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tp-spend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.tp-sp th, .tp-sp td { padding-inline: 8px; }
+.tp-bar { display: inline-block; vertical-align: middle; inline-size: 64px; block-size: 8px; margin-inline-end: 8px; border-radius: 4px; background: var(--muted); overflow: hidden; }
+.tp-bar > span { display: block; block-size: 100%; background: var(--muted-foreground); }
+.tp-pct { font-size: 12px; color: var(--sd-muted-ink); font-variant-numeric: tabular-nums; }
+.tp-sp-n { grid-column: 1 / -1; margin: 0; font-size: 13px; }
+.tp-sp-n a { display: inline-flex; align-items: center; min-block-size: 44px; min-inline-size: 44px; text-decoration: underline; text-underline-offset: 3px; }
