@@ -161,10 +161,10 @@ where the project releases per change.
 
    After the filed line and its `index row:` line (or `no ## Judgements table`), `record` prints `plain:` and the judge's `## 白話`
    section, cut at 600 characters (`PLAIN_MAX`, `lib/judgepage.js`), or
-   `plain: none — …` when the answer has none. It prints `html: <path>` per record; `judge.js html <judgement.md>` redraws the page of a filed record.
+   `plain: none — …` when the answer has none. It prints `html: <path>` per record, not for the user; `judge.js html <judgement.md>` redraws the page of a filed record.
    From the second record on it prints `batch: <path>`, one page for all; open it after the last.
 
-   **3b. If record prints `questions:`**, open the printed `page:` in the
+   **3b. If record prints `questions:`**, print the `page:` line, open it in the
    browser pane, then `AskUserQuestion` once with the `questions` copied
    verbatim — the gate refuses a paraphrase. Pipe the
    `answers` map to `node <plugin>/scripts/judge.js answered --session <id>

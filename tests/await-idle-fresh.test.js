@@ -85,7 +85,7 @@ test('a gate handoff ends with the resume line naming the agent; its first line 
     fs.writeFileSync(path.join(g.task, 'plan.md'), 'report\n');
     const out = await awaitMain(['--session', SID, '--root', g.root, '--timeout', '2'], g.env);
     const lines = out.text.split('\n');
-    assert.match(lines[0], /^handoff .*\/plan\.md — print this path and ask its gate/, out.text);
+    assert.match(lines[0], /^handoff .*\/plan\.md — ask its gate/, out.text);
     assert.match(lines[lines.length - 1], /^resume: before any SendMessage to a7c1e0 after this gate, run `node .*\/scripts\/await\.js --resume a7c1e0 --session aaaaaaaa-0000-4000-8000-0000000000c1` and do what its line says\.$/, out.text);
 });
 

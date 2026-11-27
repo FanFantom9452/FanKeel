@@ -9,7 +9,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const registry = require('../lib/registry.js');
 const tmp = require('./tmp.js');
-const { questionsLine } = require('../scripts/await.js');
+const http = require('node:http');
+const { questionsLine, pageLine, lineFor } = require('../scripts/await.js');
 const { stageGate } = require('../lib/stagegate.js');
 
 const SID = 'aaaaaaaa-0000-4000-8000-000000000022';
@@ -46,4 +47,77 @@ test('a gate the hook accepts prints its questions', async () => {
 test('no root or session: the plain read, as before', async () => {
     const { handoff } = setup(NO_PAUSE);
     assert.ok((await questionsLine({ handoff }, 10)).startsWith('\nquestions: '));
+});
+
+// gate-report §1: await prints the gate page on the desk and on the phone,
+// both from lib/render.js gateLinks, or one line saying how to start the
+// station; never the handoff path.
+function station() {
+    const server = http.createServer((req, res) => {
+        if (req.url !== '/station/health') { res.writeHead(404); res.end(); return; }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ station: true, pid: process.pid }));
+    });
+    return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({
+        port: server.address().port,
+        url: 'http://127.0.0.1:' + server.address().port + '/',
+        close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }),
+    })));
+}
+function config(record) {
+    const dir = tmp('fankeel-await-gate-cfg-');
+    fs.mkdirSync(path.join(dir, 'fankeel'), { recursive: true });
+    if (record) fs.writeFileSync(path.join(dir, 'fankeel', 'serve.json'), JSON.stringify(record));
+    const handoff = path.join(dir, 'plan.md');
+    fs.writeFileSync(handoff, 'report\n');
+    return { dir, handoff };
+}
+const STATION_JS = path.join(__dirname, '..', 'scripts', 'station.js').replace(/\\/g, '/');
+
+test('a station with a remote url: gate page: then phone:, the urls gateLinks builds', async () => {
+    const s = await station();
+    try {
+        const c = config({ pid: process.pid, port: s.port, url: s.url, remote: { url: 'https://box.tail1.ts.net/' } });
+        const got = await pageLine({ stage: 'plan', handoff: c.handoff, configDir: c.dir, session: SID });
+        assert.equal(got, '\ngate page: ' + s.url + 'f/' + SID + '/gate\nphone: https://box.tail1.ts.net/m#/s/' + SID + '/gate');
+    } finally {
+        await s.close();
+    }
+});
+
+test('a station with no remote: the gate page: line alone', async () => {
+    const s = await station();
+    try {
+        const c = config({ pid: process.pid, port: s.port, url: s.url });
+        assert.equal(await pageLine({ stage: 'audit', handoff: c.handoff, configDir: c.dir, session: SID }), '\ngate page: ' + s.url + 'f/' + SID + '/gate');
+    } finally {
+        await s.close();
+    }
+});
+
+test('no station answering: one line naming the command that starts it', async () => {
+    const c = config(null);
+    assert.equal(await pageLine({ stage: 'survey', handoff: c.handoff, configDir: c.dir, session: SID }), '\nstation 沒開，啟動：`node ' + STATION_JS + ' serve`');
+});
+
+test('a group brain with no station: the station 沒開 line, since nothing is injected either', async () => {
+    const c = config(null);
+    assert.equal(await pageLine({ stage: 'build', group: 1, handoff: c.handoff, configDir: c.dir, session: SID }), '\nstation 沒開，啟動：`node ' + STATION_JS + ' serve`');
+});
+
+test('a group brain with a station up prints nothing; the injected links cover it', async () => {
+    const s = await station();
+    try {
+        const c = config({ pid: process.pid, port: s.port, url: s.url });
+        assert.equal(await pageLine({ stage: 'build', group: 1, handoff: c.handoff, configDir: c.dir, session: SID }), '');
+    } finally {
+        await s.close();
+    }
+});
+
+test('the handoff line no longer tells the controller to print the path', () => {
+    const c = config(null);
+    const line = lineFor('handoff', { handoff: c.handoff });
+    assert.equal(line, 'handoff ' + c.handoff + ' — ask its gate as your rules say, unless you already asked it and the file has not changed since.');
+    assert.ok(!line.includes('print this path'), line);
 });

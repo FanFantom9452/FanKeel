@@ -563,7 +563,7 @@ ci: <ci-status.js line>
 then AskUserQuestion
 ```
 
-The report above the gate is the commit line, the six lines as `record.js`
+The gate page shows the report: the commit line, the six lines as `record.js`
 printed them (step 2.0), `suite:` from step 1, `ci:` from step 7 when this
 land pushed; no push, no line, `worktrees:` lines as `task.js land` printed them, and `紀錄:` with the `filed:` value. `做了什麼:` is one line per thing someone can now do that they could not,
 not a tour of the diff. Option one's
