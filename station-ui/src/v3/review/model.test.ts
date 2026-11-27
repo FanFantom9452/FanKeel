@@ -31,6 +31,14 @@ describe('review model', () => {
     expect(ins[0]).toMatchObject({ n: '帳號 1 已用 0%，週四 12:00 重設', href: '/#/review/spend?view=use', tab: '用量與額度' });
     expect([ins[1].href, ins[5].href]).toEqual(['/#/review/health', '#/review/spend?days=30&by=stage']);
   });
+  it('重點 sorts 注意 ahead of a flat quota line that was generated first', () => {
+    const calm = QUOTA.map((a) => ({ ...a, w7: { ...a.w7, runOutAt: null } }));
+    const ins = insightsOf(REVIEW, HEALTH, calm, 30, NOW);
+    const at = (tab: string) => ins.findIndex((x) => x.tab === tab);
+    expect(ins.find((x) => x.tab === '用量與額度')?.tone).toBe('flat');
+    expect(at('文件健康')).toBeLessThan(at('用量與額度'));
+    expect(ins.findIndex((x) => x.text.startsWith('每個任務花'))).toBeLessThan(at('用量與額度'));
+  });
   it('weekly bars run from the first week of the period to this one, four at least, with the release line', () => {
     const w30 = weeksOf(REVIEW.tasks, 'landed', w.from, NOW);
     expect(w30.map((x) => x.n)).toEqual([3, 0, 0, 2, 5]);
