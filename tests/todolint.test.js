@@ -157,3 +157,137 @@ test('measure does not count a run that was killed after printing a number', () 
     const r = runCheck({ kind: 'measure', argv: ['node', 'scripts/zero-hang.js'], op: '==', num: 0 }, { ...OPTS, timeout: 1500 });
     assert.deepEqual([r.ok, r.exit, r.number], [false, null, null]);
 });
+
+const has = (v, s) => assert.ok(v.some((l) => l.includes(s)), 'no line with ' + s + ' in:\n' + v.join('\n'));
+const L = (over, opts = {}) => lint(entry(over), { state: (over && over.state) || 'ready', froms: [], ...OPTS, ...opts });
+
+test('lint passes a ready entry whose run: is red and measure: unmet', () => {
+    assert.deepEqual(L({ accept: ['run: node --test tests/red.test.js', 'measure: count-lines README.md <= 2', 'user: docs/x.html 「看得懂」'] }), []);
+});
+
+test('lint names a missing heading and a heading with no item', () => {
+    const text = entry().replace(/## 不算完成[\s\S]*$/, '');
+    has(lint(text, { state: 'ready', froms: [], ...OPTS }), '缺標題 ## 不算完成');
+    has(L({ forbid: [] }), '## 不算完成 下沒有 `- ` 項目');
+});
+
+test('lint refuses an 驗收 item that is not run:, measure: or user:', () => {
+    has(L({ accept: ['check: 跑一下測試'] }), '## 驗收 第 1 項：開頭要是 run:、measure: 或 user:');
+});
+
+test('lint reports user: without a path and without a quote apart', () => {
+    const noPath = L({ accept: ['user: 「看得懂」'] });
+    has(noPath, 'user: 缺頁面或檔案路徑');
+    assert.ok(!noPath.some((l) => l.includes('缺「」')));
+    const noQuote = L({ accept: ['user: docs/x.html 看得懂'] });
+    has(noQuote, 'user: 缺「」引號');
+    assert.ok(!noQuote.some((l) => l.includes('缺頁面')));
+});
+
+test('lint refuses measure: without a comparison or without a number', () => {
+    has(L({ accept: ['measure: count-lines README.md 2'] }), 'measure: 缺比較符號');
+    has(L({ accept: ['measure: count-lines README.md <='] }), 'measure: 比較符號後缺數字');
+});
+
+test('lint refuses every shell character', () => {
+    for (const cmd of ['node --test tests/red.test.js; echo', 'node --test tests/red.test.js && echo', 'node scripts/seven.js | x',
+        'node scripts/`x`.js', 'node scripts/$(x).js', 'node scripts/seven.js > out.txt', 'node scripts/seven.js < in.txt']) {
+        has(L({ accept: ['run: ' + cmd] }), '指令含 shell 字元');
+    }
+});
+
+test('lint refuses .. and absolute paths', () => {
+    has(L({ accept: ['run: node --test tests/../tests/red.test.js'] }), '指令含 `..`');
+    has(L({ accept: ['measure: count-lines ../README.md <= 1'] }), '指令含 `..`');
+    has(L({ accept: ['measure: count-lines /etc/passwd <= 1'] }), '指令含絕對路徑');
+});
+
+test('lint refuses a command outside the whitelist', () => {
+    for (const cmd of ['npm test', 'bash x.sh', 'node -e 1', 'git status']) has(L({ accept: ['run: ' + cmd] }), '不在白名單');
+});
+
+test('lint refuses node --test with no file or a glob', () => {
+    has(L({ accept: ['run: node --test'] }), '`node --test` 一定要帶 tests/ 下的檔名');
+    has(L({ accept: ['run: node --test tests/*.test.js'] }), '`node --test` 只跑 tests/ 下點名的檔');
+});
+
+test('lint refuses a node --test flag other than --test-name-pattern=', () => {
+    has(L({ accept: ['run: node --test --test-reporter=spec tests/red.test.js'] }), '`node --test` 不收旗標 --test-reporter=spec');
+    has(L({ accept: ['run: node --test --test-only tests/red.test.js'] }), '`node --test` 不收旗標 --test-only');
+    assert.deepEqual(L({ accept: ['run: node --test --test-name-pattern=red tests/red.test.js'] }), []);
+});
+
+test('lint refuses npx vitest run without a file', () => {
+    has(L({ accept: ['run: npx vitest run'] }), '`npx vitest run` 一定要帶檔名');
+    has(L({ accept: ['run: npx vitest run --reporter=dot'] }), '`npx vitest run` 一定要帶檔名');
+});
+
+test('lint refuses count-bytes and count-lines without exactly one path', () => {
+    has(L({ accept: ['measure: count-bytes <= 1'] }), '`count-bytes` 只收一個路徑');
+    has(L({ accept: ['measure: count-lines README.md lib/a.js <= 1'] }), '`count-lines` 只收一個路徑');
+});
+
+test('lint refuses count-matches without one string and one path', () => {
+    has(L({ accept: ['measure: count-matches README.md <= 1'] }), '`count-matches` 收一個字串和一個路徑');
+    has(L({ accept: ['measure: count-matches o README.md lib/a.js <= 1'] }), '`count-matches` 收一個字串和一個路徑');
+});
+
+test('lint refuses a run: with no command after it', () => {
+    has(L({ accept: ['run:'] }), '## 驗收 第 1 項：沒有指令');
+    has(L({ accept: ['run: ``'] }), '## 驗收 第 1 項：沒有指令');
+});
+
+test('lint refuses a ready run: or measure: that is already green', () => {
+    has(L({ accept: ['run: node --test tests/green.test.js'] }), 'run: 現在已經綠');
+    has(L({ accept: ['run: count-lines README.md'] }), 'run: 現在已經綠');
+    has(L({ accept: ['measure: count-lines README.md >= 0'] }), 'measure: 現在已經滿足');
+});
+
+test('lint does not run commands for watch and blocked', () => {
+    for (const state of ['watch', 'blocked']) assert.deepEqual(L({ state, accept: ['run: node --test tests/green.test.js'] }), []);
+});
+
+test('lint wants a user: on a decision entry', () => {
+    has(L({ state: 'decision', accept: ['run: node --test tests/red.test.js'] }), 'decision 條目至少要一條 user:');
+    assert.deepEqual(L({ state: 'decision', accept: ['user: docs/x.html 「就這樣做」'] }), []);
+});
+
+test('lint wants a path on every line that mentions a judgement', () => {
+    has(L({ head: '來源：依 11-20 那份判決。' }), '提到判決卻沒有 docs/90-agent/judgements/ 下的路徑');
+});
+
+test('lint wants a --from for every judgement the body names', () => {
+    const J = 'docs/90-agent/judgements/2026-11-20-x.md';
+    has(L({ head: '來源：判決 ' + J + '。' }), '引了判決 ' + J + ' 卻沒有對應的 --from');
+    assert.deepEqual(L({ head: '來源：判決 ' + J + '。' }, { froms: [J] }), []);
+    assert.deepEqual(L({ head: '來源：' + J }, { froms: [path.join(ROOT, J)] }), []);
+});
+
+test('lint refuses a prose 不算完成 item and a bare touch:', () => {
+    has(L({ forbid: ['不要改測試'] }), '## 不算完成 第 1 項：開頭要是 touch:、limit: 或 skip:');
+    has(L({ forbid: ['touch:'] }), '## 不算完成 第 1 項：touch: 缺路徑');
+});
+
+test('lint ignores a ## 為什麼還開著 section and its items wherever it sits', () => {
+    const extra = '## 為什麼還開著\n\n- session 2026-11-20 看到漏掉，做完是 red 變綠\n- 不要改測試\n\n';
+    for (const t of [entry().replace('## 要做的', extra + '## 要做的'), entry().replace('## 不算完成', extra + '## 不算完成'), entry() + '\n' + extra]) {
+        assert.deepEqual(lint(t, { state: 'ready', froms: [], ...OPTS }), []);
+    }
+});
+
+test('lint checks 要做的 paths exist, or are marked new under a parent that exists', () => {
+    has(L({ todo: ['lib/zz.js 加'] }), 'lib/zz.js 不存在；新檔要寫「（新檔）」');
+    assert.deepEqual(L({ todo: ['lib/zz.js（新檔）'] }), []);
+    has(L({ todo: ['nodir/zz.js（新檔）'] }), 'nodir/zz.js 的上層目錄不存在');
+    has(L({ todo: ['../x.js'] }), '要是 repository 內的相對路徑');
+});
+
+test('lint refuses a 要做的 item that does not start with a repository path', () => {
+    has(L({ todo: ['lib/a.js 加', '（新檔）lib/b.js'] }), '## 要做的 第 2 項：開頭不是 repository 路徑');
+    has(L({ todo: ['lib/a.js 加', '：加一個檢查'] }), '## 要做的 第 2 項：開頭不是 repository 路徑');
+});
+
+test('lint wants one 要做的 path that counts', () => {
+    put(ROOT, 'package.json', '{}\n');
+    has(L({ todo: ['package.json 版本'] }), '## 要做的 沒有一個算數的路徑');
+});
