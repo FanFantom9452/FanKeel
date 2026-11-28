@@ -7,6 +7,19 @@ link: agents/fankeel-reader.md
 group: Code Mode 的開放條件
 timing: upstream: Code Mode 能在 claude -p 或 Desktop 開啟，或脫離實驗功能
 stamp: 2026-11-26
+accept: 6f6755fb0473141e566921c02e1e4fcbc9158f7c811a21f2aec4328142078d0a
 ---
 
-來源：2026-11-26 使用者說「CODE MODE 記錄到 WATCH TODO 之後他推出後再測試」。四份量測：docs/90-agent/reports/2026-11-26-code-mode-reader-bench.md、2026-11-26-code-mode-session-scan.md、2026-11-26-planner-brief-map.md、2026-11-26-planner-length-and-stage-scripts.md。已知：hook 在 REPL 內逐次觸發，REPL 裡的 agent 維持唯讀；內層呼叫在 transcript 裡是 <synthetic>。要做：推出後先重跑 reader bench（evidence/2026-11-26-code-mode-bench/ 的 prompts 與 usage.js），再用 -p 跑 planner 與 brain 各一組。完成條件：一份新報告，說明採用到哪一站，或續放 Watch。
+來源：2026-11-26 使用者說「CODE MODE 記錄到 WATCH TODO 之後他推出後再測試」。四份量測：docs/90-agent/reports/2026-11-26-code-mode-reader-bench.md、2026-11-26-code-mode-session-scan.md、2026-11-26-planner-brief-map.md、2026-11-26-planner-length-and-stage-scripts.md。已知：hook 在 REPL 內逐次觸發，REPL 裡的 agent 維持唯讀；內層呼叫在 transcript 裡是 <synthetic>。要做：推出後先重跑 reader bench（evidence/2026-11-26-code-mode-bench/ 的 prompts 與 usage.js），再用 -p 跑 planner 與 brain 各一組。
+
+## 要做的
+- docs/90-agent/reports/code-mode-rerun.md（新檔） — Code Mode 推出到 -p 或 Desktop 後，重跑 reader bench，再用 -p 跑 planner 與 brain 各一組，寫成一份新報告，說明採用到哪一站，或續放 Watch。
+- agents/fankeel-reader.md — 報告說要採用時，才在這裡接上 Code Mode；REPL 裡的 agent 維持唯讀。
+
+## 驗收
+- user: docs/90-agent/todo/agent-4.md 「Code Mode｜推出後再測」
+
+## 不算完成
+- touch: hooks/guard.js
+
+驗收改過：2026-11-29 改成三段驗收

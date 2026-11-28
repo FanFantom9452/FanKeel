@@ -7,13 +7,10 @@ link: scripts/docs-move.js
 group: fankeel 功能全部完成
 timing: after: fankeel 其餘功能都落地、使用者換到新機器測試
 stamp: 2026-11-26
+accept: 95abf99ae1804775d90bdabd8a1ea77563b0929a695f3989ca6a6e62fce6c7b6
 ---
 
 來源：c8f9c55e（2026-09-26）「Ready 五條 lands」收尾審查，把 audit 條目縮到只剩 Trovara 這一個專案；31395ab8（2026-10-01）重讀過時機，仍等新機器。
-
-要做成：在新機器的 Trovara 先跑 `docs-move.js plan` 出搬移表，使用者核可後 `apply`，把它的 docs 從舊 preset 搬進新 preset 的 bucket，再分批跑一次 `/fankeel-audit`。
-
-完成條件：Trovara 的 `.fankeel/docs.json` 指向新 preset、docs-check 通過，分批 audit 沒有新的 dead reference。
 
 ## 為什麼還開著
 
@@ -24,3 +21,16 @@ stamp: 2026-11-26
 2026-11-24 第五輪盤點：仍沒有換機器的紀錄，Trovara 的文件搬移照使用者的決定繼續等新機器；條件沒變，重蓋日期。
 
 2026-11-26 2026-11-26 TODO 全表盤點：還在等，條件不變，重新蓋日期。
+
+## 要做的
+- scripts/docs-move.js — 在新機器的 Trovara 先跑 `plan` 出搬移表，使用者核可後 `apply`，把它的 docs 從舊 preset 搬進新 preset 的 bucket，讓 Trovara 的 `.fankeel/docs.json` 指向新 preset。
+- scripts/docs-check.js — 搬完以同一個 `--root` 跑，docs-check 通過；再分批跑一次 `/fankeel-audit`，沒有新的 dead reference。
+
+## 驗收
+- user: docs/90-agent/todo/audit-1.md 「Trovara 文件｜等新機器再搬」
+
+## 不算完成
+- touch: scripts/docs-check.js
+- skip: tests/docs-move.test.js
+
+驗收改過：2026-11-29 改成三段驗收
