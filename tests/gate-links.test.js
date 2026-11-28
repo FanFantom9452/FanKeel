@@ -23,7 +23,7 @@ test('gateLinks names the desktop and phone gate pages, then the rule', () => {
     assert.deepEqual(gateLinks(SERVE, ID), [
         'gate page: http://127.0.0.1:28888/f/' + ID + '/gate',
         'phone: https://box.tail1.ts.net/m#/s/' + ID + '/gate',
-        'Print the gate page: and phone: lines in your reply just before AskUserQuestion; never put them inside an option.',
+        'Print these in your reply just before AskUserQuestion, never inside an option.',
     ]);
     assert.doesNotMatch(gateLinks(SERVE, ID)[2], /description copies/);
 });
@@ -45,6 +45,7 @@ test('every stage carries the lines, a controlled one too; a render with no serv
     const own = render({ mine: entry('design'), others: [], now: Date.now(), profile: profileWith(['survey']), serve: SERVE });
     assert.match(own, /^gate page: http:\/\/127\.0\.0\.1:28888\/f\/aaaaaaaa-0000-4000-8000-000000000001\/gate$/m);
     assert.match(own, /^phone: https:\/\/box\.tail1\.ts\.net\/m#\/s\/aaaaaaaa-0000-4000-8000-000000000001\/gate$/m);
+    assert.ok(own.includes(gateLinks(SERVE, ID)[2]), 'a stage the session runs is told where the lines go');
     // gate-report §1: a controlled stage's controller prints these when await.js prints none.
     const controlled = render({ mine: entry('survey'), others: [], now: Date.now(), profile: profileWith(['survey']), serve: SERVE });
     assert.match(controlled, /^gate page: http:\/\/127\.0\.0\.1:28888\/f\/aaaaaaaa-0000-4000-8000-000000000001\/gate$/m);
