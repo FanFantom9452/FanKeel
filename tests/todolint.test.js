@@ -20,6 +20,8 @@ put(ROOT, 'lib/a.js', 'module.exports = 1;\n');
 put(ROOT, 'tests/red.test.js', "require('node:test')('red', () => { throw new Error('red'); });\n");
 put(ROOT, 'tests/green.test.js', "require('node:test')('green', () => {});\n");
 put(ROOT, 'scripts/seven.js', "console.log('total 7');\n");
+put(ROOT, 'scripts/zero-exit1.js', "console.log('0'); process.exitCode = 1;\n");
+put(ROOT, 'scripts/zero-hang.js', "process.stdout.write('0\\n'); setInterval(() => {}, 1000);\n");
 put(ROOT, 'README.md', 'one\ntwo\nthree\n');
 
 // What `<plugin>` stands for: another root with its own scripts/.
@@ -124,4 +126,34 @@ test('runCheck reads the last number a script prints and substitutes <plugin>', 
 test('runCheck runs nothing outside the whitelist', () => {
     const r = runCheck({ kind: 'run', argv: ['bash', '-c', 'exit 0'] }, OPTS);
     assert.deepEqual(r, { ok: false, exit: null, number: null, argv: ['bash', '-c', 'exit 0'] });
+});
+
+const refused = (kind, argv) => assert.deepEqual(runCheck({ kind, argv, op: '>=', num: 0 }, OPTS), { ok: false, exit: null, number: null, argv });
+
+test('runCheck refuses a .. segment in a node --test file', () => {
+    refused('run', ['node', '--test', 'tests/../package.json']);
+    refused('run', ['node', '--test', 'tests/../x.js']);
+});
+
+test('runCheck refuses a .. segment in a node scripts/ file and a count-* path', () => {
+    refused('run', ['node', 'scripts/..\\..\\evil.js']);
+    refused('measure', ['count-lines', '../outside.md']);
+    refused('measure', ['count-matches', 'o', 'lib/../../outside.md']);
+});
+
+test('runCheck refuses an absolute path, drive or rooted, in any whitelisted argv', () => {
+    refused('measure', ['count-bytes', path.join(ROOT, 'README.md')]);
+    refused('measure', ['count-lines', 'C:\\Windows\\win.ini']);
+    refused('measure', ['count-lines', '\\Windows\\win.ini']);
+    refused('run', ['npx', 'vitest', 'run', '/etc/x.test.js']);
+});
+
+test('measure ignores a non-zero exit when the printed number holds', () => {
+    const r = runCheck({ kind: 'measure', argv: ['node', 'scripts/zero-exit1.js'], op: '==', num: 0 }, OPTS);
+    assert.deepEqual([r.ok, r.exit, r.number], [true, 1, 0]);
+});
+
+test('measure does not count a run that was killed after printing a number', () => {
+    const r = runCheck({ kind: 'measure', argv: ['node', 'scripts/zero-hang.js'], op: '==', num: 0 }, { ...OPTS, timeout: 1500 });
+    assert.deepEqual([r.ok, r.exit, r.number], [false, null, null]);
 });
