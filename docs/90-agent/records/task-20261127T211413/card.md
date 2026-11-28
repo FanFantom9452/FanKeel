@@ -4,7 +4,7 @@
 
 ## 要求
 
-gate 只印 station 連結＋gate 頁報告渲染器；Pane 總覽與 tasks 分頁 SVG build 進度條
+每個關卡不再印 md 報告路徑，改成只印 station gate 連結，報告在網頁上排好版看；Pane 補回 build 進度條，用 SVG 畫。
 
 ## 決定
 
@@ -30,24 +30,25 @@ gate 只印 station 連結＋gate 頁報告渲染器；Pane 總覽與 tasks 分�
 | build | 2026-11-28 | 20m | — | [build-3.md](build-3.md) |
 | verify | 2026-11-28 | 25m | — | [verify-3.md](verify-3.md) |
 | audit | 2026-11-28 | 7m | 17k tok | [audit.md](audit.md) |
-| land | 2026-11-28 | 4h27m | — | land.md（還沒寫） |
+| land | 2026-11-28 | 4h27m | — | [land.md](land.md) |
 
 收尾距離：領先 0、落後 0、沒推 3720
 
 ## 攔截
 
-- 共 101 次
+- 共 103 次
 - budget other：30 次
 - guard read-only-agent：21 次
 - guard other：15 次
 - guard delete：10 次
-- gate preanswer：7 次
+- gate preanswer：8 次
 - stop idle-stage：7 次
 - gate gate19-format：3 次
 - gate plain-shape：2 次
 - guard merge：2 次
 - wrap-up away-wrap-up：2 次
 - gate away-unanswered：1 次
+- gate no-report：1 次
 - wake-gate other：1 次
 
 ## Commit
