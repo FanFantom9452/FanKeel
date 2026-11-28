@@ -3,7 +3,7 @@
 
 // Waits, in the background, on the stage agent a controller has just
 // dispatched or messaged, and prints one line saying what to do next — on a
-// survey, design, plan, build or land handoff, `page:` under it if a station answers. The
+// gate handoff, `gate page:` and `phone:` under it if a station answers. The
 // controller runs it with Bash `run_in_background` after every dispatch and
 // every SendMessage and ends its turn: this script exiting is what hands the
 // turn back, so a hand-back that never arrives — twice on 2026-09-23 — no
@@ -24,7 +24,7 @@ const { stageGate } = require('../lib/stagegate.js');
 const { readObject } = require('../lib/json.js');
 const registry = require('../lib/registry.js');
 const { answerPath, awaitHandoff, newestCommit, launched, waiterOf, handedBack, wokenAndStopped, workflowOf, fanoutOf, readGate, withCheckout, markFiles, scratchDir, tailEntries } = require('../lib/handoff.js');
-const { newestPlan } = require('../lib/render.js');
+const { newestPlan, gateLinks } = require('../lib/render.js');
 const { transcriptOf } = require('../lib/detail.js');
 const { sessionDirOf, agentFiles } = require('../lib/usage.js');
 const { configDirOf } = require('../lib/profile.js');
@@ -36,6 +36,7 @@ const { allShellsOf, tasksDirOf } = require('../lib/shells.js');
 const USAGE = 'await.js: usage: await.js --session <id> [--root <dir>] [--since <file>] [--idle <seconds>] [--timeout <seconds>] [--park <seconds>] [--agent <id>] | await.js --resume <agent id> --session <id> [--root <dir>]';
 const COMMIT_SCRIPT = path.join(__dirname, 'commit.js').replace(/\\/g, '/');
 const AWAIT_SCRIPT = path.join(__dirname, 'await.js').replace(/\\/g, '/');
+const STATION_SCRIPT = path.join(__dirname, 'station.js').replace(/\\/g, '/');
 // cache-1 (survey 2026-11-18): the prompt cache lives five minutes. A
 // SendMessage to an agent idle longer writes its whole context into the
 // cache again — bae6cf91 had ten agents do it, up to 2.7 times over — so past
@@ -363,7 +364,7 @@ function lineFor(state, o, commitFile) {
         if (script) return tag + 'workflow ' + script + ' — open it with `Workflow({ scriptPath: "' + script + '" })`, then SendMessage agent ' + (o.agentId || '?') + ' `Workflow returned:` and the result, exactly.';
         const fan = fanoutOf(o.handoff);
         if (fan) return tag + fanoutSaid(fan, o);
-        return tag + 'handoff ' + o.handoff + ' — print this path and ask its gate as your rules say, unless you already asked it and the file has not changed since.';
+        return tag + 'handoff ' + o.handoff + ' — ask its gate as your rules say, unless you already asked it and the file has not changed since.';
     }
     if (state === 'commit') return tag + 'commit ' + commitFile + ' — run `node ' + COMMIT_SCRIPT + ' "' + commitFile + '"` from inside the repository its paths belong to and SendMessage the agent what it printed, exactly. After a `commit.js:` line, run await again with `--since "' + commitFile + '"` added.';
     if (state === 'parked') {
@@ -395,23 +396,32 @@ function lineFor(state, o, commitFile) {
     return tag + 'timeout — nothing moved in ' + Math.round(o.timeoutMs / 60000) + ' minutes: run await again.' + hungSaid(o);
 }
 
-// gate tab §1 (docs/90-agent/plans/2026-10-18-gate-tab-design.md): a stage
-// that stops at a gate the station draws gets its focus page, `/f/<id>/<tab>` — the gate tab
-// for every stage — with a station
-// answering (the record in `<configDir>/fankeel/serve.json`, probed for half a
-// second), on a line of its own. No record, no answer, a
-// group brain's report, or a workflow hand-over: nothing more.
+// gate tab §1 (docs/90-agent/plans/2026-10-18-gate-tab-design.md) and
+// gate-report §1 (docs/99-archive/2026-11-28-gate-report-design.md): a
+// stage that stops at a gate the station draws gets its gate page on the desk
+// and on the phone, the two lines lib/render.js gateLinks builds, with a
+// station answering (the record in `<configDir>/fankeel/serve.json`, probed
+// for half a second). No answer: one line naming the command that starts it,
+// so the controller prints that instead of the path or the report. A group
+// brain's report, or a workflow or fan-out hand-over, prints nothing with a
+// station up (lib/render.js injects the links at every stage) and the same
+// one line with none, since nothing is injected then.
 const PAGE_TAB = { survey: 'gate', design: 'gate', plan: 'gate', build: 'gate', verify: 'gate', audit: 'gate', land: 'gate' };
-// Said on the handoff line itself, so the controller's block only has to
-// print the page line beside the path (the block sits at its 2400 cap).
-const PAGE_OPEN = ' Open its `page:` line below in a browser pane first, if you have one.';
+const PAGE_OPEN = ' Open its `gate page:` line below in a browser pane first, if you have one.';
+const STATION_DOWN = 'station 沒開，啟動：`node ' + STATION_SCRIPT + ' serve`';
 function pageLine(o) {
     const tab = PAGE_TAB[o.stage];
-    if (!tab || Number.isInteger(o.group) || workflowOf(o.handoff) || fanoutOf(o.handoff)) return Promise.resolve('');
+    if (!tab) return Promise.resolve('');
+    const quiet = Number.isInteger(o.group) || Boolean(workflowOf(o.handoff)) || Boolean(fanoutOf(o.handoff));
     const record = readServeRecord(o.configDir);
     // probe resolves false for no record or a url that is not a string, and
-    // never rejects; a recorded url ends in `/` (scripts/station.js).
-    return probe(record).then((up) => (up ? '\npage: ' + record.url + 'f/' + o.session + '/' + tab : ''));
+    // never rejects; gateLinks' last line is its own rule, which the stage
+    // rules already carry, so only the two url lines are kept.
+    return probe(record).then((up) => {
+        const links = (up ? gateLinks(record, o.session) : []).filter((l) => /^(gate page|phone): /.test(l));
+        if (!links.length) return '\n' + STATION_DOWN;
+        return quiet ? '' : '\n' + links.join('\n');
+    });
 }
 
 // 2026-10-21 await-gate-crlf judgement: the controller copies a gate's
@@ -649,7 +659,7 @@ function main(argv, env) {
         if (state === 'handoff' && already(o.root, opts.session, o.handoff)) return { text: 'stale ' + o.handoff + ' — already asked; nothing to do, end the turn without a reply.' };
         if (state !== 'handoff') return { text: line };
         return Promise.all([questionsLine(o), pageLine(o)]).then(([questions, page]) => ({
-            text: line + (questions.startsWith('\nquestions: ') ? QUESTIONS_SAID : '') + (page ? PAGE_OPEN : '') + page + questions + resumeLine(o) + wakeLine(o),
+            text: line + (questions.startsWith('\nquestions: ') ? QUESTIONS_SAID : '') + (page.startsWith('\ngate page: ') ? PAGE_OPEN : '') + page + questions + resumeLine(o) + wakeLine(o),
         }));
     }, (e) => {
         release();
@@ -664,4 +674,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { main, already, questionsLine, lineFor, hungAsks };
+module.exports = { main, already, questionsLine, pageLine, lineFor, hungAsks };

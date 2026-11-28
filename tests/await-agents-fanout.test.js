@@ -61,19 +61,21 @@ function writeResults(files) {
 }
 const said = (file) => '\n\nWrite your whole result to ' + file + ' (Write, or a Bash heredoc if you have no Write tool) and return only that path.';
 
-test('a fanout hand-over prints one ready Agent call per item and a resume line, and asks no gate', async () => {
+test('a fanout hand-over prints one ready Agent call per item, the station-down line and a resume line, and asks no gate', async () => {
     const g = session();
     const file = handOver(g, 'plan.md', 'plan');
     const out = await awaitMain(['--session', SID, '--root', g.root, '--timeout', '2'], g.env);
     const lines = out.text.split('\n');
-    assert.equal(lines.length, 4, out.text);
+    assert.equal(lines.length, 5, out.text);
     assert.equal(lines[0], 'fanout ' + file + ' — send the 2 `agent` lines below as 2 Agent calls in one response, each line\'s JSON as that call\'s input exactly; each agent writes its result to the file its prompt names and returns only that path.');
     const [one, two] = resultsOf(g, 'plan');
     assert.ok(lines[1].startsWith('agent 1/2: '), out.text);
     assert.deepEqual(JSON.parse(lines[1].slice('agent 1/2: '.length)), { description: 'r1', subagent_type: READER, model: 'sonnet', prompt: 'read one' + said(one) });
     assert.ok(lines[2].startsWith('agent 2/2: '), out.text);
     assert.deepEqual(JSON.parse(lines[2].slice('agent 2/2: '.length)), { description: 'r2', subagent_type: READER, model: 'haiku', prompt: 'read two' + said(two) });
-    assert.match(lines[3], /^resume: when every agent above has returned, run `node .*\/scripts\/await\.js --resume a7c3e0 --session aaaaaaaa-0000-4000-8000-0000000000c3` before any SendMessage to a7c3e0 and do what its line says\.$/, out.text);
+    // No serve.json in the test's config dir, so no station answers.
+    assert.equal(lines[3], 'station 沒開，啟動：`node ' + path.join(__dirname, '..', 'scripts', 'station.js').replace(/\\/g, '/') + ' serve`', out.text);
+    assert.match(lines[4], /^resume: when every agent above has returned, run `node .*\/scripts\/await\.js --resume a7c3e0 --session aaaaaaaa-0000-4000-8000-0000000000c3` before any SendMessage to a7c3e0 and do what its line says\.$/, out.text);
     assert.doesNotMatch(out.text, /\n(no )?questions: /);
     assert.ok(marked(g), 'the brain stays marked until --resume says fresh');
 });

@@ -1,0 +1,7 @@
+# gate-report B renderer — notes for the plan holder
+
+1. Fixture. The brief asked for the real survey to be copied into a fixture under tests/. B's owns has no fixture path (`tests/fixtures/...` is nobody's), so Task 2 puts the trimmed survey inline in `tests/mdhtml.test.js` as `SURVEY`: real lines, plus 60 generated `- modules:` lines. If you want a separate file, add `tests/fixtures/gate-report-survey.md` to B's owns in the index and Task 2 can read it instead.
+
+2. Payload budget, not settled by this group. The index puts `html` on `gateFrom`, and v3 `cardOf` returns that same object as `.gate` (`lib/station-v3-card.js:453`; `tests/station-v3-card.test.js:438` deepEquals the two). A report that draws near the 100 KB cap would push the card past the `< 100 * 1024` that `tests/station-v3-card.test.js:402` asserts. That test's fixture is small, so it stays green. Two more things grow with `html`: the station detail files that `serializeDetail` writes (`lib/station.js:1365`, one per session for each gather) and `gather`'s CPU (`read()` runs for every session, `lib/station.js:819`). If the card should stay small, add `html` in `gateOf` only, or drop it from `cardOf`. Either way the index's 共用介面 row for `gateFrom.html` has to change, so this group left it as written.
+
+3. `read()` does not return `truncated`. The index's shape for the gate response is `{…, html, toc}`. If C wants to say "已截斷", it can find `class="md-cut"` in `html`.

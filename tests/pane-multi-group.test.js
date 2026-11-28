@@ -137,6 +137,38 @@ test('groupsOf and planOf each log their own failure once across ticks, not over
     assert.ok(lines.some((l) => l.includes('plan file unreadable')));
 });
 
+test('planOf (design §5) lists a claimed plan file before it has a ledger, every task open; a spec or an index alone lists none', async () => {
+    const { planOf } = await load();
+    const PLAN = `${DIR}/${STEM}-solo.md`;
+    const SPEC = `${DIR}/${STEM}-design.md`;
+    const files = { [`${ROOT}/${PLAN}`]: plan('one', 'two', 'three'), [`${ROOT}/${SPEC}`]: '# Spec\n\n## 1. what\n', [`${ROOT}/${INDEX}`]: INDEX_TEXT };
+    const got = await planOf(fake(files), ROOT, { claims: ['a.js', PLAN] }, new Map(), logged());
+    assert.deepEqual(got && [got.name, got.done, got.tasks.map((t) => t.n)], [`${STEM}-solo`, [], [1, 2, 3]]);
+    // The design station: only the spec and the index claimed, no plan file — no steps.
+    assert.equal(await planOf(fake(files), ROOT, { claims: [SPEC, INDEX] }, new Map(), logged()), null);
+    // A spec claimed after the plan is passed over for the plan.
+    const later = await planOf(fake(files), ROOT, { claims: [PLAN, SPEC] }, new Map(), logged());
+    assert.equal(later && later.name, `${STEM}-solo`);
+    // A claimed plan not on disk yet is no plan, and logs nothing.
+    const lines = [];
+    const $ = fake({});
+    $.ui.log = (text) => lines.push(text);
+    assert.equal(await planOf($, ROOT, { claims: [PLAN] }, new Map(), logged()), null);
+    assert.deepEqual(lines, []);
+});
+
+test('planOf takes done from the plan\'s own ledger once it has one; another plan\'s ledger leaves every task open', async () => {
+    const { planOf } = await load();
+    const PLAN = `${DIR}/${STEM}-solo.md`;
+    const LEDGER = `${ROOT}/.fankeel/build/${STEM}-solo/progress.md`;
+    const files = { [`${ROOT}/${PLAN}`]: plan('one', 'two', 'three'), [LEDGER]: HEAD + PLAN + '\nTask 2: complete — two\n' };
+    const own = await planOf(fake(files), ROOT, { claims: [PLAN] }, new Map(), logged());
+    assert.deepEqual(own.done, [2]);
+    files[LEDGER] = HEAD + 'docs/plans/other.md\nTask 2: complete — two\n';
+    const other = await planOf(fake(files), ROOT, { claims: [PLAN] }, new Map(), logged());
+    assert.deepEqual([other.done, other.tasks.length], [[], 3]);
+});
+
 test('a throwing list of the build directory is tried once inside the retry window', async () => {
     const { groupsOf } = await load();
     const $ = fake({ [`${ROOT}/.fankeel/build/x/progress.md`]: 'x' });

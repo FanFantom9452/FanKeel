@@ -44,8 +44,8 @@ function say(t, uuid, kind, prompt) {
 }
 
 // The block prints the checkout path once; measure with it made constant, or the limit moves with where the repo is cloned (1577 vs 1605 in a worktree).
-const isShort = (ctx) => ctx.split(PLUGIN_ROOT).join('<plugin>').length < 1600 && ctx.includes('Print a returned path') && !ctx.includes('TODO wanted');
-const isFull = (ctx) => ctx.includes('TODO wanted') && ctx.includes('Print a returned path');
+const isShort = (ctx) => ctx.split(PLUGIN_ROOT).join('<plugin>').length < 1600 && ctx.includes('Print the `gate page:`/') && !ctx.includes('TODO wanted');
+const isFull = (ctx) => ctx.includes('TODO wanted') && ctx.includes('Print the `gate page:`/');
 
 test('a hand-back after a typed prompt gets the short block, the typed prompt the full one', () => {
     const t = seed('build');

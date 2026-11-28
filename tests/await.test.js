@@ -93,7 +93,7 @@ test('await.js prints the line for each state, reading paths and the agent off t
     at(path.join(f.task, 'build.md'), Date.now());
     const handoff = await awaitCli.main(['--session', SID, '--root', f.root], f.env);
     assert.equal(handoff.code, undefined);
-    assert.match(handoff.text, new RegExp('^handoff ' + f.task + '/build\\.md — print this path and ask its gate'));
+    assert.match(handoff.text, new RegExp('^handoff ' + f.task + '/build\\.md — ask its gate'));
 
     at(path.join(f.task, 'build-commit.md'), Date.now());
     const commit = await awaitCli.main(['--session', SID, '--root', f.root], f.env);
@@ -253,7 +253,9 @@ test('await.js watches one group-parallel brain at a time, chosen by --agent, an
     const g2 = path.join(f.task, 'build-g2.md').split(path.sep).join('/');
     at(g2, Date.now());
     const out = await awaitCli.main(['--session', SID, '--root', f.root, '--agent', 'a2', '--timeout', '0.5'], f.env);
-    assert.equal(out.text, 'group 2, agent a2: handoff ' + g2 + ' — print this path and ask its gate as your rules say, unless you already asked it and the file has not changed since.');
+    // No station in this fixture, so the group brain gets the one line saying how to start it.
+    assert.equal(out.text, 'group 2, agent a2: handoff ' + g2 + ' — ask its gate as your rules say, unless you already asked it and the file has not changed since.'
+        + '\nstation 沒開，啟動：`node ' + path.join(__dirname, '..', 'scripts', 'station.js').replace(/\\/g, '/') + ' serve`');
 });
 
 // lib/render.js's renderBrainBrief only names a `-g<n>` handoff on the
@@ -266,7 +268,7 @@ test('a non-build brain carrying a group waits on the plain handoff, the path it
     const plain = path.join(f.task, 'survey.md').split(path.sep).join('/');
     at(plain, Date.now());
     const out = await awaitCli.main(['--session', SID, '--root', f.root, '--timeout', '0.5'], f.env);
-    assert.ok(out.text.split('\n')[0].endsWith(plain + ' — print this path and ask its gate as your rules say, unless you already asked it and the file has not changed since.'), out.text);
+    assert.ok(out.text.split('\n')[0].endsWith(plain + ' — ask its gate as your rules say, unless you already asked it and the file has not changed since.'), out.text);
     assert.doesNotMatch(out.text, /-g1/);
 });
 
@@ -525,10 +527,12 @@ async function planWith(live, body) {
     return { f, s };
 }
 
-test('plan page: no serve.json prints the handoff line alone', async () => {
+test('plan page: no serve.json prints the station-down line under the handoff, no page', async () => {
     const { f } = await planWith(false, 'x\n');
     const out = await awaitCli.main(['--session', SID, '--root', f.root], f.env);
-    assert.match(out.text, new RegExp('^handoff ' + f.task + '/plan\\.md — '));
+    const lines = out.text.split('\n');
+    assert.match(lines[0], new RegExp('^handoff ' + f.task + '/plan\\.md — '));
+    assert.match(lines[1], /^station 沒開，啟動：`node .*\/scripts\/station\.js serve`$/);
     assert.doesNotMatch(out.text, /page: /);
 });
 
@@ -537,7 +541,7 @@ test('plan page: an answering station puts the session\'s gate tab on a second l
     try {
         const lines = (await awaitCli.main(['--session', SID, '--root', f.root], f.env)).text.split('\n');
         assert.match(lines[0], new RegExp('^handoff ' + f.task + '/plan\\.md — '));
-        assert.equal(lines[1], 'page: ' + s.url + 'f/' + SID + '/gate');
+        assert.equal(lines[1], 'gate page: ' + s.url + 'f/' + SID + '/gate');
         assert.match(lines[2], /^no questions: /);
         assert.equal(lines.length, 3);
     } finally {
@@ -555,8 +559,8 @@ test('gate page: a land-stage handoff from an answering station prints the sessi
     try {
         serveRecord(f.config, s);
         const lines = (await awaitCli.main(['--session', SID, '--root', f.root], f.env)).text.split('\n');
-        assert.equal(lines[1], 'page: ' + s.url + 'f/' + SID + '/gate');
-        assert.ok(lines[0].endsWith(' Open its `page:` line below in a browser pane first, if you have one.'), lines[0]);
+        assert.equal(lines[1], 'gate page: ' + s.url + 'f/' + SID + '/gate');
+        assert.ok(lines[0].endsWith(' Open its `gate page:` line below in a browser pane first, if you have one.'), lines[0]);
         assert.match(lines[2], /^no questions: /);
         assert.equal(lines.length, 3);
     } finally {
@@ -572,7 +576,7 @@ test('gate page: survey, design, build, verify and audit each print the gate tab
             at(path.join(f.task, stage + '.md'), Date.now());
             serveRecord(f.config, s);
             const lines = (await awaitCli.main(['--session', SID, '--root', f.root], f.env)).text.split('\n');
-            assert.equal(lines[1], 'page: ' + s.url + 'f/' + SID + '/gate', stage);
+            assert.equal(lines[1], 'gate page: ' + s.url + 'f/' + SID + '/gate', stage);
         }
     } finally {
         await s.close();

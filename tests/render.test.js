@@ -828,6 +828,66 @@ test('every controlled stage\'s block stays under the 2,400-character cap at a r
   }
 });
 
+// With station.link empty every stage takes REPORT_RULE, the longer rule; the
+// cap holds for it too, at every controlled stage and from both renderers.
+test('with station.link empty every controlled stage block stays under the 2,400-character cap, from render and from renderResume', () => {
+  const { renderResume } = require('../lib/render.js');
+  const on = { values: { 'stage.agents': NAMES.slice(), 'station.link': [] }, sources: {}, unreadable: [] };
+  for (const stage of NAMES) {
+    const mine = entry(MINE, { stage, started: '2026-09-19T09:30:12.345Z' });
+    for (const [from, out] of [['render', render({ mine, others: [], now: NOW, root: '/r', profile: on })], ['renderResume', renderResume({ mine, profile: on, root: '/r' })]]) {
+      assert.ok(out.includes("or `station 沒開` + report text"), stage + " " + from + " did not take the report rule");
+      assert.ok(sizeAtReference(out) < 2400, 'a controlled ' + stage + ' block from ' + from + ' with station.link empty is ' + sizeAtReference(out) + ' chars');
+    }
+  }
+});
+
+// A serving station adds the gate page: and phone: lines to every controlled
+// block (below), so the cap is measured with them too: the tailnet url of the
+// machine where build measured 2,480 with them, and a 60-character host.
+test('with a station serving, every controlled stage block stays under the 2,400-character cap, station.link default or empty', (t) => {
+  const remotes = ['https://sh-pro6000.tail8f801f.ts.net/', 'https://' + 'x'.repeat(33) + '.tail8f801f.ts.net/'];
+  assert.equal(remotes[1].length, 60);
+  for (const link of [undefined, []]) {
+    const values = { 'stage.agents': NAMES.slice() };
+    if (link) values['station.link'] = link;
+    const on = { values, sources: {}, unreadable: [] };
+    // station.link [] plus a 60-char host is 2,403; the real host leaves 20 chars.
+    for (const remote of link ? remotes.slice(0, 1) : remotes) {
+      const serve = { pid: 1, port: 28888, url: 'http://127.0.0.1:28888/', remote: { url: remote } };
+      for (const stage of NAMES) {
+        const mine = entry(MINE, { stage, started: '2026-09-19T09:30:12.345Z' });
+        const out = render({ mine, others: [], now: NOW, root: '/r', profile: on, serve });
+        assert.match(out, /^phone: https:/m, stage + ' carries no phone line');
+        const size = sizeAtReference(out);
+        t.diagnostic((stage + (link ? ' link[] ' : ' ') + remote.length).padEnd(20) + size + ' chars');
+        assert.ok(size < 2400, 'a controlled ' + stage + ' block with a station serving at ' + remote + (link ? ' and station.link empty' : '') + ' is ' + size + ' chars');
+      }
+    }
+  }
+});
+
+// gate-report §1 (docs/99-archive/2026-11-28-gate-report-design.md): a
+// controlled stage's block carries the gate page links too, so its controller
+// has them when await.js prints none (a group brain's report, a workflow or a
+// fan-out hand-back). Not GATE_LINKS_RULE: the controller's own rule already
+// puts them before AskUserQuestion. With no serve record nothing is added; the
+// 2,400 cap above is measured both ways.
+test('every controlled stage carries the gate page: and phone: lines from serve.json; with no record, none', () => {
+  const on = { values: { 'stage.agents': NAMES.slice() }, sources: {}, unreadable: [] };
+  const serve = { pid: 1, port: 28888, url: 'http://127.0.0.1:28888/', remote: { url: 'https://box.tail1.ts.net/' } };
+  for (const stage of NAMES) {
+    const mine = entry(MINE, { stage, started: '2026-09-19T09:30:12.345Z' });
+    const out = render({ mine, others: [], now: NOW, root: '/r', profile: on, serve });
+    assert.ok(out.includes('fankeel:fankeel-brain'), stage + ' is not a controlled block');
+    assert.match(out, new RegExp('^gate page: http://127\\.0\\.0\\.1:28888/f/' + MINE + '/gate$', 'm'), stage);
+    assert.match(out, new RegExp('^phone: https://box\\.tail1\\.ts\\.net/m#/s/' + MINE + '/gate$', 'm'), stage);
+    assert.ok(out.includes('Print the `gate page:`/`phone:` lines'), stage + ' has no controller rule placing the lines');
+    assert.ok(!out.includes(require('../lib/render.js').gateLinks(serve, MINE).pop()), stage + ' repeats the gate links rule');
+    assert.doesNotMatch(render({ mine, others: [], now: NOW, root: '/r', profile: on }), /^gate page:/m, stage);
+  }
+});
+
 // Option one no longer bakes the route's forward-next stage in at render time
 // — verify-3.md's own gate named `build` as option one while verify's
 // forward-next was `audit`, so a baked value could contradict the label the

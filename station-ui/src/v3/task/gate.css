@@ -42,13 +42,19 @@
 .gp3-crumb { display: flex; align-items: center; gap: 8px; min-inline-size: 0; font-size: 13px; color: var(--sd-muted-ink); }
 .gp3-crumb a { display: inline-flex; align-items: center; min-block-size: 44px; min-inline-size: 44px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .gp3-crumb a.clamp1 { display: block; line-height: 44px; }
+.gp3-crumb > span { flex-shrink: 0; }
 .gp3-help a { display: inline-flex; align-items: center; min-block-size: 44px; min-inline-size: 44px; }
 .gp3-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--sd-muted-ink); }
 .gp3-meta b { color: var(--sd-warn); font-weight: 600; }
 .gp3-q { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .gp3-body { flex: 1; min-block-size: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
-@media (max-width: 720px) { .gp3-body { grid-template-columns: minmax(0, 1fr); } }
 .gp3-read, .gp3-ans { min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; }
+/* 720 以下一欄：兩個各自捲的框在 412 高裡各分半屏、報告只露一條灰邊，所以改成整頁一個捲軸，報告和選項照順序排 */
+@media (max-width: 720px) {
+  .gp3 { overflow-y: auto; overscroll-behavior: contain; }
+  .gp3-body { flex: none; grid-template-columns: minmax(0, 1fr); }
+  .gp3-read, .gp3-ans { overflow: visible; }
+}
 .gp3-ans { padding: 16px; border: 1px solid color-mix(in oklch, var(--sd-warn) 45%, var(--border)); border-radius: 10px; background: var(--card); }
 .gp3 h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 .gp3-n { font-weight: 400; color: var(--sd-muted-ink); }
@@ -60,4 +66,33 @@
 .gp3-basis li { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
 .gp3-basis code { overflow-wrap: anywhere; color: var(--sd-muted-ink); }
 .gp3-help { margin: 0; font-size: 14px; color: var(--sd-muted-ink); }
-@media (prefers-reduced-motion: reduce) { .ga-opt { transition: none; } }
+/* 報告本文（lib/mdhtml.js reportHtml 轉好的 html，gate-report design §3）：Tailwind preflight 把 margin、清單符號、連結樣式都歸零了，這裡補回來 */
+.gp3-md { min-inline-size: 0; font-size: 14px; line-height: 1.75; overflow-wrap: anywhere; }
+.gp3-md :is(h2, h3, h4) { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.gp3-md > * + *, .gp3-md section > * + * { margin-block-start: 8px; }
+.gp3-md section + section { margin-block-start: 16px; }
+.gp3-md :is(ul, ol) { margin: 0; padding-inline-start: 24px; list-style: disc; }
+.gp3-md ol { list-style: decimal; }
+.gp3-md li + li { margin-block-start: 8px; }
+.gp3-md code { font-family: var(--font-mono); font-size: 12px; }
+.gp3-md pre { margin: 0; padding: 8px; border-radius: 6px; background: var(--muted); white-space: pre-wrap; }
+.gp3-md blockquote { margin: 0; padding: 8px 16px; border-radius: 6px; background: var(--muted); color: var(--sd-muted-ink); }
+.gp3-md dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; }
+.gp3-md dl div { display: contents; }
+.gp3-md dt { color: var(--sd-muted-ink); }
+.gp3-md dd { margin: 0; }
+/* 寬表格在自己的框裡左右捲，讀的那欄不跟著變寬 */
+.gp3-md .md-table { max-inline-size: 100%; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; border-radius: 6px; }
+.gp3-md table { border-collapse: collapse; font-size: 13px; line-height: 1.6; }
+.gp3-md :is(th, td) { padding: 4px 8px; border: 1px solid var(--border); text-align: start; vertical-align: top; }
+.gp3-md th { font-weight: 500; white-space: nowrap; background: var(--muted); }
+.gp3-md td { min-inline-size: 96px; max-inline-size: 320px; }
+.gp3-md details > summary { display: flex; align-items: center; min-block-size: 44px; font-size: 13px; font-weight: 500; cursor: pointer; }
+/* 44px 高的連結折到下一行時上下貼在一起：上下各 4 讓相鄰兩行隔 8 */
+.gp3-md a.md-ref { display: inline-flex; align-items: center; min-block-size: 44px; margin-block: 4px; min-inline-size: 44px; font-family: var(--font-mono); font-size: 12px; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; border-radius: 6px; transition: background-color 150ms ease-out; }
+.gp3-md a.md-ref:hover { background: color-mix(in oklch, var(--muted) 70%, transparent); }
+.gp3-fold > summary { min-block-size: 44px; line-height: 44px; border-radius: 6px; cursor: pointer; }
+.gp3-fold > summary h2 { display: inline; margin: 0; }
+.gp3-fold > .gp3-md { margin-block-start: 8px; }
+.gp3-fold > summary:focus-visible, .gp3-md :is(a.md-ref, .md-table, summary):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .ga-opt, .gp3-md a.md-ref { transition: none; } }

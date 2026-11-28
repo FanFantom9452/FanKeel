@@ -2,7 +2,7 @@
 // （Board）與報告，右欄 sticky 是回答卡：每題的選項、自己的答案、用講的、取消、送出。送出照 answer.js 的 sendHeld
 // 先扣 HOLD_MS：關卡記進 GateDrawer 的扣住清單、回到「現在」，toast 上可以復原；時間到才 POST /answer，被拒就放回並說原因。
 import { useEffect, useRef, useState } from 'react';
-import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
+import type { Dispatch, KeyboardEvent, MouseEvent, SetStateAction } from 'react';
 import { toast } from 'sonner';
 import { ArrowLeft, CirclePause, Mic } from 'lucide-react';
 import { Board } from '@/components/Board';
@@ -64,7 +64,9 @@ export function shortOf(qs: Question[], picks: Picks): string {
 }
 
 type ShellRow = { id: string; state: string; code?: number | null; command?: string; label?: string; startedAt?: string };
-type GateReportData = { stage?: string; path?: string; text?: string; error?: string; gate?: { plain?: Record<string, unknown>; next?: string } | null };
+/** reportHtml 切出的一段（lib/mdhtml.js，design §2）：id 是本文裡 <section id> 的值，title 是目錄上的字。 */
+export type TocItem = { id: string; title: string };
+type GateReportData = { stage?: string; path?: string; text?: string; html?: string | null; toc?: TocItem[]; error?: string; gate?: { plain?: Record<string, unknown>; next?: string } | null };
 export type GateDetail = { gate?: GateReportData | null; shells?: ShellRow[] };
 type DetailRead = { detail: GateDetail | null; failed: string | null; loading: boolean };
 type DetailGot = DetailRead & { retry(): void };
@@ -123,6 +125,62 @@ const skeleton = (block: string, h: string) => (
   </section>
 );
 
+const RAW_ID = 'rp-rawfold';
+const CHEV = (
+  <svg className="rp-chev" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+);
+
+/** 原稿去掉結尾 ```json gate``` 塊（reportHtml 去掉的同一塊）與其前空行之後的行數：摺疊標題列的「報告本文 N 行」。 */
+export function bodyLines(text: string): number {
+  const lines = text.replace(/\s+$/, '').split('\n');
+  let end = lines.length;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (/^```json gate\s*$/.test(lines[i])) {
+      end = i;
+      break;
+    }
+  }
+  while (end > 0 && !lines[end - 1].trim()) end--;
+  return end;
+}
+
+/** 報告本文的摺疊（mockup-D 的 report-fold）：「跳到」目錄、server 轉好的本文、第二層「看原稿」摺疊。
+ *  目錄與看原稿的 href 是頁內 id：hash 路由會把 #r-1 當路徑，所以點了自己捲過去（看原稿另外打開它的摺疊）；原稿的 <pre> 打開時才畫。 */
+export function ReportFold({ html, toc, text }: { html: string; toc: TocItem[]; text: string }) {
+  const fold = useRef<HTMLDetailsElement>(null);
+  const [raw, setRaw] = useState(false);
+  const total = text ? text.split('\n').length : 0;
+  const jump = (e: MouseEvent<HTMLAnchorElement>, id: string) => {
+    e.preventDefault();
+    const el = fold.current?.querySelector<HTMLElement>('[id="' + id.replace(/"/g, '\\"') + '"]');
+    if (!el) return;
+    if (el instanceof HTMLDetailsElement) el.open = true;
+    if (id === RAW_ID) setRaw(true);
+    el.scrollIntoView?.({ block: 'start' });
+  };
+  const flat = toc.length > 0 && !/^## /m.test(text);
+  return (
+    <details ref={fold} data-block="report-fold" id="rp-fold" className="rp-fold">
+      <summary className="gp-sum rp-sum" data-action="report-open">{CHEV}報告本文 <span className="tabular-nums rp-n-lines">{bodyLines(text)}</span> 行</summary>
+      <nav data-block="report-toc" className="rp-toc" aria-label="跳到報告的段落">
+        <span className="rp-toc-h">跳到</span>
+        <span className="rp-toc-links">
+          {toc.map((t) => <a key={t.id} href={'#' + t.id} data-action="toc-jump" dir="auto" onClick={(e) => jump(e, t.id)}>{t.title}</a>)}
+          {total > 0 && <a href={'#' + RAW_ID} data-action="raw-open" className="rp-toc-raw" onClick={(e) => jump(e, RAW_ID)}>看原稿 <b className="tabular-nums">{total}</b> 行</a>}
+        </span>
+      </nav>
+      {flat && <p className="gp-help rp-why">這份報告沒有 ## 標題，目錄照段落的形狀排：path:line 條列、同一個鍵的清單、欄位行、reads:。</p>}
+      <div data-block="report-body" className="dk-rd-body rp-body" dangerouslySetInnerHTML={{ __html: html }} />
+      {total > 0 && (
+        <details id={RAW_ID} className="rp-rawfold" onToggle={(e) => { if (e.currentTarget.open) setRaw(true); }}>
+          <summary className="gp-sum rp-sum">{CHEV}原稿 <span className="tabular-nums">{total}</span> 行，含結尾的 json gate 區塊</summary>
+          {raw && <pre dir="auto" className="gp-pre">{text}</pre>}
+        </details>
+      )}
+    </details>
+  );
+}
+
 function GateReport({ got }: { got: DetailGot }) {
   const g = got.detail?.gate;
   const title = <h2 id="rp-h" dir="auto" className="text-lg font-semibold">{g?.stage ? g.stage + ' 報告' : '這一站報告'}</h2>;
@@ -150,8 +208,10 @@ function GateReport({ got }: { got: DetailGot }) {
   }
   const plain = g.gate?.plain ?? {};
   const rows = PLAIN.filter(([k]) => typeof plain[k] === 'string' && plain[k]);
+  // lib/gatereport.js read always sends html, null when the report has nothing above its gate block; only an older station leaves it out.
+  const fallback = !!g.text && g.html === undefined;
   return (
-    <section data-block="gate-report" aria-labelledby="rp-h" className="gp-report">
+    <section data-block="gate-report" data-state={fallback ? 'fallback' : undefined} aria-labelledby="rp-h" className="gp-report">
       <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         {title}
         {g.path && <code className="gp-wrap font-mono text-xs text-muted-foreground">{g.path}</code>}
@@ -162,11 +222,14 @@ function GateReport({ got }: { got: DetailGot }) {
         </dl>
       )}
       {g.gate?.next && <p dir="auto" className="gp-wrap text-sm"><span className="text-muted-foreground">報告寫的下一步：</span>{g.gate.next}</p>}
-      {g.text && (
-        <details>
-          <summary className="gp-sum">報告全文 <span className="tabular-nums">{g.text.split('\n').length}</span> 行</summary>
-          <pre dir="auto" className="gp-pre">{g.text}</pre>
-        </details>
+      {g.html ? <ReportFold html={g.html} toc={g.toc ?? []} text={g.text ?? ''} /> : g.html === undefined && g.text && (
+        <>
+          <p className="gp-help">這次回應沒有帶排好版的本文（station 比這份報告的格式舊，或轉換出錯），先照原稿顯示；重新整理後 station 會再轉一次。</p>
+          <details>
+            <summary className="gp-sum">報告全文 <span className="tabular-nums">{g.text.split('\n').length}</span> 行</summary>
+            <pre dir="auto" className="gp-pre">{g.text}</pre>
+          </details>
+        </>
       )}
     </section>
   );

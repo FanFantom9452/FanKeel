@@ -8,10 +8,12 @@ import { hrefOf, parseRoute } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { GatePage, GateTodos, answersOf, detailFrom, gateTodosOf, markLine } from './GatePage';
+import { GatePage, GateTodos, answersOf, bodyLines, detailFrom, gateTodosOf, markLine } from './GatePage';
 import type { ReactElement } from 'react';
 import { toast } from 'sonner';
 import { useHeld } from './GateDrawer';
+import { GatePage as V3GatePage } from '../v3/task/GatePage';
+import { GATE_FX } from '../v3/task/fixtures';
 
 vi.mock('sonner', () => ({ Toaster: () => null, toast: { custom: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() } }));
 const toastOf = () => vi.mocked(toast.custom).mock.calls[0][0] as unknown as (id: number) => ReactElement;
@@ -29,6 +31,10 @@ vi.mock('@/components/Board', () => ({
     </div>
   ),
 }));
+// v3 關卡頁（design §3 最後一條）：api 與 pages 換成假的，跟 v3/task/GateAnswer.test.tsx 同一套；v2 的模組都不 import v3/api。
+const v3api = vi.hoisted(() => ({ usePoll: vi.fn(), postAnswer: vi.fn() }));
+vi.mock('../v3/api', () => v3api);
+vi.mock('../v3/pages', () => ({ registerPage: () => {} }));
 
 const NOW = Date.parse('2026-11-17T02:00:00Z');
 const ID = '1f5af144-0c0f-4025-9cec-3eaa2275ed4f';
@@ -310,6 +316,72 @@ const REPORT = {
 const flush = () => act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); });
 const report = () => document.querySelector('[data-block="gate-report"]') as HTMLElement;
 const shells = () => document.querySelector('[data-block="gate-shells"]') as HTMLElement;
+// design §3：server 用 lib/mdhtml.js reportHtml 轉好的本文；沒有 ## 的報告依結構切成 section[id]，path:line 是 md-ref 連結。
+const HTML_TEXT = '# Survey\n\n- scripts/await.js:409 — pageLine 只印 page:\n- modules: lib/act.js — touched\n\n```json gate\n{"plain":{}}\n```';
+const HTML = '<section id="r-1"><ul><li><a class="md-ref" href="#/files?path=scripts%2Fawait.js&amp;mode=content&amp;line=409">scripts/await.js:409</a> — pageLine 只印 page:</li></ul></section>'
+  + '<section id="r-2"><ul><li>modules: lib/act.js — touched</li></ul></section>';
+const HTML_REPORT = { ...REPORT, gate: { ...REPORT.gate, text: HTML_TEXT, html: HTML, toc: [{ id: 'r-1', title: '檔案位置' }, { id: 'r-2', title: 'modules' }] } };
+const fold = () => report().querySelector('[data-block="report-fold"]') as HTMLDetailsElement | null;
+
+describe('GatePage 報告本文（gate-report design §3）', () => {
+  it('bodyLines counts the lines above the closing json gate block', () => {
+    expect(bodyLines(HTML_TEXT)).toBe(4);
+    expect(bodyLines('a\nb')).toBe(2);
+    expect(bodyLines('a\n\n```json gate\n{}\n```\n')).toBe(1);
+  });
+  it('with html the fold draws the rendered body, a 跳到 row and 看原稿, and no <pre> until 看原稿 opens', async () => {
+    other = { status: 200, text: DETAIL(HTML_REPORT) };
+    page();
+    await flush();
+    expect(report().getAttribute('data-state')).toBeNull();
+    expect(fold()!.querySelector('summary')!.textContent).toContain('報告本文 4 行');
+    const body = fold()!.querySelector('[data-block="report-body"]')!;
+    expect(body.querySelectorAll('section[id]')).toHaveLength(2);
+    expect(body.querySelector('a.md-ref')!.getAttribute('href')).toBe('#/files?path=scripts%2Fawait.js&mode=content&line=409');
+    const jumps = [...fold()!.querySelectorAll('[data-block="report-toc"] a[data-action="toc-jump"]')].map((a) => [a.textContent, a.getAttribute('href')]);
+    expect(jumps).toEqual([['檔案位置', '#r-1'], ['modules', '#r-2']]);
+    expect(report().textContent).toContain('看原稿 8 行');
+    expect(report().querySelector('pre')).toBeNull();
+  });
+  it('跳到 opens the fold without touching the hash route, and 看原稿 draws the raw text', async () => {
+    other = { status: 200, text: DETAIL(HTML_REPORT) };
+    page();
+    await flush();
+    const before = location.hash;
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
+    // the 跳到 row lives inside the fold, so it is only clickable once the fold is open
+    fold()!.open = true;
+    expect(fireEvent.click(fold()!.querySelector('a[data-action="toc-jump"]')!)).toBe(false);
+    expect(scrolled.map((e) => e.id)).toEqual(['r-1']);
+    expect(location.hash).toBe(before);
+    expect(fireEvent.click(fold()!.querySelector('[data-block="report-toc"] a[data-action="raw-open"]')!)).toBe(false);
+    const raw = report().querySelector('#rp-rawfold') as HTMLDetailsElement;
+    expect(raw.open).toBe(true);
+    expect(scrolled.map((e) => e.id)).toEqual(['r-1', 'rp-rawfold']);
+    expect(raw.querySelector('pre')!.textContent).toBe(HTML_TEXT);
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+  it('without html it falls back to the raw <pre>, says why, and shows no 看原稿', async () => {
+    other = { status: 200, text: DETAIL(REPORT) };
+    page();
+    await flush();
+    expect(report().getAttribute('data-state')).toBe('fallback');
+    expect(report().querySelector('pre')!.textContent).toBe(REPORT.gate.text);
+    expect(report().textContent).toContain('先照原稿顯示');
+    expect(report().textContent).not.toContain('看原稿');
+    expect(fold()).toBeNull();
+  });
+  it('a report that is only its gate block (html null) shows the plain rows, no fallback line and no <pre>', async () => {
+    other = { status: 200, text: DETAIL({ ...REPORT, gate: { ...REPORT.gate, text: '```json gate\n{"plain":{}}\n```', html: null, toc: [] } }) };
+    page();
+    await flush();
+    expect(report().getAttribute('data-state')).toBeNull();
+    expect(report().textContent).toContain('畫了 12 頁 mockup');
+    expect(report().textContent).not.toContain('先照原稿顯示');
+    expect(report().querySelector('pre')).toBeNull();
+  });
+});
 
 describe('GatePage 報告與背景工作', () => {
   it("detailFrom reads this id's line of the two-line script", () => {
@@ -716,10 +788,56 @@ describe('GatePage 盤點的 TODO 清單：line 1 以 id 開頭（pane-35）', (
   });
 });
 
+const strip = (f: string) => readFileSync(resolve(__dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+/** Every declaration of the rules that list sel as one of their selectors (Mobile.test.tsx:38). */
+const rule = (src: string, sel: string) => [...src.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(/,(?![^()]*\))/).map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
+
+describe('報告本文的 css（lib/mdhtml.js reportHtml 的元素）', () => {
+  const gate = strip('GatePage.css');
+  const v3 = strip('../v3/task/gate.css');
+  it('a md-kv dl lays its <div> rows into the two-column grid', () => {
+    expect(rule(gate, '.rp-body dl')).toMatch(/grid-template-columns/);
+    expect(rule(gate, '.rp-body dl div')).toMatch(/display:\s*contents/);
+  });
+  it('blocks inside a section are spaced, and sections further apart', () => {
+    expect(rule(gate, '.rp-body section > * + *')).toMatch(/margin-block-start:\s*8px/);
+    expect(rule(gate, '.rp-body section + section')).toMatch(/margin-block-start:\s*24px/);
+  });
+  it('the sticky 跳到 row is static below md, and above md the jump margin covers three wrapped rows (3x44 + 2x8 + 2x8 padding + 2 border = 166)', () => {
+    expect(gate).toMatch(/@media \(max-width: 767px\) \{[^@]*\.rp-toc \{[^}]*position:\s*static/);
+    const wide = gate.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+    const m = /scroll-margin-block-start:\s*(\d+)px/.exec(rule(wide, '.rp-body [id]'));
+    expect(Number(m?.[1])).toBeGreaterThanOrEqual(166);
+    // below md the toc is static, but Shell's sticky header (min-h-14, more when it wraps) still covers the top: Review.css's 72px
+    expect(gate).toMatch(/@media \(max-width: 767px\) \{[^@]*\.rp-body \[id\][^{]*\{[^}]*scroll-margin-block-start:\s*72px/);
+  });
+  it('v3 .gp3-md: 44px path:line links, CJK line-height, tables scroll in their own box, long lines wrap', () => {
+    const ref = rule(v3, '.gp3-md a.md-ref');
+    expect(ref).toMatch(/min-block-size:\s*44px/);
+    expect(ref).toMatch(/display:\s*inline-flex/);
+    const md = rule(v3, '.gp3-md');
+    expect(md).toMatch(/line-height:\s*1\.75/);
+    expect(md).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(rule(v3, '.gp3-md .md-table')).toMatch(/overflow-x:\s*auto/);
+    expect(rule(v3, '.gp3-md pre')).toMatch(/white-space:\s*pre-wrap/);
+    expect(rule(v3, '.gp3-md dl div')).toMatch(/display:\s*contents/);
+    // 44px md-ref targets in neighbouring items keep 8px between them
+    expect(rule(v3, '.gp3-md li + li')).toMatch(/margin-block-start:\s*8px/);
+  });
+  it('v3 .gp3-md: a path:line link that wraps under another keeps 8px from it (4px margin above and below each)', () => {
+    expect(rule(v3, '.gp3-md a.md-ref')).toMatch(/margin-block:\s*4px/);
+  });
+  it('v3 at 720px and below: the page is the one scroller, the report and the options flow in it, the fold summary is 44px', () => {
+    const narrow = /@media \(max-width: 720px\) \{([^@]*)\n\}/.exec(v3)?.[1] ?? '';
+    expect(rule(narrow, '.gp3')).toMatch(/overflow-y:\s*auto/);
+    expect(rule(narrow, '.gp3-body')).toMatch(/flex:\s*none/);
+    expect(rule(narrow, '.gp3-read')).toMatch(/overflow:\s*visible/);
+    expect(rule(narrow, '.gp3-ans')).toMatch(/overflow:\s*visible/);
+    expect(rule(v3, '.gp3-fold > summary')).toMatch(/min-block-size:\s*44px/);
+  });
+});
+
 describe('station-ui-26 點擊區 44x44', () => {
-  const strip = (f: string) => readFileSync(resolve(__dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  /** Every declaration of the rules that list sel as one of their selectors (Mobile.test.tsx:38). */
-  const rule = (src: string, sel: string) => [...src.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(/,(?![^()]*\))/).map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
   const gate = strip('GatePage.css');
   const work = strip('Work.css');
   it('the option input covers its whole label, transparent, as Mobile.css does for the photo input', () => {
@@ -759,5 +877,47 @@ describe('station-ui-26 點擊區 44x44', () => {
     expect(tall).toMatch(/margin-block:\s*-20px/);
     expect(rule(work, '.wk-dock[data-side="bottom"] .wk-split::before')).toMatch(/block-size:\s*4px/);
     expect(rule(work, '.wk-handle')).toMatch(/flex:\s*0 0 4px/);
+  });
+});
+
+describe('v3 關卡頁的報告本文（gate-report design §3）', () => {
+  afterEach(() => v3api.usePoll.mockReset());
+  it('draws the server html under 依據 when the gate carries it', () => {
+    v3api.usePoll.mockReturnValue({ data: { ...GATE_FX, html: HTML }, error: null, loading: false });
+    render(<V3GatePage id={GATE_FX.id} />);
+    const r = document.querySelector('.gp3-read [data-block="gate-report"]')!;
+    expect(r.querySelectorAll('section[id]')).toHaveLength(2);
+    // v3 is served under /v3 and parseV3 reads #/files as home, so the link goes to the v2 files page at /
+    expect(r.querySelector('a.md-ref')!.getAttribute('href')).toBe('/#/files?path=scripts%2Fawait.js&mode=content&line=409');
+    expect(document.querySelector('[data-block="gate-basis"]')).not.toBeNull();
+  });
+  it('draws no report block when the gate has no html, and the plain rows and basis stay', () => {
+    v3api.usePoll.mockReturnValue({ data: GATE_FX, error: null, loading: false });
+    render(<V3GatePage id={GATE_FX.id} />);
+    expect(document.querySelector('[data-block="gate-report"]')).toBeNull();
+    expect(document.querySelector('[data-block="gate-plain"]')!.textContent).toContain('首頁與任務頁重畫完');
+    expect(document.querySelector('[data-block="gate-basis"]')).not.toBeNull();
+  });
+  it('folds a long report into a closed <details> whose 44px summary carries the 報告本文 heading; a short one reads in flow', () => {
+    const long = HTML + '<section id="r-3"><p>' + '長'.repeat(700) + '</p></section>';
+    v3api.usePoll.mockReturnValue({ data: { ...GATE_FX, html: long }, error: null, loading: false });
+    const { unmount } = render(<V3GatePage id={GATE_FX.id} />);
+    const r = document.querySelector('[data-block="gate-report"]')!;
+    const d = r.querySelector<HTMLDetailsElement>('details.gp3-fold')!;
+    expect(d.open).toBe(false);
+    expect(d.querySelector(':scope > summary h2#gp3-rh')!.textContent).toBe('報告本文');
+    expect(d.querySelector('.gp3-md section#r-3')).not.toBeNull();
+    unmount();
+    v3api.usePoll.mockReturnValue({ data: { ...GATE_FX, html: HTML }, error: null, loading: false });
+    render(<V3GatePage id={GATE_FX.id} />);
+    expect(document.querySelector('[data-block="gate-report"] details')).toBeNull();
+    expect(document.querySelector('[data-block="gate-report"] > .gp3-md')).not.toBeNull();
+  });
+  // server 沒轉出報告送 html: null，只有 gate 的報告轉出 ''；兩種都不畫空的報告本文。
+  it.each([['null', null], ['empty', '']])('draws no report block when html is %s', (_, html) => {
+    v3api.usePoll.mockReturnValue({ data: { ...GATE_FX, html }, error: null, loading: false });
+    render(<V3GatePage id={GATE_FX.id} />);
+    expect(document.querySelector('[data-block="gate-report"]')).toBeNull();
+    expect(document.querySelector('[data-block="gate-basis"]')).not.toBeNull();
   });
 });
