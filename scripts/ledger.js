@@ -827,6 +827,20 @@ function taskCheckRefusal(root, range, opts, n) {
     return lines.join('\n');
 }
 
+// The R ids task n covers, off its `**Covers:**` line (pm-station design §1).
+// No plan file — a bounded or spike route reaches build with none — or no
+// such task covers nothing, and `complete` keeps its optional range.
+function coveredBy(root, planOpt, n) {
+    let text;
+    try {
+        text = fs.readFileSync(path.resolve(root, planOpt), 'utf8');
+    } catch (e) {
+        return [];
+    }
+    const task = plantasks.parsePlan(text).tasks.find((t) => t.n === n);
+    return task ? plantasks.coversOf(task.body) : [];
+}
+
 // One task's brief file, written beside the ledger, and its path. `brief <n>`
 // and `workflow --group <N>` both write through here, so the brief a Workflow
 // implementer reads is the one `brief <n>` would have written.
@@ -866,8 +880,13 @@ function writeBrief(root, planOpt, n) {
         if (e.code !== 'FANKEEL_COMPONENT') throw e;
         fail('brief: Task ' + n + ' ' + e.message);
     }
+    // The ids this task covers, under its title, for `commit.js --req`. A task
+    // with no `**Covers:**` line keeps every byte its brief had.
+    const coversAt = plantasks.coversLine(task.body);
+    const covers = coversAt ? ['Covers: ' + (coversAt.ids.length ? coversAt.ids.join(', ') : 'none')] : [];
     const out = [
         '# Task ' + n + ' — ' + task.name,
+        ...covers,
         ...stale,
         '',
         planOpt + ', Task ' + n + '. This file is your whole brief.',
@@ -1010,6 +1029,14 @@ function main(argv) {
         // neither of which happened. The shape is `lib/ledger.js`'s own, so this
         // refuses exactly what that parser would have skipped.
         requireRange(opts.range);
+        // A task covering an R id is a commit range the requirement thread
+        // reads, so it needs one; ledgers written before this keep the optional
+        // range (lib/ledger.js COMPLETE_RANGE). Before the render check, so a
+        // covering task always gets this line.
+        if (opts.range === undefined) {
+            const ids = coveredBy(root, opts.plan, n);
+            if (ids.length) fail('ledger: Task ' + n + ' covers ' + ids.join(', ') + ' — pass --range <base>..<head>');
+        }
         const suffix = renderNote(root, opts.render, opts.render === undefined ? [] : claimedFlows(root, opts.plan, n));
         const refusal = renderRefusal(root, opts.range, opts);
         if (refusal) fail(refusal);

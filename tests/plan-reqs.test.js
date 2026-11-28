@@ -124,3 +124,59 @@ test('a struck bullet with no closing ~~ is still a promise lint checks', () => 
   const out = lint(plan(task(1, 'R1'), task(2, 'R3'), COVERAGE), broken);
   assert.ok(out.includes('promise with no task: ~~R2 retry forever — dropped'), out.join('\n'));
 });
+
+const { execFileSync } = require('node:child_process');
+const tmp = require('./tmp.js');
+
+process.env.CLAUDE_CONFIG_DIR = tmp('fankeel-plan-reqs-cfg-');
+delete process.env.CLAUDE_PROJECT_DIR;
+
+const SCRIPT = path.join(ROOT, 'scripts', 'ledger.js');
+
+function project() {
+  const dir = tmp('fankeel-plan-reqs-');
+  fs.writeFileSync(path.join(dir, 'd.md'), SPEC);
+  fs.writeFileSync(path.join(dir, 'p.md'), plan(task(1, 'R1, R3'), task(2, 'none — a rename'), task(3), COVERAGE));
+  return dir;
+}
+
+const ledger = (dir, ...args) => {
+  try {
+    return { out: execFileSync(process.execPath, [SCRIPT, '--root', dir, '--plan', 'p.md', ...args], { cwd: dir, encoding: 'utf8' }), code: 0 };
+  } catch (e) {
+    return { out: String(e.stdout || ''), code: e.status };
+  }
+};
+const briefOf = (dir, n) => fs.readFileSync(path.join(dir, '.fankeel', 'build', 'p', 'task-' + n + '-brief.md'), 'utf8').split(/\r?\n/);
+
+test('brief prints the Covers ids under the title, none as none, and nothing for a task with no line', () => {
+  const dir = project();
+  for (const n of [1, 2, 3]) assert.equal(ledger(dir, 'brief', String(n)).code, 0);
+  assert.deepEqual(briefOf(dir, 1).slice(0, 2), ['# Task 1 — t1', 'Covers: R1, R3']);
+  assert.deepEqual(briefOf(dir, 2).slice(0, 2), ['# Task 2 — t2', 'Covers: none']);
+  assert.deepEqual(briefOf(dir, 3).slice(0, 2), ['# Task 3 — t3', '']);
+});
+
+test('complete refuses a covering task with no --range, and takes it with one', () => {
+  const dir = project();
+  const bare = ledger(dir, 'complete', '1', 'landed');
+  assert.equal(bare.code, 1);
+  assert.equal(bare.out.trim(), 'ledger: Task 1 covers R1, R3 — pass --range <base>..<head>');
+  const ranged = ledger(dir, '--range', 'aaaaaaa..bbbbbbb', 'complete', '1', 'landed');
+  assert.equal(ranged.code, 0, ranged.out);
+  assert.match(ranged.out, /Task 1 complete/);
+});
+
+test('complete keeps the range optional for a task covering none, or with no Covers line', () => {
+  const dir = project();
+  assert.equal(ledger(dir, 'complete', '2', 'landed').code, 0);
+  assert.equal(ledger(dir, 'complete', '3', 'landed').code, 0);
+});
+
+test('the plan skill describes the R Coverage table, the Covers line and the range rule', () => {
+  const text = flat('skills/fankeel-plan/SKILL.md');
+  assert.match(text, /\| R \| promise \| task \|/);
+  assert.match(text, /`\*\*Covers:\*\* none — <why>`/);
+  assert.match(text, /ledger: Task <n> covers R… — pass --range <base>\.\.<head>/);
+  assert.match(text, /`Covers: R1, R3`/);
+});
