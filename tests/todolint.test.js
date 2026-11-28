@@ -1,6 +1,6 @@
 'use strict';
 // lib/todolint.js：TODO 三段的讀法、驗收雜湊、驗收指令的執行與 new 時的 lint
-// （docs/90-agent/plans/2026-11-28-todo-acceptance-design.md §1–§2、§7 第一條）。
+// （docs/99-archive/2026-11-28-todo-acceptance-design.md §1–§2、§7 第一條）。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -276,6 +276,30 @@ test('lint refuses a ready npx vitest run when vitest is not installed', () => {
     put(V, 'tests/red.test.js', '\n');
     put(V, 'node_modules/vitest/vitest.mjs', 'process.exitCode = 1;\n');
     assert.deepEqual(L({ accept: ['run: npx vitest run tests/red.test.js'] }, { root: V }), []);
+});
+
+test('lint finds vitest in the nearest node_modules above the test file', () => {
+    const V = tmp('fankeel-todolint-vitest-sub-');
+    put(V, 'lib/a.js', 'module.exports = 1;\n');
+    put(V, 'sub/tests/red.test.js', '\n');
+    put(V, 'sub/node_modules/vitest/vitest.mjs', 'process.exitCode = 1;\n');
+    const acc = ['run: npx vitest run sub/tests/red.test.js'];
+    assert.deepEqual(L({ accept: acc }, { root: V }), []);
+    has(L({ accept: ['run: npx vitest run tests/none.test.js'] }, { root: V }), 'node_modules/vitest/vitest.mjs 不存在');
+});
+
+test('lint lets a ready run: name a test file that 要做的 lists as （新檔）', () => {
+    const acc = ['run: node --test tests/fresh.test.js'];
+    assert.deepEqual(L({ todo: ['lib/a.js 加', 'tests/fresh.test.js（新檔）'], accept: acc }), []);
+    has(L({ accept: acc }), 'tests/fresh.test.js 不存在');
+    has(L({ todo: ['lib/a.js 加', 'tests/fresh.test.js 補'], accept: acc }), 'tests/fresh.test.js 不存在');
+    const V = tmp('fankeel-todolint-fresh-tsx-');
+    put(V, 'lib/a.js', 'module.exports = 1;\n');
+    put(V, 'ui/keep.txt', 'x\n');
+    put(V, 'ui/node_modules/vitest/vitest.mjs', 'process.exitCode = 1;\n');
+    const tsx = ['run: npx vitest run ui/fresh.test.tsx'];
+    assert.deepEqual(L({ todo: ['lib/a.js 加', 'ui/fresh.test.tsx（新檔）'], accept: tsx }, { root: V }), []);
+    has(L({ todo: ['lib/a.js 加'], accept: tsx }, { root: V }), 'ui/fresh.test.tsx 不存在');
 });
 
 test('lint refuses a ready count-* or test file that is a directory', () => {

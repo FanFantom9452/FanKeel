@@ -2,7 +2,7 @@
 
 // todo-acceptance §4: todo.js done closes an entry written in the three
 // sections only on evidence. Design:
-// docs/90-agent/plans/2026-11-28-todo-acceptance-design.md.
+// docs/99-archive/2026-11-28-todo-acceptance-design.md.
 delete process.env.NODE_TEST_CONTEXT;
 const test = require('node:test');
 const assert = require('node:assert/strict');

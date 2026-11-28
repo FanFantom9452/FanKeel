@@ -64,7 +64,9 @@ need not go to git for the reason; then three headings, each with at least one
    `npx vitest run <file>`, `count-bytes <path>`, `count-lines <path>` or
    `count-matches <text> <path>` — the last three counted in JS, on Windows too.
    A ready entry's `run:` has to be red and its `measure:` unmet when it is
-   filed: an acceptance already green proves nothing. A decision entry carries
+   filed: an acceptance already green proves nothing. A `run:` may name a test
+   file that does not exist yet only when `## 要做的` lists that same path
+   marked 「（新檔）」; any other missing file is refused as broken. A decision entry carries
    at least one `user:`; a blocked or watch entry's commands are run red only
    when it turns ready.
 3. `## 不算完成` — each item is `touch:`, `limit:` or `skip:` with a path:

@@ -9,7 +9,7 @@ stamp: 2026-11-29
 accept: 3a303f37dd0b4d5136cbefe26d4232ef56d7dc590b09bd90625e97c1b838e28d
 ---
 
-來源：plan 階段，task-20261128T145612，scripts/station.js:1641；docs/90-agent/plans/2026-11-28-todo-acceptance-g-surfaces-notes.md
+來源：plan 階段，task-20261128T145612，scripts/station.js:1641；docs/99-archive/2026-11-28-todo-acceptance-g-surfaces-notes.md
 
 ## 要做的
 - scripts/station.js — POST /todo 被 addTodoFile lint 拒收時，回應把每條拒收行原樣帶回，讓表單顯示。

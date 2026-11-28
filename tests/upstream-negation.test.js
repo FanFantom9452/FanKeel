@@ -1,5 +1,5 @@
 'use strict';
-// todo-acceptance §5 (docs/90-agent/plans/2026-11-28-todo-acceptance-design.md):
+// todo-acceptance §5 (docs/99-archive/2026-11-28-todo-acceptance-design.md):
 // negations stops reading 別人／別家／別處／別的 as a prohibition and skips the
 // lines a whole judgement quotes — its 使用者原話 sections and `>` lines —
 // while table rows stay scanned. An upstream given as a span is the words
