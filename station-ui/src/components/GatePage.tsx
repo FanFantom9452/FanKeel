@@ -145,7 +145,7 @@ export function bodyLines(text: string): number {
 }
 
 /** 報告本文的摺疊（mockup-D 的 report-fold）：「跳到」目錄、server 轉好的本文、第二層「看原稿」摺疊。
- *  目錄與看原稿的 href 是頁內 id：hash 路由會把 #r-1 當路徑，所以點了自己打開所在的摺疊再捲過去；原稿的 <pre> 打開時才畫。 */
+ *  目錄與看原稿的 href 是頁內 id：hash 路由會把 #r-1 當路徑，所以點了自己捲過去（看原稿另外打開它的摺疊）；原稿的 <pre> 打開時才畫。 */
 export function ReportFold({ html, toc, text }: { html: string; toc: TocItem[]; text: string }) {
   const fold = useRef<HTMLDetailsElement>(null);
   const [raw, setRaw] = useState(false);
@@ -154,7 +154,7 @@ export function ReportFold({ html, toc, text }: { html: string; toc: TocItem[]; 
     e.preventDefault();
     const el = fold.current?.querySelector<HTMLElement>('[id="' + id.replace(/"/g, '\\"') + '"]');
     if (!el) return;
-    for (let d: HTMLDetailsElement | null = el instanceof HTMLDetailsElement ? el : el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
+    if (el instanceof HTMLDetailsElement) el.open = true;
     if (id === RAW_ID) setRaw(true);
     el.scrollIntoView?.({ block: 'start' });
   };

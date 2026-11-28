@@ -348,13 +348,19 @@ describe('GatePage 報告本文（gate-report design §3）', () => {
     page();
     await flush();
     const before = location.hash;
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
+    // the 跳到 row lives inside the fold, so it is only clickable once the fold is open
+    fold()!.open = true;
     expect(fireEvent.click(fold()!.querySelector('a[data-action="toc-jump"]')!)).toBe(false);
-    expect(fold()!.open).toBe(true);
+    expect(scrolled.map((e) => e.id)).toEqual(['r-1']);
     expect(location.hash).toBe(before);
     expect(fireEvent.click(fold()!.querySelector('[data-block="report-toc"] a[data-action="raw-open"]')!)).toBe(false);
     const raw = report().querySelector('#rp-rawfold') as HTMLDetailsElement;
     expect(raw.open).toBe(true);
+    expect(scrolled.map((e) => e.id)).toEqual(['r-1', 'rp-rawfold']);
     expect(raw.querySelector('pre')!.textContent).toBe(HTML_TEXT);
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
   it('without html it falls back to the raw <pre>, says why, and shows no 看原稿', async () => {
     other = { status: 200, text: DETAIL(REPORT) };
@@ -773,10 +779,41 @@ describe('GatePage 盤點的 TODO 清單：line 1 以 id 開頭（pane-35）', (
   });
 });
 
+const strip = (f: string) => readFileSync(resolve(__dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+/** Every declaration of the rules that list sel as one of their selectors (Mobile.test.tsx:38). */
+const rule = (src: string, sel: string) => [...src.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(/,(?![^()]*\))/).map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
+
+describe('報告本文的 css（lib/mdhtml.js reportHtml 的元素）', () => {
+  const gate = strip('GatePage.css');
+  const v3 = strip('../v3/task/gate.css');
+  it('a md-kv dl lays its <div> rows into the two-column grid', () => {
+    expect(rule(gate, '.rp-body dl')).toMatch(/grid-template-columns/);
+    expect(rule(gate, '.rp-body dl div')).toMatch(/display:\s*contents/);
+  });
+  it('blocks inside a section are spaced, and sections further apart', () => {
+    expect(rule(gate, '.rp-body section > * + *')).toMatch(/margin-block-start:\s*8px/);
+    expect(rule(gate, '.rp-body section + section')).toMatch(/margin-block-start:\s*24px/);
+  });
+  it('the sticky 跳到 row is static below md, and above md the jump margin covers three wrapped rows (3x44 + 2x8 + 2x8 padding + 2 border = 166)', () => {
+    expect(gate).toMatch(/@media \(max-width: 767px\) \{[^@]*\.rp-toc \{[^}]*position:\s*static/);
+    const wide = gate.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+    const m = /scroll-margin-block-start:\s*(\d+)px/.exec(rule(wide, '.rp-body [id]'));
+    expect(Number(m?.[1])).toBeGreaterThanOrEqual(166);
+  });
+  it('v3 .gp3-md: 44px path:line links, CJK line-height, tables scroll in their own box, long lines wrap', () => {
+    const ref = rule(v3, '.gp3-md a.md-ref');
+    expect(ref).toMatch(/min-block-size:\s*44px/);
+    expect(ref).toMatch(/display:\s*inline-flex/);
+    const md = rule(v3, '.gp3-md');
+    expect(md).toMatch(/line-height:\s*1\.75/);
+    expect(md).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(rule(v3, '.gp3-md .md-table')).toMatch(/overflow-x:\s*auto/);
+    expect(rule(v3, '.gp3-md pre')).toMatch(/white-space:\s*pre-wrap/);
+    expect(rule(v3, '.gp3-md dl div')).toMatch(/display:\s*contents/);
+  });
+});
+
 describe('station-ui-26 點擊區 44x44', () => {
-  const strip = (f: string) => readFileSync(resolve(__dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  /** Every declaration of the rules that list sel as one of their selectors (Mobile.test.tsx:38). */
-  const rule = (src: string, sel: string) => [...src.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(/,(?![^()]*\))/).map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
   const gate = strip('GatePage.css');
   const work = strip('Work.css');
   it('the option input covers its whole label, transparent, as Mobile.css does for the photo input', () => {

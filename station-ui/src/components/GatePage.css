@@ -82,8 +82,17 @@ details[open] > .rp-sum > .rp-chev { transform: rotate(90deg); }
 
 /* 本文：.dk-rd-body（Docs.css）的條列與表格照舊；這裡只改高度、行高與寬度 */
 .rp-body { flex: none; overflow: visible; margin-block-start: 16px; line-height: 1.75; }
-.rp-body [id], .rp-body a, .rp-rawfold { scroll-margin-block-start: 128px; }
+/* 捲過去的目標要躲開黏著的「跳到」：它的連結 44px 高、列距 8，上下 padding 8、框線 1，三列 = 3×44 + 2×8 + 16 + 2 = 166。
+   md 以下（412 寬）連結折成更多列、會蓋掉半個畫面，所以那裡不黏，只留 16 的呼吸。 */
+.rp-body [id], .rp-body a, .rp-rawfold { scroll-margin-block-start: 176px; }
+@media (max-width: 767px) {
+  .rp-toc { position: static; }
+  .rp-body [id], .rp-body a, .rp-rawfold { scroll-margin-block-start: 16px; }
+}
 .rp-body > :is(p, ul, ol, blockquote), .rp-body section > :is(p, ul, ol, blockquote) { max-inline-size: 75ch; }
+/* Tailwind preflight 把 margin 歸零：段落裡的塊隔 8，段落之間隔 24；寫在 h4、details 之前，讓它們自己的間距蓋過這條 */
+.rp-body section > * + * { margin-block-start: 8px; }
+.rp-body section + section { margin-block-start: 24px; }
 .rp-body :is(h1, h2, h3) { font-size: 16px; line-height: 1.35; }
 .rp-body h4 { font-size: 14px; line-height: 1.35; margin-block-start: 24px; }
 .rp-body li + li { margin-block-start: 4px; }
@@ -94,6 +103,8 @@ details[open] > .rp-sum > .rp-chev { transform: rotate(90deg); }
 .rp-body blockquote { margin: 0; padding: 8px 16px; border-radius: 6px; background: var(--muted); font-size: 13px; color: var(--muted-foreground); }
 .rp-body blockquote + blockquote { margin-block-start: 4px; }
 .rp-body dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; font-size: 14px; }
+/* mdhtml 的 md-kv 把每組 dt/dd 包在 <div> 裡（lib/mdhtml.js:239），同 .gp-kv 讓 div 不佔格 */
+.rp-body dl div { display: contents; }
 .rp-body dt { color: var(--muted-foreground); overflow-wrap: anywhere; }
 .rp-body dd { margin: 0; overflow-wrap: anywhere; }
 
