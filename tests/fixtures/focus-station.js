@@ -108,7 +108,7 @@ const STAGES = {
     },
     audit: {
         route: ['audit', 'land'], next: 'Land',
-        report: '- docs/a.md:4 — names a file that is gone\n- docs/a.md:9 × docs/b.md:2 — disagree on the cap\n\nadversary: none\nclean: lib/ — nothing wrong\nthen AskUserQuestion\n',
+        report: '- docs/a.md:4 — names a file that is gone\n- docs/a.md:9 × docs/b.md:2 — disagree on the cap\n\n| 檔案 | 行 | 問題 | 影響的頁面 | 建議的修法 | 現況 | 負責的階段 | 備註 |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| docs/a.md | 4 | 名稱指到已經不存在的檔案，所以讀者點進去找不到內容 | docs/01-guide/start.md、docs/01-guide/gate.md | 改成現在的檔名並重跑 docs-check 確認 | 未處理 | audit | 這一格故意寫得很長，好讓表格比版面還寬 |\n| docs/b.md | 2 | 與 docs/a.md 對上限的說法不同，一邊寫 2400 一邊寫 2500 | docs/90-agent/reference/render.md | 以 lib/stages.js 的數字為準，兩頁都改 | 處理中 | build | 同上 |\n\nadversary: none\nclean: lib/ — nothing wrong\nthen AskUserQuestion\n',
     },
 };
 const stageQuestions = (stage, next) => [{
@@ -155,6 +155,8 @@ function seed(base) {
     fs.mkdirSync(path.join(root, 'docs', 'plans'), { recursive: true });
     fs.copyFileSync(PLAN, path.join(root, 'docs', 'plans', 'x.md'));
     fs.copyFileSync(path.join(__dirname, 'gate-plan.md'), path.join(root, 'docs', 'plans', 'gate-plan.md'));
+    // the AUDIT report's docs/a.md:4 and docs/b.md:2 refs open a file in the Files tab
+    for (const n of ['a', 'b']) fs.writeFileSync(path.join(root, 'docs', n + '.md'), ['# ' + n, '', 'the cap is 2400', 'a line the ref points at', 'last line', ''].join('\n'));
     const db = path.join(base, 'db-ws');
     const tw = path.join(base, 'thread-ws');
     fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), JSON.stringify({ [path.resolve(root)]: new Date().toISOString(), [path.resolve(db)]: new Date().toISOString(), [path.resolve(tw)]: new Date().toISOString() }) + '\n');

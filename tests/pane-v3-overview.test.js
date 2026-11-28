@@ -262,6 +262,67 @@ test('paneParts v3: the parts run the meters, the cards, the rings, then the foo
     assert.deepEqual(ids(ps), ['jump-limits', 'cards', 'donuts', 'foot']);
     assert.ok(words(ps.find((p) => p.id === 'donuts').source).includes('—'));
 });
+// design §4–§5: the same three frames at build, the lone plan 12 of 34 done (its ledger's), for the steps row.
+const BUILD_ENTRY = Object.assign({}, entry, {
+    stage: 'build',
+    clock: { survey: [NOW - 173 * M, NOW - 161 * M], design: [NOW - 161 * M, NOW - 120 * M], plan: [NOW - 120 * M, NOW - 90 * M], build: [NOW - 90 * M, null] },
+});
+const STEPS = { name: '2026-11-28-demo', done: Array.from({ length: 12 }, (_, i) => i + 1), tasks: Array.from({ length: 34 }, (_, i) => ({ n: i + 1, name: 'task ' + (i + 1), user: false, dispatch: 'sonnet' })) };
+const BUILD = {
+    count: frame({ entry: BUILD_ENTRY, plan: STEPS, gateAt: PENDING.at, pending: PENDING, agents: DONE }),
+    terminal: frame({ entry: BUILD_ENTRY, plan: STEPS, gateAt: NOW - 16 * M, pending: null, agents: DONE }),
+    clear: frame({ entry: BUILD_ENTRY, plan: STEPS, pending: null, agents: [...RUNNING, ...DONE] }),
+};
+const stepsRow = (ps) => ps.find((p) => p.id === 'build-progress');
+
+test('paneParts v3 (design §4): at build, waiting or clear, a 16px steps row under the task block, inside 512; counting down, none', async () => {
+    const { tabsSvg, tabCounts } = await load('pane-svg');
+    for (const name of ['terminal', 'clear']) {
+        const ps = await draw(BUILD[name]);
+        const row = stepsRow(ps);
+        assert.ok(row, `${name}: ${ps.map((p) => p.id ?? 'rows').join(',')}`);
+        assert.match(row.source, /data-row="build-progress"/);
+        assert.equal(heightOf(row), 16);
+        assert.equal(ps[ps.indexOf(row) - 1].id, 'jump-task');
+        assert.equal(row.hits, undefined);
+        assert.deepEqual(words(row.source), ['build', '12', '/ 34 步']);
+        // The approved row: a DIM well 168 wide at 52, its done part DONE (12/34 of the 166 inside), k bold at 228.
+        assert.match(row.source, /<rect x="52" y="3" width="168" height="10" rx="2" fill="#585858"\/>/);
+        assert.match(row.source, /<rect x="53" y="4" width="58\.6" height="8" rx="1\.5" fill="#87af5f"\/>/);
+        assert.match(row.source, /<text x="228" y="12" fill="#e4e4e4" font-weight="700">12<\/text>/);
+        assert.match(row.source, /<text x="246" y="12" fill="#8a8a8a">\/ 34 步<\/text>/);
+        const tabs = tabsSvg('overview', 41, 'zh', undefined, tabCounts(BUILD[name])).rows * 16;
+        const sum = ps.reduce((n, p) => n + heightOf(p), 0);
+        assert.ok(tabs + sum <= 512, `${name}: tabs ${tabs} + parts ${sum} > 512 — ${ps.map((p) => `${p.id ?? 'rows'}:${heightOf(p)}`).join(' ')}`);
+    }
+    assert.equal(stepsRow(await draw(BUILD.count)), undefined, 'counting down draws no steps row');
+    assert.equal(stepsRow(await draw(Object.assign({}, BUILD.clear, { entry }))), undefined, 'not at build');
+    // No ledger yet: the plan's tasks, none done, and no DONE part in the well.
+    const fresh = stepsRow(await draw(Object.assign({}, BUILD.clear, { plan: Object.assign({}, STEPS, { done: [] }) })));
+    assert.deepEqual(words(fresh.source), ['build', '0', '/ 34 步']);
+    assert.doesNotMatch(fresh.source, /fill="#87af5f"/);
+});
+
+test('paneParts (design §5): the tasks tab draws the same steps row right under ▾ 計畫步驟 k/n, with the same k/n', async () => {
+    const input = Object.assign({}, BUILD.clear, { tab: 'tasks' });
+    const ps = await draw(input);
+    const head = ps.findIndex((p) => p.id === 'fold-tasks');
+    assert.ok(head >= 0, ps.map((p) => p.id ?? 'rows').join(','));
+    assert.match(ps[head].alt, /計畫步驟 12\/34/);
+    assert.equal(ps[head + 1].id, 'build-progress');
+    assert.deepEqual(words(ps[head + 1].source), ['build', '12', '/ 34 步']);
+    // The task rows stay rows under it (over six: 完成 12, the next three, 還有 n 個).
+    assert.ok('rows' in ps[head + 2]);
+    // The overview's row says the same.
+    assert.deepEqual(words(stepsRow(await draw(BUILD.clear)).source), words(ps[head + 1].source));
+    // Folded: the head alone.
+    assert.equal(stepsRow(await draw(Object.assign({}, input, { folded: { tasks: true } }))), undefined);
+    // A group build keeps groupsBlock's text bar in the tab, and the overview counts the groups' whole.
+    const g = (label, done, total) => ({ name: 'x-' + label, label, done, total, at: null, end: null, tokens: null, usd: null });
+    const many = Object.assign({}, input, { groups: [g('a', 2, 3), g('b', 0, 3)], total: { done: 2, total: 6, ms: null, tokens: null, usd: null } });
+    assert.equal(stepsRow(await draw(many)), undefined);
+    assert.deepEqual(words(stepsRow(await draw(Object.assign({}, many, { tab: 'overview' }))).source), ['build', '2', '/ 6 步']);
+});
 // The pages .fankeel/render.json shoots as `pane-overview` (count, plus its empty state), `pane-overview-terminal` and
 // `pane-overview-clear`: the Pane is drawn inside Claude Code and served nowhere, so this writes each frame's overview
 // at 328 wide, as paneParts makes it, into a static page (the way tests/pane-todo-press.test.js writes pane-todo).

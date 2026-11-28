@@ -375,11 +375,11 @@ test('a stage agent gets its stage\'s rules and shape, its skill, and where to w
   assert.ok(text.includes('Write your report to .fankeel/build/task-20260919T093012/survey.md'));
   assert.ok(text.includes(SESSION));
   assert.ok(!text.includes(RETURN_RULES[2]), 'the no-dispatch rule is left out');
-  // station focus §4: survey is in `station.link`'s builtin, so the user sees
-  // the path and the station page, and the report only when the station is down;
-  // the question goes out on its own card, so the gate must stand on its own.
-  assert.ok(text.includes('The user sees the path and the station page, your report\'s text only when the station is down, so the question'), 'the gate must stand on its own');
-  assert.ok(!text.includes('The controller prints your report above its gate block'), 'a linked survey report is not printed while the station is up');
+  // gate-report §1: survey is in `station.link`'s builtin, so the user sees
+  // only the gate page links (or the one station-down line), never the path
+  // or the report; the question goes out on its own card, so it stands alone.
+  assert.ok(text.includes('The user sees only the `gate page:` and `phone:` links, or one `station 沒開` line; never the path or your report\'s text, so the question'), 'the gate must stand on its own');
+  assert.ok(!text.includes('The controller prints your report above its gate block'), 'a linked survey report is not printed');
   // Run one command per call, the stage agent took 34 and 48 tool calls over a
   // survey a main session did in 5 and 6, each call re-sending its context.
   assert.ok(text.includes('Run independent commands in one Bash call'), 'the brief must ask for batched commands');
@@ -571,7 +571,7 @@ test('a stage taken off station.link is told its report is printed above the gat
     seed(root, { stage, started: '2026-09-19T09:30:12.345Z' });
     const text = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain' })));
     assert.ok(text.includes('The controller prints your report above its gate block, but the question is asked on its own card'), stage);
-    assert.ok(!text.includes('The user sees the path and the station page'), stage);
+    assert.ok(!text.includes('The user sees only the `gate page:`'), stage);
   }
 });
 

@@ -1,7 +1,7 @@
 ---
 name: fankeel-land
 description: The land stage — a green suite, the documents closed, the map rewritten, and the integration decision left to the user. Use for the land stage of a fankeel task, finishing a development branch, deciding between merge and PR, or cleaning up a worktree when work is complete.
-version: 0.266.1
+version: 0.267.0
 status: current
 last_verified: 2026-11-16
 source_of_truth: lib/stages.js, scripts/todo-check.js, scripts/map.js, hooks/carry.js, scripts/land.js, lib/suite.js
@@ -563,7 +563,7 @@ ci: <ci-status.js line>
 then AskUserQuestion
 ```
 
-The report above the gate is the commit line, the six lines as `record.js`
+The gate page shows the report: the commit line, the six lines as `record.js`
 printed them (step 2.0), `suite:` from step 1, `ci:` from step 7 when this
 land pushed; no push, no line, `worktrees:` lines as `task.js land` printed them, and `紀錄:` with the `filed:` value. `做了什麼:` is one line per thing someone can now do that they could not,
 not a tour of the diff. Option one's

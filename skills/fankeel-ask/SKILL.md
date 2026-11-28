@@ -2,7 +2,7 @@
 name: fankeel-ask
 description: Interrupt the stage you are in and put one question, or several at once, to a stronger model — a one-shot judge per question whose answer is filed verbatim and then acted on. Use for /fankeel-ask, "問判官", "叫 fable", "這題我們解不開", or when a mid-stage question is worth a model above the one running the session.
 argument-hint: "[the question, in one line — or a list of them]"
-version: 0.266.1
+version: 0.267.0
 status: current
 last_verified: 2026-11-11
 source_of_truth: scripts/judge.js
@@ -161,10 +161,10 @@ where the project releases per change.
 
    After the filed line and its `index row:` line (or `no ## Judgements table`), `record` prints `plain:` and the judge's `## 白話`
    section, cut at 600 characters (`PLAIN_MAX`, `lib/judgepage.js`), or
-   `plain: none — …` when the answer has none. It prints `html: <path>` per record; `judge.js html <judgement.md>` redraws the page of a filed record.
+   `plain: none — …` when the answer has none. It prints `html: <path>` per record, not for the user; `judge.js html <judgement.md>` redraws the page of a filed record.
    From the second record on it prints `batch: <path>`, one page for all; open it after the last.
 
-   **3b. If record prints `questions:`**, open the printed `page:` in the
+   **3b. If record prints `questions:`**, print the `page:` line, open it in the
    browser pane, then `AskUserQuestion` once with the `questions` copied
    verbatim — the gate refuses a paraphrase. Pipe the
    `answers` map to `node <plugin>/scripts/judge.js answered --session <id>

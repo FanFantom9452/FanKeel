@@ -1052,6 +1052,30 @@ function linesSvg(rows: Row[], cols: number, inset = 0): string {
   return svgDoc(W, rows.length * ROW_PX, b)
 }
 
+// design §4–§5 (docs/90-agent/judgements/2026-11-27-pane-build-progress-2.md; the SVG row the user approved in
+// .fankeel/build/pane-build-progress/compare-svg.html): the build's steps, done of all. A group build counts its
+// whole (input.total), as tabCounts does; a lone plan its own tasks, done from its ledger (none yet: 0). Null with no steps.
+function stepsOf(input: StatusInput): { done: number; total: number } | null {
+  const total = input.total ?? null
+  if ((input.groups ?? []).length >= 2 && total) return total.total > 0 ? { done: total.done, total: total.total } : null
+  const plan = input.plan
+  if (!plan || !plan.tasks.length) return null
+  return { done: plan.done.filter((n) => plan.tasks.some((t) => t.n === n)).length, total: plan.tasks.length }
+}
+
+// The steps as one 16px row: `build` at 10, a DIM well 168 wide at 52 filled DONE, k bold at 228, then `/ n 步`.
+// No hits: it opens nothing, like rule-task.
+function stepsSvg(s: { done: number; total: number }, cols: number, lang?: Lang): Part {
+  const label = say(lang, 'status.build')
+  const k = String(s.done)
+  const tail = lang === 'en' ? `/ ${s.total}` : `/ ${s.total} 步`
+  let b = text(10, 12, label)
+  b += well(52, -3, 168, s.done / s.total, DONE)
+  b += text(228, 12, k, { fill: LIT, bold: true })
+  b += text(r1(228 + px(k) + 3.6), 12, tail)
+  return { source: svgDoc(paneW(cols), ROW_PX, b, ' data-row="build-progress"'), alt: `${label} ${k} ${tail}`, id: 'build-progress' }
+}
+
 // The › a jumping block always draws at its right end, grey at rest; under the pointer a tint across the whole block
 // and the › LIT, held down darker (the mockup's a.go).
 function goOver(source: string, cols: number, state: State): string {
@@ -1461,8 +1485,21 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
       const c = cardsSvg(cardsOf(input), cols, lang, more.mark)
       if (c) draw(c.source, rest, { id: 'cards', cells: tall(c.source), hits: c.hits })
       else keep(rest)
+    } else if (name === 'tasks' && client && input.tab !== 'overview' && rest !== body && rest.length && top.segs[1]?.fold === 'tasks' && !((input.groups ?? []).length >= 2 && input.total)) {
+      // design §5: right under a lone plan's ▾ 計畫步驟 k/n head, the steps row; the task rows stay rows. A group
+      // build's head already has groupsBlock's text bar under it, so it gets none.
+      const s = stepsOf(input)
+      if (s) parts.push(stepsSvg(s, cols, lang))
+      keep(rest)
     } else if (name === 'foot') foot(rest)
     else keep(rest)
+  }
+  // design §4: the v3 overview at build draws the steps row under the task block while no question counts down —
+  // waiting and clear are 464px, 480 with it; counting down is 512 already (tests/pane-v3-overview.test.js:221).
+  if (v3 && st && st.kind !== 'count' && entry && entry.stage === 'build') {
+    const s = stepsOf(input)
+    const at = parts.findIndex((p) => 'id' in p && p.id === 'jump-task')
+    if (s && at >= 0) parts.splice(at + 1, 0, stepsSvg(s, cols, lang))
   }
   return parts
 }

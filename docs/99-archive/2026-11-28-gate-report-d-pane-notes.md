@@ -1,0 +1,6 @@
+# D pane — notes for the plan session
+
+- `tests/pane-multi-group.test.js` is written by Task 1 (`Test:`) but is not in row D's `owns`. It is the existing unit test of `planOf` (:120-138, with a minimal fake engine), so the design's "tasks 分頁測試" (plan 檔在、沒有 ledger → 全部步驟、完成 0；只有 spec／index 的 design 站不列) lands there. Please add it to row D's owns in the index; no other row names it.
+- `hooks/pane-status.ts` is in row D's owns but no task modifies it. The steps row is drawn in `paneParts` (`hooks/pane-svg.ts`), not as a `statusRows` text row, so the terminal and the row-exact tests in `tests/pane-status.test.js` (:281-360), `tests/pane.test.js` (:461, :1387) and `tests/pane-status-groups.test.js` stay unchanged.
+- In a group build (two or more groups) the tasks tab keeps `groupsBlock`'s existing text bar (`hooks/pane-status.ts:837-840`) and draws no SVG row, so the same thing is not drawn twice; the overview row counts the groups' whole (`input.total`). The spec's §5 names only the lone-plan head (:815), so this is a reading, not a change of scope.
+- `ledger.js --plan <index> lint --session dcd8776b-…` printed `--session … names no task` (not the "belongs to another task" line), so the index was not judged another task's; group lint was run on the plan file alone.

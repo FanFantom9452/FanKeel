@@ -1,0 +1,2 @@
+- skeletons.jsonl 現有 249 列：保留 74、排除 175；每類保留 6–8 張（第 3 類併在第 2 類，抽屜只有 2 張） — docs/90-agent/reference/design-sources/skeletons.jsonl:1 @ b8716428f [build]
+- tests/design-sources-skeletons.test.js 檢查每類 ≥6 保留、review/verdict、排除列無縮圖、skeletons.md 張數與 jsonl 相符 — tests/design-sources-skeletons.test.js:41 @ b8716428f [build]

@@ -21,10 +21,10 @@ const OTHER = { sessionId: 'bbbbbbbb-0000-4000-8000-000000000002', data: {
 test('the machine block keeps the rules a hand-back or a notification can use', () => {
     const out = renderMachine({ mine: entry(), profile: ON, root: '/r' });
     assert.match(out, /^FANKEEL ACTIVE — rework the colour ramp @ build {2}\(4 of 6\)\nroute: /);
-    for (const kept of ['You are the controller for build.', 'One Agent per ready', 'On `commit <file>`', 'After the dispatch, each SendMessage', 'Print a returned path']) {
+    for (const kept of ['You are the controller for build.', 'One Agent per ready', 'On `commit <file>`', 'After the dispatch, each SendMessage', 'Print the `gate page:`/']) {
         assert.ok(out.includes(kept), 'missing: ' + kept + '\n' + out);
     }
-    assert.match(out, /output shape:\n {2}<the path the agent returned>\n {2}then AskUserQuestion$/);
+    assert.match(out, /output shape:\n {2}<gate page: and phone: lines>\n {2}then AskUserQuestion$/);
 });
 
 test('the machine block leaves out what only a typed prompt or an answered gate needs', () => {

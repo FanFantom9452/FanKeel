@@ -330,9 +330,13 @@ async function probeOf($: EngineInterface): Promise<string | null> {
   }
 }
 
-// The newest plan this task claimed that has a build ledger of its own: the
-// ledger is where lib/ledger.js ledgerPath puts it, and ledgerDoneIds refuses
-// one whose first line names another plan. The tasks are the plan's own headings.
+// A claim that names a plan file by its basename: dated, and no spec, index or plan notes (skills/fankeel-plan, "Where it goes").
+const planName = (name: string): boolean => /^\d{4}-\d{2}-\d{2}-/.test(name) && !/-(design|index|notes)$/.test(name)
+
+// The newest plan this task claimed: one with a build ledger of its own — the ledger is where lib/ledger.js
+// ledgerPath puts it, and ledgerDoneIds refuses one whose first line names another plan — or, design §5, a dated
+// plan file on disk with no ledger of its own yet, every task open. The tasks are the plan's own headings; a claim
+// whose file has none (a spec, an index) is passed over for an older one.
 export async function planOf($: EngineInterface, root: string, entry: Entry, cache: Cache, logged: Logged): Promise<PlanInfo | null> {
   const claims = Array.isArray(entry.claims) ? entry.claims : []
   for (let i = claims.length - 1; i >= 0; i--) {
@@ -340,13 +344,11 @@ export async function planOf($: EngineInterface, root: string, entry: Entry, cac
     if (typeof claim !== 'string' || !claim.endsWith('.md')) continue
     const name = claim.slice(Math.max(claim.lastIndexOf('/'), claim.lastIndexOf('\\')) + 1, -3)
     const file = `${root}/.fankeel/build/${name}/progress.md`
-    if (!(await $.fs.exists(file))) continue
-    const ledger = String(await $.fs.read(file))
-    const done = ledgerDoneIds(ledger, claim)
-    if (done === null) continue
+    const own = (await $.fs.exists(file)) ? ledgerDoneIds(String(await $.fs.read(file)), claim) : null
+    const planFile = `${root}/${claim}`
+    if (own === null && !(planName(name) && (await $.fs.exists(planFile)))) continue
     let tasks: PlanTask[] = []
     try {
-      const planFile = `${root}/${claim}`
       const stat = await $.fs.stat(planFile)
       const stamp = `${stat.mtimeMs}:${stat.size}`
       let hit = cache.get(planFile)
@@ -358,7 +360,9 @@ export async function planOf($: EngineInterface, root: string, entry: Entry, cac
     } catch (err) {
       logOnce($, logged, 'plan', `fankeel pane: plan file unreadable, ${String(err)}`)
     }
-    return tasks.length > 0 ? { name, done, tasks } : null
+    if (tasks.length > 0) return { name, done: own ?? [], tasks }
+    // A plan with a ledger of its own decides, as before: no tasks read is no plan.
+    if (own !== null) return null
   }
   return null
 }

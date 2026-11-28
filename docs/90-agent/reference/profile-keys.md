@@ -32,7 +32,7 @@ source_of_truth: lib/profile.js
 | `station.hide` | `lib/station.js:922`、`scripts/station.js:1848` | 監控站與手機不列這個專案 | 一致 |
 | `gate.station` | `hooks/gate.js:148` | gate 發出後等監控站作答幾秒 | 一致 |
 | `phone.hold` | `hooks/stop.js:46` | Stop hook 等手機下一句的秒數 | 一致 |
-| `station.link` | `lib/stages.js:892` | 主控只印交接路徑與 `page:` 行 | 一致 |
+| `station.link` | `lib/stages.js:896` `LINK_RULE`、`lib/stages.js:897` `REPORT_RULE`、`lib/profile.js:63` `survey,design,plan,build,verify,audit,land` | 清單上的站（預設全部七個交接站）主控用 `LINK_RULE`：只印 await 的 `gate page:`／`phone:` 行，或一行 `station 沒開`，不印交接路徑與報告；不在清單上的站用 `REPORT_RULE`，另把報告全文印在 gate 上方 | 一致 |
 | `station.remote` | `scripts/station.js:1033`、`scripts/phone.js:37` | `tailscale serve` 開不開 | 一致（只讀機器層） |
 | `station.accounts` | `lib/mobile.js:236` | 每個帳號顯示的名稱 | 一致（只讀機器層） |
 | `station.configDirs` | `lib/station.js:589` | 監控站另外掃的設定目錄 | 一致（只讀機器層） |
