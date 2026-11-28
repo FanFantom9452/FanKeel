@@ -17,7 +17,8 @@ for (const [rel, line] of [
   test(rel + ':' + line + ' states 對象｜狀態 and the three-part description', () => {
     const text = read(rel)[line - 1];
     assert.ok(text.includes('todo.js new'), 'line moved: ' + rel);
-    assert.ok(text.includes('「完成條件：」'), 'line moved: ' + rel);
+    assert.ok(text.includes('`## 驗收`'), 'line moved: ' + rel);
+    assert.ok(!text.includes('「完成條件：」'), rel + ' still teaches 「完成條件：」');
     assert.ok(text.includes('`對象｜狀態`'), rel + ' lacks the title rule');
     assert.ok(text.includes('`現在：… 缺什麼：… 不補會怎樣：…`'), rel + ' lacks the description rule');
     assert.ok(text.includes(LINK), rel + ' does not point at reference/todo.md');
@@ -26,7 +27,7 @@ for (const [rel, line] of [
 
 test('init:182 tells a migrated project to rewrite title and description', () => {
   const text = read('skills/fankeel-init/SKILL.md')[181];
-  assert.ok(text.includes('「完成條件：」'), 'line moved: skills/fankeel-init/SKILL.md');
+  assert.ok(text.includes('`## 驗收`') && !text.includes('「完成條件：」'), 'line moved: skills/fankeel-init/SKILL.md');
   assert.ok(text.includes('`對象｜狀態`'), 'init lacks the title rule');
   assert.ok(text.includes('`現在：… 缺什麼：… 不補會怎樣：…`'), 'init lacks the description rule');
   assert.ok(text.includes('`no gap`') && text.includes('`no bar title`'), 'init does not name the two errors');
