@@ -8,7 +8,7 @@ import { hrefOf, parseRoute } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { GatePage, GateTodos, answersOf, detailFrom, gateTodosOf, markLine } from './GatePage';
+import { GatePage, GateTodos, answersOf, bodyLines, detailFrom, gateTodosOf, markLine } from './GatePage';
 import type { ReactElement } from 'react';
 import { toast } from 'sonner';
 import { useHeld } from './GateDrawer';
@@ -310,6 +310,57 @@ const REPORT = {
 const flush = () => act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); });
 const report = () => document.querySelector('[data-block="gate-report"]') as HTMLElement;
 const shells = () => document.querySelector('[data-block="gate-shells"]') as HTMLElement;
+// design §3：server 用 lib/mdhtml.js reportHtml 轉好的本文；沒有 ## 的報告依結構切成 section[id]，path:line 是 md-ref 連結。
+const HTML_TEXT = '# Survey\n\n- scripts/await.js:409 — pageLine 只印 page:\n- modules: lib/act.js — touched\n\n```json gate\n{"plain":{}}\n```';
+const HTML = '<section id="r-1"><ul><li><a class="md-ref" href="#/files?path=scripts%2Fawait.js&amp;mode=content&amp;line=409">scripts/await.js:409</a> — pageLine 只印 page:</li></ul></section>'
+  + '<section id="r-2"><ul><li>modules: lib/act.js — touched</li></ul></section>';
+const HTML_REPORT = { ...REPORT, gate: { ...REPORT.gate, text: HTML_TEXT, html: HTML, toc: [{ id: 'r-1', title: '檔案位置' }, { id: 'r-2', title: 'modules' }] } };
+const fold = () => report().querySelector('[data-block="report-fold"]') as HTMLDetailsElement | null;
+
+describe('GatePage 報告本文（gate-report design §3）', () => {
+  it('bodyLines counts the lines above the closing json gate block', () => {
+    expect(bodyLines(HTML_TEXT)).toBe(4);
+    expect(bodyLines('a\nb')).toBe(2);
+    expect(bodyLines('a\n\n```json gate\n{}\n```\n')).toBe(1);
+  });
+  it('with html the fold draws the rendered body, a 跳到 row and 看原稿, and no <pre> until 看原稿 opens', async () => {
+    other = { status: 200, text: DETAIL(HTML_REPORT) };
+    page();
+    await flush();
+    expect(report().getAttribute('data-state')).toBeNull();
+    expect(fold()!.querySelector('summary')!.textContent).toContain('報告本文 4 行');
+    const body = fold()!.querySelector('[data-block="report-body"]')!;
+    expect(body.querySelectorAll('section[id]')).toHaveLength(2);
+    expect(body.querySelector('a.md-ref')!.getAttribute('href')).toBe('#/files?path=scripts%2Fawait.js&mode=content&line=409');
+    const jumps = [...fold()!.querySelectorAll('[data-block="report-toc"] a[data-action="toc-jump"]')].map((a) => [a.textContent, a.getAttribute('href')]);
+    expect(jumps).toEqual([['檔案位置', '#r-1'], ['modules', '#r-2']]);
+    expect(report().textContent).toContain('看原稿 8 行');
+    expect(report().querySelector('pre')).toBeNull();
+  });
+  it('跳到 opens the fold without touching the hash route, and 看原稿 draws the raw text', async () => {
+    other = { status: 200, text: DETAIL(HTML_REPORT) };
+    page();
+    await flush();
+    const before = location.hash;
+    expect(fireEvent.click(fold()!.querySelector('a[data-action="toc-jump"]')!)).toBe(false);
+    expect(fold()!.open).toBe(true);
+    expect(location.hash).toBe(before);
+    expect(fireEvent.click(fold()!.querySelector('[data-block="report-toc"] a[data-action="raw-open"]')!)).toBe(false);
+    const raw = report().querySelector('#rp-rawfold') as HTMLDetailsElement;
+    expect(raw.open).toBe(true);
+    expect(raw.querySelector('pre')!.textContent).toBe(HTML_TEXT);
+  });
+  it('without html it falls back to the raw <pre>, says why, and shows no 看原稿', async () => {
+    other = { status: 200, text: DETAIL(REPORT) };
+    page();
+    await flush();
+    expect(report().getAttribute('data-state')).toBe('fallback');
+    expect(report().querySelector('pre')!.textContent).toBe(REPORT.gate.text);
+    expect(report().textContent).toContain('先照原稿顯示');
+    expect(report().textContent).not.toContain('看原稿');
+    expect(fold()).toBeNull();
+  });
+});
 
 describe('GatePage 報告與背景工作', () => {
   it("detailFrom reads this id's line of the two-line script", () => {

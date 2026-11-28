@@ -57,3 +57,65 @@
 .gp-shell { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; padding-block: 8px; border-block-end: 1px solid var(--border); font-size: 13px; }
 .gp-shell > :last-child { grid-column: 2; }
 .gp-shell[data-state="running"] > :first-child { color: var(--sd-ok); }
+
+/* 報告本文的摺疊（gate-report design §3，mockup-D 的 report-fold／report-toc／report-body）：
+   本文是 lib/mdhtml.js reportHtml 轉好的 html，只靠元素與 md-ref、md-cut 兩個 class 排；間距 4/8/16/24，圓角 6。 */
+.gp-report { --rp-hover: color-mix(in oklch, var(--foreground) 7%, transparent); }
+/* 這頁的控制項在 412 與 1280 寬都是 44px 高、彼此隔 8px：連結左右各 -8px 外推，列距 24 減 16 剩 8 */
+.rp-fold > summary, .rp-rawfold > summary { gap: 8px; min-block-size: 44px; }
+.rp-sum { list-style: none; }
+.rp-sum::-webkit-details-marker { display: none; }
+.rp-chev { flex-shrink: 0; color: var(--muted-foreground); transition: transform 150ms ease-out; }
+details[open] > .rp-sum > .rp-chev { transform: rotate(90deg); }
+
+/* 跳到：黏在捲動容器頂端，讀到哪都點得到 */
+.rp-toc { position: sticky; inset-block-start: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-block: 8px 0; padding-block: 8px; border-block: 1px solid var(--border); background: var(--background); font-size: 14px; line-height: 1.5; }
+.rp-toc-h { color: var(--muted-foreground); }
+.rp-toc-links { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 8px 24px; min-inline-size: 0; }
+.rp-toc a { display: inline-flex; align-items: center; gap: 4px; min-block-size: 44px; min-inline-size: 44px; padding-inline: 8px; margin-inline: -8px; border-radius: 6px; color: var(--foreground); text-decoration: none; transition: background-color 150ms ease-out; }
+.rp-toc a b { font-weight: 400; color: var(--muted-foreground); }
+.rp-toc a:hover { background: var(--rp-hover); }
+.rp-toc a:active { background: color-mix(in oklch, var(--foreground) 12%, transparent); }
+.rp-toc a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.rp-toc .rp-toc-raw { margin-inline-start: auto; color: var(--primary); text-decoration: underline; text-underline-offset: 4px; }
+.rp-why { margin-block: 8px 0; max-inline-size: 65ch; font-size: 13px; line-height: 1.75; color: var(--muted-foreground); }
+
+/* 本文：.dk-rd-body（Docs.css）的條列與表格照舊；這裡只改高度、行高與寬度 */
+.rp-body { flex: none; overflow: visible; margin-block-start: 16px; line-height: 1.75; }
+.rp-body [id], .rp-body a, .rp-rawfold { scroll-margin-block-start: 128px; }
+.rp-body > :is(p, ul, ol, blockquote), .rp-body section > :is(p, ul, ol, blockquote) { max-inline-size: 75ch; }
+.rp-body :is(h1, h2, h3) { font-size: 16px; line-height: 1.35; }
+.rp-body h4 { font-size: 14px; line-height: 1.35; margin-block-start: 24px; }
+.rp-body li + li { margin-block-start: 4px; }
+.rp-body li > :is(ul, ol) { margin-block-start: 4px; }
+.rp-body ul ul { list-style: circle; }
+.rp-body ul ul ul { list-style: square; }
+.rp-body code { padding-inline: 4px; border-radius: 4px; background: var(--muted); font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.rp-body blockquote { margin: 0; padding: 8px 16px; border-radius: 6px; background: var(--muted); font-size: 13px; color: var(--muted-foreground); }
+.rp-body blockquote + blockquote { margin-block-start: 4px; }
+.rp-body dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; font-size: 14px; }
+.rp-body dt { color: var(--muted-foreground); overflow-wrap: anywhere; }
+.rp-body dd { margin: 0; overflow-wrap: anywhere; }
+
+/* 寬表格：在自己的容器裡左右捲，頁面不跟著變寬 */
+.rp-body div:has(> table) { max-inline-size: 100%; overflow-x: auto; border-radius: 6px; }
+.rp-body table { border-collapse: collapse; font-size: 13px; line-height: 1.6; }
+.rp-body th { text-align: start; font-weight: 500; white-space: nowrap; background: var(--muted); }
+.rp-body td { vertical-align: top; min-inline-size: 96px; max-inline-size: 320px; overflow-wrap: anywhere; }
+
+/* 長清單（同一個鍵超過 20 項）收在 <details> 裡 */
+.rp-body details { margin-block: 16px; border-block: 1px solid var(--border); }
+.rp-body details > summary { display: flex; align-items: center; gap: 8px; min-block-size: 44px; font-size: 13px; font-weight: 500; cursor: pointer; }
+.rp-body details > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* path:line：等寬、底線，點了到「檔案」那一行 */
+.rp-body .md-ref { font-family: var(--font-mono); font-size: 12px; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in oklch, var(--primary) 45%, transparent); overflow-wrap: anywhere; border-radius: 4px; transition: background-color 150ms ease-out; }
+.rp-body .md-ref:hover { text-decoration-color: currentColor; background: var(--rp-hover); }
+.rp-body .md-ref:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.rp-body code .md-ref { font-size: inherit; }
+.rp-body .md-cut { margin-block-start: 16px; font-size: 13px; color: var(--muted-foreground); }
+
+/* 看原稿：第二層摺疊，裡面是現行的 gp-pre */
+.rp-rawfold { margin-block-start: 24px; border-block-start: 1px solid var(--border); }
+
+@media (prefers-reduced-motion: reduce) { .rp-toc a, .rp-body .md-ref, .rp-chev { transition: none; } }
