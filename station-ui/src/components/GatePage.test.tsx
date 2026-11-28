@@ -873,4 +873,11 @@ describe('v3 關卡頁的報告本文（gate-report design §3）', () => {
     expect(document.querySelector('[data-block="gate-plain"]')!.textContent).toContain('首頁與任務頁重畫完');
     expect(document.querySelector('[data-block="gate-basis"]')).not.toBeNull();
   });
+  // server 沒轉出報告送 html: null，只有 gate 的報告轉出 ''；兩種都不畫空的報告本文。
+  it.each([['null', null], ['empty', '']])('draws no report block when html is %s', (_, html) => {
+    v3api.usePoll.mockReturnValue({ data: { ...GATE_FX, html }, error: null, loading: false });
+    render(<V3GatePage id={GATE_FX.id} />);
+    expect(document.querySelector('[data-block="gate-report"]')).toBeNull();
+    expect(document.querySelector('[data-block="gate-basis"]')).not.toBeNull();
+  });
 });
