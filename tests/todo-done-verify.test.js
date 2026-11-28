@@ -253,3 +253,178 @@ test('a bad commit beside a real one still has the real one diff-checked', () =>
   refused(() => lib.close(r.dir, r.id, { sha, commits: ['deadbeef'] }),
     /^commit deadbeef: no such commit[\s\S]*^touch: lib\/keep\.js — changed by/m);
 });
+
+// A transcript where Claude Code keeps one: <CLAUDE_CONFIG_DIR>/projects/<p>/<session>.jsonl.
+function transcript(lines) {
+  const cfg = tmp('fankeel-donever-cfg-');
+  process.env.CLAUDE_CONFIG_DIR = cfg;
+  const session = 'sess-' + path.basename(cfg).replace(/[^a-z0-9]/gi, '').toLowerCase();
+  write(cfg, 'projects/p/' + session + '.jsonl', lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  return session;
+}
+
+const asked = (answer) => [
+  { type: 'assistant', message: { id: 'm1', model: 'claude', content: [{ type: 'tool_use', id: 'q1', name: 'AskUserQuestion',
+    input: { questions: [{ question: '頁面看過了，可以嗎？' }] } }] } },
+  { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'q1',
+    content: 'User has answered your questions: "頁面看過了，可以嗎？"="' + answer + '"' }] },
+    toolUseResult: { answers: { '頁面看過了，可以嗎？': answer } } },
+];
+const typed = (text) => ({ type: 'user', message: { content: text } });
+
+const USER_BODY = BODY.replace('- measure: count-lines lib/feature.js >= 2',
+  '- measure: count-lines lib/feature.js >= 2\n- user: docs/page.md 「頁面看過了，可以」');
+
+test('a run: that is red now is refused with its exit code', () => {
+  const r = repo();
+  const sha = work(r.dir, { 'lib/feature.js': FEATURE.replace('42', '41') });
+  refused(() => lib.close(r.dir, r.id, { sha }), /^run: node --test tests\/feature\.test\.js — exit [1-9]\d*, needs 0$/m);
+});
+
+test('a measure: short of its bar is refused with the number it printed', () => {
+  const body = BODY.replace('>= 2', '>= 50');
+  const r = repo(body);
+  refused(() => lib.close(r.dir, r.id, { sha: work(r.dir) }), /^measure: count-lines lib\/feature\.js — printed 3, needs >= 50$/m);
+});
+
+test('a run: already green on the base with only the new test file is refused', () => {
+  const r = repo();
+  const sha = work(r.dir, { 'tests/feature.test.js': SELF_TEST });
+  refused(() => lib.close(r.dir, r.id, { sha }), /^run: node --test tests\/feature\.test\.js — green on the base/m);
+  assert.equal(git(r.dir, ['worktree', 'list']).split('\n').length, 1, 'the base worktree is removed');
+});
+
+test('a user: quote nowhere in what the user typed or answered is refused', () => {
+  const r = repo(USER_BODY);
+  const sha = work(r.dir);
+  const session = transcript(asked('還不行').concat([
+    { type: 'assistant', message: { id: 'm2', model: 'claude', content: [{ type: 'text', text: '頁面看過了，可以' }] } }]));
+  refused(() => lib.close(r.dir, r.id, { sha, session }), /^user: 「頁面看過了，可以」 \(docs\/page\.md\) — not in anything the user/m);
+});
+
+test('a user: quote with no session to read is refused', () => {
+  const r = repo(USER_BODY);
+  refused(() => lib.close(r.dir, r.id, { sha: work(r.dir) }), /^user: --session <id> is required/m);
+});
+
+test('a session with no transcript under the config is refused', () => {
+  const r = repo(USER_BODY);
+  const sha = work(r.dir);
+  transcript([]);
+  refused(() => lib.close(r.dir, r.id, { sha, session: 'sess-nowhere' }),
+    /^user: no transcript for session sess-nowhere under .*projects$/m);
+});
+
+test('a user: quote inside a longer different answer is refused', () => {
+  const r = repo(USER_BODY);
+  const sha = work(r.dir);
+  const session = transcript(asked('頁面看過了，可以再改一版'));
+  refused(() => lib.close(r.dir, r.id, { sha, session }),
+    /^user: 「頁面看過了，可以」 \(docs\/page\.md\) — not in anything the user/m);
+});
+
+test('a base that cannot be checked out is refused, not skipped', () => {
+  const r = repo();
+  const sha = work(r.dir);
+  fs.writeFileSync(path.join(r.dir, '.git', 'worktrees'), 'x\n');
+  refused(() => lib.close(r.dir, r.id, { sha }), /^base: could not check out [0-9a-f]{9} — fatal: could not create/m);
+  assert.match(fs.readFileSync(path.join(r.dir, r.file), 'utf8'), /state: ready/, 'nothing is written on a refusal');
+});
+
+test('a transcript outside the config projects/ folder is no evidence', () => {
+  const r = repo(USER_BODY);
+  const sha = work(r.dir);
+  transcript([]);
+  const forged = path.join(r.dir, '.fankeel', 'build', 'answer.jsonl');
+  write(r.dir, '.fankeel/build/answer.jsonl', JSON.stringify(typed('頁面看過了，可以')) + '\n');
+  refused(() => lib.close(r.dir, r.id, { sha, transcript: forged }), /^user: .* is not under .*projects/m);
+});
+
+test('abandoned without the user naming the entry is refused', () => {
+  const r = repo();
+  const session = transcript([typed('今天先這樣')]);
+  refused(() => lib.close(r.dir, r.id, { sha: r.filed, session, disposition: 'abandoned' }),
+    /^abandoned: the user never named 「回答功能」/m);
+});
+
+test('abandoned when the title is only part of a longer phrase is refused', () => {
+  const r = repo();
+  write(r.dir, 'docs/note.md', 'x\n');
+  const sha = commit(r.dir, 'docs: note');
+  const session = transcript([typed('回答功能改版那條先放著')]);
+  refused(() => lib.close(r.dir, r.id, { sha, session, disposition: 'abandoned' }),
+    /^abandoned: the user never named 「回答功能」/m);
+});
+
+test('abandoned with the user naming the entry closes, and runs nothing', () => {
+  const r = repo();
+  write(r.dir, 'docs/note.md', 'x\n');
+  const sha = commit(r.dir, 'docs: note');
+  const session = transcript([typed('回答功能 那條放棄')]);
+  const shut = lib.close(r.dir, r.id, { sha, session, disposition: 'abandoned', reason: '使用者放棄' });
+  assert.equal(shut.done, true);
+  const text = fs.readFileSync(path.join(r.dir, r.file), 'utf8');
+  assert.match(text, /disposition: abandoned/);
+  assert.match(text, /reason: 使用者放棄/);
+});
+
+test('measured-no-change writes the number its measure: printed', () => {
+  const r = repo();
+  write(r.dir, 'lib/feature.js', FEATURE);
+  const sha = commit(r.dir, 'chore: measured');
+  const session = transcript(asked('回答功能 量過了不用改'));
+  lib.close(r.dir, r.id, { sha, session, disposition: 'measured-no-change' });
+  assert.match(fs.readFileSync(path.join(r.dir, r.file), 'utf8'), /measured: count-lines lib\/feature\.js = 3/);
+});
+
+test('measured-no-change with no number measured is refused', () => {
+  const r = repo(BODY.replace('- measure: count-lines lib/feature.js >= 2\n', ''));
+  write(r.dir, 'docs/note.md', 'x\n');
+  const sha = commit(r.dir, 'docs: note');
+  const session = transcript(asked('回答功能 量過了不用改'));
+  refused(() => lib.close(r.dir, r.id, { sha, session, disposition: 'measured-no-change' }),
+    /^measured-no-change: no measure: line printed a number$/m);
+});
+
+test('an entry whose every check holds is closed', () => {
+  const r = repo(USER_BODY);
+  const sha = work(r.dir);
+  const session = transcript(asked('頁面看過了，可以'));
+  const shut = lib.close(r.dir, r.id, { sha, session, at: '2026-11-28' });
+  assert.deepEqual(shut, { id: r.id, file: r.file, done: true });
+  const text = fs.readFileSync(path.join(r.dir, r.file), 'utf8');
+  assert.match(text, /state: done/);
+  assert.match(text, new RegExp('sha: ' + sha));
+  assert.match(text, new RegExp('session: ' + session));
+});
+
+// Git says "(or any parent up to mount point X)" when discovery stops at a
+// filesystem boundary. lib/todo.js takes execFileSync at load, so a fresh copy
+// is loaded with git log answering that way.
+test('"not a git repository" at a mount point closes an unlocked entry as legacy', () => {
+  const cp = require('node:child_process');
+  const real = cp.execFileSync;
+  const key = require.resolve('../lib/todo.js');
+  const held = require.cache[key];
+  let fresh;
+  cp.execFileSync = (cmd, args, o) => {
+    if (cmd !== 'git' || args[0] !== 'log') return real(cmd, args, o);
+    const err = new Error('Command failed: git log');
+    err.stderr = 'fatal: not a git repository (or any parent up to mount point /mnt)\n'
+      + 'Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\n';
+    throw err;
+  };
+  try {
+    delete require.cache[key];
+    fresh = require('../lib/todo.js');
+  } finally {
+    cp.execFileSync = real;
+    require.cache[key] = held;
+  }
+  const dir = tmp('fankeel-donever-mount-');
+  fs.mkdirSync(path.join(dir, 'docs', 'todo'), { recursive: true });
+  write(dir, '.fankeel/docs.json', JSON.stringify({ buckets: [
+    { path: 'docs', role: 'reference', depth: 1 }, { path: 'docs/todo', role: 'todo' }] }));
+  const made = fresh.add(dir, { label: 'x', title: 'old', description: 'old', state: 'ready' });
+  assert.equal(fresh.close(dir, made.id, { sha: 'abcdef1', at: '2026-11-28' }).done, true);
+});
