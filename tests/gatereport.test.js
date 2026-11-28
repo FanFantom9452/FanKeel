@@ -11,6 +11,9 @@ const registry = require('../lib/registry.js');
 const station = require('../lib/station.js');
 const { read, parseReport, derive } = require('../lib/gatereport.js');
 const tmp = require('./tmp.js');
+const { execFileSync } = require('node:child_process');
+const handoff = require('../lib/handoff.js');
+const card = require('../lib/station-v3-card.js');
 
 const SURVEY = path.join(__dirname, '..', 'docs', '90-agent', 'reports', 'evidence', '2026-10-18-gate-tab', 'survey.md');
 const TEXT = fs.readFileSync(SURVEY, 'utf8');
@@ -355,4 +358,72 @@ test('land reads the six record fields, the old keys still parse', () => {
     assert.equal(p.open, '舊任務沒有紀錄。');
     assert.equal(p.record, 'docs/90-agent/records/2026-10.md#r-2026-10-19-aaaaaaaa');
     assert.deepEqual(p.rest, []);
+});
+
+// gate-report §3 (docs/90-agent/plans/2026-11-28-gate-report-design.md): the gate response carries
+// the report drawn server-side by lib/mdhtml.js reportHtml, its toc beside it; `text` stays.
+const sectionIds = (html) => [...html.matchAll(/<section id="(r-\d+)">/g)].map((m) => m[1]);
+
+test('read hands back the report drawn as html, its toc one entry per section, the gate block left out', () => {
+    const { r, dir } = root();
+    put(path.join(dir, 'survey.md'), TEXT);
+    const got = read(r, { stage: 'survey', started: STARTED, moves: [['survey', 1]] });
+    assert.equal(got.text, TEXT);
+    assert.equal(typeof got.html, 'string');
+    assert.ok(!got.html.includes('json gate') && !got.html.includes('"questions"'));
+    assert.ok(got.html.includes('href="#/files?path=assets%2Fstation%2Fstation.js&mode=content&line=1654"'));
+    assert.deepEqual(got.toc.map((t) => t.id), sectionIds(got.html));
+    assert.equal(got.toc.length, sectionIds(got.html).length);
+    assert.deepEqual(got.toc.map((t) => t.title), ['盤點（patrol）']);
+});
+
+test('an empty report reads with html null and an empty toc', () => {
+    const { r, dir } = root();
+    put(path.join(dir, 'design.md'), '');
+    const got = read(r, { stage: 'design', started: STARTED, moves: [['design', 1]] });
+    assert.equal(got.text, '');
+    assert.equal(got.html, null);
+    assert.deepEqual(got.toc, []);
+});
+
+// The v3 gate (lib/station-v3-card.js gateFrom), on the fixture tests/station-v3-card.test.js:20-41 builds.
+const V3 = 'ffffffff-6666-4666-8666-666666666666';
+const V3_GATE = {
+    plain: { done: '畫了 mockup。', result: '照 D。', decide: '收下 spec。', risk: '沒有。' },
+    questions: [{ header: 'Design→Plan', question: 'Design -> Plan | fankeel : 照 spec 進 plan？', multiSelect: false,
+        options: [{ label: 'Go to Plan (Recommended)', description: '收下 spec。' }, { label: 'Stay in Design', description: '再改。' }] }],
+    next: '看完 spec 再決定',
+};
+function v3(extra) {
+    const r = tmp('fankeel-gatereport-v3-');
+    const g = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: r, stdio: 'ignore' });
+    g('init', '-q');
+    g('config', 'core.autocrlf', 'false');
+    fs.writeFileSync(path.join(r, '.gitignore'), '.fankeel/\n');
+    g('add', '.');
+    g('commit', '-q', '-m', 'base');
+    registry.ensureLayout(r);
+    const data = Object.assign({
+        active: true, task: 'v3 html', stage: 'design', route: ['survey', 'design', 'plan', 'build', 'verify', 'land'],
+        started: new Date(Date.now() + 5000).toISOString(), claims: [], configDir: path.join(r, 'cfg'),
+    }, extra);
+    registry.writeSession(r, V3, data);
+    return { r, data };
+}
+
+test('the v3 gate carries the same html the gate response does, and null with no report', () => {
+    const f = v3();
+    const report = handoff.handoffPath(f.r, f.data, 'design', 1);
+    put(report, 'Approach: v3 first.\n\n- lib/a.js:3 — a\n\n```json gate\n' + JSON.stringify(V3_GATE, null, 2) + '\n```\n', 60e3);
+    const got = card.gateOf(f.r, V3, {});
+    assert.equal(got.question, 'Design -> Plan | fankeel : 照 spec 進 plan？');
+    assert.equal(typeof got.html, 'string');
+    assert.ok(got.html.includes('<a class="md-ref" href="#/files?path=lib%2Fa.js&mode=content&line=3">lib/a.js:3</a>'));
+    assert.ok(!got.html.includes('json gate'));
+    assert.equal(got.html, read(f.r, f.data).html);
+    // A terminal-only question (tests/station-v3-card.test.js:432): no report, so no html.
+    const bare = v3({ task: '', stage: 'ask', route: [], gateAt: 5000 });
+    const none = card.gateOf(bare.r, V3, {});
+    assert.notEqual(none, null);
+    assert.equal(none.html, null);
 });
