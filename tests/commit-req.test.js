@@ -93,6 +93,22 @@ test('--req with no value is the usage line', () => {
     assert.match(r.text, /^commit\.js: usage: commit\.js <commit file> \[--req R1,R3\] \| commit\.js --unlock$/);
 });
 
+test('--req followed by another flag is the usage line, not a bad id', () => {
+    const r = commit.main([request('a.txt\n\nfix: change a\n'), '--req', '--unlock'], repo(true));
+    assert.equal(r.code, 2);
+    assert.match(r.text, /^commit\.js: usage: /);
+});
+
+test('--req with no id in its value refuses before anything commits', () => {
+    for (const value of [',', '']) {
+        const dir = repo(true);
+        const r = commit.main([request('a.txt\n\nfix: change a\n'), '--req', value], dir);
+        assert.equal(r.code, 1);
+        assert.equal(r.text, 'commit: --req ' + value + ' is not R<n>');
+        assert.equal(count(dir), 1);
+    }
+});
+
 test('a repeated id is written once', () => {
     const dir = repo(true);
     commit.main([request('a.txt\n\nfix: change a\n'), '--req', 'R1,R1,R2'], dir);
