@@ -497,8 +497,10 @@ design mockup (`scripts/station.js:1027`, `const shotOf = /^\/station\/shot\/([0
 `.fankeel/build/`. The old 關卡 tab drew it as a thumbnail, which a `file://` image
 cannot be on a served page; the v2 gate page draws none, so nothing in `station-ui/src` asks for it now.
 
-The focus page is gone. `GET /f/<id>/plan` and `GET /f/<id>/gate` — the URL the await script prints on its `page:`
-line (`scripts/await.js:351`, `return probe(record).then((up) => (up ? '\npage: ' + record.url + 'f/' + o.session + '/' + tab : ''));`) — are redirects to `#/s/<id>/<tab>` on the v2 page
+The focus page is gone. `GET /f/<id>/plan` and `GET /f/<id>/gate` — the URL the await script prints on its `gate page:`
+line, with a `phone:` line under it when a remote is set, both built by `gateLinks` in `lib/render.js`
+(`scripts/await.js:421`, `const links = (up ? gateLinks(record, o.session) : []).filter((l) => /^(gate page|phone): /.test(l));`),
+or, with no station answering, one `station 沒開，啟動：` line naming `station.js serve` instead — are redirects to `#/s/<id>/<tab>` on the v2 page
 (`scripts/station.js:989`, `if (req.method === 'GET' && focusPage) return redirect('/#/s/' + focusPage[1] + '/' + focusPage[2]);`), so `gate` lands on the gate page above and
 `plan` on 經過. `GET /station/focus/<id>.js` still answers one session's data, built by `focusOf`
 (`lib/station.js:1436`, `function focusOf(root, id, opts) {`) from the session's registry entry, its handoff directory,
