@@ -7,7 +7,7 @@ link: tests/bench-projects.test.js
 group: 整套變快
 timing: after: 機器上沒有其他 session 在跑 node（工作管理員 node.exe 數量為個位數），在主目錄 F:/ymlab/fankeel 重量整套三次
 stamp: 2026-11-26
-accept: a43e5513d9743b868abbe59a316db488cd091b27750e52ee04bcb5b24596a7d9
+accept: 91cc7c065c3e39b51a57d9bb9293a77dd11814be3265bb61a39ba76194581678
 ---
 
 來源：docs/90-agent/judgements/2026-11-03-suite-parallel.md （[2026-11-03-suite-parallel](../judgements/2026-11-03-suite-parallel.md)）
@@ -20,7 +20,7 @@ accept: a43e5513d9743b868abbe59a316db488cd091b27750e52ee04bcb5b24596a7d9
 2026-11-08 E 拆檔（只拆單跑超過 90 秒的：bench-role-* 四檔分片、task-render-gate 拆兩檔）後整套連跑三次，9dfbb2640，開跑時機器上另有 node 行程 39、63、86 個：711、841、810 秒；三次都紅，7315/5、7315/5、7314/6，沒有 retried；最長檔 sensitive-path 587 秒、commit-worktree 591 秒、bench-role-reader-2 689 秒；超過 90 秒：40、55、59 檔；ab-build-verify 50、76、133 秒。bench-role-* 的 filetimes 全記在定義測試的 tests/bench-judge.js（2743、4281、5437 秒），各分片秒數由 TAP 逐條加總：implementer-1 391/549/664、implementer-2 388/547/668、reader-1 274/450/583、reader-2 396/551/689、mover-1 221/385/491、mover-2 260/425/524、mover-3 266/434/523、mutator-1 180/304/426、mutator-2 179/310/423、mutator-3 189/325/446。超過 90 秒且 E 不拆的：tests/gate.test.js 123、132、151 秒（A 的檔，E 不拆）；tests/docs-audit.test.js 137、165 秒（第二、三次，第一次未過 90，C 錨定 SKILL.md 的檔，E 不拆）；tests/route.test.js 92 秒（第三次，C 錨定 SKILL.md 的檔，E 不拆）。
 2026-11-08 紅的原因：tests/brief.test.js:1086、1107、1136 三條三次都紅（各 9503、9503、9531 字，上限 9500），量到 9503 那份裡 worktree 路徑出現 7 次，這三次跑在 .claude/worktrees/agent-… 下，路徑多 42 字；沒有在主目錄 F:/ymlab/fankeel 重跑確認。其餘每次不同，單跑全綠，判為負載：第一次 tests/sensitive-add.test.js:96、tests/station-board-edit.test.js:84（fetch failed）；第二次 tests/resume.test.js:479、tests/sensitive-path.test.js:184；第三次 tests/away-queue.test.js:89、tests/dirty-timeout.test.js:54、tests/sensitive-add.test.js:86（away-queue 與 sensitive-add:86 的訊息是 git would not say what this commit carries）。
 2026-11-08 只在整套裡超過 90 秒的檔沒拆，是負載造成（量測時機器上另有 79 個 node 行程），整套／單跑秒數取自 e-measure.md：commit-worktree 599/79、sensitive-path 577/70、commit 533/44、task-control 387/51、weekly 382/29、todo-check 374/19、suite 370/27、ledger-render 359/23、sensitive-add 338/38、survey 326/41、task 316/70、commit-mode 282/43、residue 267/23、ledger-ranges 243/22、sensitive 236/21、orient-todo 233/17、land 230/15、weekly-git 230/22、residue-sweep 211/16、reviewcheck 199/13、tune 189/20、bench-projects 180/11、profile 171/10、bench-selftest-review-planted 168/16、bench 166/13、tracked 157/13、commit-format 156/12、orient 153/16、task-worktree 151/15、suite-owner 148/17、orient-todo-order 147/8、inject 125/23、docs-move 122/15、weekly-cost 121/10、docs-audit 116/6、brief 115/17、gate 112/18、suite-release 111/5、taskcard 111/6、bench-selftest-add-feature 107/6、map-behind 103/6、todo-check-folder 102/5、record-export 100/18、guard 98/13、weekly-collect 95/6、ab-build-verify 91/14。無法再拆：task-render-gate-review 裡那條 @slow 的 1 MB 測試單跑 100 秒。
-剩下的：完成條件三次都沒達到。牆鐘 711 到 841 秒（機器同時有 39 到 86 個其他 node 行程），4 分鐘以下要在無其他 session 的機器上才量得出來，這三次沒有量到；連續三次全綠沒有，brief.test.js 三條在 worktree 路徑下必紅，另有每次不同的負載紅；最長檔是 E 的 sensitive-path、commit-worktree 與 bench-role-reader-2；ab-build-verify 第二、三次超過 60 秒。下一步在主目錄、機器閒時重量一次，並決定 brief 上限要不要扣掉路徑長度。並行數上輪量過沒有收穫，不再做。
+剩下的：驗收三次都沒達到。牆鐘 711 到 841 秒（機器同時有 39 到 86 個其他 node 行程），4 分鐘以下要在無其他 session 的機器上才量得出來，這三次沒有量到；連續三次全綠沒有，brief.test.js 三條在 worktree 路徑下必紅，另有每次不同的負載紅；最長檔是 E 的 sensitive-path、commit-worktree 與 bench-role-reader-2；ab-build-verify 第二、三次超過 60 秒。下一步在主目錄、機器閒時重量一次，並決定 brief 上限要不要扣掉路徑長度。並行數上輪量過沒有收穫，不再做。
 2026-11-09 重新擋住：bench-projects 仍在，單跑 5.6 秒（12 條）；tests/brief.test.js 在主目錄單跑 83 條全綠，三條紅只在 .claude/worktrees 路徑下出現，BRIEF_MAX（lib/render.js:840）要不要扣路徑長度是待決定，不是待實作；整套牆鐘 4 分鐘以下與連續三次全綠都要在無其他 session 的機器上量，今天機器上有 20 個 node 行程，上三次是 39、63、86 個。等機器閒了在主目錄跑 npm test 三次記牆鐘再結案。
 
 2026-11-17 S5 重量：機器不閒，開跑前 node.exe 20 個（門檻個位數），沒有量。等 node.exe 降到 9 以下再在主目錄跑 npm test 三次。
@@ -35,9 +35,16 @@ accept: a43e5513d9743b868abbe59a316db488cd091b27750e52ee04bcb5b24596a7d9
 - scripts/suite.js — 機器上 node.exe 數量降到 9 以下時，在主目錄 F:/ymlab/fankeel 跑整套三次，記每次牆鐘、最長檔與超過 90 秒的檔，寫進本條。
 - lib/render.js — 決定 BRIEF_MAX（:840）要不要扣掉 worktree 路徑長度；扣的話 tests/brief.test.js:1086、1107、1136 三條在 .claude/worktrees 下也綠。
 - tests/brief.test.js — 跟著上一項的決定改。
+- scripts/suite.js — --nightly 的摘要行結尾印出整套牆鐘秒數，另各印一行最長測試檔秒數與 ab-build-verify 秒數，讓下面三條門檻能用 todo.js rewrite 改寫成 measure:（今天的摘要行最後一個數字是 sha 裡的數字，measure: 會讀錯）。
 
 ## 驗收
 - user: docs/90-agent/todo/test-19.md 「測試｜整套太慢，等閒時重量」
+- run: node scripts/suite.js --nightly --command "npm test"
+- run: node scripts/suite.js --nightly --command "npm test"
+- run: node scripts/suite.js --nightly --command "npm test"
+- user: docs/90-agent/todo/test-19.md 「整套 4 分鐘內、單檔 90 秒內、ab-build-verify 60 秒內」
+
+原本的門檻（三段改寫時掉了，這裡補回）：整套全跑牆鐘從約 7 分鐘降到 4 分鐘以下，連續三次綠；沒有單一測試檔超過 90 秒；ab-build-verify 在整套裡不再超過 60 秒。上面三條 run: 是連三次全綠：--nightly 不需要 session、不寫紀錄，--command 換成整套 npm test；驗收的指令逾時是 300 秒，所以每次也要在 5 分鐘內跑完。4 分鐘、90 秒、60 秒今天沒有工具印得出來，先用最後一條 user: 由使用者看過量測數字後確認，suite.js 印出秒數後改成 measure:。
 
 ## 不算完成
 - limit: tests/subprocess-timeout.js
@@ -46,3 +53,5 @@ accept: a43e5513d9743b868abbe59a316db488cd091b27750e52ee04bcb5b24596a7d9
 - skip: tests/bench-projects.test.js
 
 驗收改過：2026-11-29 改成三段驗收
+
+驗收改過：2026-11-29 補回舊門檻：整套 4 分鐘內連三次綠、單檔 90 秒內、ab-build-verify 60 秒內

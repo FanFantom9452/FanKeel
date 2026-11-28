@@ -7,7 +7,7 @@ link: tests/station-chartroom.test.js
 group: 全套 suite 再紅
 timing: if: 這兩個測試之一在全套 suite 再紅一次
 stamp: 2026-11-07
-accept: d9827c1e3d920ce7ffe6ba23eb4c947bdf94728f535b9737ba7b655ea7114fed
+accept: 1faddd0a64524971d3e944225db554459265c5901669068e89acd7c9d6b11999
 ---
 
 來源：2026-10-21 TODO 全表盤點（session b7a7d8d4）land 站的 retro 讀完整段對話後列為 backlog，使用者在 land gate 選「全記成 TODO」。
@@ -25,9 +25,16 @@ accept: d9827c1e3d920ce7ffe6ba23eb4c947bdf94728f535b9737ba7b655ea7114fed
 ## 驗收
 - run: node --test tests/station-chartroom.test.js
 - run: node --test tests/station-cli.test.js
+- run: node scripts/suite.js --nightly --command "npm test"
+- run: node scripts/suite.js --nightly --command "npm test"
+- run: node scripts/suite.js --nightly --command "npm test"
+
+原本的完成條件是「修正後連跑全套數次都綠」，三段改寫時掉了，上面三條 run: 補回：兩個測試原本只在整套裡紅、單獨跑都過，所以單檔的兩條 run: 綠不能證明修好，要整套連跑三次都綠。--nightly 不需要 session、不寫紀錄，--command 換成整套 npm test。
 
 ## 不算完成
 - skip: tests/station-chartroom.test.js
 - skip: tests/station-cli.test.js
 
 驗收改過：2026-11-29 改成三段驗收
+
+驗收改過：2026-11-29 補回修正後連跑全套數次都綠
