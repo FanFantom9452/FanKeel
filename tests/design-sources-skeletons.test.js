@@ -55,6 +55,17 @@ test('every non-closed row has a thumb .jpg on disk, closed rows have none', () 
   }
 });
 
+test('skeletons/ holds only .jpg files of non-closed rows, and every non-closed thumb points into it', () => {
+  const PREFIX = 'docs/90-agent/reference/design-sources/skeletons/';
+  const rows = load();
+  const open = new Set(rows.filter((r) => r.license !== 'closed').map((r) => r.id));
+  for (const f of fs.readdirSync(path.join(DIR, 'skeletons'))) {
+    assert.ok(f.endsWith('.jpg'), 'skeletons/' + f + ' is not .jpg');
+    assert.ok(open.has(f.slice(0, -4)), 'skeletons/' + f + ' has no non-closed row');
+  }
+  for (const r of rows.filter((r) => r.license !== 'closed')) assert.ok(r.thumb.startsWith(PREFIX), r.id + ': thumb outside ' + PREFIX + ': ' + r.thumb);
+});
+
 test('skeletons.md has category headings and each has >= 3 rows', () => {
   const rows = load();
   const secs = sections();

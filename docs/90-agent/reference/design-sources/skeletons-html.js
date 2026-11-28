@@ -1,7 +1,7 @@
 'use strict';
 
 // 版型截圖集的 HTML 畫廊：依類別分組，一張卡一筆。純靜態、無 script（station CSP 擋 script；inline style 同 html.js 可用）。
-// 跑法：node skeletons-html.js [--out <dir>] [--raw <dir>]
+// 跑法：node skeletons-html.js --out <dir> [--raw <dir>]（或設環境變數 SKELETONS_OUT、SKELETONS_RAW）
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -55,8 +55,12 @@ function arg(name, def) {
 
 function main() {
     const root = path.resolve(__dirname, '..', '..', '..', '..');
-    const out = arg('out', 'F:/ymlab/fankeel/.fankeel/build/task-20261128T100223');
-    const raw = arg('raw', arg('images', 'F:/ymlab/fankeel/.fankeel/tmp/design-skeletons/raw'));
+    const out = arg('out', process.env.SKELETONS_OUT);
+    if (!out) {
+        console.error('usage: node skeletons-html.js --out <dir> [--raw <dir>]  (or env SKELETONS_OUT / SKELETONS_RAW)');
+        process.exit(1);
+    }
+    const raw = arg('raw', process.env.SKELETONS_RAW || path.join(root, '.fankeel', 'tmp', 'design-skeletons', 'raw'));
     const rows = fs.readFileSync(path.join(__dirname, 'skeletons.jsonl'), 'utf8').trim().split(/\r?\n/).map((l) => JSON.parse(l));
     const names = {};
     for (const l of fs.readFileSync(path.join(__dirname, 'skeletons.md'), 'utf8').split(/\r?\n/)) {

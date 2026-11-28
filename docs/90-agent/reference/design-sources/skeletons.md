@@ -116,7 +116,7 @@
 - 10-openproject-gantt — OpenProject Community (甘特圖), https://community.openproject.org/projects/openproject/gantt, 左表右甘特，17 列工作項與色條（2024 至 2026 季與月刻度、今日紅虛線、里程碑列），底部分頁 1 至 128（1 - 50/6374），右側名稱被截斷。
 - 10-google-calendar-embed — Google Calendar (公開嵌入), https://calendar.google.com/calendar/embed?src=en.usa%23holiday%40group.v.calendar.google.com&mode=MONTH&ctz=Asia/Taipei, 2026 年 11 月月曆 5 週乘 7 天格，共 6 個整日事件條（Election Day、Thanksgiving 等），有今天、上下月、視圖切換，無捲動；授權 closed 無縮圖。
 
-## 11. 事件流／日誌：篩選列＋無限捲動
+## 11. 事件流／日誌：篩選列＋分頁或載入更多（無限捲動未見於截圖）
 
 排法：上方是篩選列（搜尋、下拉、已套用的篩選 chip），下面是由新到舊的事件列，每列有圖示、標題、時間與少數屬性；有的依日期分組。我的截圖沒有一個真的看到無限捲動，例子都是分頁或「每頁筆數」切換，這裡只能證明篩選列加事件列的框架。
 適合的工作：追蹤發生了什麼事、找出某個時間點或某個人做的事、依條件過濾回溯。
