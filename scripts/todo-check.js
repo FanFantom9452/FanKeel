@@ -319,8 +319,8 @@ function folderProblems(base, folder, loaded, disk) {
             on(e.file, 'no bar title', 'the title is 對象｜狀態 — one full-width ｜ with text on both sides.');
         }
         if (e.state !== 'done' && bodyChars(e.body) < MIN_BODY_CHARS) {
-            warn(e.file, 'thin body', bodyChars(e.body) + ' characters, at least ' + MIN_BODY_CHARS + ' — where it came from'
-                + ' (an incident, a session or a sha), what it should become, and what counts as done.');
+            warn(e.file, 'thin body', bodyChars(e.body) + ' characters, at least ' + MIN_BODY_CHARS + ' — the body needs'
+                + ' three sections: ## 要做的, ## 驗收 (items led by run:, measure: or user:) and ## 不算完成.');
         }
         if (e.state !== 'done' && bodyChars(e.body) >= MIN_BODY_CHARS && reasonChars(e.body, e.description) < MIN_BODY_CHARS) {
             warn(e.file, 'no reason', reasonChars(e.body, e.description) + ' characters of reason once the migration template and the description are taken out, at least '

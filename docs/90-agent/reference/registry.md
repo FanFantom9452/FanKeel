@@ -870,7 +870,7 @@ describe, returning `duplicate <id>`, `exists <path:line>` or `new`. A
 duplicate or an existing feature goes back to the user as that one line. On
 `new`, dispatch one `fankeel:fankeel-implementer`, without a worktree, with
 the user's words and `session <id>`: it runs `node <plugin>/scripts/todo.js
-new` with a body saying where it came from, what it should become, and a 「完成條件：」 line for what counts as done (title `對象｜狀態`, description `現在：… 缺什麼：… 不補會怎樣：…`, per [reference/todo.md](todo.md)), runs `todo-check.js`, writes a
+new` with a body that says where it came from, then `## 要做的`, `## 驗收` (`run:`, `measure:` or `user:`) and `## 不算完成`, which `todo.js new` lints (title `對象｜狀態`, description `現在：… 缺什麼：… 不補會怎樣：…`, per [reference/todo.md](todo.md)), runs `todo-check.js`, writes a
 commit file — the entry's path, a blank line, the message — and returns
 `commit <file>`. Run `node <plugin>/scripts/commit.js <file>` yourself, in the
 entry's repo:

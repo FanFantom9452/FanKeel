@@ -232,7 +232,7 @@ test('parseTodoEntry reads the five fields and the body lib/todo.js parse reads,
         const theirs = todo.parse(text);
         for (const k of ['title', 'description', 'state', 'label', 'group']) assert.equal(ours[k], theirs[k], k);
         assert.equal(ours.body.join('\n'), theirs.body.replace(/\r\n/g, '\n'));
-        assert.equal(ours.done !== '', todo.hasDoneLine(text));
+        assert.equal(ours.done !== '', /^[ \t]*完成條件：/m.test(text));
     }
     const e = parseTodoEntry('docs-23', DOCS_23);
     assert.equal(e.id, 'docs-23');

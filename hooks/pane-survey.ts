@@ -179,7 +179,7 @@ export function parseSurvey(text: string): Survey {
 // lib/todo.js FRONT and lib/docs.js frontmatter: a `key: value` line between the opening `---` fences, the key
 // lowercased, quotes trimmed, a later line over an earlier one.
 const FRONT = /^---\r?\n([\s\S]*?)\r?\n---\r?(?:\n|$)/
-// lib/todo.js DONE_LINE: what counts as done, on a line of its own.
+// The legacy one-line 完成條件 fallback for old entries that have no ## 驗收 section.
 const DONE = /^[ \t]*完成條件：(.*)$/
 // lib/todolint.js blocks(): `## 驗收` on a line of its own (right-trimmed) opens a section, the next `#` heading
 // ends it, and each `- ` line in it is one item, the text after `- ` trimmed (todo-acceptance §1). Every such

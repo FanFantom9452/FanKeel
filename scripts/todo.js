@@ -8,8 +8,10 @@
 //                        a relative --root, or a file landing outside it, is refused (todo-11)
 //                        [--link <path>] [--group <title> --timing <cond> --stamp YYYY-MM-DD] [--id <id>]
 //                        [--from <judgement>]...  each judgement's 不要／不採用 lines must be named or cited
-//   node todo.js done    <id> --sha <sha> [--session <id>] [--disposition done] [--at YYYY-MM-DD]
-//   node todo.js amend   <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>]
+//   node todo.js done    <id> --sha <sha> --session <id> [--disposition done|measured-no-change|abandoned] [--reason <text>] [--record <text> --commits <sha,sha>]
+//   node todo.js amend   <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>] | amend <id> --state ready|decision
+//   node todo.js rewrite <id> --body <file> --why <一句話> [--from <judgement>]... [--state ready|decision|watch|blocked --group --timing]
+//   node todo.js lint    --all | lint <id>
 //   node todo.js migrate [--root <dir>]
 
 const { parseArgs } = require('node:util');
@@ -184,8 +186,8 @@ function main(argv, now) {
             const state = str('state') || 'decision';
             const body = str('body');
             if (!body.trim()) {
-                return { text: 'fankeel todo: --body <text> is required — where it came from, what it should become,'
-                    + ' and what counts as done', ok: false };
+                return { text: 'fankeel todo: --body <text> is required — three sections: ## 要做的,'
+                    + ' ## 驗收 (items led by run:, measure: or user:) and ## 不算完成', ok: false };
             }
             // todo-acceptance §2: the three sections, their items, the run:
             // and measure: lines run once, and the judgement rule — every

@@ -36,8 +36,9 @@ test('the todo writer files a three-section body and knows ready needs a red run
   assert.ok(!text.includes('完成條件：<the test or check that shows it done>'), 'the old body is still the example');
 });
 
-test('registry.md asks the implementer for the 完成條件 line, not 200 characters', () => {
+test('registry.md asks for the three sections, not 200 characters', () => {
   const text = page('registry.md').replace(/\s+/g, ' ');
   assert.ok(!text.includes('with a body of at least 200 characters saying where it came from'));
-  assert.ok(text.includes('「完成條件：」'));
+  for (const s of ['`## 要做的`', '`## 驗收`', '`## 不算完成`']) assert.ok(text.includes(s), s);
+  assert.ok(!text.includes('「完成條件：」 line'));
 });
