@@ -239,7 +239,7 @@ report where a real parser would cost a dependency this plugin does not have.
 - `scripts/layout.js:51` 是 `const found = trackedFiles(root);`
 - `scripts/memory-check.js:335` 是 `const tracked = trackedFiles(root);`
 - `scripts/orient.js:289` 是 `result = trackedFiles(dir, { stats });`
-- `scripts/todo-check.js:256` 是 `const t = list ? list(base) : trackedFiles(base);`
+- `scripts/todo-check.js:257` 是 `const t = list ? list(base) : trackedFiles(base);`
 - `scripts/survey.js:204` 是 `const tracked = trackedFiles(root, { stats }) || (stats.unlistable || stats.skippedExt`，二十五個之中只有這一處自己（`scan` 函式本身）直接讀 `.buckets`
 - `scripts/survey.js:585` 是 `const found = trackedFiles(root);`
 - `scripts/survey.js:623` 是 `const found = trackedFiles(root);`
@@ -423,9 +423,9 @@ counts every status, so a page named nowhere below reads as current.
 ### `orphan`, deliberately empty where an index exists
 
 An orphan is a document under the docs root that no other document links to.
-`scripts/docs-audit.js:805` (`index.exists ? [] :`) reports them only where the project declares no
+`scripts/docs-audit.js:901` (`index.exists ? [] :`) reports them only where the project declares no
 index. Where one exists, the same gap is already reported, and worded better,
-as `missing from the index` (`scripts/docs-audit.js:786` is `if (!linked.has(rel)) index.missing.push(rel);`):
+as `missing from the index` (`scripts/docs-audit.js:882` is `if (!linked.has(rel)) index.missing.push(rel);`):
 an index is a markdown file like any other, so anything it fails to list is
 unreachable regardless of what else in the tree links there. Two names for one
 problem is how a report starts looking longer than it is.
@@ -446,7 +446,7 @@ so the branch that would populate
 built, not a gap in the check.
 
 Orphans never fail a run. `defects()` opens at
-`scripts/docs-audit.js:1079` (`function defects(r) {`) and sums drift, landed
+`scripts/docs-audit.js:1175` (`function defects(r) {`) and sums drift, landed
 plans, a broken index and diagrams; `orphans` is not a term in that sum.
 
 ### `binding: true`, seven at most

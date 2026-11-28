@@ -87,8 +87,8 @@ the matcher above, not this one, governs them, and refuses the controller's comm
 A `fankeel-brain` `Write` or `Edit` under `.fankeel/build/task-*/` is checked too
 (`hooks/guard.js:307`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`): when the task directory it targets is not the
 one `handoff.dirFor` gives for its own session's record, it is denied, and the
-reason names both directories (`lib/guard.js:1473`, `return 'fankeel: a fankeel-brain writes only under its own session\'s task directory. '`).
-Inside a task, a `Write` or `Edit` of a front-end file — `station-ui/**`, or a `.fankeel/render.json` page's `src` that its `untraced` globs do not exclude (`lib/situation.js:178-185`, `if (f.startsWith('station-ui/')) return true;`) — is refused too (`hooks/guard.js:370-379`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`, then `frontendSituationReason` at `hooks/guard.js:518-550`), unless design.md has a confirmed `## Situation` with a block table, or a `fix: <page>#<block> · Q<n> — <what>` line (`lib/situation.js:160`, `const FIX = /^fix:\s*([A-Za-z0-9_.-]+)#([A-Za-z0-9_-]+)\s*[·・]\s*(Q\d+)(?![A-Za-z0-9])\s*—\s*\S/;`); the Situation and table are needed only when the edit adds a `data-block` the file did not have. It runs before `guardMode(mine)`, so `guard: off` does not exempt it; it tests no `agent_id`, so it reaches subagents too; and it does not check `NotebookEdit`.
+reason names both directories (`lib/guard.js:1591`, `return 'fankeel: a fankeel-brain writes only under its own session\'s task directory. '`).
+Inside a task, a `Write` or `Edit` of a front-end file — `station-ui/**`, or a `.fankeel/render.json` page's `src` that its `untraced` globs do not exclude (`lib/situation.js:209-216`, `if (f.startsWith('station-ui/')) return true;`) — is refused too (`hooks/guard.js:370-379`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`, then `frontendSituationReason` at `hooks/guard.js:518-550`), unless design.md has a confirmed `## Situation` with a block table, or a `fix: <page>#<block> · Q<n> — <what>` line (`lib/situation.js:186`, `const FIX = /^fix:\s*([A-Za-z0-9_.-]+)#([A-Za-z0-9_-]+)\s*[·・]\s*(Q\d+)(?![A-Za-z0-9])\s*—\s*\S/;`); the Situation and table are needed only when the edit adds a `data-block` the file did not have. It runs before `guardMode(mine)`, so `guard: off` does not exempt it; it tests no `agent_id`, so it reaches subagents too; and it does not check `NotebookEdit`.
 
 A fourth entry, matcher `Agent|Task` — both names, because which one the
 host sends for the subagent tool was not verified when it was added — sends
@@ -216,7 +216,7 @@ the shape of the question: a reader is asked what a file says, a reviewer
 is asked what a diff, a table or the tree gets wrong — or, when the brief asks
 for cuts, what it could lose — and it returns only what it defeats and those
 cuts. It is one of several dispatches where nobody types a model at all —
-`fankeel-verifier` is another: `skills/fankeel-verify/SKILL.md:186`, `not typed by hand`,
+`fankeel-verifier` is another: `skills/fankeel-verify/SKILL.md:185`, `not typed by hand`,
 and it was added on the same branch as this sentence; the stage agent `fankeel-brain` and `fankeel-fixer` type none either —
 so the file's pin is the only floor — the literal `sonnet`, not `dispatch.floor`,
 which no reader or reviewer agent file and no hook reads to pin a model — only the
@@ -637,7 +637,7 @@ empty list is refused with, in the shape every other bad profile value takes
 (`lib/profile.js:265`, `'stage.agents is one of: false, true, all, or a comma-separated list of: '`).
 `controlling()` and `controlFor()` in `lib/stages.js` read that array
 straight off the profile's `values` rather than off a fixed list only that
-file could change (`lib/stages.js:946`, `const raw = values && values['stage.agents'];`),
+file could change (`lib/stages.js:948`, `const raw = values && values['stage.agents'];`),
 so which stages are controlled is a profile answer, not a constant. Put a
 stage on that list and it is run by a stage agent instead of by the session:
 
@@ -722,7 +722,7 @@ observed, so the switch buys nothing. What 2.1.314 did change is that a
 hook matching `Bash` also runs on a Monitor's shell command and can only
 block or ask: `hooks/guard.js` takes `Monitor` as a shell call for its two
 refusals (a read-only agent's write, and the controller's write in a
-controlled stage) and skips its commit scan. This routing is unobserved: it comes from the changelog only, `.claude-plugin/plugin.json:160` still matches `Bash|PowerShell`, and `tests/guard-monitor.test.js` feeds a hand-made Monitor payload. Reopen this if the observation
+controlled stage) and skips its commit scan. This routing is unobserved: it comes from the changelog only, `.claude-plugin/plugin.json:161` still matches `Bash|PowerShell`, and `tests/guard-monitor.test.js` feeds a hand-made Monitor payload. Reopen this if the observation
 above finds that a background Bash exit does not start a controller turn.
 
 A stage agent's or a judge's own readers go the other way: each goes out
@@ -959,10 +959,10 @@ Setting the key prints what it costs: the estimated tokens the injected line
 adds per prompt, and each stage's remaining room under the reference-root
 2400-character cap with the profile as it now reads — a warning, never a
 refusal, since the cap belongs to the tests and the sentence belongs to the
-user (`scripts/task.js:1628`, `set anyway; this is a warning, not a refusal`)
+user (`scripts/task.js:1653`, `set anyway; this is a warning, not a refusal`)
 — computed in `cmdProfile`'s `set` branch off `input-check.js`'s
 `estimateTokens` and `lib/render.js`'s `blockSizes`
-(`scripts/task.js:1621`, `const n = estimateTokens('\n  - ' + out.value);`).
+(`scripts/task.js:1646`, `const n = estimateTokens('\n  - ' + out.value);`).
 
 ## What a controlled `build` and `verify` were run through
 
