@@ -93,6 +93,31 @@ test('tables scroll in their own box, quotes and code keep their shape, and mark
     assert.ok(!/href="javascript:/i.test(got));
 });
 
+// A browser strips leading C0 controls and spaces, and tabs/newlines anywhere, before it reads the
+// scheme, so `\x02javascript:` runs as javascript: unless the href is refused here.
+const SMUGGLED = ['\x02javascript:alert(1)', '\x1fjavascript:alert(1)', '\x7fjavascript:alert(1)', ' javascript:alert(1)', '\tjavascript:alert(1)', 'java\tscript:alert(1)'];
+const runsScript = (html) => /href="[\x00-\x20\x7f]*j[\x00-\x20\x7f]*a[\x00-\x20\x7f]*v[\x00-\x20\x7f]*a[\x00-\x20\x7f]*s[\x00-\x20\x7f]*c[\x00-\x20\x7f]*r[\x00-\x20\x7f]*i[\x00-\x20\x7f]*p[\x00-\x20\x7f]*t/i.test(html);
+
+test('inline: an href led by a control char or whitespace, or a scheme split by a tab, stays escaped text', () => {
+    for (const href of SMUGGLED) {
+        const got = mdhtml.inline('[x](' + href + ') <b>');
+        assert.ok(!runsScript(got), JSON.stringify(href) + ' -> ' + got);
+        assert.ok(got.includes('[x]('), JSON.stringify(href) + ' -> ' + got);
+        assert.ok(got.includes('&lt;b&gt;'));
+    }
+    assert.equal(mdhtml.inline('[ok](docs/x.md) [w](https://x.y/)'), '<a href="docs/x.md">ok</a> <a href="https://x.y/">w</a>');
+});
+
+test('reportHtml: an href led by a control char or whitespace, or a scheme split by a tab, stays escaped text', () => {
+    for (const href of SMUGGLED) {
+        const got = mdhtml.reportHtml('[x](' + href + ') <b>\n').html;
+        assert.ok(!runsScript(got), JSON.stringify(href) + ' -> ' + got);
+        assert.ok(got.includes('[x]('), JSON.stringify(href) + ' -> ' + got);
+        assert.ok(got.includes('&lt;b&gt;'));
+    }
+    assert.equal(mdhtml.reportHtml('[ok](docs/x.md) [w](https://x.y/)\n').html, '<p><a href="docs/x.md">ok</a> <a href="https://x.y/">w</a></p>');
+});
+
 test('only a path with a slash and a line links; a code span links too; a url, a bare file name and a clock do not', () => {
     const got = mdhtml.reportHtml('`lib/a.js:3` and Files.tsx:2 at 12:30, https://x.io/docs/a.md:4\n').html;
     assert.equal((got.match(/<a /g) || []).length, 1);
