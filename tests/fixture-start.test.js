@@ -31,3 +31,18 @@ test('port 0 serves on a port the system picked', async () => {
         child.kill();
     }
 });
+
+// A render of #/pm/tasks found the 專案 column empty in every row: the fixture's sessions named no project.
+test('the fixture tasks name several distinct projects', async () => {
+    const { child, port } = await startFixture('focus-station.js');
+    try {
+        const r = await fetch('http://127.0.0.1:' + port + '/station/v3/tasks');
+        assert.equal(r.status, 200);
+        const rows = (await r.json()).rows;
+        assert.ok(rows.length > 0);
+        assert.ok(rows.every((t) => t.project), 'a task with no project');
+        assert.ok(new Set(rows.map((t) => t.project)).size >= 3, 'fewer than three projects');
+    } finally {
+        child.kill();
+    }
+});

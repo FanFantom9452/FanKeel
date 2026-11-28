@@ -1,4 +1,6 @@
 // station-ui/src/v3/pm/Detail.test.tsx — 任務右側詳情（design §3 R13、§4 R22）：gate 區與去批准、各站報告全文、需求線矩陣與「缺」、程式做了什麼、各站花費對中位數、舊任務頁連結。
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApi } from '../api';
@@ -174,5 +176,24 @@ describe('Detail', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('Detail headings and chain', () => {
+  it('with no gate, 前幾站說過什麼 is written once, not in the heading and the summary both', async () => {
+    open(threadOf({ gate: null }));
+    await screen.findByText('推播走 lib/webpush.js，失敗時直接丟掉');
+    const sec = document.querySelector('[data-block="detail-gate"]') as HTMLElement;
+    expect(sec.textContent?.split('前幾站說過什麼').length).toBe(2);
+  });
+
+  it('pm.css keeps the seven-stage chain on one line in the 440px detail, scrolling rather than clipping', () => {
+    const css = readFileSync(resolve(__dirname, 'pm.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const chain = css.match(/\.pm-chain\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(chain).toMatch(/flex-wrap:\s*nowrap/);
+    expect(chain).toMatch(/overflow-x:\s*auto/);
+    // index.css .sd-step + .sd-step::before is the home rail's 24px joiner; seven of them overflow 440px.
+    const joiner = css.match(/\.pm-chain \.sd-step \+ \.sd-step::before\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(Number(joiner.match(/inline-size:\s*(\d+)px/)?.[1] ?? 99)).toBeLessThanOrEqual(8);
   });
 });

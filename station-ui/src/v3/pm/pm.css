@@ -41,7 +41,10 @@
 .pm-x { position: absolute; top: 8px; inset-inline-end: 8px; min-width: 44px; min-height: 44px; border: 0; background: none; cursor: pointer; }
 .pm-dhead h2 { margin: 8px 0 4px; font-size: 18px; }
 .pm-dim, .pm-empty, .pm-why { color: var(--muted-foreground); font-size: 13px; }
-.pm-chain { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+/* index.css .sd-step is the home rail: a 24px joiner after an 8px margin before each stop, seven of which wrap land in the 440px detail. */
+.pm-chain { display: flex; flex-wrap: nowrap; gap: 4px; margin: 8px 0; overflow-x: auto; white-space: nowrap; }
+.pm-chain .sd-step { gap: 4px; }
+.pm-chain .sd-step + .sd-step::before { inline-size: 8px; margin-inline: 0; }
 .pm-chain [data-at='cur'] { color: var(--foreground); font-weight: 600; }
 .pm-jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .pm-sec { padding: 16px; border-bottom: 1px solid var(--border); }

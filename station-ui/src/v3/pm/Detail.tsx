@@ -80,7 +80,7 @@ function GateBox({ row, sid, thread, stale }: { row: TaskRow | null; sid: string
       )}
       {said.length > 0 && (
         <details className="pm-prev" open>
-          <summary>前幾站說過什麼 <small>{said.length} 站</small></summary>
+          <summary>{g ? '前幾站說過什麼' : '各站摘要'} <small>{said.length} 站</small></summary>
           <ol>{said.map((s) => (
             <li key={s.stage}><b>{s.stage}</b>
               {s.plain && PLAIN.map(([k, l]) => <span key={k}><em>{l}</em>{s.plain?.[k]}</span>)}

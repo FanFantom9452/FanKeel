@@ -161,8 +161,10 @@ function seed(base) {
     if (!profile.write(profile.machineFile(cfg), 'station.remote', 'true').ok) throw new Error('station.remote not written');
     const handoff = require('../../lib/handoff.js');
     const until = Date.now() + 24 * 3600e3;
+    // `project` is what the PM 任務 table's 專案 column and filter read (lib/station-v3-tasks.js taskRow), one per root here.
+    const projectAt = { [root]: 'fixture-app', [db]: 'fixture-schema', [tw]: 'fixture-thread' };
     const mk = (id, task, extra, at = root) => {
-        const data = Object.assign({ active: true, task, stage: 'survey', route: ['survey', 'design', 'plan', 'build', 'verify', 'land'], claims: ['docs/plans/x.md'],
+        const data = Object.assign({ active: true, task, project: projectAt[at], stage: 'survey', route: ['survey', 'design', 'plan', 'build', 'verify', 'land'], claims: ['docs/plans/x.md'],
             started: '2026-10-30T09:00:00.000Z', updated: new Date().toISOString(), moves: [['survey', 1]], configDir: cfg }, extra);
         registry.writeSession(at, id, data);
         return data;
