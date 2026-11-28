@@ -22,6 +22,7 @@ put(ROOT, 'tests/green.test.js', "require('node:test')('green', () => {});\n");
 put(ROOT, 'scripts/seven.js', "console.log('total 7');\n");
 put(ROOT, 'scripts/zero-exit1.js', "console.log('0'); process.exitCode = 1;\n");
 put(ROOT, 'scripts/zero-hang.js', "process.stdout.write('0\\n'); setInterval(() => {}, 1000);\n");
+put(ROOT, 'scripts/silent.js', 'process.exitCode = 1;\n');
 put(ROOT, 'README.md', 'one\ntwo\nthree\n');
 
 // What `<plugin>` stands for: another root with its own scripts/.
@@ -243,6 +244,31 @@ test('lint refuses a ready run: or measure: that is already green', () => {
     has(L({ accept: ['measure: count-lines README.md >= 0'] }), 'measure: 現在已經滿足');
 });
 
+// A check that cannot run is not red because of the work (design §1–§2).
+test('lint refuses a ready run: whose node --test file does not exist', () => {
+    has(L({ accept: ['run: node --test tests/typo.test.js'] }), '## 驗收 第 1 項：tests/typo.test.js 不存在');
+});
+
+test('lint refuses a ready run: whose node scripts/ file does not exist', () => {
+    has(L({ accept: ['run: node scripts/nonexistent.js'] }), '## 驗收 第 1 項：scripts/nonexistent.js 不存在');
+});
+
+test('lint refuses a ready run: count-lines on a file that does not exist', () => {
+    has(L({ accept: ['run: count-lines nofile.txt'] }), '## 驗收 第 1 項：nofile.txt 不存在');
+});
+
+test('lint refuses a ready measure: count-lines on a file that does not exist', () => {
+    has(L({ accept: ['measure: count-lines nofile.txt <= 5'] }), '## 驗收 第 1 項：nofile.txt 不存在');
+});
+
+test('lint refuses a ready measure: whose script prints no number', () => {
+    has(L({ accept: ['measure: node scripts/silent.js <= 5'] }), '## 驗收 第 1 項：measure: 沒有印出數字');
+});
+
+test('lint refuses a ready run: that never finished', () => {
+    has(L({ accept: ['run: node scripts/zero-hang.js'] }, { timeout: 1500 }), '## 驗收 第 1 項：run: 沒有跑完');
+});
+
 test('lint does not run commands for watch and blocked', () => {
     for (const state of ['watch', 'blocked']) assert.deepEqual(L({ state, accept: ['run: node --test tests/green.test.js'] }), []);
 });
@@ -280,6 +306,11 @@ test('lint checks 要做的 paths exist, or are marked new under a parent that e
     assert.deepEqual(L({ todo: ['lib/zz.js（新檔）'] }), []);
     has(L({ todo: ['nodir/zz.js（新檔）'] }), 'nodir/zz.js 的上層目錄不存在');
     has(L({ todo: ['../x.js'] }), '要是 repository 內的相對路徑');
+});
+
+test('lint refuses an absolute 要做的 path, drive or rooted', () => {
+    has(L({ todo: ['C:/x.js（新檔）'] }), '## 要做的 第 1 項：C:/x.js 要是 repository 內的相對路徑');
+    has(L({ todo: ['/etc/x'] }), '## 要做的 第 1 項：/etc/x 要是 repository 內的相對路徑');
 });
 
 test('lint refuses a 要做的 item that does not start with a repository path', () => {
