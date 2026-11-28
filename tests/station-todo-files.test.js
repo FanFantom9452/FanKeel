@@ -102,6 +102,16 @@ test('POST /todo in folder mode writes an entry file with its body and accept: a
         assert.equal(prose.status, 400);
         assert.ok(prose.text.startsWith('entry lint — 缺標題 ## 要做的'), prose.text);
         assert.deepEqual(fs.readdirSync(dir).sort(), before, 'a body without the three sections leaves no file');
+        const NOUSER = FILED.replace('- user: docs/station.md 「這樣決定可以」', '- run: node --test tests/station-todo-files.test.js');
+        const nouser = await post({ text: FORM('沒有人驗收'), link: 'docs/station.md', body: NOUSER });
+        assert.equal(nouser.status, 400, nouser.text);
+        assert.ok(nouser.text.startsWith('entry lint — ') && nouser.text.includes('decision 條目至少要一條 user:'), nouser.text);
+        assert.deepEqual(fs.readdirSync(dir).sort(), before, 'a decision body with no user: item leaves no file');
+        const JUDGED = FILED.replace('## 要做的', '依判決 docs/90-agent/judgements/x-1.md 的結論。\n\n## 要做的');
+        const judged = await post({ text: FORM('引了判決'), link: 'docs/station.md', body: JUDGED });
+        assert.equal(judged.status, 400, judged.text);
+        assert.ok(judged.text.startsWith('entry lint — ') && judged.text.includes('--from'), judged.text);
+        assert.deepEqual(fs.readdirSync(dir).sort(), before, 'a cited judgement with no --from leaves no file');
         const ok = await post({ text: FORM('一個新問題'), link: 'docs/station.md', body: FILED });
         assert.equal(ok.status, 201, ok.text);
         assert.equal(ok.text.trim(), 'station-1');
