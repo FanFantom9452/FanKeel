@@ -3,7 +3,7 @@ label: mod
 title: mod｜strict 型別警告
 description: 現在：2026-11-26 在 2.1.332 跑 `claude plugin validate . --strict` 失敗，hooks 的 TypeScript 模組共 116 條型別警告。缺什麼：把型別修乾淨，開發文件才能改成帶 --strict。不補會怎樣：Claude Code 改了 mod 介面時，型別檢查淹在 116 條舊警告裡，看不出新壞的是哪條。
 state: decision
-accept: 88681552d4409814dac70eafccfc18cac3327694ce517abe5647e251eb069f1d
+accept: fd4c2c52e5bfda3bceb026413315643a851558f39c22a3f2b53ee3e4b8899b44
 ---
 
 來源：2026-11-26 判決（CC 2.1.317–332，docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md）的第 2 件；判決寫「validate --strict 報出 mod 型別錯誤 → 第 2 件升為修碼任務」。changelog 2.1.323 原句："Added type checking of a plugin's TypeScript hooks module to `claude plugin validate`; each finding is a warning, and `--strict` fails on it"。
@@ -13,11 +13,11 @@ accept: 88681552d4409814dac70eafccfc18cac3327694ce517abe5647e251eb069f1d
 
 2026-11-26 補（冷讀 1）：mod 由 hooks/hooks.json:2 宣告、入口 hooks/mod.ts:1；跑 validate 前要先清掉 CLAUDE_CODE_CHILD_SESSION。判決（docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md）reader 回報這段 mod 介面至少改 6 條（2.1.332 :78、:123；2.1.328 :656；2.1.323 :1424、:1628；2.1.321 :1804；2.1.318 :1982、:2039），scripts/ 沒有別的型別檢查。判決以為 hooks/pane-band.ts 沒被 mod.ts 引入、不會被掃到，實跑時 validate 有掃它。validate 跑完 git status 沒有多出檔，不寫型別檔。判決寫這種情況「升為修碼任務並排第一」：這次只開 TODO，因為 116 條都不是執行期 bug。
 
-2026-11-29 補（改寫三段時實跑）：在 25f314669、Claude Code 2.1.332，清掉 CLAUDE_CODE_CHILD_SESSION 後跑 `claude plugin validate . --strict`，exit 0、印 ✔ Validation passed，輸出沒有任何 TS 型別警告；型別由 6d1b75abc、3834f92d1、d2101ac05、8077a1b77 修掉。docs/01-guide/development.md:14 已經是 `claude plugin validate . --strict`（8077a1b77）。舊完成條件的兩個子句都已經成立，寫不出現在紅的驗收；剩下的只有舊「要做成」裡「考慮放進 suite」：tests/plugin-validate.test.js:12 跑 validate 沒帶 --strict。所以改 decision，由使用者決定直接結案，還是讓 suite 帶 --strict。
+2026-11-29 補（改寫三段時實跑）：在 25f314669、Claude Code 2.1.332，清掉 CLAUDE_CODE_CHILD_SESSION 後跑 `claude plugin validate . --strict`，exit 0、印 ✔ Validation passed，輸出沒有任何 TS 型別警告；型別由 6d1b75abc、3834f92d1、d2101ac05、8077a1b77 修掉。docs/01-guide/development.md:15 已經是 `claude plugin validate . --strict`（8077a1b77）。舊完成條件的兩個子句都已經成立，寫不出現在紅的驗收；剩下的只有舊「要做成」裡「考慮放進 suite」：tests/plugin-validate.test.js:12 跑 validate 沒帶 --strict。所以改 decision，由使用者決定直接結案，還是讓 suite 帶 --strict。
 
 ## 要做的
 - tests/plugin-validate.test.js — 使用者要放進 suite 時，:12 的 validate 加上 `--strict`，型別警告會讓 suite 紅
-- docs/01-guide/development.md — :14 已帶 `--strict`，只在 suite 也帶時核對說法一致
+- docs/01-guide/development.md — :15 已帶 `--strict`，只在 suite 也帶時核對說法一致
 
 ## 驗收
 - user: docs/90-agent/todo/mod-2.md 「mod｜strict 型別警告」
@@ -27,3 +27,5 @@ accept: 88681552d4409814dac70eafccfc18cac3327694ce517abe5647e251eb069f1d
 - skip: tests/plugin-validate.test.js
 
 驗收改過：2026-11-29 改成三段驗收；validate --strict 已綠，寫不出紅的驗收，改 decision 讓使用者決定
+
+驗收改過：2026-11-29 validate --strict 的行號更正為 development.md:15

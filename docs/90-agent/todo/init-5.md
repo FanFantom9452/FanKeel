@@ -4,7 +4,7 @@ title: init｜還沒草擬 task 層
 description: 現在：交件聯鎖 11-16 落地後被管理專案零個宣告 task 層，init scout 的 suite 草稿只有 daily 與 nightly，Trovara 的 lint、typecheck、check:tokens 一直沒接上。 缺什麼：onboard.js 從專案 package.json 現成的 lint、typecheck、check:* 指令列出 task 候選，scout 併進 suite.json 草稿，使用者核可才寫入。 不補會怎樣：每個被管理專案都要使用者自己手寫 task 層，聯鎖繼續沒有真任務使用，寫法問題到 verify 才被發現。
 state: ready
 link: lib/onboard.js
-accept: af1eb61abe78f44967109ed1efd3ca7bda022ee5559363113905ab348cda7c47
+accept: d55c894a1a29ef50960b074aa14a8a89d3a445bffc1112e9e5efe9b18327c4cc
 ---
 
 來源：2026-11-27 判決（docs/90-agent/judgements/2026-11-27-constraint-sink-video.md） [constraint-sink-video](../judgements/2026-11-27-constraint-sink-video.md)。使用者貼可乐AI实验室〈删掉注释！提升Vibe Coding效率，降低token消耗〉（youtube.com/watch?v=YFu_EjlTk_w），二手解說 Lauren Tan 的「約束下沉」。判官 pick：只做一件——init 幫被管理專案草擬 task 層。使用者在 ask human 選了判決假設的選項：從專案現成的 lint 與型別檢查指令草擬清單，看過按同意才寫入。
@@ -65,16 +65,16 @@ accept: af1eb61abe78f44967109ed1efd3ca7bda022ee5559363113905ab348cda7c47
 
 第二輪冷讀剩下的缺口多半是判官自己的流程（delegated、checklist、workflow 截斷），另有各主張的細部引文、未選選項的 pro／con、兩組註解行數。這些不影響做法，動手前讀判決（docs/90-agent/judgements/2026-11-27-constraint-sink-video.md）全文 §2–§9。
 
-2026-11-29 重寫三段時的現況：要做的 1–3 已在 10a8c464a 落地——lib/onboard.js 與 scripts/onboard.js 印 `suite task …` 行並有 --write-task，agents/fankeel-init-scout.md:74 與 skills/fankeel-init/SKILL.md:77 已改；舊完成條件 1–3 由 tests/onboard.test.js:150、:159、:182 三個測試釘住，現在都綠。還沒做的是：使用者文件（docs/01-guide/development.md 的 suite 段落沒有提 task 草稿與 --write-task，grep write-task 0 處）、把原演講 O_zcc6Xl12g 記進 seen（.fankeel/seen.json 0 處），以及舊完成條件 4 的 Trovara 真實驗收。
+2026-11-29 重寫三段時的現況：要做的 1–3 已在 10a8c464a 落地——lib/onboard.js 與 scripts/onboard.js 印 `suite task …` 行並有 --write-task，agents/fankeel-init-scout.md:74 與 skills/fankeel-init/SKILL.md:77 已改；舊完成條件 1–3 由 tests/onboard.test.js:150、:159、:182 三個測試釘住，現在都綠。還沒做的是：使用者文件（docs/01-guide/development.md 的 suite 段落沒有提 task 草稿與 --write-task，grep write-task 0 處），以及舊完成條件 4 的 Trovara 真實驗收。
+
+2026-11-29 補（修正 seen 一項）：原演講不用再記進 seen——`node scripts/seen.js find youtube.com/watch?v=O_zcc6Xl12g` 報第一次看 2026-11-15、最近一次 2026-11-25（11-15 rejudge 與 11-25 four-slogans 兩份前判的 sources: 行），`node scripts/seen.js find youtube.com/watch?v=YFu_EjlTk_w` 也報 2026-11-27（docs/90-agent/judgements/2026-11-27-constraint-sink-video.md）。判決全貌那段說 seen.js 找不到，是判官沒重跑 find；上一版要做的與驗收裡的 seen 項因此拿掉。
 
 ## 要做的
 - docs/01-guide/development.md — suite 段落（:40-47）補一段：init 從專案 package.json 的 lint、typecheck、check:* 草擬 task 層，使用者核可後由 onboard.js --write-task 只併入 task 一鍵
-- .fankeel/seen.json — 用 node scripts/seen.js 把原演講 youtube.com/watch?v=O_zcc6Xl12g（Lauren Tan〈All code is slop〉）記進 seen
 - skills/fankeel-init/SKILL.md — Trovara 重跑 init 時照 :76-77 顯示 task 草稿，草稿含 npm run lint、npm run typecheck、npm run check:tokens；核可後 Trovara 下一個 build 任務的紀錄有 task 檢查判定，同時補上 11-16 的條件 7
 
 ## 驗收
 - measure: count-matches write-task docs/01-guide/development.md >= 1
-- measure: count-matches O_zcc6Xl12g .fankeel/seen.json >= 1
 - user: skills/fankeel-init/SKILL.md 「Trovara 的 task 草稿同意寫入」
 
 ## 不算完成
@@ -82,3 +82,5 @@ accept: af1eb61abe78f44967109ed1efd3ca7bda022ee5559363113905ab348cda7c47
 - touch: scripts/ban-check.js
 
 驗收改過：2026-11-29 改成三段驗收；1–3 已落地，剩文件、seen 與 Trovara 實測
+
+驗收改過：2026-11-29 seen 已記有原演講與本影片，拿掉 seen 項與它的 measure
