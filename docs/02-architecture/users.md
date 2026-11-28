@@ -1,7 +1,7 @@
 ---
 status: current
 last_verified: 2026-11-24
-source_of_truth: .fankeel/render.json, station-ui/src/components/Shell.tsx, assets/station-v2/index.html, lib/station.js, scripts/station.js, station-ui/package.json, lib/remote.js, hooks/pane.ts, lib/overview-fields.json, hooks/pane-svg.ts
+source_of_truth: .fankeel/render.json, station-ui/src/components/Shell.tsx, assets/station-v2/index.html, lib/station.js, scripts/station.js, station-ui/package.json, lib/remote.js, hooks/pane.ts, lib/overview-fields.json, hooks/pane-svg.ts, station-ui/src/v3/pm/Shell.tsx, lib/station-v3-tasks.js
 ---
 
 # Users
@@ -15,6 +15,7 @@ nature: tool, app
 - Framework and components: the station is built from `station-ui/` (React 19.3.1, Vite 8.3.8, Tailwind 4.3.5, Radix, cmdk, Sonner and Vaul, all `devDependencies` of `station-ui/package.json`) into `assets/station-v2/` by `npm run build` there; nothing under `station-ui/` ships, and the root `package.json` has no `dependencies`. The plain HTML, CSS and JavaScript pages that came before it left in the 2026-11-17 cutover; since then both `/` and `/v2` serve the React station.
 - Shell: the React station's frame, `Shell` in `station-ui/src/components/Shell.tsx` — one full-width top bar (the project switch, the four tabs 現在, 工作, 檔案 and 回顧, the live dot, the bell with the gates waiting, ⌘K search and the 偏好 gear) and no side nav, with appearance and the old footer facts under 偏好 (`PrefsNav`, `About`); the phone page at `/m`; and the page that holds it, `assets/station-v2/index.html` at `/v2`, which a paired phone reaching it through the tailnet is sent on to `/m` from unless it asks `?full=1` (`lib/remote.js`). The phone page at `/m` has four tabs, 等你, Sessions, TODO and 回顧, and opens a session from its row.
 - Navigation: on this page "tabs" on the desktop always means the top bar's four tabs 現在, 工作, 檔案 and 回顧 (`TABS` in `station-ui/src/components/Shell.tsx`), with 偏好 behind the gear. The 11-18 decision's five-item side nav (現在 · Sessions · 專案 · 花費 · 文件) was replaced by these four tabs in the React station ([2026-11-18-station-rework.md](../03-decisions/2026-11-18-station-rework.md) keeps the decision as it was taken). 等你, Sessions, TODO and 回顧 are the phone page's own tabs at `/m`.
+- PM shell: on `/v3`, `PmShell` in `station-ui/src/v3/pm/Shell.tsx` (route #/pm/<tab>; a task at #/pm/tasks/<stamp>) is a second frame for the one person who runs every project's tasks. A fixed left column holds 專案, 任務, 需求, Commit, 證據 and 花費, with 設定 at the bottom; each is one filterable table except 花費, which holds the v3 spend page, and the selected task's detail opens in a right panel. At 640 wide and below the column moves to the bottom with Commit, 證據 and 設定 under 更多, the task table becomes cards and the panel covers the whole page. `/v3#/`, `/v3#/task/<id>` and `/v3#/gate/<id>` open this shell on the 任務 tab; `/v3#/task/<id>?tab=…` keeps the older task page, and `/v2` is unchanged.
 - Pane: inside Claude Code itself, the fankeel mod (`hooks/pane.ts`) draws one side pane on the terminal and on Claude Desktop.
   Desktop has six tabs (`TABS` in `hooks/pane-status.ts`), each opening with the one question it answers.
   Overview asks does this session need me now, and agents asks who is running, for how long, who sent whom.
@@ -100,6 +101,7 @@ Today the first screen loads the whole 11,503,049 B pack of `## Scale`, far more
 - /m session (phone: one session, its chat, its changed files, and a gate bar that opens the options)
 - /m ☰ menu (phone: 範圍 to switch the project scope, 檔案 to read a changed file, 設定 and 關於)
 - Pane overview (the side pane inside Claude Code: does this session need me now) — kind: dashboard
+- pm 任務 (the `/v3#/pm/tasks` table: one row per task across every project, with its stage bar, plan n/m, tokens and the requirement thread's 缺 count; the selected task's thread in the right panel) — kind: dashboard
 
 ## Scale
 
@@ -119,6 +121,7 @@ One row per screen in `## Screens`. `rows now` counts the largest list the scree
 | /m session | 1 session; the longest transcript here is 5,231 lines | 1 session | 95,275 B — `/station/phone.json?id=c0702a43-56de-423a-a80e-d643fc089bec`, the 11-24 judgement's session |
 | /m ☰ menu | 32 projects | 32 or a few more; projects are added by hand | 19,765 B — `/station/mobile.json` |
 | Pane overview | 1 session | 1 session | 0 B over the network — the mod reads this machine's files |
+| pm 任務 | 884 tasks across 22 projects | about 4,100 | 34,763 B — `/station/v3/tasks?limit=100`, the first page; the right panel's `/station/v3/s/<id>/thread` loads only on a row's selection |
 
 measured: 2026-11-24 at bb829ffeb, against the station serving 127.0.0.1:28888.
 
@@ -128,3 +131,4 @@ measured: 2026-11-24 at bb829ffeb, against the station serving 127.0.0.1:28888.
 - Recorded tasks: `ls -d docs/90-agent/records/task-*` is 116, the first added 2026-11-02, about 5 a day.
 - TODO: `ls docs/90-agent/todo` is 752, 349 at the last commit before 2026-10-25; 57 files have no `state: done`.
 - Transcript: the largest `.jsonl` in this project's Claude Code folder, `wc -l`.
+- pm 任務: measured 2026-11-28 at ab9e6088b, with this worktree's `lib/station-v3-tasks.js` `tasksOf` over the same `gather()` that `scripts/station.js` serves the route from, against this machine's registries and run from the main checkout. An in-process `serve()` joined the station already running at 127.0.0.1:28888, which answered the same first page at the same 34,763 B. Tasks and projects are counted over every page of `limit=100`; the bytes are the first page's body, uncompressed. 270 of the 884 tasks started in the last 30 days, so about 3,240 more a year on top of the 884. The first page stays under 200 KB with 1,600 fixture tasks, asserted in `tests/station-v3-tasks.test.js`; one task's thread is capped at 50 KB (`THREAD_MAX` in `lib/station-v3-tasks.js`).
