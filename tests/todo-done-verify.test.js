@@ -193,3 +193,63 @@ test('a range adding .skip or deleting a test( in a skip: file is refused', () =
   const sha2 = work(r2.dir, { 'tests/old.test.js': "const test = require('node:test');\n" });
   refused(() => lib.close(r2.dir, r2.id, { sha: sha2 }), /^skip: tests\/old\.test\.js — removed 1 test\(\/it\( call$/m);
 });
+
+// The limit: file holds `before` in a commit outside the range; the range is
+// the one commit that turns it into `after`.
+function capsRange(before, after) {
+  const r = repo();
+  write(r.dir, 'tests/caps.test.js', before);
+  commit(r.dir, 'chore: caps');
+  return { r, sha: work(r.dir, { 'tests/caps.test.js': after }) };
+}
+
+for (const [shape, before, after] of [
+  ['an exponent literal', 'const CAP = 100;\n', 'const CAP = 1e3;\n'],
+  ['an expression', 'const CAP = 100;\n', 'const CAP = 100 * 2;\n'],
+  ['a line inserted above it', 'const CAP = 100;\n', '// note\nconst CAP = 200;\n'],
+  ['Infinity', 'const CAP = 100;\n', 'const CAP = Infinity;\n'],
+  ['deleting the cap line', 'const CAP = 100;\n', ''],
+  ['a second assignment added below it', 'let CAP = 100;\n', 'let CAP = 100;\nCAP = 1e9;\n'],
+]) {
+  test('a limit: raise by ' + shape + ' is refused', () => {
+    const { r, sha } = capsRange(before, after);
+    refused(() => lib.close(r.dir, r.id, { sha }), /^limit: tests\/caps\.test\.js — /m);
+  });
+}
+
+test('lowering a limit: literal under the same name closes', () => {
+  const { r, sha } = capsRange('const CAP = 500; // raised 11-10\n', 'const CAP = 100; // lowered 11-28\n');
+  assert.equal(lib.close(r.dir, r.id, { sha }).done, true);
+});
+
+test('a git error other than "not a git repository" refuses rather than closing as legacy', () => {
+  const r = repo();
+  const full = path.join(r.dir, r.file);
+  fs.writeFileSync(full, '---\nlabel: x\ntitle: 回答功能\ndescription: 回答功能\nstate: ready\n---\n\n來源：測試。\n');
+  commit(r.dir, 'docs: strip x');
+  const sha = work(r.dir);
+  const was = process.env.GIT_DIR;
+  process.env.GIT_DIR = path.join(r.dir, 'no-such-git-dir');
+  try {
+    refused(() => lib.close(r.dir, r.id, { sha }), /could not read the history of/);
+  } finally {
+    if (was === undefined) delete process.env.GIT_DIR;
+    else process.env.GIT_DIR = was;
+  }
+  assert.match(fs.readFileSync(full, 'utf8'), /state: ready/);
+});
+
+test('a 要做的 path in CJK counts when the range changes it', () => {
+  const body = BODY.replace('- lib/feature.js （新檔） 加 answer()', '- docs/說明.md （新檔） 寫說明');
+  const r = repo(body);
+  git(r.dir, ['config', 'core.quotePath', 'true']);
+  const sha = work(r.dir, { 'docs/說明.md': '# 說明\n' });
+  assert.equal(lib.close(r.dir, r.id, { sha }).done, true);
+});
+
+test('a bad commit beside a real one still has the real one diff-checked', () => {
+  const r = repo();
+  const sha = work(r.dir, { 'lib/keep.js': 'module.exports = 2;\n' });
+  refused(() => lib.close(r.dir, r.id, { sha, commits: ['deadbeef'] }),
+    /^commit deadbeef: no such commit[\s\S]*^touch: lib\/keep\.js — changed by/m);
+});

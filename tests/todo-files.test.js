@@ -57,11 +57,12 @@ const shape = (loaded) => ({
 
 test('an entry file round-trips through serialize and parse', () => {
   const e = { label: 'x', title: 'A title', description: 'a line with `code` — [a.md](docs/a.md).', state: 'blocked',
-    link: 'docs/a.md', group: 'Waits', timing: 'after: y', stamp: '2026-09-20',
-    done: { at: '2026-09-29', sha: 'abcdef1', disposition: 'done', session: 's-1' }, body: 'Background.\n\nTried z.' };
+    link: 'docs/a.md', group: 'Waits', timing: 'after: y', stamp: '2026-09-20', accept: 'a'.repeat(64),
+    done: { at: '2026-09-29', sha: 'abcdef1', disposition: 'measured-no-change', session: 's-1',
+      reason: 'already fast', measured: 'count-lines lib/a.js = 3' }, body: 'Background.\n\nTried z.' };
   assert.deepEqual(lib.parse(lib.serialize(e)), e);
   const bare = { label: '', title: 't', description: 'd', state: 'ready', link: '', group: '', timing: '', stamp: '',
-    done: null, body: '' };
+    accept: '', done: null, body: '' };
   assert.deepEqual(lib.parse(lib.serialize(bare)), bare);
   assert.ok(lib.ID.test('stage-agents-12') && !lib.ID.test('Stage_1'));
   assert.ok(lib.ISO.test('2026-09-29') && lib.STATES.includes('done'));
