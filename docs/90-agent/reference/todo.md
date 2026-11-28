@@ -1,7 +1,7 @@
 ---
 status: current
-last_verified: 2026-11-22
-source_of_truth: lib/todo.js, scripts/todo.js, scripts/todo-check.js
+last_verified: 2026-11-28
+source_of_truth: lib/todo.js, lib/todolint.js, scripts/todo.js, scripts/todo-check.js
 ---
 
 # TODO entries
@@ -34,21 +34,52 @@ never reused. Its frontmatter:
 | `timing` | `blocked` and `watch` only: `on: MM-DD`, `after: <work>` or `upstream: <release>` for `blocked`; `if: <event>` for `watch` |
 | `stamp` | `blocked` and `watch` only: `YYYY-MM-DD`, the day somebody last read the timing and agreed it still holds |
 | `done` | a closed entry only: `at`, `sha`, `disposition` — `done`, `measured-no-change` or `abandoned` — and, where known, `session` |
+| `accept` | an open entry only: the sha256 of its `## 要做的`, `## 驗收` and `## 不算完成`, written by `todo.js new`, `rewrite` and `amend --state` |
 
 **Write it in plain language.** An entry says what the problem is and why it matters
 in sentences a reader who was not there can follow, the way
 [plain-language.md](plain-language.md) asks for a record. There is no length cap on an
-entry: token use is not a reason to shorten it into text nobody can read. A body under 200 characters is a `thin body` warning in `todo-check`, not a failure, and
-`todo.js new` asks a ready or decision entry for a 「完成條件：」 line instead.
+entry: token use is not a reason to shorten it into text nobody can read. A body under 200 characters is a `thin body` warning in `todo-check`, not a failure; what
+`todo.js new` refuses is a body without the three sections below.
 
 ## The body
 
-Every entry that is not `done` carries a body in
-three parts, so that a reader weeks later need not go to git for the reason:
+Every entry that is not `done` carries a body: first where it came from — the
+incident, the session or the sha that raised it — so that a reader weeks later
+need not go to git for the reason; then three headings, each with at least one
+`- ` item (`lib/todolint.js`):
 
-1. where it came from — the incident, the session or the sha that raised it;
-2. what it should become — the change, in a sentence or two;
-3. what counts as done — a line beginning 「完成條件：」 naming the check that says it is finished; `todo.js new` refuses a ready or decision entry without it.
+1. `## 要做的` — each item opens with a repository path, then what changes
+   there. A path not yet on disk says （新檔） and its parent directory exists.
+   `package.json`, `CHANGELOG.md`, files under `.claude-plugin/`,
+   `docs/90-agent/todo/` and `docs/90-agent/records/` do not count.
+2. `## 驗收` — each item opens with one of three kinds, and there is no fourth:
+   `run: <command>` is red before the work and green after; `measure: <command>
+   <op> <number>`, `op` one of `<=`, `>=`, `<`, `>`, `==`, reads only the number
+   printed; `user: <page or file> 「<what the user says>」` is found in the
+   session's transcript at done. A command is split into argv and never run
+   through a shell: `;`, `&`, `|`, a backtick, `$(`, `>`, `<` and `..` are
+   refused, and it opens with `node --test <a file under tests/>`,
+   `node scripts/<file>`, `node <plugin>/scripts/<file>`,
+   `npx vitest run <file>`, `count-bytes <path>`, `count-lines <path>` or
+   `count-matches <text> <path>` — the last three counted in JS, on Windows too.
+   A ready entry's `run:` has to be red and its `measure:` unmet when it is
+   filed: an acceptance already green proves nothing. A decision entry carries
+   at least one `user:`; a blocked or watch entry's commands are run red only
+   when it turns ready.
+3. `## 不算完成` — each item is `touch:`, `limit:` or `skip:` with a path:
+   `touch: <path>` (the done commits do not change it), `limit: <path>` (no
+   number in it grows) or `skip: <path>` (no `.skip`,
+   `.todo`, `skip:` or `--no-verify` added, no `test(` or `it(` removed); no
+   prose item.
+
+A body that says 判決 names every judgement it means by its path under
+`docs/90-agent/judgements/`, and `todo.js new` takes a `--from` for each.
+
+Once filed, the sha256 of the three sections is the frontmatter `accept:`
+line. `todo.js done`, `todo.js lint` and `todo-check` recompute it, so an edit
+by hand is refused there; the one way to change the acceptance is
+`todo.js rewrite`, which appends `驗收改過：<date> <why>` to the body.
 
 A number the tree can recount goes on a line of its own, so `todo-check`
 recounts it instead of trusting it. ``count: <n> `<text>` `` — with
@@ -94,7 +125,7 @@ names moves the entry to `ready` or `decision` and drops its `group`,
   writes the file. With `--from`, it runs `negations` (`lib/upstream.js`) against each
   judgement after writing and, on any miss, prints `MISSING: <path>:<line> 「<keyword>」`,
   refuses with `not filed — the entry leaves out what the judgement forbids` and
-  deletes the file; a `--from` path that does not exist is refused as not found. It refuses an entry with no `--body`, a ready or decision entry whose body has no line beginning 「完成條件：」, and one that `scripts/docs-check.js` would fail as a reference
+  deletes the file; a `--from` path that does not exist is refused as not found. It refuses an entry with no `--body`, a body `lib/todolint.js` refuses — printed `not filed — the body fails the entry lint (lib/todolint.js):` and one violation a line — and one that `scripts/docs-check.js` would fail as a reference
   page — a path that is gone, a symbol nothing declares, a cited line that no
   longer holds its quote — and leaves no file behind. In every state it also
   refuses a `--description` missing any of 現在：, 缺什麼： or 不補會怎樣：, or
@@ -111,7 +142,23 @@ names moves the entry to `ready` or `decision` and drops its `group`,
   closed or missing id, a flag the entry's state does not take, or nothing to
   change exits non-zero with the reason and leaves the file as it was; so does
   a change that brings in a path, symbol or cited line the tree does not have
-  — a problem the entry already had before the change does not count.
+  — a problem the entry already had before the change does not count. An
+  `--append` that reads as a heading or an item of the three sections, or a
+  change that moves the `accept:` hash, is refused.
+  `node scripts/todo.js amend <id> --state ready` (or `decision`) runs the
+  entry lint again as that state — a ready entry's `run:` red now — and drops
+  `group`, `timing` and `stamp`; it goes alone, with no other flag.
+- `node scripts/todo.js rewrite <id> --body <file> --why <一句話>`, with
+  `--from <judgement>` (repeatable) and `--state ready|decision|blocked|watch`
+  (`--group` and `--timing` for the last two), is the one way to change the
+  three sections: it runs the entry lint on the new body as that state,
+  writes it with a fresh `accept:` and a closing `驗收改過：<date> <why>` line,
+  and prints `fankeel todo: rewrote <file>`; refused, it exits 1 with one
+  violation a line and leaves the file as it was.
+- `node scripts/todo.js lint --all` (or `lint <id>`) runs the entry lint over
+  every open entry and checks its `accept:`, printing
+  `fankeel todo lint: <n> entries, <m> failing` and then `<id>: <violation>`
+  per line; it exits 1 when any fails. Done entries are not counted.
 - `node scripts/todo.js list` prints `<state> <id> — <title>` for each open
   entry and the total on its last line; the patrol's count of entries is that
   total.
@@ -120,6 +167,11 @@ names moves the entry to `ready` or `decision` and drops its `group`,
 - `record.js write` prints, after `filed:`, `todo.js done <id> --sha <sha>
   --session <id> --root <dir> --record "<text>" --commits <sha,sha>` for each;
   run it with the sha that landed the work.
+  `done` checks the work (`close`, `lib/todo.js`): the sha, the paths
+  changed, every `run:` green and red on the base, every `measure:`, and every
+  `user:` in the session's transcript. A refusal prints
+  `not closed <id> — every check that did not pass:` and one check a line;
+  land stops there and shows the user those lines.
   The entry turns `state: done` with a `done:` record, and the file stays.
   `--record` appends a plain-language completion section: write full
   sentences, with no jargon, ending in a link to the `filed:` record, then the
@@ -147,7 +199,7 @@ a missing description; an entry that is not `done` whose description lacks
 whose title is not `對象｜狀態`, one full-width ｜ with text on both sides
 (`no bar title`); a `blocked` or `watch`
 entry with no `stamp`, no `group`, or a timing of the other state's kind; an
-`on:` with no `MM-DD`; a `done` entry with no `sha`; an open entry's `count:` or `refs:` line the tree no longer agrees with; a link that does not
+`on:` with no `MM-DD`; a `done` entry with no `sha`; an open entry's `count:` or `refs:` line the tree no longer agrees with; an open entry with no `accept:` line (`no accept`), or whose three sections no longer hash to it (`accept changed`); a link that does not
 resolve or lands on a plan, decision, report or archive. It prints, without
 failing, the due and stale timings and the `decision` entries whose file
 nobody has committed in seven days. It also prints, as warnings that do not fail the run, an open entry under 200 characters (`thin body`), one whose text outside the migration template and its own description is under 200 (`no reason`), and a title over 28 columns (`long title`). A hand-written `TODO.md` is checked by the

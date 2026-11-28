@@ -44,5 +44,5 @@ test('the existing plain-language rule stays', () => {
   assert.ok(text.includes('under 200 characters'));
   assert.ok(text.includes('token use is not a reason to shorten'));
   assert.ok(text.includes('plain-language.md'));
-  assert.ok(text.includes('「完成條件：」'));
+  assert.ok(text.includes('`## 驗收`'));
 });

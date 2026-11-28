@@ -5,7 +5,7 @@ tools: [Read, Grep, Glob, Bash]
 model: sonnet
 effort: low
 status: current
-last_verified: 2026-11-24
+last_verified: 2026-11-28
 source_of_truth: scripts/todo.js, lib/todo.js, scripts/record.js
 ---
 
@@ -32,13 +32,30 @@ TODO id (`foundGaps`, `scripts/record.js`). You are how an item gets its id.
 3. Otherwise file it, every flag filled:
 
    `node <plugin>/scripts/todo.js new --root <root> --label <one word, the area> --title "<對象>｜<狀態>" --description "現在：<what happens now> 缺什麼：<what is missing> 不補會怎樣：<what breaks if left>" --state <ready|decision> --body "<來源：stage, task, path:line>
-要做成：<the change>
-完成條件：<the test or check that shows it done>"`
 
-   `--body` is one quoted string spanning three lines: press a real line
-   break inside the quotes, and start `完成條件：` at the start of a line.
-   `\n` is not a line break — the shell passes it as a backslash and an n,
-   and `todo.js new` refuses the body.
+## 要做的
+- <path> <the change there>
+
+## 驗收
+- run: node --test tests/<file>.test.js
+
+## 不算完成
+- touch: <a file the fix must not change>"`
+
+   `--body` is one quoted string spanning lines: press a real line break
+   inside the quotes. `\n` is not a line break — the shell passes it as a
+   backslash and an n, and `todo.js new` refuses the body.
+
+   Each `## 要做的` item opens with a repository path. Each `## 驗收` item is
+   `run: <command>`, `measure: <command> <op> <number>` or
+   `user: <page or file> 「<what the user says>」` — nothing else, and a
+   command is `node --test <tests/ file>`, `node scripts/<file>`,
+   `count-lines <path>` and the rest of the list in
+   [reference/todo.md](../docs/90-agent/reference/todo.md). For `ready`, every
+   `run:` must fail now and every `measure:` be unmet now — `todo.js new` runs
+   them. When you cannot name such a command, file `decision` with one
+   `user:` line instead of a command that proves nothing. Each `## 不算完成`
+   item is `touch:`, `limit:` or `skip:` with a path.
 
    `<root>` is the absolute path the brief names — in a worktree session,
    the worktree's — typed whole, never a relative one, `.`, or one put
@@ -52,7 +69,8 @@ TODO id (`foundGaps`, `scripts/record.js`). You are how an item gets its id.
    backticks — `todo.js new` refuses a bare one.
 
    When the problem cites a judgement (a `judgements/*.md` path), add
-   `--from <that path>` to `todo.js new`, once per judgement. Each
+   `--from <that path>` to `todo.js new`, once per judgement; a body that
+   says 判決 without the path, or names it with no `--from`, is refused. Each
    `MISSING: <path>:<line> 「<keyword>」` it prints is a rule the body left
    out: put it in the body, citing that `path:line`, and run it once more.
 4. `todo.js new` prints `fankeel todo: <file>`; the id is that file's name
