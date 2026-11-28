@@ -238,8 +238,10 @@ function main(argv, now) {
                     at: str('at') || todo.isoDay(at), record: str('record'),
                     commits: (str('commits') || '').split(',').map((s) => s.trim()).filter(Boolean) });
             } catch (e) {
-                // todo-acceptance §4: close throws with one failed check a line;
-                // every one is printed, and land stops on it.
+                // todo-acceptance §4: close marks the throw that carries its failed
+                // checks, one a line; every one is printed, and land stops on it.
+                // Any other throw (no entry, already done) is its own message.
+                if (!(e && e.checks)) throw e;
                 const lines = String((e && e.message) || e).split('\n').filter((l) => l.trim());
                 return { text: refusal('not closed ' + arg + ' — every check that did not pass:', lines), ok: false };
             }

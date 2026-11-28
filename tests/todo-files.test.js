@@ -273,3 +273,53 @@ test('closeLines carries --session, a placeholder when none is known, and ends w
     'a refused done stops land here: print its lines to the user as they are, and close the entry no other way.');
   assert.match(closeLines(dir, ['alpha-1'], '', filed, '/x/todo.js').join('\n'), / --session <session id> --root /);
 });
+
+// A migrated project: its entries are not locked (no accept:, no 驗收, no repository).
+function migrated() {
+  const dir = project(true);
+  lib.migrate(dir, NOW);
+  return dir;
+}
+const HEAD = /every check that did not pass/;
+
+test('done records sha, session, disposition and at, and closing twice is refused with its own message', () => {
+  const dir = migrated();
+  const shut = main(['done', 'alpha-1', '--root', dir, '--sha', 'abcdef1', '--session', 'sess-7',
+    '--disposition', 'done', '--at', '2026-11-28'], NOW);
+  assert.equal(shut.ok, true, shut.text);
+  const e = lib.readFolder(dir, 'docs/todo').find((x) => x.id === 'alpha-1');
+  assert.deepEqual([e.state, e.done.sha, e.done.session, e.done.disposition, e.done.at],
+    ['done', 'abcdef1', 'sess-7', 'done', '2026-11-28']);
+  const again = main(['done', 'alpha-1', '--root', dir, '--sha', 'abcdef1'], NOW);
+  assert.equal(again.ok, false);
+  assert.match(again.text, /alpha-1 is already done/);
+  assert.doesNotMatch(again.text, HEAD);
+});
+
+test('done on an unknown id prints its own message without the failed-check head', () => {
+  const r = main(['done', 'nope-9', '--root', migrated(), '--sha', 'abcdef1'], NOW);
+  assert.equal(r.ok, false);
+  assert.match(r.text, /no entry nope-9/);
+  assert.doesNotMatch(r.text, HEAD);
+});
+
+test('done passes --reason into the entry', () => {
+  const dir = migrated();
+  const r = main(['done', 'alpha-1', '--root', dir, '--sha', 'abcdef1', '--disposition', 'measured-no-change',
+    '--reason', '量過了不用改'], NOW);
+  assert.equal(r.ok, true, r.text);
+  assert.equal(lib.readFolder(dir, 'docs/todo').find((x) => x.id === 'alpha-1').done.reason, '量過了不用改');
+});
+
+test('done passes --transcript to close, which names it when it is no Claude Code transcript', () => {
+  const dir = migrated();
+  const file = path.join(dir, 'elsewhere.jsonl');
+  fs.writeFileSync(file, '');
+  const body = '來源：測試。\n\n## 要做的\n\n- lib/a.js 改\n\n## 驗收\n\n- measure: count-lines lib/a.js >= 1\n\n## 不算完成\n\n- touch: docs/a.md';
+  lib.add(dir, { label: 'lk', title: 'locked', description: 'locked', state: 'ready', body });
+  const r = main(['done', 'lk-1', '--root', dir, '--sha', 'abcdef1', '--disposition', 'abandoned',
+    '--transcript', file], NOW);
+  assert.equal(r.ok, false);
+  assert.ok(r.text.includes(file + ' is not under'), r.text);
+  assert.match(r.text, HEAD);
+});
