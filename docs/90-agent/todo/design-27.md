@@ -2,8 +2,13 @@
 label: design
 title: 更精確的數值｜沒寫回
 description: 現在：designmotionhq 判決列了 167 條「更精確」（有數值或做法，舊規則只有方向），沒有寫回任何 rules 檔，rules 10 檔沒有 designmotionhq 標籤。缺什麼：把數值改寫回現有模組的原行，來源標籤集合加 designmotionhq。不補會怎樣：現有規則一直只有方向，reviewer 無從驗證。
-state: ready
+state: done
 group: 設計提煉總整（design-21）
+done:
+  at: 2026-11-28
+  sha: b4ee587d5
+  disposition: done
+  session: 35d7b50a-c1fe-43a6-89aa-d06dd6699b12
 ---
 
 來源：判決 docs/90-agent/judgements/2026-11-26-design-extract-census.md:394（第六節第 9 條），2026-11-27 使用者說「好 把 13 條開成 TODO」。上層條目 design-21。使用者四題都選判決假設的答案（docs/90-agent/judgements/2026-11-26-design-extract-census.md:411 起的「人類的回答」）。
@@ -21,3 +26,11 @@ group: 設計提煉總整（design-21）
 2026-11-27 寫回時照使用者第 1 題：每張畫面都適用的，只把確實缺的補進現有 10 份規則檔，不是全收。排除只用在不是設計規則的和已決定不收的。只講單一零件的留在參考檔，等寫程式做到那個零件時再查。
 
 2026-11-27 補記：第 3 題的 4 張是先寫來試的（11 月 26 日那次評估的建議）；第 4 題的例子是「送出後按鈕要不要變成不能按」。
+
+## 完成紀錄
+
+更精確的數值寫回 data-extremes、saas、operate、mobile-web、landing 與 design guide。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-27-35d7b50a)
+
+- commit b4ee587d5
+- commit 7777b0c77
+- commit 9b0056592

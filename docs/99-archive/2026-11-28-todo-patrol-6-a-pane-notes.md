@@ -1,0 +1,7 @@
+# A pane — notes for the plan session
+
+1. pane-33 is not planned here. What is left of its 完成條件 (render reviewer ship on pane-todo) sits in the page that `tests/pane-todo-press.test.js` writes, and group A does not own that file. Per docs/90-agent/reports/2026-11-26-patrol-shots.md:22-25 the findings are reflow at 305 wide (body padding 16 + 328 = 344), `tap-target button 328x16` (the transparent open-todo buttons over 16px terminal rows) and stress `overflow pane-todo x`. lib/probes/a11y.js:36 has no exemption, so "寫成豁免" also needs a change there. The .pane already has `max-width:100%` (tests/pane-todo-press.test.js:166). Next step: give a group `tests/pane-todo-press.test.js`, or `lib/probes/a11y.js` if the exemption is wanted.
+2. mod-2 says 「考慮放進 suite」. That would mean adding `--strict` to `tests/plugin-validate.test.js`, which group A does not own. Task 3 only puts `--strict` into docs/01-guide/development.md:15.
+3. pane-37's second 完成條件 (改設計前先給使用者看圖再問) is group D's mockup.md row. Coverage marks it struck → D.
+4. Fit budget after the user's 11-28 addition (old limitsSvg + hairlines): the count state measures exactly 512 (48 tabs + 32 + 64 + 16 + 96 + 80 + 64 + 80 + 32), so nothing is left to give. If the extreme frame's tab bar grows to 4 rows, the Task 1 implementer stops and reports instead of cutting a block. The plan session decides what goes.
+5. Group J (depends on A) owns hooks/pane-agents.ts. Validate reports no warnings there today (2.1.332), so mod-2 does not need J.

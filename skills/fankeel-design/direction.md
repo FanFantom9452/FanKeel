@@ -26,8 +26,8 @@ Question 1
 
 | label | description |
 |---|---|
-| `先看四個方向` | 約 31 萬 token；四張只排版草圖，一張保留現狀，不派 review；挑一張或混搭後再畫完整一張，另計。 |
-| `直接畫一張` | 約 18 到 29 萬 token；畫完派 review，方向錯要整張重畫。 |
+| `先看四個方向` | 約 310K token；四張只排版草圖，一張保留現狀，不派 review；挑一張或混搭後再畫完整一張，另計。 |
+| `直接畫一張` | 約 180K 到 290K token；畫完派 review，方向錯要整張重畫。 |
 | `這次不畫` | 不花畫圖 token，只用文字寫做法。 |
 
 Question 2
@@ -47,8 +47,8 @@ Question 3
 
 | label | description |
 |---|---|
-| `只看排版` | 每張約 7 到 8 萬 token；只畫第一個畫面，最快定方向。題 1 沒選先看四個方向時，這題不採用。 |
-| `多一個主要操作畫面` | 每張多畫點進去做主要那件事的畫面；四張估計約 62 萬 token，還沒量過。題 1 沒選先看四個方向時，這題不採用。 |
+| `只看排版` | 每張約 70K 到 80K token；只畫第一個畫面，最快定方向。題 1 沒選先看四個方向時，這題不採用。 |
+| `多一個主要操作畫面` | 每張多畫點進去做主要那件事的畫面；四張估計約 620K token，還沒量過。題 1 沒選先看四個方向時，這題不採用。 |
 
 Which option goes first
 
@@ -233,20 +233,20 @@ What the answer does
   full mockup's, unchanged.
 - Other, a mix: write it into `direction:` and draw as above.
 - Other, draw more: only the one or two sketches named get one more screen, the main
-  operation, still with no reviewer. Say first that it is about 7 到 8 萬 token a sketch.
+  operation, still with no reviewer. Say first that it is about 70K 到 80K token a sketch.
   Each prompt is the sketch's own with `grain: detail` and `add to: <that sketch's path>`
   after its first line. Then ask gate B again.
 - Other, none fits: go back to the Situation, and write the reconfirmed one as a new
   `## Situation` at the end of design.md, with a fresh `mockup:` line under its `confirmed:`
   that copies the earlier `phone` part. Send its confirmation and gate A question 1 in
-  one call, saying first that one more round of four is about 31 萬 token; question 2 is
+  one call, saying first that one more round of four is about 310K token; question 2 is
   not asked again. After a second none-fits no sketches are drawn: question 1 keeps only
   `直接畫一張` and `這次不畫`.
 - Ask again only when the work would go past what was agreed; ask only the question that changed.
 
 ## Figures
 
-From session 271dac13, 2026-11-19, one project; always written with 約. Measure again after
+From session 271dac13, 2026-11-19, one project; always written with 約 and in K (thousands of tokens, `約 80K token`), never 萬. Measure again after
 the first run under this page and replace them.
 
 | what | tokens |
@@ -254,6 +254,6 @@ the first run under this page and replace them.
 | one sketch | 約 71,605 to 84,614; four came to 約 310,102, on sketches that carried scripts; a static layout-only sketch is unmeasured and should be lower |
 | one full mockup dispatch | 約 177,656 to 288,475 |
 | one single-block tune | 約 111,176 to 180,529 |
-| one screen added to a sketch | unmeasured; the gate says 約 7 到 8 萬 on the guess that it costs one sketch dispatch |
-| four sketches of two screens | unmeasured; estimated 約 62 萬 |
+| one screen added to a sketch | unmeasured; the gate says 約 70K 到 80K on the guess that it costs one sketch dispatch |
+| four sketches of two screens | unmeasured; estimated 約 620K |
 | a phone frame on the full mockup | unmeasured |

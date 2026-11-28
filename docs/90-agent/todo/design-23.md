@@ -2,8 +2,13 @@
 label: design
 title: 設計來源去向表｜沒畫
 description: 現在：前端設計提煉的去向只寫在兩份判決的文字裡，2026-11-26-designmotionhq-extract 第五節的 513 條沒有機器可讀的清單。缺什麼：一份索引檔（每條有 id、來源、狀態、層、觸發條件）和一頁可依來源、層、狀態篩選的 HTML。不補會怎樣：下一次提煉又要派十幾位 reader 重比一次。
-state: ready
+state: done
 group: 設計提煉總整（design-21）
+done:
+  at: 2026-11-28
+  sha: 3954a9daa
+  disposition: done
+  session: 35d7b50a-c1fe-43a6-89aa-d06dd6699b12
 ---
 
 來源：判決 docs/90-agent/judgements/2026-11-26-design-extract-census.md:386（第六節第 1 條），2026-11-27 使用者說「好 把 13 條開成 TODO」。上層條目 design-21。使用者四題都選判決假設的答案（docs/90-agent/judgements/2026-11-26-design-extract-census.md:411 起的「人類的回答」）。
@@ -25,3 +30,11 @@ group: 設計提煉總整（design-21）
 2026-11-27 索引的每一列照 docs/90-agent/judgements/2026-11-26-design-extract-census.md:213-238 原表抄進來，不重新數：rules 10 檔 712 行 485 條（Draw 271、Review 214）；@ux_snacks 368 條（184 則讀 183、線上 7 則沒抓、沒有載入點）；2026-11-09 選的四個主題模組被改案排除；@uxerflow 40 則可用、AI 對話類待決、37 則先痛點與風格庫排除；@ux_dose 62 則、缺 4 則（行高 1.4–1.6、全寬按鈕、短訊息、60-30-10）；@janm_ux 0 條排除；designmotionhq 513 條（新 214、更精確 167、重複 128、4 條沒交代）全部未落地、不收 12 列；影片畫面 482 張只開 125 張；71 個設計 skill 5 個已收進、66 個排除；Open Design 3 條；catalog include 96、exclude 72；2026-11-03 SaaS 判決 4 條進 operate；2026-11-09 SaaS 規則 Draw 84、Review 84；2026-11-10 依專案性質 3 檔；anthropics/skills 4 件做法待決；2026-11-12、11-24、11-25 流程判決部分已收進；impeccable 4.11.1 與 taste-skill 2.5.1 當參考；UX Engine 沒讀到（不採九分法，可逆動作用復原不用確認框）；brief 沒列的 6 個來源與 13 份判決沒讀到（歸 design-34）。舊來源分到新分類的條數照 docs/90-agent/judgements/2026-11-26-design-extract-census.md:239-289。
 
 2026-11-27 補記：第 3 題的 4 張是先寫來試的（11 月 26 日那次評估的建議）；第 4 題的例子是「送出後按鈕要不要變成不能按」。
+
+## 完成紀錄
+
+design-sources.md 一張表列出每個設計來源讀了沒、幾條、寫進哪裡，另有一頁可篩選。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-27-35d7b50a)
+
+- commit 3954a9daa
+- commit e31554509
+- commit 71030306a

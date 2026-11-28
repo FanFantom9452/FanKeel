@@ -2,8 +2,13 @@
 label: design
 title: 相反的 9 條規則｜待決
 description: 現在：designmotionhq 有 9 條和現有規則相反（例如送出後按鈕要不要停用、等待回饋的秒數），畫面先照現有規則。缺什麼：使用者逐條定案。不補會怎樣：來源去向表一直留著 9 條待決，新做法也進不來。
-state: decision
+state: done
 group: 設計提煉總整（design-21）
+done:
+  at: 2026-11-28
+  sha: b4ee587d5
+  disposition: done
+  session: 35d7b50a-c1fe-43a6-89aa-d06dd6699b12
 ---
 
 來源：判決 docs/90-agent/judgements/2026-11-26-design-extract-census.md:393（第六節第 8 條），2026-11-27 使用者說「好 把 13 條開成 TODO」。上層條目 design-21。使用者四題都選判決假設的答案（docs/90-agent/judgements/2026-11-26-design-extract-census.md:411 起的「人類的回答」）。
@@ -25,3 +30,10 @@ group: 設計提煉總整（design-21）
 2026-11-27 補記：第 3 題的 4 張是先寫來試的（11 月 26 日那次評估的建議）；第 4 題的例子是「送出後按鈕要不要變成不能按」。
 
 2026-11-27 2026-11-27 判決：[2026-11-26-nine-contrary-rules.md](../judgements/2026-11-26-nine-contrary-rules.md) 9 條都判了（1 改新、1 分場景、1 只改參考檔、6 照舊），落地開成 design-35。
+
+## 完成紀錄
+
+相反的 9 條照判決定案，實作已落地，見「design｜相反 9 條照判決落地」。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-27-35d7b50a)
+
+- commit b4ee587d5
+- commit 7777b0c77

@@ -1,0 +1,9 @@
+# B card — notes for the plan session
+
+Things group B needs that no row's `owns` covers, and promises it could not keep inside its owns.
+
+1. **The v3 card endpoint does not carry `blocks`.** `/station/v3/s/<id>/card` is built by `lib/station-v3-card.js` `cardOf` (`:427-451`), and its type is `station-ui/src/v3/types.ts` `Card` (`:86`). Neither file is in any row's owns. B exposes `blocksFor(root, gitDir, sessionId, data, run?)` from `lib/taskcard.js` and reads `card.blocks` in the page through a cast (`station-ui/src/v3/task/ChangeMap.tsx` `blocksOf`), so the map shows only once one of these lands: `blocks: taskcard.blocksFor(root, root, id, data)` in `lib/station-v3-card.js` `cardOf`'s return, or G attaching it in `scripts/station.js:979` after `card.cardOf(...)`. Optional: `blocks?: Block[]` on `Card` in `types.ts`. Suggest: add `lib/station-v3-card.js` (and a test) to G's owns, since G already uses `blocks`.
+2. **card-1 parts outside B's owns.** 「卡在 record.js write 與收工後重寫一次」 is `scripts/record.js` / `scripts/task.js`; 「每站花費從 transcript 算」 is the registry's spend writer (`hooks/leave.js`, `lib/registry.js spendOf`). Unowned; the TODO stays open for them.
+3. **land-23 parts outside B's owns.** card.md with a diagram, an evidence section and a design-redo count needs new sections, which `tests/card-md.test.js:68`, `tests/task-card-schema.test.js` and `docs/90-agent/reference/task-card.md` pin — none owned by any group. 「station 首屏只顯示 schema 標為預設的節」 is the v3 card / `Tabs.tsx` shape, also not covered. 「使用者在一張真卡上核可過格式」 is a gate, not a task.
+4. **design.md 「沒記花費的站寫 `null`」.** Kept on the station (route shows 未記 when `stages[].usd` is null, which `lib/station-v3-card.js` already gives); card.md keeps `—` because `tests/card-md.test.js:70-71` pins it.
+5. **`new:task-card` entry screen.** Registering it in `.fankeel/render.json` is group A's file.
