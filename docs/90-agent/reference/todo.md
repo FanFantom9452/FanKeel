@@ -34,7 +34,7 @@ never reused. Its frontmatter:
 | `timing` | `blocked` and `watch` only: `on: MM-DD`, `after: <work>` or `upstream: <release>` for `blocked`; `if: <event>` for `watch` |
 | `stamp` | `blocked` and `watch` only: `YYYY-MM-DD`, the day somebody last read the timing and agreed it still holds |
 | `done` | a closed entry only: `at`, `sha`, `disposition` — `done`, `measured-no-change` or `abandoned` — and, where known, `session` |
-| `accept` | an open entry only: the sha256 of its `## 要做的`, `## 驗收` and `## 不算完成`, written by `todo.js new`, `rewrite` and `amend --state` |
+| `accept` | the sha256 of its `## 要做的`, `## 驗收` and `## 不算完成`, set by `todo.js new` and `rewrite`; `amend --state` only checks it and writes it back unchanged; closing an entry leaves the line in place, and `done` relies on that to find what was locked |
 
 **Write it in plain language.** An entry says what the problem is and why it matters
 in sentences a reader who was not there can follow, the way
@@ -68,17 +68,19 @@ need not go to git for the reason; then three headings, each with at least one
    at least one `user:`; a blocked or watch entry's commands are run red only
    when it turns ready.
 3. `## 不算完成` — each item is `touch:`, `limit:` or `skip:` with a path:
-   `touch: <path>` (the done commits do not change it), `limit: <path>` (no
-   number in it grows) or `skip: <path>` (no `.skip`,
+   `touch: <path>` (the done commits do not change it), `limit: <path>` (any
+   changed line that carries a number is refused, unless it is a plain literal
+   assigned to the same name and the number went down) or `skip: <path>` (no `.skip`,
    `.todo`, `skip:` or `--no-verify` added, no `test(` or `it(` removed); no
    prose item.
 
 A body that says 判決 names every judgement it means by its path under
 `docs/90-agent/judgements/`, and `todo.js new` takes a `--from` for each.
 
-Once filed, the sha256 of the three sections is the frontmatter `accept:`
-line. `todo.js done`, `todo.js lint` and `todo-check` recompute it, so an edit
-by hand is refused there; the one way to change the acceptance is
+Once filed, the sha256 of the three headings and their `- ` item lines is the
+frontmatter `accept:` line; a prose line under a section is not hashed, so it
+can change without notice. `todo.js done`, `todo.js lint` and `todo-check`
+recompute it, so an edit by hand to a heading or an item is refused there; the one way to change the acceptance is
 `todo.js rewrite`, which appends `驗收改過：<date> <why>` to the body.
 
 A number the tree can recount goes on a line of its own, so `todo-check`
@@ -167,9 +169,12 @@ names moves the entry to `ready` or `decision` and drops its `group`,
 - `record.js write` prints, after `filed:`, `todo.js done <id> --sha <sha>
   --session <id> --root <dir> --record "<text>" --commits <sha,sha>` for each;
   run it with the sha that landed the work.
-  `done` checks the work (`close`, `lib/todo.js`): the sha, the paths
-  changed, every `run:` green and red on the base, every `measure:`, and every
-  `user:` in the session's transcript. A refusal prints
+  `done` checks the work (`close`, `lib/todo.js`) only for `--disposition
+  done` on an entry with a lock: the sha, every `run:` green, every
+  `measure:`, and every `user:` in the session's transcript; the paths changed
+  and `run:` red on the base need named `--commits` and a base. `abandoned`
+  and `measured-no-change` run no `run:`. An entry with no `accept:`, no
+  `## 驗收` and no `accept:` in its git history closes unchecked. A refusal prints
   `not closed <id> — every check that did not pass:` and one check a line;
   land stops there and shows the user those lines.
   The entry turns `state: done` with a `done:` record, and the file stays.
