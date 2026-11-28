@@ -269,6 +269,27 @@ test('lint refuses a ready run: that never finished', () => {
     has(L({ accept: ['run: node scripts/zero-hang.js'] }, { timeout: 1500 }), '## 驗收 第 1 項：run: 沒有跑完');
 });
 
+test('lint refuses a ready npx vitest run when vitest is not installed', () => {
+    has(L({ accept: ['run: npx vitest run tests/red.test.js'] }), '## 驗收 第 1 項：node_modules/vitest/vitest.mjs 不存在');
+    const V = tmp('fankeel-todolint-vitest-');
+    put(V, 'lib/a.js', 'module.exports = 1;\n');
+    put(V, 'tests/red.test.js', '\n');
+    put(V, 'node_modules/vitest/vitest.mjs', 'process.exitCode = 1;\n');
+    assert.deepEqual(L({ accept: ['run: npx vitest run tests/red.test.js'] }, { root: V }), []);
+});
+
+test('lint refuses a ready count-* or test file that is a directory', () => {
+    put(ROOT, 'sub/keep.txt', 'x\n');
+    has(L({ accept: ['run: count-lines sub'] }), '## 驗收 第 1 項：sub 不是檔案');
+    has(L({ accept: ['measure: count-bytes sub <= 0'] }), '## 驗收 第 1 項：sub 不是檔案');
+    fs.mkdirSync(path.join(ROOT, 'tests', 'dir.test.js'), { recursive: true });
+    has(L({ accept: ['run: node --test tests/dir.test.js'] }), '## 驗收 第 1 項：tests/dir.test.js 不是檔案');
+});
+
+test('lint finds a ready <plugin>/scripts/ file under the plugin root', () => {
+    assert.deepEqual(L({ accept: ['measure: node <plugin>/scripts/three.js >= 4'] }), []);
+});
+
 test('lint does not run commands for watch and blocked', () => {
     for (const state of ['watch', 'blocked']) assert.deepEqual(L({ state, accept: ['run: node --test tests/green.test.js'] }), []);
 });
