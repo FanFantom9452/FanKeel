@@ -47,7 +47,8 @@ export function GatePage({ id }: { id: string | null }) {
           </section>
           {g.html && (
             <section data-block="gate-report" aria-labelledby="gp3-rh"><h2 id="gp3-rh">報告本文</h2>
-              <div className="gp3-md" dir="auto" dangerouslySetInnerHTML={{ __html: g.html }} />
+              {/* reportHtml links path:line to v2's #/files, which parseV3 reads as home: point them at / (as Palette does) */}
+              <div className="gp3-md" dir="auto" dangerouslySetInnerHTML={{ __html: g.html.replace(/(<a class="md-ref" href=")#\/files\?/g, '$1/#/files?') }} />
             </section>
           )}
         </div>

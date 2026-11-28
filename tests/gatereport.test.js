@@ -386,6 +386,15 @@ test('an empty report reads with html null and an empty toc', () => {
     assert.deepEqual(got.toc, []);
 });
 
+// reportHtml draws '' for a report that is only its gate block; the v2 page read '' as a drawing it never got.
+test('a report that is only its gate block reads with html null and an empty toc', () => {
+    const { r, dir } = root();
+    put(path.join(dir, 'design.md'), '```json gate\n{"plain":{"done":"畫了"}}\n```\n');
+    const got = read(r, { stage: 'design', started: STARTED, moves: [['design', 1]] });
+    assert.equal(got.html, null);
+    assert.deepEqual(got.toc, []);
+});
+
 // The v3 gate (lib/station-v3-card.js gateFrom), on the fixture tests/station-v3-card.test.js:20-41 builds.
 const V3 = 'ffffffff-6666-4666-8666-666666666666';
 const V3_GATE = {

@@ -83,11 +83,11 @@ details[open] > .rp-sum > .rp-chev { transform: rotate(90deg); }
 /* 本文：.dk-rd-body（Docs.css）的條列與表格照舊；這裡只改高度、行高與寬度 */
 .rp-body { flex: none; overflow: visible; margin-block-start: 16px; line-height: 1.75; }
 /* 捲過去的目標要躲開黏著的「跳到」：它的連結 44px 高、列距 8，上下 padding 8、框線 1，三列 = 3×44 + 2×8 + 16 + 2 = 166。
-   md 以下（412 寬）連結折成更多列、會蓋掉半個畫面，所以那裡不黏，只留 16 的呼吸。 */
+   md 以下（412 寬）連結折成更多列、會蓋掉半個畫面，所以那裡不黏；但 Shell 的黏著頁首（min-h-14，折行更高）還在，照 Review.css 留 72。 */
 .rp-body [id], .rp-body a, .rp-rawfold { scroll-margin-block-start: 176px; }
 @media (max-width: 767px) {
   .rp-toc { position: static; }
-  .rp-body [id], .rp-body a, .rp-rawfold { scroll-margin-block-start: 16px; }
+  .rp-body [id], .rp-body a, .rp-rawfold { scroll-margin-block-start: 72px; }
 }
 .rp-body > :is(p, ul, ol, blockquote), .rp-body section > :is(p, ul, ol, blockquote) { max-inline-size: 75ch; }
 /* Tailwind preflight 把 margin 歸零：段落裡的塊隔 8，段落之間隔 24；寫在 h4、details 之前，讓它們自己的間距蓋過這條 */

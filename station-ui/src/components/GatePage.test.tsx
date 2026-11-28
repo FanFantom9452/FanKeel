@@ -372,6 +372,15 @@ describe('GatePage 報告本文（gate-report design §3）', () => {
     expect(report().textContent).not.toContain('看原稿');
     expect(fold()).toBeNull();
   });
+  it('a report that is only its gate block (html null) shows the plain rows, no fallback line and no <pre>', async () => {
+    other = { status: 200, text: DETAIL({ ...REPORT, gate: { ...REPORT.gate, text: '```json gate\n{"plain":{}}\n```', html: null, toc: [] } }) };
+    page();
+    await flush();
+    expect(report().getAttribute('data-state')).toBeNull();
+    expect(report().textContent).toContain('畫了 12 頁 mockup');
+    expect(report().textContent).not.toContain('先照原稿顯示');
+    expect(report().querySelector('pre')).toBeNull();
+  });
 });
 
 describe('GatePage 報告與背景工作', () => {
@@ -799,6 +808,8 @@ describe('報告本文的 css（lib/mdhtml.js reportHtml 的元素）', () => {
     const wide = gate.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
     const m = /scroll-margin-block-start:\s*(\d+)px/.exec(rule(wide, '.rp-body [id]'));
     expect(Number(m?.[1])).toBeGreaterThanOrEqual(166);
+    // below md the toc is static, but Shell's sticky header (min-h-14, more when it wraps) still covers the top: Review.css's 72px
+    expect(gate).toMatch(/@media \(max-width: 767px\) \{[^@]*\.rp-body \[id\][^{]*\{[^}]*scroll-margin-block-start:\s*72px/);
   });
   it('v3 .gp3-md: 44px path:line links, CJK line-height, tables scroll in their own box, long lines wrap', () => {
     const ref = rule(v3, '.gp3-md a.md-ref');
@@ -810,6 +821,8 @@ describe('報告本文的 css（lib/mdhtml.js reportHtml 的元素）', () => {
     expect(rule(v3, '.gp3-md .md-table')).toMatch(/overflow-x:\s*auto/);
     expect(rule(v3, '.gp3-md pre')).toMatch(/white-space:\s*pre-wrap/);
     expect(rule(v3, '.gp3-md dl div')).toMatch(/display:\s*contents/);
+    // 44px md-ref targets in neighbouring items keep 8px between them
+    expect(rule(v3, '.gp3-md li + li')).toMatch(/margin-block-start:\s*8px/);
   });
 });
 
@@ -863,7 +876,8 @@ describe('v3 關卡頁的報告本文（gate-report design §3）', () => {
     render(<V3GatePage id={GATE_FX.id} />);
     const r = document.querySelector('.gp3-read [data-block="gate-report"]')!;
     expect(r.querySelectorAll('section[id]')).toHaveLength(2);
-    expect(r.querySelector('a.md-ref')!.getAttribute('href')).toBe('#/files?path=scripts%2Fawait.js&mode=content&line=409');
+    // v3 is served under /v3 and parseV3 reads #/files as home, so the link goes to the v2 files page at /
+    expect(r.querySelector('a.md-ref')!.getAttribute('href')).toBe('/#/files?path=scripts%2Fawait.js&mode=content&line=409');
     expect(document.querySelector('[data-block="gate-basis"]')).not.toBeNull();
   });
   it('draws no report block when the gate has no html, and the plain rows and basis stay', () => {

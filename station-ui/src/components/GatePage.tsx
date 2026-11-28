@@ -208,7 +208,8 @@ function GateReport({ got }: { got: DetailGot }) {
   }
   const plain = g.gate?.plain ?? {};
   const rows = PLAIN.filter(([k]) => typeof plain[k] === 'string' && plain[k]);
-  const fallback = !!g.text && !g.html;
+  // lib/gatereport.js read always sends html, null when the report has nothing above its gate block; only an older station leaves it out.
+  const fallback = !!g.text && g.html === undefined;
   return (
     <section data-block="gate-report" data-state={fallback ? 'fallback' : undefined} aria-labelledby="rp-h" className="gp-report">
       <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -221,7 +222,7 @@ function GateReport({ got }: { got: DetailGot }) {
         </dl>
       )}
       {g.gate?.next && <p dir="auto" className="gp-wrap text-sm"><span className="text-muted-foreground">報告寫的下一步：</span>{g.gate.next}</p>}
-      {g.html ? <ReportFold html={g.html} toc={g.toc ?? []} text={g.text ?? ''} /> : g.text && (
+      {g.html ? <ReportFold html={g.html} toc={g.toc ?? []} text={g.text ?? ''} /> : g.html === undefined && g.text && (
         <>
           <p className="gp-help">這次回應沒有帶排好版的本文（station 比這份報告的格式舊，或轉換出錯），先照原稿顯示；重新整理後 station 會再轉一次。</p>
           <details>
