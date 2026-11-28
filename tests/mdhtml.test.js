@@ -99,6 +99,24 @@ test('only a path with a slash and a line links; a code span links too; a url, a
     assert.ok(got.includes('<code><a class="md-ref" href="#/files?path=lib%2Fa.js&mode=content&line=3">lib/a.js:3</a></code>'));
 });
 
+test('a code span inside a link label or inside bold keeps both markups; a code path in a label does not nest a second link', () => {
+    assert.equal(mdhtml.reportHtml('see [`lib/a.js`](docs/x.md) and **`x`**\n').html,
+        '<p>see <a href="docs/x.md"><code>lib/a.js</code></a> and <strong><code>x</code></strong></p>');
+    const got = mdhtml.reportHtml('[`lib/a.js:3`](docs/x.md) [`y`](javascript:alert(1))\n').html;
+    assert.equal((got.match(/<a /g) || []).length, 1);
+    assert.ok(got.includes('<a href="docs/x.md"><code>lib/a.js:3</code></a>'));
+    assert.ok(!/href="javascript:/i.test(got));
+    assert.equal(mdhtml.reportHtml('`a **b** c`\n').html, '<p><code>a **b** c</code></p>');
+});
+
+test('the lines under a bare key stop at a heading or a fence, which keep their own shape and toc entry', () => {
+    const got = mdhtml.reportHtml('reads:\ndocs/a.md\n## Next\ntext\n');
+    assert.deepEqual(got.toc, [{ id: 'r-1', title: 'Next' }]);
+    assert.ok(got.html.startsWith('<h4>reads</h4><ul><li>docs/a.md</li></ul>\n<section id="r-1">\n<h3>Next</h3>'));
+    assert.equal(mdhtml.reportHtml('reads:\ndocs/a.md\n```\nx < y\n```\n').html,
+        '<section id="r-1">\n<h4>reads</h4><ul><li>docs/a.md</li></ul>\n</section>\n<pre><code>x &lt; y</code></pre>');
+});
+
 test('field lines need a lowercase or CJK key and a space after the colon; prose with a colon stays a paragraph', () => {
     assert.equal(mdhtml.reportHtml('class: small — one file\n要求: 每個任務留一份紀錄。\n').html,
         '<section id="r-1">\n<dl class="md-kv"><div><dt>class</dt><dd>small — one file</dd></div><div><dt>要求</dt><dd>每個任務留一份紀錄。</dd></div></dl>\n</section>');
