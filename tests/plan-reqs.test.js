@@ -109,3 +109,18 @@ test('the design skill tells the author to open each promise with R<n>', () => {
   assert.match(text, /`- ~~R2 <text>~~ — <why>`/);
   assert.match(text, /nothing detects a rename/);
 });
+
+test('coversLine upper-cases an id and keeps each one once', () => {
+  assert.deepEqual(coversLine('**Covers:** r1, R3, `r1`, R3'), { ids: ['R1', 'R3'], none: false, why: '' });
+});
+
+test('lint names a Covers line that carries no R id', () => {
+  const out = lint(plan(task(1, 'foo'), task(2, 'R1, R3'), COVERAGE), SPEC);
+  assert.ok(out.includes('Task 1: `**Covers:**` names no R id — `**Covers:** R1, R3`, or `**Covers:** none — <why>`'), out.join('\n'));
+});
+
+test('a struck bullet with no closing ~~ is still a promise lint checks', () => {
+  const broken = SPEC.replace('- ~~R2 retry forever~~ — the user dropped it', '- ~~R2 retry forever — dropped');
+  const out = lint(plan(task(1, 'R1'), task(2, 'R3'), COVERAGE), broken);
+  assert.ok(out.includes('promise with no task: ~~R2 retry forever — dropped'), out.join('\n'));
+});
