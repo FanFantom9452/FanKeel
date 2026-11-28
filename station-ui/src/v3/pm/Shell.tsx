@@ -69,10 +69,11 @@ export function PmShell({ tab, children }: { tab: PmTab; children: ReactNode }) 
       document.removeEventListener('pointerdown', down);
     };
   }, []);
-  // 外框跨網址不卸載，選了「更多」裡的連結後選單得自己收起來。
-  useEffect(() => {
+  // 外框跨網址不卸載，選了「更多」裡的連結後選單得自己收起來：網址變了（含上一頁）就收；按的是目前這頁，網址不變，靠點擊收。
+  const close = () => {
     if (more.current) more.current.open = false;
-  }, [route]);
+  };
+  useEffect(close, [route]);
   const search = (v: string) => {
     const n = new URLSearchParams(route.query);
     if (v) n.set('q', v);
@@ -82,14 +83,14 @@ export function PmShell({ tab, children }: { tab: PmTab; children: ReactNode }) 
     history.replaceState(history.state, '', hrefPm('tasks', pmOf(route)?.id, n));
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   };
-  const link = (t: (typeof TABS)[number]) => (
-    <a key={t.tab} href={hrefPm(t.tab, null, keep)} data-action={'pm-' + t.tab} data-more={t.more} aria-current={t.tab === tab ? 'page' : undefined} className="pm-tab">
+  const link = (t: (typeof TABS)[number], onClick?: () => void) => (
+    <a key={t.tab} href={hrefPm(t.tab, null, keep)} onClick={onClick} data-action={'pm-' + t.tab} data-more={t.more} aria-current={t.tab === tab ? 'page' : undefined} className="pm-nav-tab">
       <t.icon aria-hidden="true" />
       <span className="truncate" title={t.label}>{t.label}</span>
       {t.tab === 'tasks' && data && <em data-count="tasks">{rows.length}{plus}</em>}
     </a>
   );
-  const group = (g: string) => TABS.filter((t) => t.group === g).map(link);
+  const group = (g: string) => TABS.filter((t) => t.group === g).map((t) => link(t));
   const Fold = folded ? PanelLeftOpen : PanelLeftClose;
   return (
     <div data-v3-ready="1" data-block="phone-shell" className="pm" data-folded={folded || undefined}>
@@ -109,12 +110,12 @@ export function PmShell({ tab, children }: { tab: PmTab; children: ReactNode }) 
         <nav id="pm-nav" data-block="shell-nav" aria-label="主導覽" className="pm-nav">
           <h2>工作</h2>{group('工作')}
           <h2>產出</h2>{group('產出')}
-          <details ref={more} className="pm-more"><summary className="pm-tab" aria-current={TABS.some((t) => t.more && t.tab === tab) ? 'page' : undefined}><Ellipsis aria-hidden="true" /><span>更多</span></summary>
-            <div className="pm-menu">{TABS.filter((t) => t.more).map(link)}<a className="pm-tab" href="/#/prefs"><Settings2 aria-hidden="true" /><span>設定</span></a></div>
+          <details ref={more} className="pm-nav-more"><summary className="pm-nav-tab" aria-current={TABS.some((t) => t.more && t.tab === tab) ? 'page' : undefined}><Ellipsis aria-hidden="true" /><span>更多</span></summary>
+            <div className="pm-menu">{TABS.filter((t) => t.more).map((t) => link(t, close))}<a className="pm-nav-tab" href="/#/prefs" onClick={close}><Settings2 aria-hidden="true" /><span>設定</span></a></div>
           </details>
           <div className="pm-end">
-            <a className="pm-tab" href="/#/prefs" data-action="pm-prefs"><Settings2 aria-hidden="true" /><span>設定</span></a>
-            <button type="button" className="pm-tab" aria-expanded={!folded} aria-controls="pm-nav" data-action="pm-fold" onClick={() => setFolded((f) => !f)}><Fold aria-hidden="true" /><span>側欄</span></button>
+            <a className="pm-nav-tab" href="/#/prefs" data-action="pm-prefs"><Settings2 aria-hidden="true" /><span>設定</span></a>
+            <button type="button" className="pm-nav-tab" aria-expanded={!folded} aria-controls="pm-nav" data-action="pm-fold" onClick={() => setFolded((f) => !f)}><Fold aria-hidden="true" /><span>側欄</span></button>
           </div>
         </nav>
         <main data-block="screen" data-page={'pm-' + tab} className="pm-main">{children}</main>

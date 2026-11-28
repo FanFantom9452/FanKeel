@@ -19,31 +19,31 @@
   .pm[data-folded] .pm-nav { width: 72px; }
   .pm[data-folded] .pm-nav h2 { display: none; }
   /* 收合時只留圖示；字留給讀屏，不用 display:none 拿掉連結的名字。 */
-  .pm[data-folded] .pm-tab > :not(svg) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pm[data-folded] .pm-nav-tab > :not(svg) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 .pm-nav h2 { margin: 8px 8px 0; font-size: 11px; color: var(--muted-foreground); }
-.pm-tab { display: flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: none; font-size: 14px; color: var(--muted-foreground); text-align: start; cursor: pointer; }
-.pm-tab svg { flex: none; width: 18px; height: 18px; }
-.pm-tab:hover, .pm-tab[aria-current='page'] { background: var(--accent); color: var(--foreground); }
-.pm-tab[aria-current='page'] { font-weight: 600; }
-.pm-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-.pm-tab em { margin-inline-start: auto; font-style: normal; font-size: 12px; font-variant-numeric: tabular-nums; }
-.pm-more { display: none; }
-.pm-more > summary { list-style: none; }
-.pm-more > summary::-webkit-details-marker { display: none; }
+.pm-nav-tab { display: flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: none; font-size: 14px; color: var(--muted-foreground); text-align: start; cursor: pointer; }
+.pm-nav-tab svg { flex: none; width: 18px; height: 18px; }
+.pm-nav-tab:hover, .pm-nav-tab[aria-current='page'] { background: var(--accent); color: var(--foreground); }
+.pm-nav-tab[aria-current='page'] { font-weight: 600; }
+.pm-nav-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.pm-nav-tab em { margin-inline-start: auto; font-style: normal; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pm-nav-more { display: none; }
+.pm-nav-more > summary { list-style: none; }
+.pm-nav-more > summary::-webkit-details-marker { display: none; }
 .pm-end { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
 .pm-main { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .sk { display: block; height: 14px; margin: 10px 0; border-radius: 4px; background: var(--muted); }
 @media (max-width: 640px) {
   .pm-top { flex-wrap: wrap; padding: 8px 12px; }
-  .pm-brand, .pm-search kbd, .pm-nav h2, .pm-end, .pm-nav > .pm-tab[data-more] { display: none; }
+  .pm-brand, .pm-search kbd, .pm-nav h2, .pm-end, .pm-nav > .pm-nav-tab[data-more] { display: none; }
   /* DOM 留 nav 在 main 前：寬版 Tab 鍵順序與畫面一致；把 nav 移到 main 後只是把不一致換到寬版，鍵盤多半在寬版用。 */
   .pm-body { flex-direction: column-reverse; }
   .pm-nav { flex-direction: row; width: auto; padding: 4px 4px env(safe-area-inset-bottom); border-inline-end: 0; border-top: 1px solid var(--border); overflow: visible; }
-  .pm-nav > .pm-tab, .pm-more > summary { position: relative; flex: 1; flex-direction: column; justify-content: center; gap: 2px; padding: 0 4px; font-size: 12px; }
+  .pm-nav > .pm-nav-tab, .pm-nav-more > summary { position: relative; flex: 1; flex-direction: column; justify-content: center; gap: 2px; padding: 0 4px; font-size: 12px; }
   /* 底部列的 tab 是直排：數字照寬版放在字後面會掉到 tab 外面，改成圖示右上角的角標。 */
-  .pm-tab em { position: absolute; top: 2px; inset-inline-start: calc(50% + 10px); margin: 0; font-size: 10px; }
+  .pm-nav-tab em { position: absolute; top: 2px; inset-inline-start: calc(50% + 10px); margin: 0; font-size: 10px; }
   .pm-nav > [data-action='pm-projects'] { order: 4; }
-  .pm-more { display: flex; position: relative; flex: 1; order: 5; }
+  .pm-nav-more { display: flex; position: relative; flex: 1; order: 5; }
   .pm-menu { position: absolute; bottom: 52px; inset-inline-end: 0; display: flex; flex-direction: column; gap: 8px; min-width: 140px; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--popover); }
 }

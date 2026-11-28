@@ -24,7 +24,7 @@ describe('PmShell', () => {
     expect(document.querySelector('[data-block="shell-nav"] [data-action="pm-tasks"]')?.getAttribute('aria-current')).toBe('page');
     expect(screen.getByText('任務表 沒選')).toBeTruthy();
     await waitFor(() => expect(document.querySelector('[data-count="waiting"]')?.textContent).toBe('1+'));
-    const labels = [...document.querySelectorAll('.pm-nav > .pm-tab, .pm-end > .pm-tab')].map((a) => a.textContent);
+    const labels = [...document.querySelectorAll('.pm-nav > .pm-nav-tab, .pm-end > .pm-nav-tab')].map((a) => a.textContent);
     expect(labels).toEqual(['專案', '任務2+', '需求', 'Commit', '證據', '花費', '設定', '側欄']);
   });
 
@@ -102,13 +102,40 @@ describe('PmShell', () => {
     serve(() => ({ rows: [rowOf('T1')], next: null }));
     location.hash = '#/pm/commits';
     render(<V3App />);
-    const more = document.querySelector('.pm-more') as HTMLDetailsElement;
+    const more = document.querySelector('.pm-nav-more') as HTMLDetailsElement;
     expect(more.querySelector('summary')?.getAttribute('aria-current')).toBe('page');
     await waitFor(() => expect(document.querySelector('[data-count="waiting"]')?.textContent).toBe('1'));
     more.open = true;
     location.hash = '#/pm/reqs';
     await waitFor(() => expect(more.open).toBe(false));
     expect(more.querySelector('summary')?.hasAttribute('aria-current')).toBe(false);
+  });
+
+  it('更多 closes when a link in it is chosen, even the tab already open', () => {
+    serve(() => page);
+    location.hash = '#/pm/commits';
+    render(<V3App />);
+    const more = document.querySelector('.pm-nav-more') as HTMLDetailsElement;
+    more.open = true;
+    fireEvent.click(more.querySelector('.pm-menu [data-action="pm-commits"]') as Element);
+    expect(location.hash).toBe('#/pm/commits');
+    expect(more.open).toBe(false);
+  });
+
+  it('the pending note is pinned to the top only inside the PM shell, the old shell keeps its full-width box', () => {
+    serve(() => page);
+    location.hash = '#/pm/reqs';
+    const { unmount } = render(<V3App />);
+    expect(document.querySelector('[data-block="page-pending"]')?.classList.contains('self-start')).toBe(true);
+    unmount();
+    location.hash = '#/list';
+    render(<V3App />);
+    expect(document.querySelector('[data-block="page-pending"]')?.classList.contains('self-start')).toBe(false);
+  });
+
+  it('shell.css uses no class the F tabs use for their own section and 再載 button (pm-tab, pm-more)', () => {
+    const css = readFileSync(resolve(__dirname, 'shell.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css.match(/\.pm-(tab|more)(?![\w-])/g)).toBeNull();
   });
 
   it('the fold button keeps one name and says its state in aria-expanded', () => {
@@ -130,7 +157,7 @@ describe('PmShell', () => {
     const folded = (r: CSSRule) => r instanceof CSSStyleRule && r.selectorText.includes('[data-folded]');
     expect(rules.filter(folded)).toEqual([]);
     const wide = rules.filter((r): r is CSSMediaRule => r instanceof CSSMediaRule && r.media.mediaText.includes('min-width: 641px'));
-    expect(wide.flatMap((m) => [...m.cssRules]).some((r) => folded(r) && (r as CSSStyleRule).selectorText.includes('.pm-tab > :not(svg)'))).toBe(true);
+    expect(wide.flatMap((m) => [...m.cssRules]).some((r) => folded(r) && (r as CSSStyleRule).selectorText.includes('.pm-nav-tab > :not(svg)'))).toBe(true);
   });
 
   it('under 640px the 任務 count sits on the tab as a badge, not below its label', () => {
@@ -140,7 +167,7 @@ describe('PmShell', () => {
     const rules = [...(style.sheet as CSSStyleSheet).cssRules];
     style.remove();
     const narrow = rules.filter((r): r is CSSMediaRule => r instanceof CSSMediaRule && r.media.mediaText.includes('max-width: 640px'));
-    const badge = narrow.flatMap((m) => [...m.cssRules]).find((r) => r instanceof CSSStyleRule && r.selectorText.includes('.pm-tab em')) as CSSStyleRule | undefined;
+    const badge = narrow.flatMap((m) => [...m.cssRules]).find((r) => r instanceof CSSStyleRule && r.selectorText.includes('.pm-nav-tab em')) as CSSStyleRule | undefined;
     expect(badge?.style.position).toBe('absolute');
   });
 
@@ -148,7 +175,7 @@ describe('PmShell', () => {
     serve(() => page);
     location.hash = '#/pm/tasks';
     render(<V3App />);
-    const more = document.querySelector('.pm-more') as HTMLDetailsElement;
+    const more = document.querySelector('.pm-nav-more') as HTMLDetailsElement;
     more.open = true;
     fireEvent.pointerDown(more.querySelector('.pm-menu') as Element);
     expect(more.open).toBe(true);
