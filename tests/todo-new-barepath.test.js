@@ -13,7 +13,7 @@ const { main } = require('../scripts/todo.js');
 const tmp = require('./tmp.js');
 
 const NOW = new Date(2026, 10, 17, 12, 0).getTime();
-const BODY = '來源：todo-9 的測試。\n\n要做成：一條說明欄乾淨的條目。\n\n完成條件：測試綠。';
+const BODY = '來源：todo-9 的測試。\n\n## 要做的\n- lib/a.js 改讀對的欄位\n\n## 驗收\n- measure: count-lines lib/a.js >= 5\n\n## 不算完成\n- touch: docs/a.md';
 
 function root() {
     const dir = tmp('fankeel-todo-new-barepath-');
@@ -21,6 +21,7 @@ function root() {
     fs.mkdirSync(path.join(dir, 'docs', 'todo'), { recursive: true });
     fs.mkdirSync(path.join(dir, 'lib'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'lib', 'a.js'), '// a\n');
+    fs.writeFileSync(path.join(dir, 'docs', 'a.md'), '# a\n');
     fs.writeFileSync(path.join(dir, '.fankeel', 'docs.json'), JSON.stringify({ buckets: [
         { path: 'docs', role: 'reference', depth: 1 }, { path: 'docs/todo', role: 'todo' }] }));
     return dir;

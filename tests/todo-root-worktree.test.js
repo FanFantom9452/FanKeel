@@ -17,7 +17,7 @@ const tmp = require('./tmp.js');
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'todo.js');
 const NOW = new Date(2026, 10, 24, 12, 0).getTime();
 const DESC = '現在：a worktree files an entry. 缺什麼：nothing filed yet. 不補會怎樣：the test has nothing to find.';
-const BODY = '來源：a worktree session filing one entry.\n要做成：one entry in the worktree.\n完成條件：the entry is in the worktree folder.';
+const BODY = '來源：a worktree session filing one entry.\n\n## 要做的\n- lib/a.js one entry in the worktree\n\n## 驗收\n- measure: count-lines lib/a.js >= 5\n\n## 不算完成\n- touch: docs/a.md';
 const DOCS = JSON.stringify({ buckets: [{ path: 'docs', role: 'reference', depth: 1 }, { path: 'docs/todo', role: 'todo' }] });
 
 // A checkout as findStateRoot sees one: .fankeel/sessions, a todo bucket,
@@ -27,6 +27,9 @@ function project(prefix, ids) {
   fs.mkdirSync(path.join(dir, '.fankeel', 'sessions'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'docs', 'todo'), { recursive: true });
   fs.writeFileSync(path.join(dir, '.fankeel', 'docs.json'), DOCS);
+  fs.mkdirSync(path.join(dir, 'lib'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'lib', 'a.js'), '// a\n');
+  fs.writeFileSync(path.join(dir, 'docs', 'a.md'), '# a\n');
   for (const id of ids) {
     lib.add(dir, { id, label: 'tw', title: id + '｜既有', description: '現在：x 缺什麼：y 不補會怎樣：z',
       state: 'ready', body: '完成條件：x' });
@@ -67,6 +70,9 @@ test('new refuses an entry whose file lands outside --root, and leaves no file i
   fs.mkdirSync(path.join(wt, '.fankeel', 'sessions'), { recursive: true });
   fs.mkdirSync(path.join(wt, 'docs'), { recursive: true });
   fs.writeFileSync(path.join(wt, '.fankeel', 'docs.json'), DOCS);
+  fs.mkdirSync(path.join(wt, 'lib'), { recursive: true });
+  fs.writeFileSync(path.join(wt, 'lib', 'a.js'), '// a\n');
+  fs.writeFileSync(path.join(wt, 'docs', 'a.md'), '# a\n');
   fs.symlinkSync(path.join(mainDir, 'docs', 'todo'), path.join(wt, 'docs', 'todo'), 'junction');
   const before = files(mainDir);
   const out = main(args(wt), NOW);

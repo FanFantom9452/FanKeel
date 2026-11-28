@@ -15,19 +15,24 @@ const tmp = require('./tmp.js');
 const NOW = new Date(2026, 10, 13, 12, 0).getTime();
 const GAP = '現在：面板只印一行。 缺什麼：三段沒有分開。 不補會怎樣：使用者看不懂缺口。';
 const TITLE = '面板｜敘述看不懂';
-const BODY = '來源：session e84bab35 的觀察。\n\n要做成：一條三段式的條目。\n\n完成條件：一個測試紅轉綠。';
+const bodyFor = (state) => '來源：session e84bab35 的觀察。\n\n## 要做的\n- lib/a.js 改讀對的欄位\n\n## 驗收\n- '
+  + (state === 'decision' ? 'user: docs/a.md 「這樣可以」' : 'measure: count-lines lib/a.js >= 5')
+  + '\n\n## 不算完成\n- touch: docs/a.md';
 const HEAD = 'fankeel todo: --description needs 現在：… 缺什麼：… 不補會怎樣：…, each once and in that order';
 
 function root() {
   const dir = tmp('fankeel-todo-gap-');
   fs.mkdirSync(path.join(dir, '.fankeel'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'docs', 'todo'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'lib'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'lib', 'a.js'), '// a\n');
+  fs.writeFileSync(path.join(dir, 'docs', 'a.md'), '# a\n');
   fs.writeFileSync(path.join(dir, '.fankeel', 'docs.json'), JSON.stringify({ buckets: [
     { path: 'docs', role: 'reference', depth: 1 }, { path: 'docs/todo', role: 'todo' }] }));
   return dir;
 }
 const args = (dir, state, o) => ['new', '--root', dir, '--label', 'gap', '--title', o.title, '--description', o.description,
-  '--state', state, '--body', o.body === undefined ? BODY : o.body]
+  '--state', state, '--body', o.body === undefined ? bodyFor(state) : o.body]
   .concat(state === 'blocked' ? ['--group', 'g', '--timing', 'after: x'] : []);
 const files = (dir) => fs.readdirSync(path.join(dir, 'docs', 'todo'));
 
@@ -104,7 +109,7 @@ test('the body is checked before the description, and the description before the
   const dir = root();
   const bad = { title: 'plain title', description: 'a plain line' };
   assert.match(main(args(dir, 'ready', Object.assign({ body: '' }, bad)), NOW).text, /--body <text> is required/);
-  assert.match(main(args(dir, 'ready', Object.assign({ body: 'x'.repeat(300) }, bad)), NOW).text, /needs a line beginning 完成條件：/);
+  assert.match(main(args(dir, 'ready', Object.assign({ body: 'x'.repeat(300) }, bad)), NOW).text, /fails the entry lint/);
   assert.equal(main(args(dir, 'ready', bad), NOW).text, HEAD + ' — missing 現在： 缺什麼： 不補會怎樣：');
   assert.deepEqual(files(dir), []);
 });
