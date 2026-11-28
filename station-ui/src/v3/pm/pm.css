@@ -41,7 +41,7 @@
 .pm-x { position: absolute; top: 8px; inset-inline-end: 8px; min-width: 44px; min-height: 44px; border: 0; background: none; cursor: pointer; }
 .pm-dhead h2 { margin: 8px 0 4px; font-size: 18px; }
 .pm-dim, .pm-empty, .pm-why { color: var(--muted-foreground); font-size: 13px; }
-/* index.css .sd-step is the home rail: a 24px joiner after an 8px margin before each stop, seven of which wrap land in the 440px detail. */
+/* index.css .sd-step is the home rail: seven 24px joiners plus 8px margins overflow the 440px detail, so the chain stays on one line and scrolls. */
 .pm-chain { display: flex; flex-wrap: nowrap; gap: 4px; margin: 8px 0; overflow-x: auto; white-space: nowrap; }
 .pm-chain .sd-step { gap: 4px; }
 .pm-chain .sd-step + .sd-step::before { inline-size: 8px; margin-inline: 0; }
