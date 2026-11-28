@@ -1,0 +1,81 @@
+'use strict';
+
+// 版型截圖集的 HTML 畫廊：依類別分組，一張卡一筆。純靜態、無 script（station CSP 擋 script；inline style 同 html.js 可用）。
+// 跑法：node skeletons-html.js [--out <dir>] [--raw <dir>]
+const fs = require('node:fs');
+const path = require('node:path');
+
+function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+const CSS = `
+body { font: 14px/1.5 system-ui, "Noto Sans TC", sans-serif; margin: 0; color: #1d2421; background: #f7f8f7; }
+header { background: #fff; border-bottom: 1px solid #d8ddda; padding: 12px 16px; }
+h1 { font-size: 18px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 24px 16px 8px; }
+.sub { margin: 0; color: #59635e; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 0 16px; }
+.card { background: #fff; border: 1px solid #d8ddda; border-radius: 8px; overflow: hidden; }
+.card img { display: block; width: 100%; height: 170px; object-fit: cover; object-position: top; background: #eef1ef; }
+.card div { padding: 8px 10px; }
+.card b { display: block; }
+.meta { color: #59635e; font-size: 12px; }
+.card p { margin: 4px 0 0; }
+`;
+
+function card(r, ext) {
+    const e = (ext && ext[r.id]) || 'png';
+    return '<article class="card"><img loading="lazy" src="skeletons/' + esc(r.id) + '.' + e + '" alt="' + esc(r.product) + '">' +
+        '<div><b><a href="' + esc(r.url) + '">' + esc(r.product) + '</a></b>' +
+        '<span class="meta">' + esc(r.license) + '　' + esc(r.shotAt) + '</span>' +
+        '<p>' + esc(r.seen) + '</p></div></article>';
+}
+
+function page(rows, opts) {
+    const names = (opts && opts.names) || {};
+    const ext = (opts && opts.ext) || {};
+    const cats = [...new Set(rows.map((r) => r.category))].sort((a, b) => a - b);
+    const body = cats.map((c) => {
+        const mine = rows.filter((r) => r.category === c);
+        return '<h2>' + esc(c) + '. ' + esc(names[c] || '') + '（' + mine.length + '）</h2>\n<section class="grid">' +
+            mine.map((r) => card(r, ext)).join('\n') + '</section>';
+    }).join('\n');
+    return '<!doctype html>\n<html lang="zh-Hant">\n<head>\n<meta charset="utf-8">\n' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>版型截圖集</title>\n' +
+        '<style>' + CSS + '</style>\n</head>\n<body>\n<header><h1>版型截圖集</h1>' +
+        '<p class="sub">共 ' + rows.length + ' 張，分 ' + cats.length + ' 類。程式生成（skeletons-html.js），不要手改。</p></header>\n' +
+        body + '\n</body>\n</html>\n';
+}
+
+function arg(name, def) {
+    const i = process.argv.indexOf('--' + name);
+    return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : def;
+}
+
+function main() {
+    const root = path.resolve(__dirname, '..', '..', '..', '..');
+    const out = arg('out', 'F:/ymlab/fankeel/.fankeel/build/task-20261128T100223');
+    const raw = arg('raw', arg('images', 'F:/ymlab/fankeel/.fankeel/tmp/design-skeletons/raw'));
+    const rows = fs.readFileSync(path.join(__dirname, 'skeletons.jsonl'), 'utf8').trim().split(/\r?\n/).map((l) => JSON.parse(l));
+    const names = {};
+    for (const l of fs.readFileSync(path.join(__dirname, 'skeletons.md'), 'utf8').split(/\r?\n/)) {
+        const h = /^##\s+(\d+)\.\s*(.+?)\s*$/.exec(l);
+        if (h) names[Number(h[1])] = h[2];
+    }
+    fs.mkdirSync(path.join(out, 'skeletons'), { recursive: true });
+    const ext = {};
+    for (const r of rows) {
+        const thumb = r.thumb && path.join(root, r.thumb);
+        const src = thumb && fs.existsSync(thumb) ? thumb : path.join(raw, r.file);
+        if (!fs.existsSync(src)) continue;
+        ext[r.id] = path.extname(src).slice(1);
+        fs.copyFileSync(src, path.join(out, 'skeletons', r.id + '.' + ext[r.id]));
+    }
+    fs.writeFileSync(path.join(out, 'skeletons.html'), page(rows, { names, ext }));
+    console.log('wrote ' + path.join(out, 'skeletons.html') + ' (' + rows.length + ' rows, ' + Object.keys(ext).length + ' images)');
+}
+
+if (require.main === module) main();
+
+module.exports = { page };
