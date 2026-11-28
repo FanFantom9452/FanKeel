@@ -6,6 +6,8 @@ import { registerPage } from '../pages';
 import type { GateSummary } from '../types';
 import { GateAnswer, answered, hourMin, receiptOf, waitText } from './GateAnswer';
 const PLAIN = [['done', '做了什麼'], ['result', '結果'], ['decide', '要你決定'], ['risk', '沒驗過或風險']] as const;
+/** lib/station-v3-card.js gateFrom 多帶的 html（lib/mdhtml.js reportHtml 轉好的報告本文）；舊 server 沒有這一欄。types.ts 不歸這組，在這裡擴。 */
+type GateWithHtml = GateSummary & { html?: string | null };
 export function GatePage({ id }: { id: string | null }) {
   const { data: g, error, loading } = usePoll<GateSummary | null>(id ? '/station/v3/s/' + encodeURIComponent(id) + '/gate' : null);
   if (id && loading && !g && !error) {
@@ -43,6 +45,11 @@ export function GatePage({ id }: { id: string | null }) {
             {g.basis.length ? <ul className="gp3-basis">{g.basis.map((b) => <li key={b.path}><span dir="auto">{b.label}</span><code className="mono" dir="ltr" title={b.path}>{b.path}</code></li>)}</ul>
               : <p className="gp3-help">這關沒有附依據檔。</p>}
           </section>
+          {(g as GateWithHtml).html && (
+            <section data-block="gate-report" aria-labelledby="gp3-rh"><h2 id="gp3-rh">報告本文</h2>
+              <div className="gp3-md" dir="auto" dangerouslySetInnerHTML={{ __html: (g as GateWithHtml).html! }} />
+            </section>
+          )}
         </div>
         <section className="gp3-ans" aria-label="回答這關">{here ? <GateAnswer gate={g} /> : <p className="gp3-help">{TERMINAL_HELP}</p>}</section>
       </div>

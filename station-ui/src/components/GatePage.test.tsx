@@ -12,6 +12,8 @@ import { GatePage, GateTodos, answersOf, bodyLines, detailFrom, gateTodosOf, mar
 import type { ReactElement } from 'react';
 import { toast } from 'sonner';
 import { useHeld } from './GateDrawer';
+import { GatePage as V3GatePage } from '../v3/task/GatePage';
+import { GATE_FX } from '../v3/task/fixtures';
 
 vi.mock('sonner', () => ({ Toaster: () => null, toast: { custom: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() } }));
 const toastOf = () => vi.mocked(toast.custom).mock.calls[0][0] as unknown as (id: number) => ReactElement;
@@ -29,6 +31,10 @@ vi.mock('@/components/Board', () => ({
     </div>
   ),
 }));
+// v3 關卡頁（design §3 最後一條）：api 與 pages 換成假的，跟 v3/task/GateAnswer.test.tsx 同一套；v2 的模組都不 import v3/api。
+const v3api = vi.hoisted(() => ({ usePoll: vi.fn(), postAnswer: vi.fn() }));
+vi.mock('../v3/api', () => v3api);
+vi.mock('../v3/pages', () => ({ registerPage: () => {} }));
 
 const NOW = Date.parse('2026-11-17T02:00:00Z');
 const ID = '1f5af144-0c0f-4025-9cec-3eaa2275ed4f';
@@ -810,5 +816,24 @@ describe('station-ui-26 點擊區 44x44', () => {
     expect(tall).toMatch(/margin-block:\s*-20px/);
     expect(rule(work, '.wk-dock[data-side="bottom"] .wk-split::before')).toMatch(/block-size:\s*4px/);
     expect(rule(work, '.wk-handle')).toMatch(/flex:\s*0 0 4px/);
+  });
+});
+
+describe('v3 關卡頁的報告本文（gate-report design §3）', () => {
+  afterEach(() => v3api.usePoll.mockReset());
+  it('draws the server html under 依據 when the gate carries it', () => {
+    v3api.usePoll.mockReturnValue({ data: { ...GATE_FX, html: HTML }, error: null, loading: false });
+    render(<V3GatePage id={GATE_FX.id} />);
+    const r = document.querySelector('.gp3-read [data-block="gate-report"]')!;
+    expect(r.querySelectorAll('section[id]')).toHaveLength(2);
+    expect(r.querySelector('a.md-ref')!.getAttribute('href')).toBe('#/files?path=scripts%2Fawait.js&mode=content&line=409');
+    expect(document.querySelector('[data-block="gate-basis"]')).not.toBeNull();
+  });
+  it('draws no report block when the gate has no html, and the plain rows and basis stay', () => {
+    v3api.usePoll.mockReturnValue({ data: GATE_FX, error: null, loading: false });
+    render(<V3GatePage id={GATE_FX.id} />);
+    expect(document.querySelector('[data-block="gate-report"]')).toBeNull();
+    expect(document.querySelector('[data-block="gate-plain"]')!.textContent).toContain('首頁與任務頁重畫完');
+    expect(document.querySelector('[data-block="gate-basis"]')).not.toBeNull();
   });
 });
