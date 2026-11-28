@@ -15,7 +15,7 @@ import.meta.glob(['./home/index.ts', './task/index.ts', './review/index.ts', './
 const NAME: Record<V3Page, string> = { home: '首頁', task: '任務', list: '任務清單', gate: '關卡', review: '回顧', spend: '回顧・花費' };
 
 const Pending = ({ name }: { name: string }) => (
-  <p data-block="page-pending" className="m-4 rounded-md border border-dashed px-4 py-2 text-sm text-muted-foreground">「{name}」還沒做好。</p>
+  <p data-block="page-pending" className="m-4 self-start rounded-md border border-dashed px-4 py-2 text-sm text-muted-foreground">「{name}」還沒做好。</p>
 );
 
 // design §3 R11、R18：#/、#/task/<id>、#/gate/<id> 開 PM 外框，前提是那個 tab 有人登記（pm-<tab>）；#/pm/… 一律開外框，沒登記的 tab 說還沒做好。

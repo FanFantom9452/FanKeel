@@ -1,4 +1,6 @@
 // station-ui/src/v3/pm/shell.test.tsx — PM 外框（design §3 R11、R17、R18）：左側 tab、頂列、#/gate 與舊任務頁、沒做好的 tab、花費留在外框、讀不到。
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApi } from '../api';
@@ -21,9 +23,41 @@ describe('PmShell', () => {
     expect(document.querySelector('[data-block="shell-top"] input[type="search"]')).not.toBeNull();
     expect(document.querySelector('[data-block="shell-nav"] [data-action="pm-tasks"]')?.getAttribute('aria-current')).toBe('page');
     expect(screen.getByText('任務表 沒選')).toBeTruthy();
-    await waitFor(() => expect(document.querySelector('[data-count="waiting"]')?.textContent).toBe('1'));
+    await waitFor(() => expect(document.querySelector('[data-count="waiting"]')?.textContent).toBe('1+'));
     const labels = [...document.querySelectorAll('.pm-nav > .pm-tab, .pm-end > .pm-tab')].map((a) => a.textContent);
-    expect(labels).toEqual(['專案', '任務2+', '需求', 'Commit', '證據', '花費', '設定', '收合側欄']);
+    expect(labels).toEqual(['專案', '任務2+', '需求', 'Commit', '證據', '花費', '設定', '側欄']);
+  });
+
+  it('before the first tasks read the pill claims no count and is busy, then the pill and 任務 agree', async () => {
+    let answer: (r: Response) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((r) => { answer = r; })));
+    probe();
+    location.hash = '#/pm/tasks';
+    render(<V3App />);
+    const pill = document.querySelector('[data-action="pm-waiting"]') as HTMLElement;
+    expect(pill.getAttribute('aria-busy')).toBe('true');
+    expect(pill.querySelector('[data-count="waiting"]')).toBeNull();
+    expect(pill.textContent).not.toMatch(/\d/);
+    answer(new Response(JSON.stringify(page)));
+    await waitFor(() => expect(document.querySelector('[data-count="waiting"]')?.textContent).toBe('1+'));
+    expect(pill.hasAttribute('aria-busy')).toBe(false);
+    expect(document.querySelector('[data-count="tasks"]')?.textContent).toBe('2+');
+  });
+
+  it('under 640px the search box takes the short placeholder, wider the full one', () => {
+    const real = window.matchMedia;
+    const narrow = (on: boolean) => ((query: string) => ({ matches: on && query === '(max-width: 640px)', media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    try {
+      serve(() => page);
+      location.hash = '#/pm/tasks';
+      window.matchMedia = narrow(true);
+      const { unmount } = render(<V3App />);
+      expect((document.querySelector('#pm-q') as HTMLInputElement).placeholder).toBe('搜尋或貼上任務編號');
+      unmount();
+      window.matchMedia = narrow(false);
+      render(<V3App />);
+      expect((document.querySelector('#pm-q') as HTMLInputElement).placeholder).toBe('搜尋任務、需求、commit、證據，或貼上任務編號');
+    } finally { window.matchMedia = real; }
   });
 
   it('opens #/gate/<id> on that task, and #/task/<id>?tab= on the old task page', () => {
@@ -48,16 +82,81 @@ describe('PmShell', () => {
     expect(document.querySelector('[data-action="pm-reqs"]')?.getAttribute('aria-current')).toBe('page');
   });
 
-  it('/ focuses the search box and typing writes ?q=', () => {
+  it('/ focuses the search box; typing replaces ?q= in one history entry and keeps the open task', async () => {
     serve(() => page);
-    probe();
-    location.hash = '#/pm/tasks';
+    registerPage('pm-tasks', ({ id, query }) => <p>任務表 {id} {query.get('q')}</p>);
+    location.hash = '#/pm/tasks/s-T1';
     render(<V3App />);
     const box = document.querySelector('#pm-q') as HTMLInputElement;
     fireEvent.keyDown(window, { key: '/' });
     expect(document.activeElement).toBe(box);
+    const depth = history.length;
+    fireEvent.change(box, { target: { value: '推' } });
     fireEvent.change(box, { target: { value: '推播' } });
-    expect(location.hash).toBe('#/pm/tasks?q=%E6%8E%A8%E6%92%AD');
+    expect(location.hash).toBe('#/pm/tasks/s-T1?q=%E6%8E%A8%E6%92%AD');
+    expect(history.length).toBe(depth);
+    await waitFor(() => expect(screen.getByText('任務表 s-T1 推播')).toBeTruthy());
+  });
+
+  it('更多 is current while a tab it holds is open, and closes when a route is chosen', async () => {
+    serve(() => ({ rows: [rowOf('T1')], next: null }));
+    location.hash = '#/pm/commits';
+    render(<V3App />);
+    const more = document.querySelector('.pm-more') as HTMLDetailsElement;
+    expect(more.querySelector('summary')?.getAttribute('aria-current')).toBe('page');
+    await waitFor(() => expect(document.querySelector('[data-count="waiting"]')?.textContent).toBe('1'));
+    more.open = true;
+    location.hash = '#/pm/reqs';
+    await waitFor(() => expect(more.open).toBe(false));
+    expect(more.querySelector('summary')?.hasAttribute('aria-current')).toBe(false);
+  });
+
+  it('the fold button keeps one name and says its state in aria-expanded', () => {
+    serve(() => page);
+    location.hash = '#/pm/tasks';
+    render(<V3App />);
+    const fold = screen.getByRole('button', { name: '側欄' });
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(fold);
+    expect(screen.getByRole('button', { name: '側欄' }).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('the folded icon-only rule applies only where the fold button shows (wider than 640)', () => {
+    const style = document.createElement('style');
+    style.textContent = readFileSync(resolve(__dirname, 'shell.css'), 'utf8');
+    document.head.append(style);
+    const rules = [...(style.sheet as CSSStyleSheet).cssRules];
+    style.remove();
+    const folded = (r: CSSRule) => r instanceof CSSStyleRule && r.selectorText.includes('[data-folded]');
+    expect(rules.filter(folded)).toEqual([]);
+    const wide = rules.filter((r): r is CSSMediaRule => r instanceof CSSMediaRule && r.media.mediaText.includes('min-width: 641px'));
+    expect(wide.flatMap((m) => [...m.cssRules]).some((r) => folded(r) && (r as CSSStyleRule).selectorText.includes('.pm-tab > :not(svg)'))).toBe(true);
+  });
+
+  it('under 640px the 任務 count sits on the tab as a badge, not below its label', () => {
+    const style = document.createElement('style');
+    style.textContent = readFileSync(resolve(__dirname, 'shell.css'), 'utf8');
+    document.head.append(style);
+    const rules = [...(style.sheet as CSSStyleSheet).cssRules];
+    style.remove();
+    const narrow = rules.filter((r): r is CSSMediaRule => r instanceof CSSMediaRule && r.media.mediaText.includes('max-width: 640px'));
+    const badge = narrow.flatMap((m) => [...m.cssRules]).find((r) => r instanceof CSSStyleRule && r.selectorText.includes('.pm-tab em')) as CSSStyleRule | undefined;
+    expect(badge?.style.position).toBe('absolute');
+  });
+
+  it('an open 更多 closes on Escape and on a press outside it, not on a press inside', () => {
+    serve(() => page);
+    location.hash = '#/pm/tasks';
+    render(<V3App />);
+    const more = document.querySelector('.pm-more') as HTMLDetailsElement;
+    more.open = true;
+    fireEvent.pointerDown(more.querySelector('.pm-menu') as Element);
+    expect(more.open).toBe(true);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(more.open).toBe(false);
+    more.open = true;
+    fireEvent.pointerDown(document.querySelector('[data-block="screen"]') as Element);
+    expect(more.open).toBe(false);
   });
 
   it('a failed tasks read lights 連線中斷', async () => {

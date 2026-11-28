@@ -14,10 +14,13 @@
 .pm-alert { padding: 8px 16px; font-size: 13px; background: color-mix(in oklch, var(--destructive) 10%, transparent); }
 .pm-body { display: flex; flex: 1; min-height: 0; }
 .pm-nav { display: flex; flex-direction: column; gap: 8px; width: 184px; padding: 12px 8px; border-inline-end: 1px solid var(--border); overflow-y: auto; }
-.pm[data-folded] .pm-nav { width: 72px; }
-.pm[data-folded] .pm-nav h2 { display: none; }
-/* 收合時只留圖示；字留給讀屏，不用 display:none 拿掉連結的名字。 */
-.pm[data-folded] .pm-tab > :not(svg) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* 收合只在寬版：640 以下收合鈕藏起來，寬版收合後轉成手機寬，底部列不能只剩圖示又沒得展開。 */
+@media (min-width: 641px) {
+  .pm[data-folded] .pm-nav { width: 72px; }
+  .pm[data-folded] .pm-nav h2 { display: none; }
+  /* 收合時只留圖示；字留給讀屏，不用 display:none 拿掉連結的名字。 */
+  .pm[data-folded] .pm-tab > :not(svg) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .pm-nav h2 { margin: 8px 8px 0; font-size: 11px; color: var(--muted-foreground); }
 .pm-tab { display: flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: none; font-size: 14px; color: var(--muted-foreground); text-align: start; cursor: pointer; }
 .pm-tab svg { flex: none; width: 18px; height: 18px; }
@@ -34,9 +37,12 @@
 @media (max-width: 640px) {
   .pm-top { flex-wrap: wrap; padding: 8px 12px; }
   .pm-brand, .pm-search kbd, .pm-nav h2, .pm-end, .pm-nav > .pm-tab[data-more] { display: none; }
+  /* DOM 留 nav 在 main 前：寬版 Tab 鍵順序與畫面一致；把 nav 移到 main 後只是把不一致換到寬版，鍵盤多半在寬版用。 */
   .pm-body { flex-direction: column-reverse; }
-  .pm-nav, .pm[data-folded] .pm-nav { flex-direction: row; width: auto; padding: 4px 4px env(safe-area-inset-bottom); border-inline-end: 0; border-top: 1px solid var(--border); overflow: visible; }
-  .pm-nav > .pm-tab, .pm-more > summary { flex: 1; flex-direction: column; justify-content: center; gap: 2px; padding: 0 4px; font-size: 12px; }
+  .pm-nav { flex-direction: row; width: auto; padding: 4px 4px env(safe-area-inset-bottom); border-inline-end: 0; border-top: 1px solid var(--border); overflow: visible; }
+  .pm-nav > .pm-tab, .pm-more > summary { position: relative; flex: 1; flex-direction: column; justify-content: center; gap: 2px; padding: 0 4px; font-size: 12px; }
+  /* 底部列的 tab 是直排：數字照寬版放在字後面會掉到 tab 外面，改成圖示右上角的角標。 */
+  .pm-tab em { position: absolute; top: 2px; inset-inline-start: calc(50% + 10px); margin: 0; font-size: 10px; }
   .pm-nav > [data-action='pm-projects'] { order: 4; }
   .pm-more { display: flex; position: relative; flex: 1; order: 5; }
   .pm-menu { position: absolute; bottom: 52px; inset-inline-end: 0; display: flex; flex-direction: column; gap: 8px; min-width: 140px; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--popover); }
