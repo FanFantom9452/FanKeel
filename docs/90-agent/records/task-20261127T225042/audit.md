@@ -30,7 +30,7 @@ survey-miss: 0
 - docs/90-agent/reference/station.md:1061-1064 — v3 路由清單沒列 /tasks、/threads、/s/<id>/thread、/s/<id>/report?stage=。已修：1065-1068 補上，每條都附 path:line。
 - docs/90-agent/todo/docs-24.md:4,8 — 引用 users.md:34-36，實際已移到 :33-35。已修。
 - docs/90-agent/todo/docs-25.md — 漏了 report 路由。已修。
-- docs/90-agent/todo/station-119.md、station-120.md、station-122.md — todo-check 報 thin body。已修。
+- docs/90-agent/todo/station-123.md、station-124.md、station-122.md（原 119、120，land 時因 main 另有同號條目改號） — todo-check 報 thin body。已修。
 
 adversary: 讀了 subagents.md、fankeel-brain.md、fankeel-implementer.md、collisions.md、rationale-build.md、tailscale-setup.md、docs/01-guide/station.md、users.md、documents.md。推翻一項：station.md 漏列路由。另有 docs-24 的行號錯誤。
 routed: users.md 起點就有的 moved — TODO「`users.md`｜行號引用位移」（state ready）
