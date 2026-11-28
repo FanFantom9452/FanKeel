@@ -1,10 +1,8 @@
 'use strict';
 
-// A TODO patrol's survey gate names the station gate page on the desk and on
-// the phone, one line each, before the question. A controlled survey gets only
-// await.js's desk `page:` line, so its controller block carries one more rule
-// that completes the `station:` line's urls to the routes lib/render.js
-// gateLinks prints; with no `page:` line it still names both. The survey stage
+// gate-report §1: the survey-only links rule is gone — await.js prints both
+// gate page: and phone: for every stage (lib/render.js gateLinks), and the
+// path rule tells the controller to print just those. The survey stage
 // template also carries the `scale:` line right after `users:`.
 
 const test = require('node:test');
@@ -16,30 +14,15 @@ const ALL = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'];
 const SUBS = { task: 't.js', await: 'a.js', handoff: '/r/h.md', answer: '/r/a.md', session: 'sid-1' };
 const rulesOf = (stage, values) => controlFor(stage, Object.assign({ 'stage.agents': ALL }, values), SUBS).rules;
 const linksOf = (stage, values) => rulesOf(stage, values).find((r) => r.startsWith('Survey gate links:'));
-const PHONE = '`phone: <station: line\'s phone url>#/s/sid-1/gate`';
-const DESK = '`gate page: <station: url>f/sid-1/gate`';
 
-test('under a page: line a controlled survey prints the phone gate page, in the rule right after the path rule', () => {
+test('a controlled survey names await\'s gate lines in its path rule, with no survey-only links rule', () => {
     const rules = rulesOf('survey', {});
-    const rule = linksOf('survey', {});
-    assert.ok(rule, rules.join('\n'));
-    assert.ok(rule.startsWith('Survey gate links: under `page:`, ' + PHONE + '; '), rule);
-    assert.match(rule, /Both before AskUserQuestion, never in an option\.$/);
-    assert.equal(rule.includes('{{'), false, rule);
-    const path = rules.findIndex((r) => r.startsWith('Print a returned path and its `page:` line as written, else the report, then read /r/h.md'));
-    assert.ok(path >= 0 && rules.indexOf(rule) === path + 1, rules.join('\n'));
+    assert.equal(linksOf('survey', {}), undefined, rules.join('\n'));
+    assert.ok(rules.some((r) => r.startsWith('Print the `gate page:`/`phone:` lines, await\'s else the injected, or `station 沒開`, then read /r/h.md')), rules.join('\n'));
 });
 
-test('with no page: line it prints both lines: the desk gate page:, then the phone: one', () => {
-    const rule = linksOf('survey', {});
-    const at = rule.indexOf('no `page:` line: ');
-    assert.ok(at > 0, rule);
-    assert.ok(rule.slice(at).startsWith('no `page:` line: ' + DESK + ', then that phone: line. '), rule.slice(at));
-    assert.ok(rule.indexOf(PHONE) < at, 'the phone line the fallback points back to is named before it');
-});
-
-test('no other stage carries it, nor a survey taken off station.link', () => {
-    for (const stage of ALL.filter((s) => s !== 'survey')) assert.equal(linksOf(stage, {}), undefined, stage);
+test('no stage carries a survey links rule, on station.link or off it', () => {
+    for (const stage of ALL) assert.equal(linksOf(stage, {}), undefined, stage);
     assert.equal(linksOf('survey', { 'station.link': ['design', 'plan'] }), undefined);
     assert.equal(linksOf('survey', { 'station.link': [] }), undefined);
 });
@@ -51,7 +34,7 @@ test('the urls the rule builds are the ones gateLinks prints', () => {
     assert.equal(phone, 'phone: ' + 'https://box.tail1.ts.net/m' + '#/s/sid-1/gate');
 });
 
-test('the rendered controlled survey block carries the rule, starts no line with gate page:, and stays under 2400 from render and renderResume', () => {
+test('the rendered controlled survey block carries no links rule and no path rule, starts no line with gate page:, and stays under 2400 from render and renderResume', () => {
     const NOW = Date.parse('2026-08-21T12:00:00.000Z');
     const MINE = 'aaaaaaaa-0000-4000-8000-000000000001';
     const mine = { sessionId: MINE, data: { task: 'rework the colour ramp', claims: ['statusline.ps1', 'statusline.sh'], stage: 'survey', class: 'architectural', route: ALL.slice(),
@@ -60,8 +43,9 @@ test('the rendered controlled survey block carries the rule, starts no line with
     const outs = { render: render({ mine, others: [], now: NOW, root: '/r', profile }), renderResume: renderResume({ mine, profile, root: '/r' }) };
     for (const from of Object.keys(outs)) {
         const out = outs[from];
-        assert.ok(out.includes('Survey gate links:'), from);
-        assert.ok(out.includes('#/s/' + MINE + '/gate') && out.includes('f/' + MINE + '/gate'), from);
+        assert.ok(!out.includes('Survey gate links:'), from);
+        assert.ok(!out.includes('Print a returned path'), from);
+        assert.ok(out.includes('Print the `gate page:`'), from);
         assert.doesNotMatch(out, /^gate page:/m, from);
         assert.ok(sizeAtReference(out) < 2400, 'a controlled survey block from ' + from + ' is ' + sizeAtReference(out) + ' chars');
     }

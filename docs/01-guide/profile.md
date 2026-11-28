@@ -49,7 +49,7 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `station.hide` | 這個專案要不要從監控站隱藏 | `true`、`false`；內建 `false` | 不設，維持內建 |
 | `gate.station` | gate 發出後，等監控站作答幾秒；off 不等，逾時照常在 terminal 問 | `off`、`60`、`120`、`300`；內建 `off` | 不設，維持內建 |
 | `phone.hold` | 手機接上 session 時，每回合結束後 Stop hook 等手機下一句最多幾秒；逾時把 session 交還電腦 | 1 到 1800 的秒數；內建 `1800` | 不設，維持內建 |
-| `station.link` | 哪幾站的主控只印交接路徑與 station 頁連結（page:），不印報告全文；station 沒開、沒有 page: 行時照樣印報告 | `false`，或逗號分隔的站名清單；內建 `survey,design,plan,build,verify,land` | 不設，維持內建 |
+| `station.link` | 哪幾站的主控只印 station gate 頁連結（gate page:、phone:），station 沒開時只印一行啟動提示，不印交接路徑與報告全文；不在清單上的站另把報告全文印在 gate 上方 | `false`，或逗號分隔的站名清單；內建 `survey,design,plan,build,verify,audit,land` | 不設，維持內建 |
 | `station.remote` | 監控站要不要經這台機器的 Tailscale（tailscale serve）讓手機連進來；只讀機器層 profile，預設關，關著時只有 127.0.0.1 連得到；這是進階功能，從 CLI 設成 true 要帶 `--confirm` | `true` 或 `false`；內建 `false` | 不設，維持內建 |
 | `station.accounts` | 監控站每個帳號顯示的名稱：花費頁以帳號的 7d 重置時間為鍵，現在頁的帳號標記以帳號 uuid 前 8 碼為鍵（手機只顯示「帳號 N」）；只讀機器層 profile，頁面也寫在機器層 | 分號分隔的 `<星期> HH:MM=名稱` 或 `<帳號 uuid 前 8 碼>=名稱`，如 `4 12:00=工作;1e4feb89=研究室` | 不設 |
 | `station.configDirs` | 監控站除了自己的 Claude 設定目錄，另外掃描哪些設定目錄裡的 session；只讀機器層 profile | 分號分隔的絕對路徑，例如另一個帳號的 CLAUDE_CONFIG_DIR | 不設 |

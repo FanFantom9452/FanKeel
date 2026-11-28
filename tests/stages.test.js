@@ -910,7 +910,7 @@ test('controlFor fills every token it is given, and only survey has one', () => 
   assert.ok(c.rules.length > 0);
   assert.ok(!c.rules.join(' ').includes('{{'), c.rules.join('\n'));
   assert.ok(c.rules.join(' ').includes('fankeel:fankeel-brain'));
-  assert.equal(c.template, '<the path the agent returned>\nthen AskUserQuestion');
+  assert.equal(c.template, '<gate page: and phone: lines>\nthen AskUserQuestion');
   assert.equal(controlFor('design', values, {}), null);
   // A bare `true` is read the backward-compatible way, for a `values` object
   // built by hand rather than through `lib/profile.js`'s `read`.
@@ -957,31 +957,25 @@ test('option one is told to run the stage its own label names, not a pre-baked a
   assert.match(text, /for down\/收工/, 'a label that says down/收工 runs the down command, not `stage down`');
 });
 
-// docs/90-agent/plans/2026-10-21-station-focus-design.md §4: a stage in
-// profile `station.link` prints the path and await's `page:` line, and the
-// report's text only when no `page:` line came back (the station is down); a
-// stage taken off the list prints the report's text above its gate as written.
-test('a stage in station.link prints the path and page: line, the report only without one; a stage off it prints the report', () => {
+// gate-report §1 (docs/90-agent/plans/2026-11-28-gate-report-design.md): a
+// stage in profile `station.link` — all seven by default — prints only
+// await's gate page:, phone: or station-down lines; a stage taken off the
+// list also prints the report's text above its gate.
+test('a stage in station.link prints only await\'s gate lines; a stage off it adds the report', () => {
   const { controlFor, linked } = require('../lib/stages.js');
   const all = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'];
-  const ruleOf = (stage, values) => controlFor(stage, Object.assign({ 'stage.agents': all }, values), { handoff: '/r/h.md' }).rules.find((r) => r.startsWith('Print a returned path'));
-  const ALWAYS_TEXT = 'Print a returned path and any `page:` line and the report\'s text above its gate block, as written, then read /r/h.md';
-  const LINK_TEXT = 'Print a returned path and its `page:` line as written, else the report, then read /r/h.md';
-  // No `station.link` in values: the builtin, every stage but audit.
+  const ruleOf = (stage, values) => controlFor(stage, Object.assign({ 'stage.agents': all }, values), { handoff: '/r/h.md' }).rules.find((r) => r.startsWith('Print the `gate page:`/'));
+  const LINK_TEXT = 'Print the `gate page:`/`phone:` lines, await\'s else the injected, or `station 沒開`, then read /r/h.md';
+  const REPORT_TEXT = 'Print the `gate page:`/`phone:` lines, await\'s else the injected, or `station 沒開` and the report\'s text above its gate block, then read /r/h.md';
   for (const stage of all) {
     const rule = ruleOf(stage, {});
-    assert.ok(rule, stage + ': no return rule');
-    if (stage === 'audit') assert.ok(rule.startsWith(ALWAYS_TEXT), stage + ': ' + rule);
-    else assert.ok(rule.startsWith(LINK_TEXT), stage + ': ' + rule);
-    assert.equal(linked(stage, {}), stage !== 'audit', stage);
+    assert.ok(rule && rule.startsWith(LINK_TEXT), stage + ': ' + rule);
+    assert.equal(linked(stage, {}), true, stage);
   }
-  // `plan` taken off the list gets the report-text rule; the rest keep the link rule.
-  const without = { 'station.link': ['survey', 'design', 'build', 'verify', 'land'] };
-  assert.ok(ruleOf('plan', without).startsWith(ALWAYS_TEXT), ruleOf('plan', without));
+  const without = { 'station.link': ['survey', 'design', 'build', 'verify', 'audit', 'land'] };
+  assert.ok(ruleOf('plan', without).startsWith(REPORT_TEXT), ruleOf('plan', without));
   assert.ok(ruleOf('build', without).startsWith(LINK_TEXT), ruleOf('build', without));
-  assert.ok(!ruleOf('build', without).includes('above its gate block'), 'a linked stage has no unconditional report-text rule');
-  // An empty list is the old path-only block plus the report everywhere.
-  for (const stage of all) assert.ok(ruleOf(stage, { 'station.link': [] }).startsWith(ALWAYS_TEXT), stage);
+  for (const stage of all) assert.ok(ruleOf(stage, { 'station.link': [] }).startsWith(REPORT_TEXT), stage);
 });
 
 test('the controller asks again through the path rule, not a second "ask again" tail', () => {
@@ -1267,15 +1261,14 @@ test('verify runs the suite through suite.js, land asks --check first, and all s
   }
 });
 
-// gate tab §1: every controlled stage's gate has a station page, so every
-// controlled block prints await's page: line beside the path it relays; the
-// browser-pane sentence rides await's own handoff line, not the block.
-test('every controlled stage prints await\'s page: line beside the path', () => {
+// gate tab §1 and gate-report §1: every controlled stage's gate has a station
+// page, so every controlled block names await's gate page: line in one rule.
+test('every controlled stage prints await\'s gate page: line, in one rule', () => {
   const { controlFor } = require('../lib/stages.js');
   const all = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'];
   for (const stage of all) {
     const rules = controlFor(stage, { 'stage.agents': all }, { handoff: '/r/h.md' }).rules;
-    assert.equal(rules.filter((r) => r.includes('`page:` line') && !r.startsWith('Survey gate links:')).length, 1, stage);
+    assert.equal(rules.filter((r) => r.includes('`gate page:`')).length, 1, stage);
     assert.ok(!rules.some((r) => /Plan only/.test(r)), stage);
   }
 });

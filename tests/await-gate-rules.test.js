@@ -12,6 +12,7 @@ const tmp = require('./tmp.js');
 const http = require('node:http');
 const { questionsLine, pageLine, lineFor } = require('../scripts/await.js');
 const { stageGate } = require('../lib/stagegate.js');
+const { controlFor } = require('../lib/stages.js');
 
 const SID = 'aaaaaaaa-0000-4000-8000-000000000022';
 const TICKS = '```';
@@ -120,4 +121,14 @@ test('the handoff line no longer tells the controller to print the path', () => 
     const line = lineFor('handoff', { handoff: c.handoff });
     assert.equal(line, 'handoff ' + c.handoff + ' — ask its gate as your rules say, unless you already asked it and the file has not changed since.');
     assert.ok(!line.includes('print this path'), line);
+});
+
+test('no controlled stage tells the controller to print a path; each names await\'s gate lines', () => {
+    const all = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'];
+    for (const stage of all) {
+        const rules = controlFor(stage, { 'stage.agents': all }, { handoff: '/r/h.md' }).rules.join('\n');
+        assert.ok(!rules.includes('Print a returned path'), stage);
+        assert.ok(!rules.includes('print this path'), stage);
+        assert.ok(rules.includes('Print the `gate page:`/`phone:` lines, await\'s else the injected, or `station 沒開`, then read /r/h.md'), stage);
+    }
 });
