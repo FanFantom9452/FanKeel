@@ -142,6 +142,17 @@ test('threadOf follows each R to its tasks, commits and evidence', () => {
   assert.deepEqual(r4.more, { commits: 0, evidence: 0 });
 });
 
+// R16 只看缺 keeps a commit with no 為什麼: Task 3 (docs) writes no purpose line, so its commit's why is
+// empty, while the task itself still reads by its name.
+test('threadOf leaves a commit\'s why empty when its plan task writes no purpose', () => {
+  const { root, base, c2, c3, commit } = built();
+  const c4 = commit('docs/push.md', 'docs: retry', null);
+  lay({ '.fankeel/build/demo/progress.md': progress([`Task 1: complete [${base}..${c2}] — retry`, `Task 2: complete [${c2}..${c3}] — mail`, `Task 3: complete [${c3}..${c4}] — docs`]) }, root);
+  const r4 = threadOf(root, STAMP).reqs.find((r) => r.id === 'R4');
+  assert.deepEqual(r4.commits.map((c) => [c.sha, c.why]), [[c3, 'Sends the daily summary.'], [c4, '']]);
+  assert.deepEqual(r4.tasks.map((t) => t.why), ['Sends the daily summary.', 'docs']);
+});
+
 test('threadOf keeps 20 commits and 20 evidence rows per R and counts the rest', () => {
   const { root, base, commit } = built();
   let head = null;

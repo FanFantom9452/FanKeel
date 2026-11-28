@@ -23,8 +23,9 @@ export type ThreadKind = 'req' | 'commit' | 'evidence';
 // /threads 的一列：任務的 stamp、專案與標題，加上那一個 R、commit 或證據項目本身的欄位（kind 決定是哪一種）。
 export type ThreadsRow = { stamp: string; project: string; title: string } & Record<string, unknown>;
 export type ThreadsPage = { rows: ThreadsRow[]; next: string | null };
-// 一站的報告全文（R22）：走既有的 /station/files/read（scripts/station.js:868），共用渲染器落地前當純文字顯示。
-export type ReportText = { path: string; size: number; binary: boolean; tooBig: boolean; text: string | null; claimedBy: string | null };
+// 一站的報告全文（R22）：/station/v3/s/<session id>/report?stage=，server 照 session 自己的紀錄找檔（build/ 被 git 忽略，/station/files 讀不到）；
+// 超過 2 MB 是 tooBig、text 為 null。共用渲染器落地前當純文字顯示。
+export type ReportText = { text: string | null; tooBig: boolean };
 
 const opt = (k: string, v: string | null | undefined): Record<string, string> => (v ? { [k]: v } : {});
 export const tasksPath = (cursor?: string | null) => '/station/v3/tasks?' + new URLSearchParams({ ...opt('cursor', cursor), limit: '100' });
@@ -33,12 +34,12 @@ export const threadPath = (sessionId: string) => '/station/v3/s/' + encodeURICom
 export const threadsPath = (kind: ThreadKind, cursor?: string | null, project?: string | null) =>
   '/station/v3/threads?' + new URLSearchParams({ kind, ...opt('cursor', cursor), limit: '100', ...opt('project', project) });
 
-export const reportPath = (project: string, path: string) => '/station/files/read?' + new URLSearchParams({ project, path });
+export const reportPath = (sessionId: string, stage: string) => '/station/v3/s/' + encodeURIComponent(sessionId) + '/report?' + new URLSearchParams({ stage });
 
 export const fetchTasks = (cursor?: string | null) => getJson<TasksPage>(tasksPath(cursor));
 export const fetchThread = (sessionId: string) => getJson<ThreadPayload>(threadPath(sessionId));
 export const fetchThreads = (kind: ThreadKind, cursor?: string | null, project?: string | null) => getJson<ThreadsPage>(threadsPath(kind, cursor, project));
-export const fetchReport = (project: string, path: string) => getJson<ReportText>(reportPath(project, path));
+export const fetchReport = (sessionId: string, stage: string) => getJson<ReportText>(reportPath(sessionId, stage));
 
 /** token 以 K 為單位：0 是「0」，其餘四捨五入到 K（至少 1K）、加千分位。 */
 export const tokText = (n: number | null | undefined): string =>

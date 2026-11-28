@@ -52,6 +52,14 @@ describe('TasksTab', () => {
     expect(t1.querySelector('[data-action="open-row"]')?.getAttribute('href')).toBe('#/pm/tasks/T1?seg=all');
   });
 
+  // lib/station-v3-tasks.js taskRow 的 stage 是 str()：沒有站時是 ''，不是 null。
+  it('a row with no stage shows — in its stage cell', async () => {
+    serve(() => ({ rows: [rowOf('T5', { stage: '' })], next: null }));
+    render(<TasksTab id={null} query={q('seg=all')} />);
+    await waitFor(() => expect(document.querySelectorAll('[data-block="task-table"] tbody tr')).toHaveLength(1));
+    expect(document.querySelector('tbody tr .pm-stage > span:last-child')?.textContent).toBe('—');
+  });
+
   it('says 還沒有任務 with no rows, and 讀不到任務表 on a failed read', async () => {
     serve(() => ({ rows: [], next: null }));
     const { unmount } = render(<TasksTab id={null} query={q('')} />);

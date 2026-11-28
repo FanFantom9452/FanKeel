@@ -29,6 +29,12 @@ describe('ProjectsTab', () => {
     expect(t2.querySelector('.pj-steps i.c')).not.toBeNull();
     expect(fetchTasks).toHaveBeenCalledTimes(1);
   });
+  it('a task with no stage shows — beside its stage bar', async () => {
+    answer([task('t1', 'fankeel', { stage: '' })]);
+    const { container } = render(<ProjectsTab />);
+    await waitFor(() => expect(container.querySelector('.pj-stage')).not.toBeNull());
+    expect(container.querySelector('.pj-stage > span:last-child')?.textContent).toBe('—');
+  });
   it('folds a group away and back from its head', async () => {
     answer([task('t1', 'fankeel'), task('t2', 'lab-notes')]);
     render(<ProjectsTab />);

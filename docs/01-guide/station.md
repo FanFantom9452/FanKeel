@@ -46,7 +46,7 @@ source_of_truth: docs/90-agent/reference/station.md, station-ui/src/App.tsx, lib
 | 任務 | `#/pm/tasks` | 所有專案的任務排成一張表，一個 `task-<stamp>` 一列，它的幾個 session 收在同一列：狀態、任務、專案、站（七格的條）、plan n/m、token、需求線「缺 n」。上面可以篩「進行中」「等你批准」「停了沒收」「全部」，旁邊有專案、站、排序（最近有動靜、token 多到少、缺最多）三個選單。一次讀 100 列，表尾按「載入更多」讀下一頁。 |
 | 專案 | `#/pm/projects` | 任務表照專案分組，每組標題寫幾個任務、plan n/m 的加總與 token 的加總，點標題收合；按「再載 100 列」讀下一頁，加總只算已載入的列。 |
 | 需求 | `#/pm/reqs` | 每個任務 design 寫的 `R` 編號跨任務排成一張表，每列標著任務與專案，欄位是需求、元件、任務、commit、證據；可以只看一個專案，或按「只看缺」只看有缺的列。 |
-| Commit | `#/pm/commits` | 同上，一列一個帶需求編號的 commit：做了什麼、為什麼、改了哪些檔；「只看缺」留下沒寫為什麼的。 |
+| Commit | `#/pm/commits` | 同上，一列一個帶需求編號的 commit：做了什麼、為什麼（它所屬 plan 任務寫的目的那一行）、改了哪些檔；「只看缺」留下所屬 plan 任務沒寫目的的。 |
 | 證據 | `#/pm/evidence` | 同上，一列一筆 verify 寫的證據，分主張與證據兩欄；「只看缺」留下沒有證據的主張。 |
 | 花費 | `#/pm/spend` | 在殼裡打開原本的 v3 花費頁，期間、分法與帳號照舊寫在 `#/review/spend` 的網址上，所以 `/v3#/review/spend` 也開在這個分頁。 |
 
@@ -56,7 +56,7 @@ source_of_truth: docs/90-agent/reference/station.md, station-ui/src/App.tsx, lib
 
 視窗窄於 640px 時（手機最窄 305），左邊那排分頁移到畫面底部，「Commit」「證據」「設定」收進「更多」；任務表改成一張張卡片，點一張整頁打開細節。
 
-任務表的第一頁只讀 `/station/v3/tasks` 的 100 列，不跑 git，plan n/m 與「缺 n」來自 ledger 與 plan 的 Coverage 表；右邊的細節在點了那一列之後才讀 `/station/v3/s/<id>/thread`，一個任務的需求線最多 50 KB。
+任務表的第一頁只讀 `/station/v3/tasks` 的 100 列，不跑 git，plan n/m 與「缺 n」來自 ledger 與 plan 的 Coverage 表；右邊的細節在點了那一列之後才讀 `/station/v3/s/<id>/thread`，一個任務的需求線最多 50 KB。「看這站的全文」打開時才讀 `/station/v3/s/<id>/report?stage=<站>`：station 照那個 session 自己的紀錄找那一站的報告（`.fankeel/build/` 不進 git，檔案頁讀不到），超過 2 MB 不顯示。
 
 ## 週報
 

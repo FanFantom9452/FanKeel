@@ -38,7 +38,7 @@ export function Steps({ r }: { r: TaskRow }) {
   return (
     <span className="pm-stage">
       <span className="pm-steps" aria-hidden="true">{s.map((x, i) => <i key={x} data-s={i < at ? 'd' : i === at ? 'c' : undefined} />)}</span>
-      <span>{r.stage ?? '—'}</span>
+      <span>{r.stage || '—'}</span>
     </span>
   );
 }

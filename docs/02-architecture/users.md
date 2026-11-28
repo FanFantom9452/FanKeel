@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-24
+last_verified: 2026-11-28
 source_of_truth: .fankeel/render.json, station-ui/src/components/Shell.tsx, assets/station-v2/index.html, lib/station.js, scripts/station.js, station-ui/package.json, lib/remote.js, hooks/pane.ts, lib/overview-fields.json, hooks/pane-svg.ts, station-ui/src/v3/pm/Shell.tsx, lib/station-v3-tasks.js
 ---
 

@@ -36,7 +36,7 @@ describe('Detail', () => {
     expect([...r3.querySelectorAll('.pm-miss')].map((e) => e.textContent)).toEqual(['缺', '缺']);
     expect(r3.querySelector('td.num')?.textContent).toBe('8');
     expect(screen.getByText('為什麼：推播服務偶爾回 503，馬上重送多半成功')).toBeTruthy();
-    expect(screen.getByText('為什麼：commit 訊息沒寫')).toBeTruthy();
+    expect(screen.getByText('為什麼：plan 任務沒寫')).toBeTruthy();
     expect(screen.getByText('另外 7 個 commit')).toBeTruthy();
     expect(document.querySelector('[data-block="detail-spend"] .pm-big')?.textContent).toBe('980K');
     const spend = [...document.querySelectorAll('[data-block="detail-spend"] tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent));
@@ -117,9 +117,9 @@ describe('Detail', () => {
   it('a stage report is read only when its details open, as plain text', async () => {
     const f = open(threadOf());
     await waitFor(() => expect(screen.getByText('看這站的全文')).toBeTruthy());
-    const url = '/station/files/read?project=F%3A%2Fws%2Ffankeel&path=.fankeel%2Fbuild%2Ftask-20261126T090000%2Fsurvey.md';
+    const url = '/station/v3/s/s-T1/report?stage=survey';
     expect(f.mock.calls.map((c) => String(c[0]))).not.toContain(url);
-    f.mockImplementation(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input) === url ? { path: 'survey.md', size: 9, binary: false, tooBig: false, text: '# survey 全文', claimedBy: null } : threadOf())));
+    f.mockImplementation(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input) === url ? { text: '# survey 全文', tooBig: false } : threadOf())));
     const d = screen.getByText('看這站的全文').closest('details') as HTMLDetailsElement;
     d.open = true;
     fireEvent(d, new Event('toggle'));
@@ -176,6 +176,23 @@ describe('Detail', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('Detail empty values', () => {
+  it("a row with no stage says — in the head line and the chain's label", async () => {
+    serve(() => threadOf());
+    render(<Detail id="T1" row={rowOf('T1', { stage: '' })} onClose={() => {}} />);
+    await screen.findByText('推播走 lib/webpush.js，失敗時直接丟掉');
+    expect(document.querySelector('[data-block="detail-head"] p.pm-dim')?.textContent).toBe('fankeel · plan 6/6 · —');
+    expect(document.querySelector('.pm-chain')?.getAttribute('aria-label')).toBe('七站，現在在 —');
+  });
+
+  // lib/thread.js 在 no-ids 時放一列 id 為 '-' 的佔位：標題不寫它。
+  it("a spec with no R ids heads the thread with 缺 1 and no '-' id", async () => {
+    serve(() => threadOf({ state: 'no-ids', reqs: [{ id: '-', text: 'spec 沒有 R 編號', components: [], tasks: [], commits: [], evidence: [], gaps: ['task', 'commit', 'evidence'], more: { commits: 0, evidence: 0 } }] }));
+    render(<Detail id="T1" row={rowOf('T1')} onClose={() => {}} />);
+    await waitFor(() => expect(document.querySelector('#pm-t-h small')?.textContent).toBe('缺 1'));
   });
 });
 

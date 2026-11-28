@@ -1,7 +1,7 @@
 // station-ui/src/v3/pm-tabs/index.test.tsx — 五個 tab 的登記名：pm-<tab> 各畫自己的 tab；花費 tab 把外框給的 query 原樣交給現有的花費頁；換跨任務 tab 時只看缺與專案選單從頭來。
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { fetchThreads } from '../pm/api';
+import { fetchTasks, fetchThreads } from '../pm/api';
 import { registerPage } from '../pages';
 import type { PageView } from '../pages';
 
@@ -38,5 +38,26 @@ describe('pm tabs', () => {
     await screen.findByText('做了 x');
     expect(screen.getByRole('button', { name: '只看缺' }).getAttribute('aria-pressed')).toBe('false');
     expect([...(screen.getByLabelText('專案') as HTMLSelectElement).options].map((o) => o.value)).toEqual(['', 'beta']);
+  });
+  // 外框把 ?project= 抄到 專案、需求、Commit、證據 的連結上：tab 要照它篩，不然連結帶的專案沒有作用。
+  it('a ?project= in the query starts Commit filtered to that project, sent to the server', async () => {
+    const got = await pages();
+    vi.mocked(fetchThreads).mockClear();
+    vi.mocked(fetchThreads).mockImplementation((() => Promise.resolve({ rows: [{ stamp: 't2', title: '任務 t2', project: 'beta', req: 'R1', sha: 'abcdef1234', subject: '做了 y', why: '', files: [] }], next: null })) as never);
+    render(got.get('pm-commits')!({ id: null, query: new URLSearchParams('project=beta') }));
+    await screen.findByText('做了 y');
+    expect(vi.mocked(fetchThreads).mock.calls.map((c) => c[2])).toEqual(['beta']);
+    expect((screen.getByLabelText('專案') as HTMLSelectElement).value).toBe('beta');
+  });
+  it('a ?project= in the query shows only that project in 專案, with a way back to all', async () => {
+    const got = await pages();
+    const row = (stamp: string, project: string) => ({ stamp, title: '任務 ' + stamp, project, root: 'F:/ws', stage: 'build', route: [], state: 'running', planDone: 1, planTotal: 2, gaps: 0, tokens: 1000, sessions: ['s-' + stamp] });
+    vi.mocked(fetchTasks).mockImplementation((() => Promise.resolve({ rows: [row('t1', 'alpha'), row('t2', 'beta')], next: null })) as never);
+    const { container } = render(got.get('pm-projects')!({ id: null, query: new URLSearchParams('project=beta') }));
+    await screen.findByText('任務 t2');
+    expect([...container.querySelectorAll('tbody[data-project]')].map((t) => t.getAttribute('data-project'))).toEqual(['beta']);
+    expect(screen.queryByText('任務 t1')).toBeNull();
+    expect(container.querySelector('.pj-head p')?.textContent).toBe('1 個專案 · 1 個任務');
+    expect(screen.getByRole('link', { name: '看全部專案' }).getAttribute('href')).toBe('#/pm/projects');
   });
 });

@@ -6,9 +6,10 @@ import { CrossTab } from './CrossTab';
 import { ProjectsTab } from './ProjectsTab';
 import { SpendTab } from './SpendTab';
 
-registerPage('pm-projects', () => createElement(ProjectsTab));
+// 外框把 ?project= 抄到專案、需求、Commit、證據的連結上：這四個 tab 照它篩。
+registerPage('pm-projects', ({ query }) => createElement(ProjectsTab, { project: query.get('project') ?? '' }));
 // 三個跨任務 tab 是同一個 CrossTab：各帶 key，換 tab 時只看缺與看過的專案從頭來，不沿用上一個 tab 的。
-registerPage('pm-reqs', () => createElement(CrossTab, { kind: 'req', key: 'req' }));
-registerPage('pm-commits', () => createElement(CrossTab, { kind: 'commit', key: 'commit' }));
-registerPage('pm-evidence', () => createElement(CrossTab, { kind: 'evidence', key: 'evidence' }));
+registerPage('pm-reqs', ({ query }) => createElement(CrossTab, { kind: 'req', key: 'req', project: query.get('project') ?? '' }));
+registerPage('pm-commits', ({ query }) => createElement(CrossTab, { kind: 'commit', key: 'commit', project: query.get('project') ?? '' }));
+registerPage('pm-evidence', ({ query }) => createElement(CrossTab, { kind: 'evidence', key: 'evidence', project: query.get('project') ?? '' }));
 registerPage('pm-spend', ({ query }) => createElement(SpendTab, { query }));

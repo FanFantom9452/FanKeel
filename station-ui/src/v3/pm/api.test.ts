@@ -34,7 +34,8 @@ describe('pm/api.ts', () => {
     expect(threadPath('a/b')).toBe('/station/v3/s/a%2Fb/thread');
     expect(threadsPath('evidence', 'c3', 'F:/ws')).toBe('/station/v3/threads?kind=evidence&cursor=c3&limit=100&project=F%3A%2Fws');
     expect(threadsPath('req')).toBe('/station/v3/threads?kind=req&limit=100');
-    expect(reportPath('F:/ws', 'a/b.md')).toBe('/station/files/read?project=F%3A%2Fws&path=a%2Fb.md');
+    // build/ 被 .fankeel/.gitignore 忽略，/station/files/read 只給 tracked 路徑：報告走 session 自己的 report 路，只帶站名。
+    expect(reportPath('a/b', 'design')).toBe('/station/v3/s/a%2Fb/report?stage=design');
   });
   it('writes tokens in K', () => {
     expect([tokText(0), tokText(980_000), tokText(12_400_000), tokText(400)]).toEqual(['0', '980K', '12,400K', '1K']);

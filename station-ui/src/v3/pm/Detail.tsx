@@ -1,6 +1,6 @@
 // station-ui/src/v3/pm/Detail.tsx — 任務右側詳情（design §3 R13；mockup.html 的 detail-head、detail-gate、gate-actions、detail-thread、detail-code、detail-spend）。
 // 選到一列才讀 /station/v3/s/<session id>/thread（R20，D 組的 route 只收 session id）：用這個任務第一個 session；列還沒載到時，網址上的 id 不是 stamp 才拿來用。
-// 一站的報告全文（R22）在它的 <details> 打開時才讀 /station/files/read，共用渲染器落地前照純文字放進 <pre>。
+// 一站的報告全文（R22）在它的 <details> 打開時才讀 /station/v3/s/<session id>/report?stage=，共用渲染器落地前照純文字放進 <pre>。
 // 花費（R13）是需求線回的 spend：各站 token 旁邊放同專案已落地任務的中位數，沒有可比的任務時放「—」。
 // 去批准送 gate 的 (Recommended) 選項，走 ../api.ts 的 postForm('/answer')，與 GateAnswer 送的欄位相同。640 寬以下整頁蓋上、批准列釘在底部（pm.css）。
 import { useState } from 'react';
@@ -22,13 +22,13 @@ const STAMP = /^\d{8}T\d{6}$/;
 const whyOf = (status: number, text: string) =>
   status === 409 ? '這關已經不在等了' : status === 0 ? 'station 沒回應，再按一次' : 'station 回了 ' + status + (text.trim() ? '：' + text.trim().split('\n')[0] : '');
 
-function Report({ root, path }: { root: string; path: string }) {
+function Report({ sid, stage, path }: { sid: string; stage: string; path: string }) {
   const [got, setGot] = useState<string | null>(null);
   const load = (open: boolean) => {
     if (!open || got !== null) return;
     setGot('讀取中…');
-    fetchReport(root, path).then(
-      (f) => setGot(f.text ?? (f.tooBig ? '報告太大，到檔案頁看' : '這份報告不是文字檔')),
+    fetchReport(sid, stage).then(
+      (f) => setGot(f.tooBig || f.text === null ? '報告超過 2 MB，這裡不顯示' : f.text),
       (e) => setGot('讀不到報告：' + (e instanceof Error ? e.message : String(e))),
     );
   };
@@ -84,7 +84,7 @@ function GateBox({ row, sid, thread, stale }: { row: TaskRow | null; sid: string
           <ol>{said.map((s) => (
             <li key={s.stage}><b>{s.stage}</b>
               {s.plain && PLAIN.map(([k, l]) => <span key={k}><em>{l}</em>{s.plain?.[k]}</span>)}
-              {s.path && row && <Report root={row.root} path={s.path} />}
+              {s.path && <Report sid={sid} stage={s.stage} path={s.path} />}
             </li>
           ))}</ol>
         </details>
@@ -111,7 +111,8 @@ function ThreadBox({ thread }: { thread: ThreadPayload }) {
   }
   const rs = thread.reqs;
   const gaps = thread.state === 'no-ids' ? 1 : rs.filter((r) => r.gaps.length > 0).length;
-  const span = rs.length ? rs[0].id + (rs.length > 1 ? '–' + rs[rs.length - 1].id : '') + ' · ' : '';
+  // no-ids 的那一列是 lib/thread.js 的佔位（id '-'），不是編號：標題只寫缺幾段。
+  const span = rs.length && thread.state === 'ok' ? rs[0].id + (rs.length > 1 ? '–' + rs[rs.length - 1].id : '') + ' · ' : '';
   return (
     <section className="pm-sec" data-block="detail-thread" id="pm-th" aria-labelledby="pm-t-h">
       <h3 id="pm-t-h">需求線 <small>{span}{gaps ? '缺 ' + gaps : '都對上了'}</small><a href={hrefPm('reqs')}>在需求表看</a></h3>
@@ -135,7 +136,7 @@ function CodeBox({ thread }: { thread: ThreadPayload }) {
         <ul className="pm-cm">{list.slice(0, 6).map((c) => (
           <li key={c.sha}>
             <code>{c.sha.slice(0, 7)}</code><span dir="auto">{c.subject}</span>
-            <span className="pm-why">{c.why ? '為什麼：' + c.why : <span className="pm-dim">為什麼：commit 訊息沒寫</span>}</span>
+            <span className="pm-why">{c.why ? '為什麼：' + c.why : <span className="pm-dim">為什麼：plan 任務沒寫</span>}</span>
             {c.files[0] && <span className="pm-at" title={c.files.join('\n')}>{c.files[0]}</span>}
           </li>
         ))}</ul>
@@ -187,8 +188,8 @@ export function Detail({ id, row, onClose, absent }: { id: string; row: TaskRow 
         </nav>
         <button type="button" className="pm-x" aria-label="關閉詳情" data-action="close-detail" onClick={onClose}>×</button>
         <h2 dir="auto">{title}</h2>
-        {row && <p className="pm-dim">{row.project} · plan {row.planTotal ? row.planDone + '/' + row.planTotal : '—'} · {row.stage ?? '—'}</p>}
-        <Chain route={row?.route ?? []} stage={row?.stage ?? null} />
+        {row && <p className="pm-dim">{row.project} · plan {row.planTotal ? row.planDone + '/' + row.planTotal : '—'} · {row.stage || '—'}</p>}
+        <Chain route={row?.route ?? []} stage={row?.stage || null} />
         <p className="pm-jump">
           <button type="button" onClick={() => jump('pm-th')}>需求線</button>
           <button type="button" onClick={() => jump('pm-dc')}>程式</button>

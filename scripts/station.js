@@ -932,9 +932,9 @@ async function serve(opts) {
         // /v3 pages poll instead of station-data.js, built by lib/station-v3.js, lib/station-v3-spend.js,
         // lib/station-v3-card.js and lib/station-v3-tasks.js. Each 200 carries a weak ETag of its body, and a request whose
         // If-None-Match names it gets 304 with nothing after the headers. `nowMs` is floored to V3_TICK and
-        // handed to nowOf, sessionsOf, spendOf, cardOf and tabOf alike, so polls inside one tick with nothing moved build the same body. The `tasks`, `threads` and `thread` branches take no `nowMs`: their bodies do not depend on the clock. `opts.clock` is the tests' clock.
+        // handed to nowOf, sessionsOf, spendOf, cardOf and tabOf alike, so polls inside one tick with nothing moved build the same body. The `tasks`, `threads`, `thread` and `report` branches take no `nowMs`: their bodies do not depend on the clock. `opts.clock` is the tests' clock.
         // An error answer (400, 404, 405, 500) carries no ETag.
-        const v3Hit = /^\/station\/v3\/(now\.json|sessions|spend|tasks|threads|s\/([0-9A-Za-z-]+)\/(card|gate|thread|tab\/([a-z]+)))$/.exec(url.pathname);
+        const v3Hit = /^\/station\/v3\/(now\.json|sessions|spend|tasks|threads|s\/([0-9A-Za-z-]+)\/(card|gate|thread|report|tab\/([a-z]+)))$/.exec(url.pathname);
         if (v3Hit) {
             const v3 = (code, value) => {
                 const text = JSON.stringify(value);
@@ -1002,6 +1002,11 @@ async function serve(opts) {
                 if (v3Hit[3] === 'thread') {
                     const out = require('../lib/station-v3-tasks.js').threadPayloadOf(root, id, { memo: focusMemo, model: sharedModel() });
                     return out ? v3(200, out) : v3(404, { error: 'no such session' });
+                }
+                // PM station R22: one stage's report, by stage name off the session's own route.
+                if (v3Hit[3] === 'report') {
+                    const out = require('../lib/station-v3-tasks.js').reportOf(root, id, q.get('stage') || '');
+                    return out ? v3(out.code, out.body) : v3(404, { error: 'no such session' });
                 }
                 const with3 = { model: sharedModel(), memo: focusMemo, nowMs };
                 const out = tab === undefined ? card.cardOf(root, id, with3) : card.tabOf(root, id, tab, with3);

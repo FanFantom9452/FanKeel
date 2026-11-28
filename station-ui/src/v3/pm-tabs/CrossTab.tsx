@@ -15,7 +15,7 @@ const BLOCK: Record<ThreadKind, string> = { req: 'tab-reqs', commit: 'tab-commit
 const COLS: Record<ThreadKind, string[]> = { req: ['需求', '元件', '任務', 'commit', '證據'], commit: ['commit', '做了什麼', '為什麼', '檔案'], evidence: ['主張', '證據'] };
 const EMPTY: Record<ThreadKind, string> = { req: '還沒有需求：design 站之後才有需求線。', commit: '還沒有帶需求編號的 commit。', evidence: '還沒有證據列。' };
 const Miss = () => <span className="pj-miss"><CircleAlert aria-hidden="true" />缺</span>;
-/** 只看缺留下哪些列：R 有缺的一段、commit 沒寫為什麼、證據沒有出處。 */
+/** 只看缺留下哪些列：R 有缺的一段、commit 所屬 plan 任務沒寫目的（lib/thread.js 給空的 why）、證據沒有出處。 */
 const GAP: { [K in ThreadKind]: (r: KindRow[K]) => boolean } = { req: (r) => r.gaps.length > 0, commit: (r) => !r.why, evidence: (r) => !r.proof };
 const hasGap = (kind: ThreadKind, r: AnyRow): boolean => (GAP[kind] as (x: AnyRow) => boolean)(r);
 
@@ -45,11 +45,13 @@ function EvidenceCells({ r }: { r: KindRow['evidence'] }) {
   return <><th scope="row" dir="auto">{r.claim}</th><td dir="auto">{r.proof || <Miss />}</td></>;
 }
 
-export function CrossTab({ kind }: { kind: ThreadKind }) {
-  const [project, setProject] = useState(''), [onlyGaps, setOnlyGaps] = useState(false);
+// project：外框網址的 ?project=（從專案連進來時帶著），當專案篩選的起點。
+export function CrossTab({ kind, project: first = '' }: { kind: ThreadKind; project?: string }) {
+  const [project, setProject] = useState(first), [onlyGaps, setOnlyGaps] = useState(false);
   const p = usePages<AnyRow>((c) => fetchThreads(kind, c, project || undefined) as Promise<Page<AnyRow>>, kind + '|' + project);
   // 選了一個專案後 server 只回那個專案的列：已看過的專案留在選單裡，才換得回去。
   const seen = useRef(new Set<string>());
+  if (project) seen.current.add(project);
   for (const r of p.rows) seen.current.add(r.project);
   const projects = [...seen.current].sort();
   const rows = onlyGaps ? p.rows.filter((r) => hasGap(kind, r)) : p.rows;

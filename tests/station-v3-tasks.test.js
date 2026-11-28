@@ -434,3 +434,32 @@ test('GET /station/v3/s/<id>/thread and /station/v3/threads answer with ETags, 4
     assert.deepEqual(JSON.parse(kind.text), { error: 'kind is req, commit or evidence' });
     assert.equal((await get(s.port, '/station/v3/threads?kind=req&limit=0')).status, 400);
 }));
+
+// R22: build/ is git-ignored (.fankeel/.gitignore), so /station/files/read — tracked paths only — never
+// served a stage report; /report reads the one the session's own record names.
+test('GET /station/v3/s/<id>/report?stage= serves that stage\'s report from the ignored build folder, and refuses a stage off the route', () => served(async (s) => {
+    const data = registry.readSession(s.ws, B);
+    const file = handoff.handoffPath(s.ws, data, 'design', handoff.lapOf(data, 'design'));
+    write(file, '# design 全文\n');
+    const tracked = await get(s.port, '/station/files/read?' + new URLSearchParams({ project: s.ws, path: path.relative(s.ws, file).replace(/\\/g, '/') }));
+    assert.notEqual(tracked.status, 200);
+    const got = await get(s.port, '/station/v3/s/' + B + '/report?stage=design');
+    assert.equal(got.status, 200, got.text);
+    assert.deepEqual(JSON.parse(got.text), { text: '# design 全文\n', tooBig: false });
+    assert.equal((await get(s.port, '/station/v3/s/' + B + '/report?stage=design', { 'if-none-match': got.headers.etag })).status, 304);
+    const none = await get(s.port, '/station/v3/s/' + B + '/report?stage=plan');
+    assert.equal(none.status, 404);
+    for (const bad of ['', 'land', '../design', 'build/../../x']) {
+        const no = await get(s.port, '/station/v3/s/' + B + '/report?stage=' + encodeURIComponent(bad));
+        assert.equal(no.status, 400, bad + ' ' + no.text);
+    }
+    assert.equal((await get(s.port, '/station/v3/s/ffffffff-0000-4000-8000-000000000000/report?stage=design')).status, 404);
+}));
+
+test('reportOf says tooBig, with no text, for a report past FILE_MAX', () => {
+    const f = entry();
+    const file = handoff.handoffPath(f.root, f.data, 'design', 1);
+    write(file, '');
+    fs.truncateSync(file, require('../lib/files.js').FILE_MAX + 1);
+    assert.deepEqual(tasks.reportOf(f.root, SID, 'design'), { code: 200, body: { text: null, tooBig: true } });
+});
