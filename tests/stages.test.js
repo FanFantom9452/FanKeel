@@ -966,7 +966,7 @@ test('a stage in station.link prints only await\'s gate lines; a stage off it ad
   const all = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'];
   const ruleOf = (stage, values) => controlFor(stage, Object.assign({ 'stage.agents': all }, values), { handoff: '/r/h.md' }).rules.find((r) => r.startsWith('Print the `gate page:`/'));
   const LINK_TEXT = 'Print the `gate page:`/`phone:` lines, await\'s else injected, or `station 沒開`, then read /r/h.md';
-  const REPORT_TEXT = 'Print the `gate page:`/`phone:` lines, await\'s else injected, or `station 沒開` and the report\'s text above its gate block, then read /r/h.md';
+  const REPORT_TEXT = 'Print the `gate page:`/`phone:` lines, await\'s else injected, or `station 沒開` + report text, then read /r/h.md';
   for (const stage of all) {
     const rule = ruleOf(stage, {});
     assert.ok(rule && rule.startsWith(LINK_TEXT), stage + ': ' + rule);

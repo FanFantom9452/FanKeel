@@ -85,7 +85,7 @@ test('lists nest one level, any deeper indent joins that level; an indented line
 
 test('tables scroll in their own box, quotes and code keep their shape, and markup is escaped', () => {
     const got = mdhtml.reportHtml('| a | b |\n|---|---|\n| 1 | lib/x.js:2 |\n\n> quoted\n> twice\n\n```js\nif (a < b) x();\n```\n\n<script>alert(1)</script> [ok](docs/x.md) [bad](javascript:alert(1))\n').html;
-    assert.match(got, /<div class="md-table" role="region" tabindex="0"><table><thead><tr><th>a<\/th><th>b<\/th><\/tr><\/thead><tbody><tr><td>1<\/td><td><a class="md-ref" href="#\/files\?path=lib%2Fx\.js&mode=content&line=2">lib\/x\.js:2<\/a><\/td><\/tr><\/tbody><\/table><\/div>/);
+    assert.match(got, /<div class="md-table" role="region" tabindex="0" aria-label="表格：a、b"><table><thead><tr><th>a<\/th><th>b<\/th><\/tr><\/thead><tbody><tr><td>1<\/td><td><a class="md-ref" href="#\/files\?path=lib%2Fx\.js&mode=content&line=2">lib\/x\.js:2<\/a><\/td><\/tr><\/tbody><\/table><\/div>/);
     assert.match(got, /<blockquote><p>quoted<br>twice<\/p><\/blockquote>/);
     assert.match(got, /<pre><code>if \(a &lt; b\) x\(\);<\/code><\/pre>/);
     assert.ok(!got.includes('<script>'));

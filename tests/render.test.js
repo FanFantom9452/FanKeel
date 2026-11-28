@@ -828,6 +828,20 @@ test('every controlled stage\'s block stays under the 2,400-character cap at a r
   }
 });
 
+// With station.link empty every stage takes REPORT_RULE, the longer rule; the
+// cap holds for it too, at every controlled stage and from both renderers.
+test('with station.link empty every controlled stage block stays under the 2,400-character cap, from render and from renderResume', () => {
+  const { renderResume } = require('../lib/render.js');
+  const on = { values: { 'stage.agents': NAMES.slice(), 'station.link': [] }, sources: {}, unreadable: [] };
+  for (const stage of NAMES) {
+    const mine = entry(MINE, { stage, started: '2026-09-19T09:30:12.345Z' });
+    for (const [from, out] of [['render', render({ mine, others: [], now: NOW, root: '/r', profile: on })], ['renderResume', renderResume({ mine, profile: on, root: '/r' })]]) {
+      assert.ok(out.includes("or `station 沒開` + report text"), stage + " " + from + " did not take the report rule");
+      assert.ok(sizeAtReference(out) < 2400, 'a controlled ' + stage + ' block from ' + from + ' with station.link empty is ' + sizeAtReference(out) + ' chars');
+    }
+  }
+});
+
 // gate-report §1 (docs/90-agent/plans/2026-11-28-gate-report-design.md): a
 // controlled stage's block carries the gate page links too, so its controller
 // has them when await.js prints none (a group brain's report, a workflow or a
