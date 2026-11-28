@@ -405,14 +405,23 @@ function addTodo(file, entry) {
 // `lib/todo.js`'s `add`, the one writer, with the body the form sent, and the
 // same before-and-after `check()` on the project directory decides — a
 // problem the folder has now that it did not have before (a dead link; a `thin body` is only a warning now) is the refusal, and the file comes out again.
+// todo-acceptance §2: the body passes the entry lint `todo.js new` runs
+// (lib/todolint.js, as a decision entry with no --from) before anything is
+// written, and the entry carries the accept: hash of its three sections —
+// without it todo-check's `no accept` is a new problem and refuses it below.
 function addTodoFile(dir, text, link, body) {
     if (!String(text || '').trim()) return { status: 400, text: 'empty entry — nothing to write' };
+    const { lint, acceptHash } = require('../lib/todolint.js');
     const key = (p) => p.kind + '\n' + p.detail;
     const had = new Map();
     for (const p of todoCheck.check(dir).problems) had.set(key(p), (had.get(key(p)) || 0) + 1);
+    const filed = String(body || '').trim();
     let made;
     try {
-        made = todoFiles.add(dir, Object.assign(todoFiles.fromLine(text, link, 'decision'), { body: String(body || '').trim() }));
+        const fields = todoFiles.fromLine(text, link, 'decision');
+        const said = lint(filed, { state: fields.state, froms: [], root: dir, plugin: path.join(__dirname, '..') });
+        if (said.length) return { status: 400, text: 'entry lint — ' + said.join('\n') };
+        made = todoFiles.add(dir, Object.assign(fields, { body: filed, accept: acceptHash(filed) }));
     } catch (e) {
         return { status: 400, text: e.message };
     }
