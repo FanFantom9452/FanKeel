@@ -932,9 +932,9 @@ async function serve(opts) {
         // /v3 pages poll instead of station-data.js, built by lib/station-v3.js, lib/station-v3-spend.js,
         // lib/station-v3-card.js and lib/station-v3-tasks.js. Each 200 carries a weak ETag of its body, and a request whose
         // If-None-Match names it gets 304 with nothing after the headers. `nowMs` is floored to V3_TICK and
-        // handed to nowOf, sessionsOf, spendOf, cardOf and tabOf alike, so polls inside one tick with nothing moved build the same body. The `tasks` branch takes no `nowMs`: its body does not depend on the clock. `opts.clock` is the tests' clock.
+        // handed to nowOf, sessionsOf, spendOf, cardOf and tabOf alike, so polls inside one tick with nothing moved build the same body. The `tasks`, `threads` and `thread` branches take no `nowMs`: their bodies do not depend on the clock. `opts.clock` is the tests' clock.
         // An error answer (400, 404, 405, 500) carries no ETag.
-        const v3Hit = /^\/station\/v3\/(now\.json|sessions|spend|tasks|s\/([0-9A-Za-z-]+)\/(card|gate|tab\/([a-z]+)))$/.exec(url.pathname);
+        const v3Hit = /^\/station\/v3\/(now\.json|sessions|spend|tasks|threads|s\/([0-9A-Za-z-]+)\/(card|gate|thread|tab\/([a-z]+)))$/.exec(url.pathname);
         if (v3Hit) {
             const v3 = (code, value) => {
                 const text = JSON.stringify(value);
@@ -980,6 +980,15 @@ async function serve(opts) {
                     if (!Number.isInteger(limit) || limit < 1 || limit > 100) return v3(400, { error: 'limit is a whole number from 1 to 100' });
                     return v3(200, require('../lib/station-v3-tasks.js').tasksOf(sharedModel(), { cursor: q.get('cursor') || undefined, limit }));
                 }
+                // PM station R21: every task's R, commit or evidence rows, 100 a page, newest task first.
+                if (v3Hit[1] === 'threads') {
+                    const kind = q.get('kind') || 'req';
+                    if (!['req', 'commit', 'evidence'].includes(kind)) return v3(400, { error: 'kind is req, commit or evidence' });
+                    const limit = q.get('limit') ? Number(q.get('limit')) : 100;
+                    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return v3(400, { error: 'limit is a whole number from 1 to 100' });
+                    return v3(200, require('../lib/station-v3-tasks.js').threadsOf(sharedModel(),
+                        { kind, cursor: q.get('cursor') || undefined, limit, project: q.get('project') || '' }, { memo: focusMemo }));
+                }
                 const id = v3Hit[2];
                 const tab = v3Hit[4];
                 if (tab !== undefined && !V3_TABS.includes(tab)) return v3(400, { error: 'tab is ' + V3_TABS.join(', ') });
@@ -989,6 +998,11 @@ async function serve(opts) {
                 // gateOf's last gate, waiting or answered (its lastAnswer then set); null only when the
                 // session has no gate report and no gate out. No gate is an answer, not a miss: 200 with null.
                 if (v3Hit[3] === 'gate') return v3(200, card.gateOf(root, id, { memo: focusMemo }));
+                // PM station R20, R13: one task's thread, its stages' plain lines, the gate still out and its spend by stage.
+                if (v3Hit[3] === 'thread') {
+                    const out = require('../lib/station-v3-tasks.js').threadPayloadOf(root, id, { memo: focusMemo, model: sharedModel() });
+                    return out ? v3(200, out) : v3(404, { error: 'no such session' });
+                }
                 const with3 = { model: sharedModel(), memo: focusMemo, nowMs };
                 const out = tab === undefined ? card.cardOf(root, id, with3) : card.tabOf(root, id, tab, with3);
                 return out ? v3(200, out) : v3(404, { error: 'no such session' });
