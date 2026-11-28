@@ -1,4 +1,4 @@
-// station-ui/src/v3/pm/fixtures.ts — PM 外框測試的假資料：任務列與需求線照 plan index 共用介面的形狀；D 組的 route 還沒做，測試只對這些。
+// station-ui/src/v3/pm/fixtures.ts — PM 外框測試的假資料：任務列與需求線照 plan index 共用介面的形狀；這些假資料照 /station/v3/tasks、/s/<id>/thread 與 /threads 的回傳形狀。
 import { vi } from 'vitest';
 import type { TaskRow, ThreadPayload } from './api';
 

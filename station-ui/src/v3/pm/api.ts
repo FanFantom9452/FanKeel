@@ -3,7 +3,7 @@
 import { getJson } from '../api';
 
 export type TaskRow = {
-  stamp: string; title: string; project: string; root: string; stage: string | null; route: string[];
+  stamp: string; title: string; project: string; root: string; stage: string; route: string[];
   state: 'running' | 'gate' | 'stopped' | 'done'; planDone: number; planTotal: number; gaps: number; tokens: number; sessions: string[];
 };
 export type TasksPage = { rows: TaskRow[]; next: string | null };
