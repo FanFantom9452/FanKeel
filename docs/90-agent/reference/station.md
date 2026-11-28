@@ -383,7 +383,7 @@ says so in every tab but 任務卡
 question, the options, a free-text box and 用講的, 送出 held for five seconds, and beside it the board and the gate's report
 (`station-ui/src/components/GatePage.tsx:429`, `export function GateTab({ s, p, head = false }`). The report is
 the read of the newest handoff report of the session's current stage
-(`lib/gatereport.js:462`, `function read(root, data) {`), delivered in the detail's `gate`.
+(`lib/gatereport.js:464`, `function read(root, data) {`), delivered in the detail's `gate`.
 
 ### One session, opened
 
@@ -549,7 +549,7 @@ board first, since the editor writes the drawing's own. `checkBoard` takes
 `flip` on a view as a known key.
 
 `GET /station/board/<sessionId>/<name>.json` is what the gate page draws
-inline (`station-ui/src/components/GatePage.tsx:615`, `<Board src={'/station/board/' + encodeURIComponent(s.id) + '/' + encodeURIComponent(board) + '.json'`): `{ svg, check, changes, editable, root, dir, categories }` — the SVG (on a GET, `null`
+inline (`station-ui/src/components/GatePage.tsx:693`, `<Board src={'/station/board/' + encodeURIComponent(s.id) + '/' + encodeURIComponent(board) + '.json'`): `{ svg, check, changes, editable, root, dir, categories }` — the SVG (on a GET, `null`
 when the check has an error; an `edit` answer always carries the freshly rendered
 SVG of the edited board, even when its check still fails, since an edit is
 refused only for problems it adds), `checkBoard`'s result, the board's `<name>.changes.jsonl`,
@@ -608,14 +608,14 @@ The toast after a send, `HeldToast`, says what was sent and to whom and carries 
 (`station-ui/src/components/GateDrawer.tsx:215`, `export function HeldToast({ short, task, seconds, onUndo, onDismiss }: Held) {`).
 
 The Gate tab, the old gate page's screen, keeps the free-text answer and the mic. Its rail's `useMic`
-(`station-ui/src/components/GatePage.tsx:394`, `function useMic(free: string, setFree: Dispatch<SetStateAction<string>>) {`) fills the answer box with what it hears
+(`station-ui/src/components/GatePage.tsx:468`, `function useMic(free: string, setFree: Dispatch<SetStateAction<string>>) {`) fills the answer box with what it hears
 and sends nothing until 送出 is pressed; `answersOf` sends the picked option, or the typed words, or both
 (`station-ui/src/components/GatePage.tsx:41`, `export function answersOf(qs: Question[], picks: Picks, free: string): Record<string, string> | null {`), and
 a board mark rides along as a `標記：` line (`station-ui/src/components/GatePage.tsx:30`, `export function markLine(text: string, marks: BoardChange[]): string {`).
 `held`, in the old page's sense, is now whether the session has a question to answer: with none, the rail says the gate is answered in Claude
 Desktop or that the session is not at a gate, and only the second case makes the board read-only
-(`station-ui/src/components/GatePage.tsx:664`, `function NoAnswer({ waiting, id }: { waiting: boolean; id: string }) {`). The page is a left column, `gp-work`, of head, board and report, with the
-answer rail beside it (`station-ui/src/components/GatePage.tsx:610`, `<div className="gp-grid">`), and the old `.gt-frame`, `.gt-grid` and `gt-one` classes are gone.
+(`station-ui/src/components/GatePage.tsx:742`, `function NoAnswer({ waiting, id }: { waiting: boolean; id: string }) {`). The page is a left column, `gp-work`, of head, board and report, with the
+answer rail beside it (`station-ui/src/components/GatePage.tsx:688`, `<div className="gp-grid">`), and the old `.gt-frame`, `.gt-grid` and `gt-one` classes are gone.
 
 On `/m` there are four tabs in a bottom bar, 等你, Sessions, TODO and 回顧, at `#/`, `#/sessions`, `#/todo` and `#/review`, with the 等你 count on 等你
 (`station-ui/src/components/Mobile.tsx:109`, `{ key: 'inbox', label: '等你', href: '#/', Icon: Inbox }, { key: 'sessions', label: 'Sessions', href: '#/sessions', Icon: SquareTerminal },`;
