@@ -1119,6 +1119,7 @@ is corrected by the next one, not by rewriting this.
 | 每一關 gate 不再印 md 報告路徑，只給 station gate 頁、整份報告在網頁讀，要怎麼做、gate 渲染器要補什麼？ | [90-agent/judgements/2026-11-27-gate-station-only.md](90-agent/judgements/2026-11-27-gate-station-only.md) — *judged 2026-11-27, fable 5.2* |
 | Pane 右邊 tasks 分頁：survey 之後有時不顯示資料、build 進度條不見了，是哪裡壞、能不能做回來？ | [90-agent/judgements/2026-11-27-pane-build-progress.md](90-agent/judgements/2026-11-27-pane-build-progress.md) — *judged 2026-11-27, fable 5.2* |
 | Pane build 進度三種擺法，實際畫出來各長怎樣、放不放得進 512px，使用者看圖再選 | [90-agent/judgements/2026-11-27-pane-build-progress-2.md](90-agent/judgements/2026-11-27-pane-build-progress-2.md) — *judged 2026-11-27, fable 5.2* |
+| 前端設計該不該改成「先收集通用版型模板，再從模板調整」？ | [90-agent/judgements/2026-11-28-template-first-design.md](90-agent/judgements/2026-11-28-template-first-design.md) — *judged 2026-11-28, fable 5.2* |
 
 ## The five scanners
 
