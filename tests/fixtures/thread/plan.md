@@ -33,3 +33,4 @@ Sends the daily summary.
 | R2 | 重試之間等一秒 | Task 1 |
 | R3 | 失敗寫進日誌 | struck — 併入 R1 |
 | R4 | 每天寄一封摘要 | Task 2 |
+| R5 | 摘要附上圖表 | struck |

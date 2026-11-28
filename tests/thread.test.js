@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { summaryOf } = require('../lib/thread.js');
+const { coverageOf } = require('../lib/plantasks.js');
 const tmp = require('./tmp.js');
 
 const FIX = path.join(__dirname, 'fixtures', 'thread');
@@ -47,6 +48,13 @@ test('summaryOf counts done tasks and the Coverage rows whose task is not comple
 test('summaryOf has no gap once every covered task is complete, and skips a struck row', () => {
   const root = lay({ ...DEMO, '.fankeel/build/demo/progress.md': progress(BOTH) });
   assert.deepEqual(summaryOf(root, STAMP), { planDone: 2, planTotal: 3, gaps: 0 });
+});
+
+test('summaryOf skips a bare struck row, whose reason reads empty', () => {
+  const bare = coverageOf(fs.readFileSync(path.join(FIX, 'plan.md'), 'utf8')).filter((r) => r.id && r.struck === '');
+  assert.equal(bare.length, 1);
+  const root = lay({ ...DEMO, '.fankeel/build/demo/progress.md': progress(BOTH) });
+  assert.equal(summaryOf(root, STAMP).gaps, 0);
 });
 
 test('summaryOf reads a split plan through its index, each group plan with its own ledger', () => {
