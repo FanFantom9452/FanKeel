@@ -1,4 +1,6 @@
-// station-ui/src/v3/pm-tabs/ProjectsTab.test.tsx — 專案 tab：依專案分組、組標題的任務數、n/m 與 token 加總、收合一組、再載 100 列、讀取中／讀不到／還沒有任務。
+// station-ui/src/v3/pm-tabs/ProjectsTab.test.tsx — 專案 tab：依專案分組、組標題的任務數、n/m 與 token 加總、收合一組、再載 100 列、讀取中／讀不到與重試／還沒有任務、空頁帶 next 只給再載；tabs.css 的 class 不跟 E 的 pm.css、shell.css 撞。
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { fetchTasks } from '../pm/api';
@@ -17,14 +19,14 @@ describe('ProjectsTab', () => {
     answer([task('t1', 'fankeel'), task('t2', 'lab-notes', { state: 'gate', planDone: 0, planTotal: 0, gaps: 2, tokens: 0 }), task('t3', 'fankeel', { planDone: 2, planTotal: 5, tokens: 20_000 })]);
     const { container } = render(<ProjectsTab />);
     await waitFor(() => expect(container.querySelectorAll('tbody')).toHaveLength(2));
-    expect([...container.querySelectorAll('.pm-gh button')].map((b) => b.textContent)).toEqual(['fankeel2 個任務 · plan 3/8 · 1,000K', 'lab-notes1 個任務 · plan — · 0']);
-    expect(container.querySelector('.pm-head')?.textContent).toBe('專案2 個專案 · 3 個任務');
+    expect([...container.querySelectorAll('.pj-gh button')].map((b) => b.textContent)).toEqual(['fankeel2 個任務 · plan 3/8 · 1,000K', 'lab-notes1 個任務 · plan — · 0']);
+    expect(container.querySelector('.pj-head')?.textContent).toBe('專案2 個專案 · 3 個任務');
     expect(screen.getByRole('link', { name: '任務 t3' }).getAttribute('href')).toBe('#/pm/tasks/t3');
     const t2 = screen.getByRole('link', { name: '任務 t2' }).closest('tr')!;
     expect(within(t2).getByText('等你批准')).toBeTruthy();
     expect(t2.textContent).toContain('缺 2');
-    expect(t2.querySelectorAll('.pm-steps i')).toHaveLength(7);
-    expect(t2.querySelector('.pm-steps i.c')).not.toBeNull();
+    expect(t2.querySelectorAll('.pj-steps i')).toHaveLength(7);
+    expect(t2.querySelector('.pj-steps i.c')).not.toBeNull();
     expect(fetchTasks).toHaveBeenCalledTimes(1);
   });
   it('folds a group away and back from its head', async () => {
@@ -44,11 +46,11 @@ describe('ProjectsTab', () => {
     answer([task('t2', 'fankeel', { tokens: 20_000 })]);
     const { container } = render(<ProjectsTab />);
     const more = await screen.findByRole('button', { name: '再載 100 列' });
-    expect(container.querySelector('.pm-head p')?.textContent).toBe('1 個專案 · 1 個任務，只算已載入的列');
+    expect(container.querySelector('.pj-head p')?.textContent).toBe('1 個專案 · 1 個任務，只算已載入的列');
     fireEvent.click(more);
     await screen.findByRole('link', { name: '任務 t2' });
     expect(vi.mocked(fetchTasks).mock.calls.map((c) => c[0])).toEqual([undefined, 'c2']);
-    expect(container.querySelector('.pm-gh button')?.textContent).toBe('fankeel2 個任務 · plan 2/6 · 1,000K');
+    expect(container.querySelector('.pj-gh button')?.textContent).toBe('fankeel2 個任務 · plan 2/6 · 1,000K');
     expect(screen.queryByRole('button', { name: '再載 100 列' })).toBeNull();
   });
   it('shows a grey block while loading, says why when the read fails, and says 還沒有任務 when there are none', async () => {
@@ -66,5 +68,50 @@ describe('ProjectsTab', () => {
     const c = render(<ProjectsTab />);
     expect(await screen.findByText('還沒有任務。')).toBeTruthy();
     expect(tab(c.container).getAttribute('data-state')).toBe('empty');
+  });
+  it('an empty page that still has a next cursor offers only 再載 100 列, not 還沒有任務', async () => {
+    answer([], 'c2');
+    answer([task('t1', 'fankeel')]);
+    const { container } = render(<ProjectsTab />);
+    const more = await screen.findByRole('button', { name: '再載 100 列' });
+    expect(screen.queryByText('還沒有任務。')).toBeNull();
+    expect(tab(container).getAttribute('data-state')).toBeNull();
+    fireEvent.click(more);
+    await screen.findByRole('link', { name: '任務 t1' });
+    expect(vi.mocked(fetchTasks).mock.calls.map((c) => c[0])).toEqual([undefined, 'c2']);
+    expect(tab(container).getAttribute('data-state')).toBeNull();
+  });
+  it('a failed first read offers 重試, which reads the first page again', async () => {
+    vi.mocked(fetchTasks).mockRejectedValueOnce(new Error('503 serve down'));
+    answer([task('t1', 'fankeel')]);
+    render(<ProjectsTab />);
+    const alert = await screen.findByRole('alert');
+    fireEvent.click(within(alert).getByRole('button', { name: '重試' }));
+    await screen.findByRole('link', { name: '任務 t1' });
+    expect(vi.mocked(fetchTasks).mock.calls.map((c) => c[0])).toEqual([undefined, undefined]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+// 一個全域 bundle：tabs.css 後載入，同名 class 會蓋掉 E 的任務 tab（pm.css）與外框（shell.css）。
+const selectors = (file: string): string[] => {
+  const style = document.createElement('style');
+  style.textContent = readFileSync(resolve(__dirname, file), 'utf8');
+  document.head.append(style);
+  const out: string[] = [];
+  const walk = (rules: CSSRuleList) => { for (const r of rules) { if (r instanceof CSSStyleRule) out.push(...r.selectorText.split(',').map((x) => x.trim())); else if (r instanceof CSSGroupingRule) walk(r.cssRules); } };
+  walk((style.sheet as CSSStyleSheet).cssRules);
+  style.remove();
+  return out;
+};
+const classesOf = (sels: string[]) => new Set(sels.flatMap((x) => [...x.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((m) => m[1])));
+describe('tabs.css', () => {
+  it('scopes every selector under a pj- class and defines no class that pm.css, shell.css or Work.css define', () => {
+    const mine = selectors('tabs.css');
+    expect(mine.length).toBeGreaterThan(10);
+    expect(mine.filter((x) => !/\.pj-/.test(x))).toEqual([]);
+    const theirs = classesOf([...selectors('../pm/pm.css'), ...selectors('../pm/shell.css'), ...selectors('../../components/Work.css')]);
+    expect(theirs.size).toBeGreaterThan(10);
+    expect([...classesOf(mine)].filter((c) => c.startsWith('pj-') && theirs.has(c))).toEqual([]);
   });
 });

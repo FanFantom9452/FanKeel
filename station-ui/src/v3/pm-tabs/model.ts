@@ -1,5 +1,5 @@
 // station-ui/src/v3/pm-tabs/model.ts — 專案、需求、Commit、證據 四個 tab 共用的型別與純函式（spec §3 第 4、6 條）：形狀照 plan index 的共用介面
-// （/station/v3/tasks、/station/v3/threads），usePages 一次讀一頁 100 列、往後接；換 key 從頭讀，舊 key 的回應丟掉。
+// （/station/v3/tasks、/station/v3/threads），usePages 一次讀一頁 100 列、往後接；換 key 或 reload 從頭讀，舊 key 的回應丟掉。
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TaskRow } from '../pm/api';
 
@@ -15,7 +15,7 @@ export type Owner = { stamp: string; project: string; title: string };
 export type ThreadKind = 'req' | 'commit' | 'evidence';
 export type KindRow = { req: Owner & ReqItem; commit: Owner & CommitItem; evidence: Owner & EvidenceItem };
 export type ProjectGroup = { project: string; rows: TaskRow[]; count: number; planDone: number; planTotal: number; tokens: number };
-export type Pages<T> = { rows: T[]; next: string | null; loading: boolean; error: string | null; more(): void };
+export type Pages<T> = { rows: T[]; next: string | null; loading: boolean; error: string | null; more(): void; reload(): void };
 
 /** 狀態 → [mockup 的 data-s, 表上的字]。 */
 export const STATE: Record<TaskState, [string, string]> = { running: ['run', '在跑'], gate: ['wait', '等你批准'], stopped: ['stop', '停了沒收'], done: ['done', '已落地'] };
@@ -58,5 +58,5 @@ export function usePages<T>(load: (cursor?: string) => Promise<Page<T>>, key: st
   }, [key]);
   useEffect(() => { run(undefined, []); }, [run]);
   const mine = s.key === key;
-  return { rows: mine ? s.rows : [], next: mine ? s.next : null, loading: !mine || s.loading, error: mine ? s.error : null, more: () => { if (mine && s.next && !s.loading) run(s.next, s.rows); } };
+  return { rows: mine ? s.rows : [], next: mine ? s.next : null, loading: !mine || s.loading, error: mine ? s.error : null, more: () => { if (mine && s.next && !s.loading) run(s.next, s.rows); }, reload: () => run(undefined, []) };
 }

@@ -1,4 +1,4 @@
-// station-ui/src/v3/pm-tabs/model.test.ts — 純函式與 usePages：token 寫成 K、plan n/m、七段站條、依專案分組加總、一頁一頁接、換 key 從頭讀、舊回應丟掉、讀不到留著已有的列。
+// station-ui/src/v3/pm-tabs/model.test.ts — 純函式與 usePages：token 寫成 K、plan n/m、七段站條、依專案分組加總、一頁一頁接、換 key 從頭讀、舊回應丟掉、讀不到留著已有的列、第一頁讀不到 reload 重讀。
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { files3, fmtK, groupByProject, planCell, stageSegs, taskHref, usePages } from './model';
@@ -56,5 +56,15 @@ describe('usePages', () => {
     expect(result.current.rows).toEqual([1]);
     expect(result.current.loading).toBe(false);
     expect(result.current.next).toBe('p2');
+  });
+  it('reload() reads the first page again after the first read failed', async () => {
+    const load = vi.fn().mockRejectedValueOnce(new Error('503 serve down')).mockResolvedValueOnce({ rows: [1], next: 'p2' });
+    const { result } = renderHook(() => usePages<number>(load, 'k'));
+    await waitFor(() => expect(result.current.error).toBe('503 serve down'));
+    expect([result.current.rows, result.current.next]).toEqual([[], null]);
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.rows).toEqual([1]));
+    expect([result.current.error, result.current.next]).toEqual([null, 'p2']);
+    expect(load.mock.calls.map((c) => c[0])).toEqual([undefined, undefined]);
   });
 });
