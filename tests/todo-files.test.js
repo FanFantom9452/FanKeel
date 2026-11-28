@@ -311,15 +311,16 @@ test('done passes --reason into the entry', () => {
   assert.equal(lib.readFolder(dir, 'docs/todo').find((x) => x.id === 'alpha-1').done.reason, '量過了不用改');
 });
 
-test('done passes --transcript to close, which names it when it is no Claude Code transcript', () => {
+test('done takes no --transcript: a jsonl the agent names is not read, and --session is still required', () => {
   const dir = migrated();
   const file = path.join(dir, 'elsewhere.jsonl');
-  fs.writeFileSync(file, '');
+  fs.writeFileSync(file, JSON.stringify({ type: 'user', message: { content: 'locked 那條放棄' } }) + '\n');
   const body = '來源：測試。\n\n## 要做的\n\n- lib/a.js 改\n\n## 驗收\n\n- measure: count-lines lib/a.js >= 1\n\n## 不算完成\n\n- touch: docs/a.md';
   lib.add(dir, { label: 'lk', title: 'locked', description: 'locked', state: 'ready', body });
   const r = main(['done', 'lk-1', '--root', dir, '--sha', 'abcdef1', '--disposition', 'abandoned',
     '--transcript', file], NOW);
   assert.equal(r.ok, false);
-  assert.ok(r.text.includes(file + ' is not under'), r.text);
+  assert.match(r.text, /^ {2}user: --session <id> is required/m);
+  assert.ok(!r.text.includes(file), r.text);
   assert.match(r.text, HEAD);
 });

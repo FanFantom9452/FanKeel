@@ -343,3 +343,42 @@ test('lint wants one 要做的 path that counts', () => {
     put(ROOT, 'package.json', '{}\n');
     has(L({ todo: ['package.json 版本'] }), '## 要做的 沒有一個算數的路徑');
 });
+
+// README.md has 3 lines: each comparison at, below and above the bar.
+test('runCheck holds each comparison at the bar itself and one either side', () => {
+    const m = (op, num) => runCheck({ kind: 'measure', argv: ['count-lines', 'README.md'], op, num }, OPTS).ok;
+    const at = (op) => [2, 3, 4].map((num) => m(op, num));
+    assert.deepEqual(at('<='), [false, true, true]);
+    assert.deepEqual(at('>='), [true, true, false]);
+    assert.deepEqual(at('=='), [false, true, false]);
+    assert.deepEqual(at('<'), [false, false, true]);
+    assert.deepEqual(at('>'), [true, false, false]);
+});
+
+test('lint refuses a ready measure: met exactly at the bar, and takes < and > there', () => {
+    for (const op of ['<=', '>=', '==']) has(L({ accept: ['measure: count-lines README.md ' + op + ' 3'] }), 'measure: 現在已經滿足');
+    for (const op of ['<', '>']) assert.deepEqual(L({ accept: ['measure: count-lines README.md ' + op + ' 3'] }), []);
+});
+
+test('a heading that only starts like one of the three, such as ## 驗收條件, is not that section', () => {
+    const text = entry();
+    for (const [head, near] of [['## 要做的', '## 要做的事'], ['## 驗收', '## 驗收條件'], ['## 不算完成', '## 不算完成嗎']]) {
+        has(lint(text.replace(head + '\n', near + '\n'), { state: 'ready', froms: [], ...OPTS }), '缺標題 ' + head);
+        const extra = near + '\n\n- run: node --test tests/green.test.js\n- touch: lib/a.js\n- lib/a.js 另一件事\n\n';
+        const t = text.replace('## 要做的', extra + '## 要做的');
+        assert.deepEqual(sections(t), sections(text));
+        assert.equal(acceptHash(t), acceptHash(text));
+    }
+});
+
+test('runCheck and lint refuse a path after = in a flag, and still take --test-name-pattern=', () => {
+    for (const [cmd, why] of [['npx vitest run --config=C:/x.mjs tests/a.test.js', '指令含絕對路徑'],
+        ['npx vitest run --config=C:\\x.mjs tests/a.test.js', '指令含絕對路徑'],
+        ['npx vitest run --config=/etc/x tests/a.test.js', '指令含絕對路徑'],
+        ['npx vitest run --config=../x.mjs tests/a.test.js', '指令含 `..`']]) {
+        refused('run', cmd.split(' '));
+        has(L({ accept: ['run: ' + cmd] }), why);
+    }
+    const named = runCheck({ kind: 'run', argv: ['node', '--test', '--test-name-pattern=green', 'tests/green.test.js'] }, OPTS);
+    assert.deepEqual([named.ok, named.exit], [true, 0]);
+});

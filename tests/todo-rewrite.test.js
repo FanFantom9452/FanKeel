@@ -180,3 +180,14 @@ test('rewrite refuses a --why that says 判決 with no judgements/ path, writes 
   assert.equal(read(dir, id), before);
   assert.equal(main(['rewrite', id, '--root', dir, '--body', bodyFile(RED9), '--why', '改成九行'], NOW).ok, true);
 });
+
+test('rewrite refuses a --from that is not there and leaves the file as it was', () => {
+  const dir = root();
+  const id = file1(dir, 'ready', RED);
+  const before = read(dir, id);
+  const r = main(['rewrite', id, '--root', dir, '--body', bodyFile(RED9), '--why', '改成九行',
+    '--from', 'docs/90-agent/judgements/nope.md'], NOW);
+  assert.equal(r.ok, false, r.text);
+  assert.match(r.text, /^fankeel todo: --from docs\/90-agent\/judgements\/nope\.md not found/);
+  assert.equal(read(dir, id), before);
+});

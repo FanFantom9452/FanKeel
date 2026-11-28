@@ -145,13 +145,13 @@ function insideRoot(root, file) {
 
 const USAGE = [
     'usage: todo.js list | new --label --title --description --state --body [--root <absolute dir>] [--link --group --timing --stamp --id --from <judgement>...]',
-    '       | done <id> --sha <sha> --session <id> [--disposition done|measured-no-change|abandoned] [--reason <text>] [--transcript <jsonl>] [--record <text> --commits <sha,sha>] | migrate    [--root <dir>]',
+    '       | done <id> --sha <sha> --session <id> [--disposition done|measured-no-change|abandoned] [--reason <text>] [--record <text> --commits <sha,sha>] | migrate    [--root <dir>]',
     '       | amend <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>] | amend <id> --state ready|decision',
     '       | rewrite <id> --body <file> --why <一句話> [--from <judgement>]... [--state ready|decision|watch|blocked --group --timing] | lint --all | lint <id>',
 ].join('\n');
 
 const FLAGS = ['root', 'label', 'title', 'description', 'state', 'body', 'link', 'group', 'timing', 'stamp', 'id',
-    'sha', 'session', 'disposition', 'at', 'record', 'commits', 'append', 'reason', 'transcript', 'why'];
+    'sha', 'session', 'disposition', 'at', 'record', 'commits', 'append', 'reason', 'why'];
 
 function main(argv, now) {
     const at = now === undefined ? Date.now() : now;
@@ -264,7 +264,7 @@ function main(argv, now) {
             let shut;
             try {
                 shut = todo.close(root, arg, { sha: str('sha'), session: str('session'),
-                    disposition: str('disposition'), reason: str('reason'), transcript: str('transcript'),
+                    disposition: str('disposition'), reason: str('reason'),
                     transcriptOf: require('../lib/detail.js').transcriptOf, turnsOf: require('../lib/conversation.js').turnsOf,
                     at: str('at') || todo.isoDay(at), record: str('record'),
                     commits: (str('commits') || '').split(',').map((s) => s.trim()).filter(Boolean) });

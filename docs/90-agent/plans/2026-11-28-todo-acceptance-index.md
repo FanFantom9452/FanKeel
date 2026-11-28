@@ -20,7 +20,7 @@ task: task-20261128T145612
 | frontmatter `accept:` | C | B | 條目 frontmatter 一行 `accept: <64 hex>`，new／rewrite／amend --state ready 通過 lint 後寫入 |
 | `lib/todo.js` `add`／`parse` | B | C | `add(root, { …原欄位, accept })` 把 `accept: <hex>` 寫進 frontmatter；`parse(text).accept` 讀回；done 區塊多 `reason`、`measured` 兩鍵 |
 | todo-check 的舊格式旗標 | C | B | `node scripts/todo-check.js` 對任何未結條目沒有 `accept:` 報一條 `<id>: open entry has no accept:` 並紅，關掉 B 的舊格式關閉路徑在未結條目上的洞 |
-| `close` | B | C | `close(root, id, { sha, commits, session, disposition, reason, transcript }) → { id, file, done }`；任何一項沒過就 throw，`err.message` 每行一條沒過的檢查；`transcript` 是對話紀錄 jsonl 路徑，未給時由 `session` 找 |
+| `close` | B | C | `close(root, id, { sha, commits, session, disposition, reason }) → { id, file, done }`；任何一項沒過就 throw，`err.message` 每行一條沒過的檢查；對話紀錄只由 `session` 找（不收呼叫者給的路徑，agent 能自己寫一份 jsonl） |
 | `todo.js rewrite` | C | E | `todo.js rewrite <id> --body <file> --why <一句話> [--from <judgement>]... [--state ready\|decision\|watch\|blocked]`：重跑 `lint`（帶 `--from` 與新 state），通過才寫入 body、新 `accept:`、追加 `驗收改過：<日期> <why>`；成功印 `fankeel todo: rewrote <file>`，失敗 exit 1 逐條印違規 |
 | `todo.js lint --all` | C | E | 印 `fankeel todo lint: <n> entries, <m> failing`，之後每條 `<id>: <violation>`；m > 0 時 exit 1 |
 | `scripts/todo.js` | C | D | D 只讀 :187 的 `--from` 呼叫點，不改；C 不改那個呼叫的形狀 `negations(upstream, productText)`，所以 D 不必等 C |

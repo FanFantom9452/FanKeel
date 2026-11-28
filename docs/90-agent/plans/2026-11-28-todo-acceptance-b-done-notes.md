@@ -12,4 +12,4 @@
 
 4. `lib/todo.js` 的 `hasDoneLine`／`DONE_LINE`（完成條件行）B 沒動：scripts/todo.js 的 `new` 改用 lint 後若不再用，C 可以在 notes 請 B 之後拿掉；本計畫不刪，免得 C 建置前就斷。
 
-5. `close` 只接受 `<CLAUDE_CONFIG_DIR 或 ~/.claude>/projects/` 底下的 transcript；C 的 CLI 若開 `--transcript`，傳別處的檔會被拒（擋自寫 answer 檔）。
+5. `close` 只讀 `--session` 在 `<CLAUDE_CONFIG_DIR 或 ~/.claude>/projects/` 底下找到的 transcript。C 曾開 `--transcript`，verify（task-20261128T145612）發現 agent 能在 projects/ 底下自寫一份 jsonl 傳進來，所以 `--transcript` 與 `close` 的 `transcript` 選項都拿掉了。
