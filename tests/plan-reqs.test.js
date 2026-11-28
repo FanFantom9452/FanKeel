@@ -1,0 +1,111 @@
+'use strict';
+// pm-station design §1: one requirement id, R<n>, carried from the design's
+// promise bullet to the plan's Coverage row and each task's Covers line.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { reqsOf, coverageOf, coversOf, coversLine, lint } = require('../lib/plantasks.js');
+
+const ROOT = path.join(__dirname, '..');
+const flat = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\s+/g, ' ');
+
+const SPEC = [
+  '# d', '',
+  '## Context', '', '- R9 not a promise: under no numbered heading', '',
+  '## 1. Retry', '',
+  '- R1 推播失敗要重試三次',
+  '  - R7 a nested bullet is detail, not an id',
+  '- ~~R2 retry forever~~ — the user dropped it',
+  '- a promise with no id', '',
+  '```md', '- R8 inside a fence', '```', '',
+  '## 2. Log', '', '- R3 every retry is logged', '',
+].join('\n');
+
+const task = (n, covers) => [
+  '## Task ' + n + ': t' + n, '',
+  '**Files:**', '- Modify: `lib/x' + n + '.js`', '',
+  '**Interfaces:**', '- Consumes: none', '- Produces: none', '',
+  ...(covers === undefined ? [] : ['**Covers:** ' + covers, '']),
+  '**Dispatch:** implementer, sonnet', '',
+].join('\n');
+
+const COVERAGE = [
+  '## Coverage', '',
+  '| R | promise | task |', '|---|---|---|',
+  '| R1 | 推播失敗要重試三次 | Task 1 |',
+  '| R2 | retry forever | struck — the user dropped it |',
+  '| R3 | every retry is logged | Task 2 |',
+  '| - | a promise with no id | Task 1 |', '',
+].join('\n');
+
+const plan = (...parts) => ['# P', '', '**Spec:** d.md', ''].concat(parts).join('\n');
+
+test('reqsOf reads first-level R bullets under numbered sections, struck ones too, in spec order', () => {
+  assert.deepEqual(reqsOf(SPEC), [
+    { id: 'R1', text: '推播失敗要重試三次', section: '1', struck: false },
+    { id: 'R2', text: 'retry forever', section: '1', struck: true },
+    { id: 'R3', text: 'every retry is logged', section: '2', struck: false },
+  ]);
+  assert.deepEqual(reqsOf('## 1. A\n\n- no ids here\n'), []);
+});
+
+test('coverageOf reads the three-column table and an old two-column one', () => {
+  assert.deepEqual(coverageOf(plan(COVERAGE)), [
+    { id: 'R1', promise: '推播失敗要重試三次', task: 1, struck: null },
+    { id: 'R2', promise: 'retry forever', task: null, struck: 'the user dropped it' },
+    { id: 'R3', promise: 'every retry is logged', task: 2, struck: null },
+    { id: null, promise: 'a promise with no id', task: 1, struck: null },
+  ]);
+  const old = plan('## Coverage', '', '| promise | task |', '|---|---|', '| x is milliseconds | Task 4 |', '');
+  assert.deepEqual(coverageOf(old), [{ id: null, promise: 'x is milliseconds', task: 4, struck: null }]);
+});
+
+test('coversOf and coversLine read the first Covers line outside a fence', () => {
+  assert.deepEqual(coversOf('**Covers:** R1, `R3`'), ['R1', 'R3']);
+  assert.deepEqual(coversOf('**Covers:** none — a refactor'), []);
+  assert.deepEqual(coversOf('no line'), []);
+  assert.deepEqual(coversLine('**Covers:** none — a refactor'), { ids: [], none: true, why: 'a refactor' });
+  assert.equal(coversLine('```md\n**Covers:** R1\n```'), null);
+});
+
+test('lint is clean when every R has a row and every task a Covers line', () => {
+  const out = lint(plan(task(1, 'R1'), task(2, 'R3'), COVERAGE), SPEC);
+  assert.deepEqual(out.filter((l) => /R\d|Covers/.test(l)), []);
+});
+
+test('lint names an R with no row, a row the spec lacks, and a task with no Covers line', () => {
+  const coverage = COVERAGE.replace('| R3 | every retry is logged | Task 2 |', '| R4 | gone | Task 2 |');
+  const out = lint(plan(task(1, 'R1, R5'), task(2), task(3, 'none'), coverage), SPEC);
+  assert.ok(out.some((l) => l.startsWith('R3 (every retry is logged): no `## Coverage` row')), out.join('\n'));
+  assert.ok(out.some((l) => l.startsWith('Coverage row R4 (gone): the spec has no R4')), out.join('\n'));
+  assert.ok(out.includes('Task 1: `**Covers:**` names R5, which the spec lacks'), out.join('\n'));
+  assert.ok(out.some((l) => l.startsWith('Task 2: no `**Covers:**` line')), out.join('\n'));
+  assert.ok(out.includes('Task 3: `**Covers:** none` gives no why — `**Covers:** none — <why>`'), out.join('\n'));
+});
+
+test('lint names an id the spec uses twice', () => {
+  const twice = SPEC.replace('- R3 every retry is logged', '- R1 every retry is logged');
+  const out = lint(plan(task(1, 'R1'), COVERAGE), twice);
+  assert.ok(out.includes('spec names R1 2 times — an R id is numbered once per spec'), out.join('\n'));
+});
+
+test('a spec with no R bullet asks nothing new of the plan', () => {
+  const spec = '## 1. A\n\n- the page gains a column\n';
+  const out = lint(plan(task(1), '## Coverage', '', '| promise | task |', '|---|---|', '| the page gains a column | Task 1 |', ''), spec);
+  assert.deepEqual(out.filter((l) => /R\d|Covers/.test(l)), []);
+});
+
+test('an R bullet is matched by its row, not by its first eight words', () => {
+  const out = lint(plan(task(1, 'R1'), task(2, 'R3'), COVERAGE.replace('推播失敗要重試三次', 'reworded')), SPEC);
+  assert.ok(!out.some((l) => l.startsWith('promise with no task: R1')), out.join('\n'));
+});
+
+test('the design skill tells the author to open each promise with R<n>', () => {
+  const text = flat('skills/fankeel-design/SKILL.md');
+  assert.match(text, /`- R1 推播失敗要重試三次`/);
+  assert.match(text, /`- ~~R2 <text>~~ — <why>`/);
+  assert.match(text, /nothing detects a rename/);
+});
