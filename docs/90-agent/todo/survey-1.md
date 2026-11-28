@@ -7,10 +7,20 @@ link: scripts/survey.js
 group: 需要第十一種語言
 timing: if: a repository needs an eleventh language
 stamp: 2026-11-07
+accept: a376ca6e3e7b8a909a591bc7af00570662182470220463ba15266261e0dd8c63
 ---
 
 來源：c860156c（2026-08-21，close the deferred list）把這行寫進 TODO.md：survey.js 目前只認得內建清單裡的語言，其餘退回只比對檔名，等真有專案需要再加一列；2af15939 起改述為列入 `skipped.noPattern` 交人看。
 
-要做成：某個專案帶有第十一種語言時，在 [scripts/survey.js](scripts/survey.js) 補一列該語言的 pattern，讓它不再落進 `skipped.noPattern`。
 
-完成條件：該專案跑 survey 後，其語言檔不再出現在 `skipped.noPattern`，且符號與引用都被讀到。
+## 要做的
+- scripts/survey.js — 某個專案帶有第十一種語言時，在語言表（:98-135 那串 `{ ext: [...], patterns: [...] }`）補一列該語言的 ext 與 pattern，讓它的檔不再落進 `skipped.noPattern`，符號與引用都讀得到。
+- tests/survey.test.js — 加一例：該語言的檔跑 survey 後讀出符號與引用，且不在 `skipped.noPattern`。
+
+## 驗收
+- measure: count-matches ext: scripts/survey.js >= 13
+
+## 不算完成
+- skip: tests/survey.test.js
+
+驗收改過：2026-11-29 改成三段驗收

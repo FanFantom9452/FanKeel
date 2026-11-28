@@ -7,9 +7,11 @@ link: docs/90-agent/reference/subagents.md
 group: 放行規則有沒有效
 timing: if: no verdict 下次再發生 — 當場開 claude --debug 看判定走到哪
 stamp: 2026-11-07
+accept: d90b6511580e240d11f75ee0e3d924180d7dbfa254e4621d06a07b97923be39d
 ---
 
 來源：報告 docs/90-agent/reports/2026-09-28-allow-rule-probe.md 隨 45e53abe（2026-09-28）進來，「watch-three」這個標籤出自 docs/90-agent/plans/2026-09-28-watch-three.md（e60ac583 只改寫 TODO.md 的 bullet 與 subagents.md）；報告用 10 次 headless claude -p（A 帶 local 設定、B 不帶）量 `Edit(/.fankeel/build/**)`，兩組都 5/5 寫成功，重現不出 auto mode 在 09-22 對站 agent 回的 no verdict。
+判決的邊界（不動、不重判、不憑名稱猜的項，照判決不在本條重開）[docs/90-agent/judgements/2026-11-02-cc-2-1-300-316.md] [docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md] ： docs/90-agent/judgements/2026-11-02-cc-2-1-300-316.md:21 docs/90-agent/judgements/2026-11-02-cc-2-1-300-316.md:63 docs/90-agent/judgements/2026-11-02-cc-2-1-300-316.md:72 docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md:37 docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md:40 docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md:42 docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md:57 docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md:58 docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md:67 docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md:70 docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md:73 docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md:84 docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md:92 docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md:105 docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md:106 docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md:121 docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md:148
 
 ## 10-08 再發生
 
@@ -36,10 +38,19 @@ stamp: 2026-11-07
 
 session 82155bbc 的 transcript（2026-10-14）：一個子 agent 對 `docs/90-agent/todo/pane-2.md` 做了三次 Edit，三次都回 "auto mode's classifier gave no verdict"，是 10-10 之後第一次。`Edit(/.fankeel/build/**)` 不涵蓋 `docs/90-agent/todo/`，所以這次是 no verdict 再發生，不是涵蓋路徑的規則被略過。當時沒有開 `claude --debug`，判定走到哪一步仍不知道。
 
-要做成：報告那半已在 10-08 補完；剩下的是 no verdict 再發生時，在同一個 session 裡用 `claude --debug` 查判定走到哪一步。
-
-完成條件：no verdict 再發生時，當場用 `claude --debug` 看規則有沒有被讀到、判定有沒有走到 classifier，並寫進報告；或確認不再發生後關掉此條。
-
 - 2026-11-02 CC 2.1.314 修了 auto mode 安全檢查無判定時回報 blocked（changelog :97）；2.1.316 重跑本條再現條件，不再發生就關 TODO。另可評估 /auto-mode-setup（見 init-4）（judgement: docs/90-agent/judgements/2026-11-02-cc-2-1-300-316.md）
 
 2026-11-26 2026-11-26 CC 2.1.319 起 auto mode 在 telemetry 或 feature flag 關掉時，伺服器查不了的呼叫改成問或拒、不再退回內建 classifier，設 `CLAUDE_CODE_AUTO_MODE_SERVER=0` 可留用內建的（changelog :1831）；2.1.329 起 `claude -p` 在 auto mode 因沒有安全檢查而被拒時，text 與 JSON 輸出都以 exit 1 結束（:1856）。no verdict 再發生時，先試這個開關，headless 探針用結束碼分辨（judgement: docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md）
+
+## 要做的
+- docs/90-agent/reports/2026-09-28-allow-rule-probe.md — 報告那半已在 10-08 補完；no verdict 再發生時，在同一個 session 用 `claude --debug` 查判定走到哪一步：規則有沒有被讀到、判定有沒有走到 classifier；先試 `CLAUDE_CODE_AUTO_MODE_SERVER=0`，headless 探針用 exit 1 分辨，結果寫進報告。確認不再發生，就在報告寫明哪一版、哪個再現條件跑過，再關掉此條。
+
+## 驗收
+- measure: count-matches CLAUDE_CODE_AUTO_MODE_SERVER docs/90-agent/reports/2026-09-28-allow-rule-probe.md >= 1
+- measure: count-matches permissionDecisionMs docs/90-agent/reports/2026-09-28-allow-rule-probe.md >= 1
+
+## 不算完成
+- touch: hooks/guard.js
+- touch: hooks/budget.js
+
+驗收改過：2026-11-29 改成三段驗收
