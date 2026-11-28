@@ -349,7 +349,7 @@ function withTrailers(message, trailers) {
 }
 
 // pm-station §1: `--req R1,R3` names the plan task's requirement ids, which ride on every block's
-// commit as `Fankeel-Req: R1,R3` (group C's lib/thread.js will read them back). Checked before the
+// commit as `Fankeel-Req: R1,R3` (lib/thread.js reads them back). Checked before the
 // commit file is read, so a bad id commits nothing. { rest, reqs } once parsed; { bad } for an id
 // that is not R<n>; { usage: true } for a flag with no value.
 function reqArg(argv) {

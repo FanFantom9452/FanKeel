@@ -213,4 +213,29 @@ describe('pm.css', () => {
     const narrow = css.slice(css.indexOf('@media (max-width: 640px)'));
     expect(narrow).toMatch(/\.pm-tasks\[data-detail\] \.pm-pane\s*\{[^}]*visibility:\s*hidden/);
   });
+
+  // R17: at 305 wide the task table reads as cards and the detail covers the whole page.
+  const narrowRule = (sel: string) => {
+    const style = document.createElement('style');
+    style.textContent = readFileSync(resolve(__dirname, 'pm.css'), 'utf8');
+    document.head.append(style);
+    const rules = [...(style.sheet as CSSStyleSheet).cssRules];
+    style.remove();
+    return rules.filter((r): r is CSSMediaRule => r instanceof CSSMediaRule && r.media.mediaText.includes('max-width: 640px'))
+      .flatMap((m) => [...m.cssRules]).find((r): r is CSSStyleRule => r instanceof CSSStyleRule && r.selectorText === sel)?.style;
+  };
+
+  it('at 640 and below each task row is a wrapping flex card with no header row', () => {
+    expect(narrowRule('.pm-t thead')?.display).toBe('none');
+    expect(narrowRule('.pm-t tr')?.display).toBe('flex');
+    expect(narrowRule('.pm-t tr')?.flexWrap).toBe('wrap');
+    expect(narrowRule('.pm-t th[scope="row"]')?.flexBasis).toBe('100%');
+  });
+
+  it('at 640 and below the detail is fixed over the whole page', () => {
+    const detail = narrowRule('.pm-detail');
+    expect(detail?.position).toBe('fixed');
+    expect(detail?.getPropertyValue('inset')).toBe('0px');
+    expect(detail?.zIndex).toBe('40');
+  });
 });

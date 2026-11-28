@@ -171,6 +171,20 @@ describe('PmShell', () => {
     expect(badge?.style.position).toBe('absolute');
   });
 
+  it('under 640px the left tabs become a bottom tab bar: nav after main, tabs in a row, a top border', () => {
+    const style = document.createElement('style');
+    style.textContent = readFileSync(resolve(__dirname, 'shell.css'), 'utf8');
+    document.head.append(style);
+    const rules = [...(style.sheet as CSSStyleSheet).cssRules];
+    style.remove();
+    const narrow = rules.filter((r): r is CSSMediaRule => r instanceof CSSMediaRule && r.media.mediaText.includes('max-width: 640px')).flatMap((m) => [...m.cssRules]);
+    const rule = (sel: string) => narrow.find((r): r is CSSStyleRule => r instanceof CSSStyleRule && r.selectorText === sel)?.style;
+    expect(rule('.pm-body')?.flexDirection).toBe('column-reverse');
+    expect(rule('.pm-nav')?.flexDirection).toBe('row');
+    expect(rule('.pm-nav')?.borderTop).toBe('1px solid var(--border)');
+    expect(rule('.pm-nav')?.getPropertyValue('border-inline-end')).toBe('0px');
+  });
+
   it('an open 更多 closes on Escape and on a press outside it, not on a press inside', () => {
     serve(() => page);
     location.hash = '#/pm/tasks';

@@ -175,6 +175,24 @@ test('a range git cannot read gives no commits rather than an error', () => {
   assert.deepEqual(r1.gaps, ['commit', 'evidence']);
 });
 
+// A git failure that is not an unreadable range must not read as "no commits": the Commit column
+// would then show 缺 exactly as for a task that was never committed.
+test('a git that cannot run is an error, not an empty commit list', () => {
+  const { root } = built();
+  const was = process.env.PATH;
+  process.env.PATH = '';
+  try {
+    assert.throws(() => threadOf(root, STAMP), /ENOENT/);
+  } finally {
+    process.env.PATH = was;
+  }
+});
+
+test('a spec with R bullets over a plan whose Coverage rows carry no id is legacy', () => {
+  const root = lay({ ...DEMO, 'docs/plans/demo.md': 'legacy-plan.md' });
+  assert.deepEqual(threadOf(root, STAMP), { stamp: STAMP, state: 'legacy', reqs: [] });
+});
+
 test('threadOf names the state when there is no thread to follow', () => {
   const early = lay({ [TASK_DIR + '/survey.md']: { text: 'survey\n' } });
   assert.deepEqual(threadOf(early, STAMP), { stamp: STAMP, state: 'before-design', reqs: [] });

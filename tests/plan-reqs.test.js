@@ -173,6 +173,22 @@ test('complete keeps the range optional for a task covering none, or with no Cov
   assert.equal(ledger(dir, 'complete', '3', 'landed').code, 0);
 });
 
+test('complete with no plan file keeps the range optional, as a bounded or spike route has none', () => {
+  const dir = project();
+  fs.unlinkSync(path.join(dir, 'p.md'));
+  const out = ledger(dir, 'complete', '1', 'landed');
+  assert.equal(out.code, 0, out.out);
+});
+
+test('complete refuses when the plan is there but cannot be read, rather than skip the range rule', () => {
+  const dir = project();
+  fs.unlinkSync(path.join(dir, 'p.md'));
+  fs.mkdirSync(path.join(dir, 'p.md'));
+  const out = ledger(dir, 'complete', '1', 'landed');
+  assert.equal(out.code, 1);
+  assert.match(out.out, /^ledger: cannot read .*p\.md \(EISDIR\) — Task 1's Covers line decides whether --range is required/);
+});
+
 test('the plan skill describes the R Coverage table, the Covers line and the range rule', () => {
   const text = flat('skills/fankeel-plan/SKILL.md');
   assert.match(text, /\| R \| promise \| task \|/);

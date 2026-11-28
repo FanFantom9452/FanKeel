@@ -829,13 +829,17 @@ function taskCheckRefusal(root, range, opts, n) {
 
 // The R ids task n covers, off its `**Covers:**` line (pm-station design §1).
 // No plan file — a bounded or spike route reaches build with none — or no
-// such task covers nothing, and `complete` keeps its optional range.
+// such task covers nothing, and `complete` keeps its optional range. A plan
+// that is there but cannot be read is refused: read as covering nothing, it
+// would let a covering task complete with no range.
 function coveredBy(root, planOpt, n) {
+    const file = path.resolve(root, planOpt);
     let text;
     try {
-        text = fs.readFileSync(path.resolve(root, planOpt), 'utf8');
+        text = fs.readFileSync(file, 'utf8');
     } catch (e) {
-        return [];
+        if (e.code === 'ENOENT') return [];
+        fail('ledger: cannot read ' + file + ' (' + (e.code || e.message) + ') — Task ' + n + "'s Covers line decides whether --range is required");
     }
     const task = plantasks.parsePlan(text).tasks.find((t) => t.n === n);
     return task ? plantasks.coversOf(task.body) : [];
