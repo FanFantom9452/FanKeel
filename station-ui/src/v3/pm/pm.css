@@ -13,6 +13,7 @@
 .pm-dd { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; }
 .pm-dd select { min-height: 44px; max-width: 160px; border: 0; background: transparent; }
 .pm-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pm-tw { position: relative; overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
 .pm-t th, .pm-t td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: middle; }
 .pm-t .num { text-align: end; font-variant-numeric: tabular-nums; }
 .pm-row[data-on] { background: var(--accent); }
@@ -29,7 +30,7 @@
 .pm-steps i[data-s='d'] { background: var(--muted-foreground); }
 .pm-steps i[data-s='c'] { background: var(--sd-warn); }
 .pm-pj { display: block; max-width: 160px; }
-.pm-foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 0; font-size: 12px; color: var(--muted-foreground); }
+.pm-foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px; font-size: 12px; color: var(--muted-foreground); }
 .pm-empty-h { font-weight: 600; color: var(--foreground); }
 .pm-detail { flex: 0 0 440px; overflow-y: auto; border-inline-start: 1px solid var(--border); background: var(--background); }
 .pm-dhead { position: relative; padding: 16px; border-bottom: 1px solid var(--border); }
@@ -74,9 +75,13 @@
 @media (max-width: 640px) {
   .pm-pane { padding: 12px; }
   .pm-t thead { display: none; }
-  .pm-t tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  /* 卡片：標題一行，狀態、專案、站一行，plan、token、需求線一行；::before 是零高的換行，把後三格推到下一行。 */
+  .pm-t tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .pm-t tr::before { content: ''; flex-basis: 100%; order: -1; }
   .pm-t th, .pm-t td { padding: 0; border: 0; }
-  .pm-t th[scope='row'] { grid-column: 1 / -1; order: -1; }
+  .pm-t th[scope='row'] { flex-basis: 100%; order: -3; }
+  .pm-t td:nth-of-type(-n+3) { order: -2; }
+  .pm-t td:empty { display: none; }
   .pm-detail { position: fixed; inset: 0; z-index: 40; flex: none; padding-bottom: 88px; border: 0; }
   .pm-act { position: fixed; inset-inline: 0; bottom: 0; justify-content: flex-end; padding: 12px; border-top: 1px solid var(--border); background: var(--background); }
 }

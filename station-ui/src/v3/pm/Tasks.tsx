@@ -142,7 +142,7 @@ export function TasksTab({ id, query }: { id: string | null; query: URLSearchPar
         )}
       </section>
       {id && <Detail key={id} id={id} row={sel} onClose={() => goPm('tasks', null, query)}
-        absent={data ? { loaded: rows.length, more: next ? () => void more() : null, busy: loadingMore } : undefined} />}
+        absent={data ? { loaded: rows.length, more: next ? () => void more() : null, busy: loadingMore, err: moreErr } : undefined} />}
     </div>
   );
 }

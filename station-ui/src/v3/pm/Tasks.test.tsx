@@ -1,5 +1,7 @@
 // station-ui/src/v3/pm/Tasks.test.tsx — 任務 tab（design §3 R12）：篩選與排序、欄位、空與讀不到、點一列開詳情、載入更多、專案下拉。
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApi } from '../api';
 import { rowOf, serve, threadOf } from './fixtures';
@@ -137,11 +139,31 @@ describe('TasksTab', () => {
     expect(document.querySelector('[data-block="detail-absent"]')).toBeNull();
   });
 
+  it('a failed 載入更多 from the detail says why inside the detail, which covers the table footer on a phone', async () => {
+    serve((url) => (url.includes('cursor=c2') ? new Response(JSON.stringify({ error: 'page gone' }), { status: 500 }) : { rows: ROWS, next: 'c2' }));
+    render(<TasksTab id={FAR} query={q('seg=all')} />);
+    const absent = await absentBlock();
+    fireEvent.click(absent.querySelector('[data-action="load-more"]') as HTMLButtonElement);
+    await waitFor(() => expect(within(absent).getByRole('alert').textContent).toContain('沒載到下一頁'));
+    expect(within(absent).getByRole('alert').textContent).toContain('page gone');
+  });
+
   it('a stamp on no page at all says so with no 載入更多', async () => {
     serve(() => ({ rows: ROWS, next: null }));
     render(<TasksTab id={FAR} query={q('seg=all')} />);
     const absent = await absentBlock();
     expect(absent.textContent).toContain('任務表裡沒有這個任務');
     expect(absent.querySelector('button')).toBeNull();
+  });
+});
+
+describe('pm.css', () => {
+  it('styles the task-table wrapper .pm-tw: bordered, rounded, its own horizontal scroll', () => {
+    const css = readFileSync(resolve(__dirname, 'pm.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = css.match(/\.pm-tw\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/border:\s*1px/);
+    expect(rule).toMatch(/border-radius/);
+    expect(rule).toMatch(/overflow(-x)?:\s*auto/);
+    expect(rule).toMatch(/position:\s*relative/);
   });
 });

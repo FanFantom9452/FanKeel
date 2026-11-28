@@ -170,7 +170,8 @@ export function SpendBox({ row, spend }: { row: TaskRow | null; spend: Spend | n
 }
 
 // absent：任務表讀到了卻沒有這一列（第 100 列之後，或從專案 tab 連進來）；more 是任務表的載入更多，沒有下一頁時是 null。
-type Absent = { loaded: number; more: (() => void) | null; busy: boolean };
+// err 在這裡也放一份：640 寬以下詳情整頁蓋住任務表，表尾那份看不到。
+type Absent = { loaded: number; more: (() => void) | null; busy: boolean; err: string | null };
 
 export function Detail({ id, row, onClose, absent }: { id: string; row: TaskRow | null; onClose(): void; absent?: Absent }) {
   const sid = row?.sessions[0] ?? (STAMP.test(id) ? null : id);
@@ -198,6 +199,7 @@ export function Detail({ id, row, onClose, absent }: { id: string; row: TaskRow 
         <section className="pm-sec" data-block="detail-absent" role="status">
           <p className="pm-empty">{absent.more ? '這個任務不在已載入的 ' + absent.loaded + ' 列裡' : '任務表裡沒有這個任務'}</p>
           {absent.more && <button type="button" className="pm-btn" data-action="load-more" disabled={absent.busy} aria-busy={absent.busy || undefined} onClick={absent.more}>載入更多</button>}
+          {absent.more && absent.err && <p role="alert">沒載到下一頁：{absent.err}</p>}
         </section>
       )}
       {!sid && absent ? null : error && !data ? (

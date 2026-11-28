@@ -1,4 +1,4 @@
-// station-ui/src/v3/pm-tabs/ProjectsTab.test.tsx — 專案 tab：依專案分組、組標題的任務數、n/m 與 token 加總、收合一組、再載 100 列、讀取中／讀不到與重試／還沒有任務、空頁帶 next 只給再載；tabs.css 的 class 不跟 E 的 pm.css、shell.css 撞。
+// station-ui/src/v3/pm-tabs/ProjectsTab.test.tsx — 專案 tab：依專案分組、組標題的任務數、n/m 與 token 加總、收合一組、再載 100 列、讀取中／讀不到與重試／還沒有任務、空頁帶 next 只給再載；tabs.css 不用 E 的 pm、pm- class（pm.css、shell.css）。
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -81,6 +81,15 @@ describe('ProjectsTab', () => {
     expect(vi.mocked(fetchTasks).mock.calls.map((c) => c[0])).toEqual([undefined, 'c2']);
     expect(tab(container).getAttribute('data-state')).toBeNull();
   });
+  it('a failed later page keeps the loaded rows and offers only 再載 100 列, not 重試 that would drop them', async () => {
+    answer([task('t1', 'fankeel')], 'c2');
+    vi.mocked(fetchTasks).mockRejectedValueOnce(new Error('503 serve down'));
+    render(<ProjectsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: '再載 100 列' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('讀不到任務：503 serve down');
+    expect(screen.getAllByRole('button', { name: /^(再載 100 列|重試)$/ }).map((b) => b.textContent)).toEqual(['再載 100 列']);
+    expect(screen.getByRole('link', { name: '任務 t1' })).toBeTruthy();
+  });
   it('a failed first read offers 重試, which reads the first page again', async () => {
     vi.mocked(fetchTasks).mockRejectedValueOnce(new Error('503 serve down'));
     answer([task('t1', 'fankeel')]);
@@ -106,12 +115,10 @@ const selectors = (file: string): string[] => {
 };
 const classesOf = (sels: string[]) => new Set(sels.flatMap((x) => [...x.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((m) => m[1])));
 describe('tabs.css', () => {
-  it('scopes every selector under a pj- class and defines no class that pm.css, shell.css or Work.css define', () => {
+  it('scopes every selector under a pj- class and names no pm or pm- class, which pm.css and shell.css own', () => {
     const mine = selectors('tabs.css');
     expect(mine.length).toBeGreaterThan(10);
     expect(mine.filter((x) => !/\.pj-/.test(x))).toEqual([]);
-    const theirs = classesOf([...selectors('../pm/pm.css'), ...selectors('../pm/shell.css'), ...selectors('../../components/Work.css')]);
-    expect(theirs.size).toBeGreaterThan(10);
-    expect([...classesOf(mine)].filter((c) => c.startsWith('pj-') && theirs.has(c))).toEqual([]);
+    expect([...classesOf(mine)].filter((c) => /^pm(-|$)/.test(c))).toEqual([]);
   });
 });
