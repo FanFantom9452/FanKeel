@@ -102,6 +102,8 @@ test('amend refuses a closed or missing id, a flag the state does not take and a
     if (before !== null) assert.equal(read(dir, id), before, id + ' left unchanged');
   }
   assert.equal(main(['amend', '--root', dir], NOW).ok, false, 'no id, no amend');
+  assert.match(amend(dir, 'wait-1', ['--state', 'someday']).text, /--state takes ready or decision/);
+  assert.match(amend(dir, 'shut-1', ['--state', 'ready']).text, /shut-1 is already done/);
 });
 
 test('the script exits 1 with the reason on a closed entry and 0 with amended: on an open one', () => {
