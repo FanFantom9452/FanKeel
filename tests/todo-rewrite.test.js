@@ -169,3 +169,14 @@ test('lint --all reports an accept: that no longer matches the sections', () => 
   assert.ok(r.text.split('\n').includes(id + ': accept: does not match ## 要做的／## 驗收／## 不算完成 — they were edited by hand;'
     + ' change them with todo.js rewrite'), r.text);
 });
+
+test('rewrite refuses a --why that says 判決 with no judgements/ path, writes nothing, and a plain --why passes', () => {
+  const dir = root();
+  const id = file1(dir, 'ready', RED);
+  const before = read(dir, id);
+  const r = main(['rewrite', id, '--root', dir, '--body', bodyFile(RED9), '--why', '使用者判決後改成人工看'], NOW);
+  assert.equal(r.ok, false, r.text);
+  assert.match(r.text, /提到判決卻沒有 docs\/90-agent\/judgements\//);
+  assert.equal(read(dir, id), before);
+  assert.equal(main(['rewrite', id, '--root', dir, '--body', bodyFile(RED9), '--why', '改成九行'], NOW).ok, true);
+});

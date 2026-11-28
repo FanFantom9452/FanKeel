@@ -65,8 +65,7 @@ function openEntry(root, id) {
     return { file, path: full, before, entry };
 }
 
-// The fields a state change leaves: ready and decision carry no timing;
-// blocked and watch carry the --group and --timing given, stamped today.
+// Refuse a blocked or watch state with no group or no on:/after:/upstream:/if: timing.
 const TIMED_KIND = { blocked: /^(on|after|upstream):\s*\S/i, watch: /^if:\s*\S/i };
 function timingRefusal(state, group, timing) {
     if (!TIMED_KIND[state]) return null;
@@ -362,9 +361,9 @@ function main(argv, now) {
                 upstream.push(judgementOf(root, abs));
             }
             const fresh = fs.readFileSync(src, 'utf8').trim();
-            const said = lint(fresh, { state, froms, root, plugin: PLUGIN });
-            if (said.length) return { text: refusal('not rewritten — the body fails the entry lint (lib/todolint.js):', said), ok: false };
             const body = fresh + '\n\n驗收改過：' + todo.isoDay(at) + ' ' + why;
+            const said = lint(body, { state, froms, root, plugin: PLUGIN });
+            if (said.length) return { text: refusal('not rewritten — the body fails the entry lint (lib/todolint.js):', said), ok: false };
             const stamp = timed ? (state === open.entry.state && open.entry.stamp ? open.entry.stamp : todo.isoDay(at)) : '';
             fs.writeFileSync(open.path, todo.serialize(Object.assign({}, open.entry, { state, group, timing, stamp, body, accept: acceptHash(body) })));
             const found = checkFile(root, open.file, 'todo');
