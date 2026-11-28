@@ -61,7 +61,7 @@ survey（.fankeel/build/task-20261128T145612/survey.md）量到：`todo.js new` 
 
 - lib/upstream.js:16 的 `NEGATION` 把「別人、別家、別處、別的」排除在外。
 - `negations` 照舊掃表格列（判決有 205 處表格列寫了不採用，不能略過），只略過 `使用者原話` 那幾行與 `>` 引用列。
-- 改到 scripts/upstream.js:94 的 handoff-upstream 檢查，兩處現有測試照舊通過；回歸例用 inject-8 的兩份判決，誤抓從 9 條和 21 條降到只剩真正的不採用行，數字寫進測試。
+- 改到 scripts/upstream.js:94 的 handoff-upstream 檢查，兩處現有測試照舊通過；回歸例用 inject-8 的兩份判決，誤抓從 9 條和 21 條降到 8 條和 10 條（plan 站量到的數字，寫進測試）。剩下的多半是判決裡使用者原話的段落與選項行，要再降需要新規則，另開一條 TODO，不在這次範圍。
 
 ## 6. 72 條未結條目重寫
 
