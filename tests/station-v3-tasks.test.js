@@ -278,6 +278,8 @@ const perStamp = () => {
     return { asked, summaryOf: () => null, threadOf: (root, stamp) => { asked.push(stamp); return { stamp, state: 'ok', reqs: twoReqs(stamp) }; } };
 };
 const five = () => model([1, 2, 3, 4, 5].map((i) => session(i)));
+// session(i)'s bare stamp: `20261128T110000` for i = 1.
+const bareStamp = (i) => iso(CLOCK - i * 3600e3).replace(/[-:]/g, '').slice(0, 15);
 
 test('threadsOf kind=req gives each task\'s R rows with its stamp, project and title, without the commit and evidence lists', () => {
     const got = tasks.threadsOf(five(), { kind: 'req' }, { thread: perStamp() });
@@ -350,6 +352,48 @@ test('a threads request builds at most THREAD_BUILDS threads, answers next for t
     assert.equal(pages, 4);
     assert.equal(asked.length, all.length);
     assert.equal(new Set(asked).size, all.length);
+});
+
+test('a memo hit does not count against THREAD_BUILDS: held tasks past the cap are served, the next new one waits', () => {
+    const lib = perStamp();
+    const memo = new Map();
+    const n = tasks.THREAD_BUILDS;
+    const held = [];
+    for (let i = n + 1; i <= 2 * n; i++) held.push(session(i));
+    tasks.threadsOf(model(held), { kind: 'req' }, { thread: lib, memo });
+    assert.equal(lib.asked.length, n);
+    const all = [];
+    for (let i = 1; i <= 2 * n + 1; i++) all.push(session(i));
+    const page = tasks.threadsOf(model(all), { kind: 'req' }, { thread: lib, memo });
+    assert.equal(lib.asked.length, 2 * n, lib.asked.join(', '));
+    assert.equal(page.rows.length, 2 * 2 * n);
+    assert.equal(page.rows[page.rows.length - 1].stamp, bareStamp(2 * n));
+    const rest = tasks.threadsOf(model(all), { kind: 'req', cursor: page.next }, { thread: lib, memo });
+    assert.deepEqual(rest.rows.map((r) => r.stamp), [bareStamp(2 * n + 1), bareStamp(2 * n + 1)]);
+    assert.equal(rest.next, null);
+});
+
+test('a finished task that loses a session with the same newest update is read again, not served from the memo', () => {
+    let reads = 0;
+    const lib = { summaryOf: () => null, threadOf: (root, stamp) => ({ stamp, state: 'ok', reqs: [{ id: 'R' + (++reads), text: '', components: [], tasks: [], gaps: [], more: { commits: 0, evidence: 0 }, commits: [], evidence: [] }] }) };
+    const memo = new Map();
+    const both = model([session(1), session(1, { sessionId: uuid(900), updated: iso(CLOCK - 3 * 3600e3) })]);
+    assert.deepEqual(tasks.threadsOf(both, { kind: 'req' }, { thread: lib, memo }).rows.map((r) => r.id), ['R1']);
+    assert.deepEqual(tasks.threadsOf(both, { kind: 'req' }, { thread: lib, memo }).rows.map((r) => r.id), ['R1']);
+    assert.deepEqual(tasks.threadsOf(model([session(1)]), { kind: 'req' }, { thread: lib, memo }).rows.map((r) => r.id), ['R2']);
+});
+
+test('the memo stays at MEMO_CAP entries, the oldest going first', () => {
+    const memo = new Map();
+    for (let i = 0; i < tasks.MEMO_CAP; i++) memo.set('other|' + i, { key: '', value: i });
+    const asked = [];
+    const lib = { threadOf: () => null, summaryOf: (root, stamp) => { asked.push(stamp); return { planDone: 1, planTotal: 2, gaps: 0 }; } };
+    const m = model([session(1), session(2), session(3)]);
+    tasks.tasksOf(m, {}, { thread: lib, memo });
+    assert.equal(memo.size, tasks.MEMO_CAP);
+    assert.deepEqual([memo.has('other|0'), memo.has('other|2'), memo.has('other|3')], [false, false, true]);
+    tasks.tasksOf(m, {}, { thread: lib, memo });
+    assert.equal(asked.length, 3, asked.join(', '));
 });
 
 test('tasksOf holds a finished task\'s summary in the memo until its newest session moves, and reads a live one again', () => {
