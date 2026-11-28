@@ -137,13 +137,10 @@ components, data flow, error handling, testing.
 coverage table and `ledger.js lint` read them. A bullet under an unnumbered
 heading is context, a nested bullet detail of the one above it.
 
-**Give each promise an id.** A promise bullet opens with `R<n>` —
-`- R1 推播失敗要重試三次` — numbered once per task in the order written and
-unique in the spec; a struck one reads `- ~~R2 <text>~~ — <why>`. Keep the id
-when rewording it: nothing detects a rename. `plan`'s `| R | promise | task |`
-Coverage rows, each plan task's `**Covers:**` line, the `Fankeel-Req:` commit
-trailer and verify's evidence rows carry the same id (`reqsOf`,
-`lib/plantasks.js`).
+**Give each promise an id**, unique in the spec: `- R1 推播失敗要重試三次`,
+struck `- ~~R2 <text>~~ — <why>`. Keep it when rewording: nothing detects a
+rename. Plan Coverage, `**Covers:**`, commit trailers and verify's evidence
+carry it (`reqsOf`, `lib/plantasks.js`).
 
 **A task's diagram is a `.board`.** An architecture, flow or dependency
 diagram is a Chartroom `.board` at

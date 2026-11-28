@@ -273,13 +273,11 @@ with render.json, `flow F3 (…): entry screen …` unless it opens with
 a page in it or `new:<name>` (register it).
 
 Where the design numbers its promises `R<n>`, every task carries
-`**Covers:** R1, R3` — the ids it serves — or `**Covers:** none — <why>`.
-`ledger.js lint` lists a task with neither, a `none` with no why, and an id the
-spec lacks. `ledger.js brief` prints `Covers: R1, R3` (or `Covers: none`)
-under the brief's title, and `ledger.js complete <n>` on a task that covers an
-id stops without `--range` with
-`ledger: Task <n> covers R… — pass --range <base>..<head>`. A design with no
-`R` bullet asks for none of this.
+`**Covers:** R1, R3` or `**Covers:** none — <why>`; `ledger.js lint` lists a
+task with neither, a `none` with no why, and an id the spec lacks. `brief`
+prints `Covers: R1, R3` under the title, and `complete <n>` on a covering task
+stops without `--range`: `ledger: Task <n> covers R… — pass --range <base>..<head>`.
+A design with no `R` bullet asks for none of this.
 
 And one line saying whether that implementer is dispatched at all.
 Four alternatives, one of which every task carries:
@@ -450,20 +448,10 @@ These are **plan failures**, not shorthand:
    A struck promise is quoted too, with `struck — <why>` in the task cell: the
    design's own `Struck:` convention, kept where `lint` can read it.
 
-   Where the design's promises carry `R<n>` ids (fankeel-design step 6), the
-   table opens with the id and the row is matched by it, not by its opening
-   words:
-
-   ```markdown
-   | R | promise | task |
-   |---|---|---|
-   | R1 | 推播失敗要重試三次 | Task 4 |
-   | R2 | retry forever | struck — the user dropped it |
-   ```
-
-   `ledger.js lint` (`reqsOf` and `coverageOf`, `lib/plantasks.js`) lists a
-   spec `R` with no row, a row whose `R` the spec lacks, and an id the spec
-   uses twice.
+   Where the promises carry `R<n>` ids, the table is `| R | promise | task |`
+   and a row matches by its id, not its opening words; `lint` (`coverageOf`,
+   `lib/plantasks.js`) lists a spec `R` with no row, a row whose `R` the spec
+   lacks, and an id used twice.
 2. **Placeholder scan** — the list above.
 3. **Type consistency** — a helper named `clearLayers` in Task 3 and
    `clearFullLayers` in Task 7 is a bug, and only the implementer of Task 7
