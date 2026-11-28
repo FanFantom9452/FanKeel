@@ -39,7 +39,8 @@
   .pm-brand, .pm-search kbd, .pm-nav h2, .pm-end, .pm-nav > .pm-nav-tab[data-more] { display: none; }
   /* DOM 留 nav 在 main 前：寬版 Tab 鍵順序與畫面一致；把 nav 移到 main 後只是把不一致換到寬版，鍵盤多半在寬版用。 */
   .pm-body { flex-direction: column-reverse; }
-  .pm-nav { flex-direction: row; width: auto; padding: 4px 4px env(safe-area-inset-bottom); border-inline-end: 0; border-top: 1px solid var(--border); overflow: visible; }
+  /* 上緣 8px：頁裡捲到一半的連結貼著底部列，兩個可點的東西要隔 8px。 */
+  .pm-nav { flex-direction: row; width: auto; padding: 8px 4px env(safe-area-inset-bottom); border-inline-end: 0; border-top: 1px solid var(--border); overflow: visible; }
   .pm-nav > .pm-nav-tab, .pm-nav-more > summary { position: relative; flex: 1; flex-direction: column; justify-content: center; gap: 2px; padding: 0 4px; font-size: 12px; }
   /* 底部列的 tab 是直排：數字照寬版放在字後面會掉到 tab 外面，改成圖示右上角的角標。 */
   .pm-nav-tab em { position: absolute; top: 2px; inset-inline-start: calc(50% + 10px); margin: 0; font-size: 10px; }

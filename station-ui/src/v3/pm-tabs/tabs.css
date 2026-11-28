@@ -1,11 +1,12 @@
 /* station-ui/src/v3/pm-tabs/tabs.css — 專案、需求、Commit、證據 tab 的表格：mockup.html 的 ke-t、ke-st、ke-steps、ke-miss 照抄成 pj- 前綴：E 的 pm- class 在 pm/pm.css、shell.css，同一個 bundle 裡同名會互蓋；640 以下一列變一張卡。
    每個可點的東西至少 44x44、彼此隔 8px（lib/probes/a11y.js 的 TAP、GAP）。 */
-.pj-tab { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; min-inline-size: 0; }
+/* .pm-main 是橫向 flex：不給 flex: 1 這頁只有內容那麼寬；頁自己捲（同 pm.css 的 .pm-pane），表格框只橫捲。 */
+.pj-tab { display: flex; flex: 1; flex-direction: column; gap: 12px; padding: 16px 20px; min-inline-size: 0; overflow-y: auto; }
 .pj-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .pj-head h1 { margin: 0; font-size: 18px; font-weight: 600; }
 .pj-head p { margin: 0; color: var(--muted-foreground); font-size: 13px; }
 /* position：caption 的 sr-only 是 absolute，沒有定位祖先時跑到框外把頁面撐寬（index.css 的 sd-scroll 同一條）。 */
-.pj-tw { position: relative; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+.pj-tw { position: relative; flex: none; overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
 .pj-t { inline-size: 100%; border-collapse: collapse; font-size: 13px; }
 .pj-t th, .pj-t td { padding: 8px 10px; text-align: start; vertical-align: middle; border-block-end: 1px solid var(--border); }
 .pj-t thead th { position: sticky; inset-block-start: 0; background: var(--card); color: var(--muted-foreground); font-weight: 500; }
