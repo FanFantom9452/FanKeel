@@ -978,7 +978,7 @@ async function serve(opts) {
                 if (v3Hit[1] === 'tasks') {
                     const limit = q.get('limit') ? Number(q.get('limit')) : 100;
                     if (!Number.isInteger(limit) || limit < 1 || limit > 100) return v3(400, { error: 'limit is a whole number from 1 to 100' });
-                    return v3(200, require('../lib/station-v3-tasks.js').tasksOf(sharedModel(), { cursor: q.get('cursor') || undefined, limit }));
+                    return v3(200, require('../lib/station-v3-tasks.js').tasksOf(sharedModel(), { cursor: q.get('cursor') || undefined, limit }, { memo: focusMemo }));
                 }
                 // PM station R21: every task's R, commit or evidence rows, 100 a page, newest task first.
                 if (v3Hit[1] === 'threads') {

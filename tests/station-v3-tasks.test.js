@@ -321,6 +321,50 @@ test('threadsOf holds a finished task\'s thread in the memo and reads a live one
     assert.equal(lib.asked.filter((s) => s === '20261128T110000').length, 2);
 });
 
+test('a threads page builds only the tasks it shows: two tasks fill four R rows, the third waits for the cursor', () => {
+    const lib = perStamp();
+    const first = tasks.threadsOf(five(), { kind: 'req', limit: 4 }, { thread: lib });
+    assert.equal(first.rows.length, 4);
+    assert.deepEqual(lib.asked, ['20261128T110000', '20261128T100000']);
+    const second = tasks.threadsOf(five(), { kind: 'req', limit: 4, cursor: first.next }, { thread: lib });
+    assert.deepEqual(second.rows.map((r) => r.stamp), ['20261128T090000', '20261128T090000', '20261128T080000', '20261128T080000']);
+    assert.equal(lib.asked.length, 4, lib.asked.join(', '));
+});
+
+// The real station's case: hundreds of tasks before R ids, each thread empty, so no page ever fills.
+test('a threads request builds at most THREAD_BUILDS threads, answers next for the rest, and the cursors read each task once', () => {
+    const asked = [];
+    const lib = { summaryOf: () => null, threadOf: (root, stamp) => { asked.push(stamp); return { stamp, state: 'legacy', reqs: [] }; } };
+    const all = [];
+    for (let i = 1; i <= 3 * tasks.THREAD_BUILDS + 1; i++) all.push(session(i));
+    const m = model(all);
+    let page = tasks.threadsOf(m, { kind: 'commit' }, { thread: lib });
+    assert.equal(asked.length, tasks.THREAD_BUILDS);
+    assert.deepEqual(page.rows, []);
+    assert.ok(page.next);
+    let pages = 1;
+    while (page.next) {
+        page = tasks.threadsOf(m, { kind: 'commit', cursor: page.next }, { thread: lib });
+        pages++;
+    }
+    assert.equal(pages, 4);
+    assert.equal(asked.length, all.length);
+    assert.equal(new Set(asked).size, all.length);
+});
+
+test('tasksOf holds a finished task\'s summary in the memo until its newest session moves, and reads a live one again', () => {
+    const asked = [];
+    const lib = { threadOf: () => null, summaryOf: (root, stamp) => { asked.push(stamp); return { planDone: 1, planTotal: 2, gaps: 0 }; } };
+    const memo = new Map();
+    const m = model([session(1, { state: 'live' }), session(2), session(3)]);
+    tasks.tasksOf(m, {}, { thread: lib, memo });
+    const again = tasks.tasksOf(m, {}, { thread: lib, memo });
+    assert.equal(asked.length, 4, asked.join(', '));
+    assert.deepEqual(again.rows.map((r) => r.planTotal), [2, 2, 2]);
+    tasks.tasksOf(model([session(1, { state: 'live' }), session(2, { updated: iso(CLOCK) }), session(3)]), {}, { thread: lib, memo });
+    assert.deepEqual(asked.slice(4).sort(), ['20261128T100000', '20261128T110000']);
+});
+
 test('GET /station/v3/s/<id>/thread and /station/v3/threads answer with ETags, 404 an unknown id, and 400 a bad kind or limit', () => served(async (s) => {
     const first = await get(s.port, '/station/v3/s/' + B + '/thread');
     assert.equal(first.status, 200, first.text);
