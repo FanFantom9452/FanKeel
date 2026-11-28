@@ -22,6 +22,10 @@ h2 { font-size: 16px; margin: 24px 16px 8px; }
 .card b { display: block; }
 .meta { color: #59635e; font-size: 12px; }
 .card p { margin: 4px 0 0; }
+.card .rv { color: #3b4540; }
+details { margin: 24px 16px; }
+summary { cursor: pointer; font-weight: 600; }
+details li { margin: 6px 0; }
 `;
 
 function card(r, ext) {
@@ -29,23 +33,30 @@ function card(r, ext) {
     return '<article class="card"><img loading="lazy" src="skeletons/' + esc(r.id) + '.' + e + '" alt="' + esc(r.product) + '">' +
         '<div><b><a href="' + esc(r.url) + '">' + esc(r.product) + '</a></b>' +
         '<span class="meta">' + esc(r.license) + '　' + esc(r.shotAt) + '</span>' +
-        '<p>' + esc(r.seen) + '</p></div></article>';
+        '<p>' + esc(r.seen) + '</p>' + (r.review ? '<p class="rv">' + esc(r.review) + '</p>' : '') + '</div></article>';
+}
+
+function dropped(r) {
+    return '<li><b>' + esc(r.category) + '</b> <a href="' + esc(r.url) + '">' + esc(r.product) + '</a>：' + esc(r.excludeReason || '') + '</li>';
 }
 
 function page(rows, opts) {
     const names = (opts && opts.names) || {};
     const ext = (opts && opts.ext) || {};
-    const cats = [...new Set(rows.map((r) => r.category))].sort((a, b) => a - b);
+    const out = rows.filter((r) => r.verdict === 'exclude');
+    const kept = rows.filter((r) => r.verdict !== 'exclude');
+    const cats = [...new Set(kept.map((r) => r.category))].sort((a, b) => a - b);
     const body = cats.map((c) => {
-        const mine = rows.filter((r) => r.category === c);
+        const mine = kept.filter((r) => r.category === c);
         return '<h2>' + esc(c) + '. ' + esc(names[c] || '') + '（' + mine.length + '）</h2>\n<section class="grid">' +
             mine.map((r) => card(r, ext)).join('\n') + '</section>';
     }).join('\n');
     return '<!doctype html>\n<html lang="zh-Hant">\n<head>\n<meta charset="utf-8">\n' +
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>版型截圖集</title>\n' +
         '<style>' + CSS + '</style>\n</head>\n<body>\n<header><h1>版型截圖集</h1>' +
-        '<p class="sub">共 ' + rows.length + ' 張，分 ' + cats.length + ' 類。程式生成（skeletons-html.js），不要手改。</p></header>\n' +
-        body + '\n</body>\n</html>\n';
+        '<p class="sub">保留 ' + kept.length + ' 張，分 ' + cats.length + ' 類；排除 ' + out.length + ' 張收在最下方。程式生成（skeletons-html.js），不要手改。</p></header>\n' +
+        body + (out.length ? '\n<details><summary>已排除 ' + out.length + ' 張（不重拍；原因如下）</summary><ul>\n' +
+            out.map(dropped).join('\n') + '</ul></details>' : '') + '\n</body>\n</html>\n';
 }
 
 function arg(name, def) {
@@ -69,7 +80,7 @@ function main() {
     }
     fs.mkdirSync(path.join(out, 'skeletons'), { recursive: true });
     const ext = {};
-    for (const r of rows) {
+    for (const r of rows.filter((x) => x.verdict !== 'exclude')) {
         const thumb = r.thumb && path.join(root, r.thumb);
         const src = thumb && fs.existsSync(thumb) ? thumb : path.join(raw, r.file);
         if (!fs.existsSync(src)) continue;
