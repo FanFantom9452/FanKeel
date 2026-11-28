@@ -11,6 +11,9 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const lib = require('../lib/todo.js');
+const { transcriptOf } = require('../lib/detail.js');
+const { turnsOf } = require('../lib/conversation.js');
+const { main } = require('../scripts/todo.js');
 const { acceptHash } = require('../lib/todolint.js');
 const tmp = require('./tmp.js');
 
@@ -271,6 +274,8 @@ const asked = (answer) => [
     toolUseResult: { answers: { '頁面看過了，可以嗎？': answer } } },
 ];
 const typed = (text) => ({ type: 'user', message: { content: text } });
+// What scripts/todo.js hands close to read a session with.
+const seen = { transcriptOf, turnsOf };
 
 const USER_BODY = BODY.replace('- measure: count-lines lib/feature.js >= 2',
   '- measure: count-lines lib/feature.js >= 2\n- user: docs/page.md 「頁面看過了，可以」');
@@ -299,7 +304,7 @@ test('a user: quote nowhere in what the user typed or answered is refused', () =
   const sha = work(r.dir);
   const session = transcript(asked('還不行').concat([
     { type: 'assistant', message: { id: 'm2', model: 'claude', content: [{ type: 'text', text: '頁面看過了，可以' }] } }]));
-  refused(() => lib.close(r.dir, r.id, { sha, session }), /^user: 「頁面看過了，可以」 \(docs\/page\.md\) — not in anything the user/m);
+  refused(() => lib.close(r.dir, r.id, { sha, session, ...seen }), /^user: 「頁面看過了，可以」 \(docs\/page\.md\) — not in anything the user/m);
 });
 
 test('a user: quote with no session to read is refused', () => {
@@ -311,7 +316,7 @@ test('a session with no transcript under the config is refused', () => {
   const r = repo(USER_BODY);
   const sha = work(r.dir);
   transcript([]);
-  refused(() => lib.close(r.dir, r.id, { sha, session: 'sess-nowhere' }),
+  refused(() => lib.close(r.dir, r.id, { sha, session: 'sess-nowhere', ...seen }),
     /^user: no transcript for session sess-nowhere under .*projects$/m);
 });
 
@@ -319,7 +324,7 @@ test('a user: quote inside a longer different answer is refused', () => {
   const r = repo(USER_BODY);
   const sha = work(r.dir);
   const session = transcript(asked('頁面看過了，可以再改一版'));
-  refused(() => lib.close(r.dir, r.id, { sha, session }),
+  refused(() => lib.close(r.dir, r.id, { sha, session, ...seen }),
     /^user: 「頁面看過了，可以」 \(docs\/page\.md\) — not in anything the user/m);
 });
 
@@ -343,7 +348,7 @@ test('a transcript outside the config projects/ folder is no evidence', () => {
 test('abandoned without the user naming the entry is refused', () => {
   const r = repo();
   const session = transcript([typed('今天先這樣')]);
-  refused(() => lib.close(r.dir, r.id, { sha: r.filed, session, disposition: 'abandoned' }),
+  refused(() => lib.close(r.dir, r.id, { sha: r.filed, session, ...seen, disposition: 'abandoned' }),
     /^abandoned: the user never named 「回答功能」/m);
 });
 
@@ -352,7 +357,7 @@ test('abandoned when the title is only part of a longer phrase is refused', () =
   write(r.dir, 'docs/note.md', 'x\n');
   const sha = commit(r.dir, 'docs: note');
   const session = transcript([typed('回答功能改版那條先放著')]);
-  refused(() => lib.close(r.dir, r.id, { sha, session, disposition: 'abandoned' }),
+  refused(() => lib.close(r.dir, r.id, { sha, session, ...seen, disposition: 'abandoned' }),
     /^abandoned: the user never named 「回答功能」/m);
 });
 
@@ -361,7 +366,7 @@ test('abandoned with the user naming the entry closes, and runs nothing', () => 
   write(r.dir, 'docs/note.md', 'x\n');
   const sha = commit(r.dir, 'docs: note');
   const session = transcript([typed('回答功能 那條放棄')]);
-  const shut = lib.close(r.dir, r.id, { sha, session, disposition: 'abandoned', reason: '使用者放棄' });
+  const shut = lib.close(r.dir, r.id, { sha, session, ...seen, disposition: 'abandoned', reason: '使用者放棄' });
   assert.equal(shut.done, true);
   const text = fs.readFileSync(path.join(r.dir, r.file), 'utf8');
   assert.match(text, /disposition: abandoned/);
@@ -373,7 +378,7 @@ test('measured-no-change writes the number its measure: printed', () => {
   write(r.dir, 'lib/feature.js', FEATURE);
   const sha = commit(r.dir, 'chore: measured');
   const session = transcript(asked('回答功能 量過了不用改'));
-  lib.close(r.dir, r.id, { sha, session, disposition: 'measured-no-change' });
+  lib.close(r.dir, r.id, { sha, session, ...seen, disposition: 'measured-no-change' });
   assert.match(fs.readFileSync(path.join(r.dir, r.file), 'utf8'), /measured: count-lines lib\/feature\.js = 3/);
 });
 
@@ -382,7 +387,7 @@ test('measured-no-change with no number measured is refused', () => {
   write(r.dir, 'docs/note.md', 'x\n');
   const sha = commit(r.dir, 'docs: note');
   const session = transcript(asked('回答功能 量過了不用改'));
-  refused(() => lib.close(r.dir, r.id, { sha, session, disposition: 'measured-no-change' }),
+  refused(() => lib.close(r.dir, r.id, { sha, session, ...seen, disposition: 'measured-no-change' }),
     /^measured-no-change: no measure: line printed a number$/m);
 });
 
@@ -390,12 +395,41 @@ test('an entry whose every check holds is closed', () => {
   const r = repo(USER_BODY);
   const sha = work(r.dir);
   const session = transcript(asked('頁面看過了，可以'));
-  const shut = lib.close(r.dir, r.id, { sha, session, at: '2026-11-28' });
+  const shut = lib.close(r.dir, r.id, { sha, session, at: '2026-11-28', ...seen });
   assert.deepEqual(shut, { id: r.id, file: r.file, done: true });
   const text = fs.readFileSync(path.join(r.dir, r.file), 'utf8');
   assert.match(text, /state: done/);
   assert.match(text, new RegExp('sha: ' + sha));
   assert.match(text, new RegExp('session: ' + session));
+});
+
+// lib/todo.js reads a session only through the transcriptOf and turnsOf its
+// caller hands in: requiring lib/detail.js or lib/conversation.js itself
+// closes an import cycle (tests/map-reading-order.test.js).
+test('a session with no transcriptOf handed in finds no transcript, so a user: line is refused', () => {
+  const r = repo(USER_BODY);
+  const sha = work(r.dir);
+  const session = transcript(asked('頁面看過了，可以'));
+  refused(() => lib.close(r.dir, r.id, { sha, session }),
+    new RegExp('^user: no transcript for session ' + session + ' under .*projects$', 'm'));
+});
+
+test('a typed message is not heard without the turnsOf handed in', () => {
+  const r = repo();
+  write(r.dir, 'docs/note.md', 'x\n');
+  const sha = commit(r.dir, 'docs: note');
+  const session = transcript([typed('回答功能 那條放棄')]);
+  refused(() => lib.close(r.dir, r.id, { sha, session, transcriptOf, disposition: 'abandoned' }),
+    /^abandoned: the user never named 「回答功能」/m);
+});
+
+test('todo.js done --session hears what the user typed in that session', () => {
+  const r = repo(USER_BODY);
+  const sha = work(r.dir);
+  const session = transcript([typed('頁面看過了，可以')]);
+  const shut = main(['done', r.id, '--root', r.dir, '--sha', sha, '--session', session]);
+  assert.equal(shut.ok, true, shut.text);
+  assert.match(fs.readFileSync(path.join(r.dir, r.file), 'utf8'), /state: done/);
 });
 
 // Git says "(or any parent up to mount point X)" when discovery stops at a
