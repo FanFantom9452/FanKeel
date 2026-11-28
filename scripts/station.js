@@ -974,7 +974,7 @@ async function serve(opts) {
                     return v3(200, require('../lib/station-v3-spend.js').spendOf(sharedModel(),
                         { days, by, account: q.get('account') || undefined, row: q.get('row') || undefined }, nowMs));
                 }
-                // PM station R19 (docs/99-archive/2026-11-28-pm-station-design.md): one row per task, 100 a page.
+                // PM station R19 (docs/90-agent/plans/2026-11-28-pm-station-design.md): one row per task, 100 a page.
                 if (v3Hit[1] === 'tasks') {
                     const limit = q.get('limit') ? Number(q.get('limit')) : 100;
                     if (!Number.isInteger(limit) || limit < 1 || limit > 100) return v3(400, { error: 'limit is a whole number from 1 to 100' });
