@@ -1,0 +1,88 @@
+// station-ui/src/v3/pm/Shell.tsx — PM 外框（design §3 R11、R17；mockup.html 的 shell-top、shell-nav、phone-shell）：左側固定 tab
+// 專案、任務、需求、Commit、證據、花費，設定在底部；頂列搜尋框與「N 個 gate 在等你」。640 寬以下 tab 移到底部，Commit、證據、設定收進「更多」。
+// 外框自己輪詢任務第一頁（與任務 tab 同一條 usePoll 路徑，只打一次），燈與數字從它來。
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Coins, Ellipsis, FileCheck2, Folder, GitCommitHorizontal, ListChecks, PanelLeftClose, PanelLeftOpen, Settings2, SquareCheck } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { usePoll } from '../api';
+import { goPm, hrefPm, useV3Route } from '../route';
+import type { PmTab } from '../route';
+import { tasksPath } from './api';
+import type { TasksPage } from './api';
+import './shell.css';
+
+export const TASKS_MS = 15000;
+const TABS: { tab: PmTab; label: string; group: string; icon: LucideIcon; more?: true }[] = [
+  { tab: 'projects', label: '專案', group: '工作', icon: Folder },
+  { tab: 'tasks', label: '任務', group: '工作', icon: SquareCheck },
+  { tab: 'reqs', label: '需求', group: '工作', icon: ListChecks },
+  { tab: 'commits', label: 'Commit', group: '產出', icon: GitCommitHorizontal, more: true },
+  { tab: 'evidence', label: '證據', group: '產出', icon: FileCheck2, more: true },
+  { tab: 'spend', label: '花費', group: '產出', icon: Coins },
+];
+export const PM_NAME = Object.fromEntries(TABS.map((t) => [t.tab, t.label])) as Record<PmTab, string>;
+
+export function PmShell({ tab, children }: { tab: PmTab; children: ReactNode }) {
+  const route = useV3Route();
+  const { data, error } = usePoll<TasksPage>(tasksPath(), TASKS_MS);
+  const [folded, setFolded] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+  const rows = data?.rows ?? [];
+  const waiting = rows.filter((r) => r.state === 'gate').length;
+  const project = route.query.get('project');
+  const keep = project ? { project } : null;
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.key !== '/' || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
+      e.preventDefault();
+      box.current?.focus();
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
+  const search = (v: string) => {
+    const n = new URLSearchParams(route.query);
+    if (v) n.set('q', v);
+    else n.delete('q');
+    goPm('tasks', null, n);
+  };
+  const link = (t: (typeof TABS)[number]) => (
+    <a key={t.tab} href={hrefPm(t.tab, null, keep)} data-action={'pm-' + t.tab} data-more={t.more} aria-current={t.tab === tab ? 'page' : undefined} className="pm-tab">
+      <t.icon aria-hidden="true" />
+      <span className="truncate" title={t.label}>{t.label}</span>
+      {t.tab === 'tasks' && data && <em data-count="tasks">{rows.length}{data.next ? '+' : ''}</em>}
+    </a>
+  );
+  const group = (g: string) => TABS.filter((t) => t.group === g).map(link);
+  const Fold = folded ? PanelLeftOpen : PanelLeftClose;
+  return (
+    <div data-v3-ready="1" data-block="phone-shell" className="pm" data-folded={folded || undefined}>
+      <header data-block="shell-top" className="pm-top">
+        <b className="pm-brand">fankeel station</b>
+        <div className="pm-search" role="search">
+          <label className="sr-only" htmlFor="pm-q">搜尋任務、需求、commit、證據</label>
+          <input id="pm-q" ref={box} type="search" defaultValue={route.query.get('q') ?? ''} placeholder="搜尋任務、需求、commit、證據，或貼上任務編號" enterKeyHint="search" onChange={(e) => search(e.target.value.trim())} />
+          <kbd aria-hidden="true">/</kbd>
+        </div>
+        <a className="pm-pill" data-warn={waiting > 0 || undefined} href={hrefPm('tasks', null, { seg: 'wait' })} data-action="pm-waiting"><b data-count="waiting">{waiting}</b> 個 gate 在等你</a>
+        <span role="status" className="pm-live" data-off={error ? '' : undefined} title={error ?? '每 15 秒讀一次任務表'}>{error ? '連線中斷' : '即時'}</span>
+      </header>
+      {error && <div role="alert" className="pm-alert">讀不到任務表：{error}。15 秒後會自己再讀。</div>}
+      <div className="pm-body">
+        <nav data-block="shell-nav" aria-label="主導覽" className="pm-nav">
+          <h2>工作</h2>{group('工作')}
+          <h2>產出</h2>{group('產出')}
+          <details className="pm-more"><summary className="pm-tab"><Ellipsis aria-hidden="true" /><span>更多</span></summary>
+            <div className="pm-menu">{TABS.filter((t) => t.more).map(link)}<a className="pm-tab" href="/#/prefs"><Settings2 aria-hidden="true" /><span>設定</span></a></div>
+          </details>
+          <div className="pm-end">
+            <a className="pm-tab" href="/#/prefs" data-action="pm-prefs"><Settings2 aria-hidden="true" /><span>設定</span></a>
+            <button type="button" className="pm-tab" aria-expanded={!folded} data-action="pm-fold" onClick={() => setFolded((f) => !f)}><Fold aria-hidden="true" /><span>{folded ? '展開側欄' : '收合側欄'}</span></button>
+          </div>
+        </nav>
+        <main data-block="screen" data-page={'pm-' + tab} className="pm-main">{children}</main>
+      </div>
+    </div>
+  );
+}

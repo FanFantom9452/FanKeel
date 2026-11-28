@@ -1,0 +1,43 @@
+/* station-ui/src/v3/pm/shell.css — PM 外框（mockup.html 的 .ke-top、.ke-side、.ph-tabs）：寬時左側 tab，640 以下（305 手機頁）tab 移到底部。
+   控制項至少 44×44、彼此隔 8px（lib/probes/a11y.js 在 412 與 1280 寬量）。 */
+.pm { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; background: var(--background); color: var(--foreground); }
+.pm-top { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+.pm-brand { font-size: 14px; white-space: nowrap; }
+.pm-search { position: relative; flex: 1; max-width: 560px; }
+.pm-search input { width: 100%; min-height: 44px; padding: 0 32px 0 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; }
+.pm-search input:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; }
+.pm-search kbd { position: absolute; inset-inline-end: 10px; top: 12px; font-size: 12px; color: var(--muted-foreground); }
+.pm-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; white-space: nowrap; }
+.pm-pill[data-warn] { border-color: var(--sd-warn); color: var(--sd-warn); }
+.pm-live { font-size: 12px; color: var(--sd-ok); white-space: nowrap; }
+.pm-live[data-off] { color: var(--destructive); }
+.pm-alert { padding: 8px 16px; font-size: 13px; background: color-mix(in oklch, var(--destructive) 10%, transparent); }
+.pm-body { display: flex; flex: 1; min-height: 0; }
+.pm-nav { display: flex; flex-direction: column; gap: 8px; width: 184px; padding: 12px 8px; border-inline-end: 1px solid var(--border); overflow-y: auto; }
+.pm[data-folded] .pm-nav { width: 72px; }
+.pm[data-folded] .pm-nav h2 { display: none; }
+/* 收合時只留圖示；字留給讀屏，不用 display:none 拿掉連結的名字。 */
+.pm[data-folded] .pm-tab > :not(svg) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pm-nav h2 { margin: 8px 8px 0; font-size: 11px; color: var(--muted-foreground); }
+.pm-tab { display: flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: none; font-size: 14px; color: var(--muted-foreground); text-align: start; cursor: pointer; }
+.pm-tab svg { flex: none; width: 18px; height: 18px; }
+.pm-tab:hover, .pm-tab[aria-current='page'] { background: var(--accent); color: var(--foreground); }
+.pm-tab[aria-current='page'] { font-weight: 600; }
+.pm-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.pm-tab em { margin-inline-start: auto; font-style: normal; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pm-more { display: none; }
+.pm-more > summary { list-style: none; }
+.pm-more > summary::-webkit-details-marker { display: none; }
+.pm-end { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
+.pm-main { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.sk { display: block; height: 14px; margin: 10px 0; border-radius: 4px; background: var(--muted); }
+@media (max-width: 640px) {
+  .pm-top { flex-wrap: wrap; padding: 8px 12px; }
+  .pm-brand, .pm-search kbd, .pm-nav h2, .pm-end, .pm-nav > .pm-tab[data-more] { display: none; }
+  .pm-body { flex-direction: column-reverse; }
+  .pm-nav, .pm[data-folded] .pm-nav { flex-direction: row; width: auto; padding: 4px 4px env(safe-area-inset-bottom); border-inline-end: 0; border-top: 1px solid var(--border); overflow: visible; }
+  .pm-nav > .pm-tab, .pm-more > summary { flex: 1; flex-direction: column; justify-content: center; gap: 2px; padding: 0 4px; font-size: 12px; }
+  .pm-nav > [data-action='pm-projects'] { order: 4; }
+  .pm-more { display: flex; position: relative; flex: 1; order: 5; }
+  .pm-menu { position: absolute; bottom: 52px; inset-inline-end: 0; display: flex; flex-direction: column; gap: 8px; min-width: 140px; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--popover); }
+}
