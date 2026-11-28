@@ -7,6 +7,8 @@ import type { GateSummary } from '../types';
 import { GateAnswer, answered, hourMin, receiptOf, waitText } from './GateAnswer';
 const PLAIN = [['done', '做了什麼'], ['result', '結果'], ['decide', '要你決定'], ['risk', '沒驗過或風險']] as const;
 /** lib/station-v3-card.js gateFrom 多帶的 html（lib/mdhtml.js reportHtml 轉好的報告本文）；舊 server 沒有這一欄。types.ts 不歸這組，在這裡擴。 */
+/** 報告本文超過這麼多字就收進關著的 <details>（v2 的 report-fold）：412 寬整頁一起捲，攤開的長報告會把選項推到好幾屏之後。 */
+const FOLD_AT = 600;
 type GateWithHtml = GateSummary & { html?: string | null };
 export function GatePage({ id }: { id: string | null }) {
   const { data: g, error, loading } = usePoll<GateWithHtml | null>(id ? '/station/v3/s/' + encodeURIComponent(id) + '/gate' : null);
@@ -27,6 +29,8 @@ export function GatePage({ id }: { id: string | null }) {
     );
   }
   const here = isAskable(g);
+  // reportHtml links path:line to v2's #/files, which parseV3 reads as home: point them at / (as Palette does)
+  const md = g.html && <div className="gp3-md" dir="auto" dangerouslySetInnerHTML={{ __html: g.html.replace(/(<a class="md-ref" href=")#\/files\?/g, '$1/#/files?') }} />;
   return (
     <div className="gp3" data-block="gate-page" data-state={here ? undefined : 'terminal'}>
       <header className="gp3-head" data-block="gate-head">
@@ -46,9 +50,8 @@ export function GatePage({ id }: { id: string | null }) {
               : <p className="gp3-help">這關沒有附依據檔。</p>}
           </section>
           {g.html && (
-            <section data-block="gate-report" aria-labelledby="gp3-rh"><h2 id="gp3-rh">報告本文</h2>
-              {/* reportHtml links path:line to v2's #/files, which parseV3 reads as home: point them at / (as Palette does) */}
-              <div className="gp3-md" dir="auto" dangerouslySetInnerHTML={{ __html: g.html.replace(/(<a class="md-ref" href=")#\/files\?/g, '$1/#/files?') }} />
+            <section data-block="gate-report" aria-labelledby="gp3-rh">
+              {g.html.replace(/<[^>]+>/g, '').length > FOLD_AT ? <details className="gp3-fold"><summary><h2 id="gp3-rh">報告本文</h2></summary>{md}</details> : <><h2 id="gp3-rh">報告本文</h2>{md}</>}
             </section>
           )}
         </div>
