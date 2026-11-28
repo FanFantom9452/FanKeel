@@ -7,7 +7,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { summaryOf } = require('../lib/thread.js');
+const { summaryOf, threadOf } = require('../lib/thread.js');
+const repos = require('./helpers/repo.js');
 const { coverageOf } = require('../lib/plantasks.js');
 const tmp = require('./tmp.js');
 
@@ -88,5 +89,112 @@ test('summaryOf writes nothing', () => {
   const root = lay({ ...DEMO, '.fankeel/build/demo/progress.md': progress(BOTH) });
   const before = listing(root);
   summaryOf(root, STAMP);
+  assert.deepEqual(listing(root), before);
+});
+
+// The demo task built and committed: Task 1 as two commits, the first naming
+// R1 in its trailer and the second naming none, Task 2 as one naming R4.
+function built(extra) {
+  const root = lay({ ...DEMO, ...(extra || {}) });
+  repos.init(root, { commit: true });
+  const commit = (file, subject, req) => {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), subject + '\n');
+    repos.git(root, ['add', file]);
+    const trailers = 'Fankeel-Task: task-' + STAMP + (req ? '\nFankeel-Req: ' + req : '');
+    repos.git(root, ['commit', '-q', '-m', subject, '-m', trailers]);
+    return repos.git(root, ['rev-parse', 'HEAD']);
+  };
+  const base = repos.git(root, ['rev-parse', 'HEAD']);
+  const c1 = commit('lib/push.js', 'push: retry three times', 'R1');
+  const c2 = commit('tests/push.test.js', 'push: test the wait', null);
+  const c3 = commit('lib/mail.js', 'mail: daily summary', 'R4');
+  lay({
+    '.fankeel/build/demo/progress.md': progress([`Task 1: complete [${base}..${c2}] — retry`, `Task 2: complete [${c2}..${c3}] — mail`]),
+    '.fankeel/build/demo/evidence-task-1.md': 'evidence.md',
+  }, root);
+  return { root, base, c1, c2, c3, commit };
+}
+
+const WHY1 = 'Retries a failed push three times, a second apart.';
+const ALL = ['task', 'commit', 'evidence'];
+
+test('threadOf follows each R to its tasks, commits and evidence', () => {
+  const { root, c1, c2, c3 } = built();
+  const t = threadOf(root, STAMP);
+  assert.equal(t.stamp, STAMP);
+  assert.equal(t.state, 'ok');
+  assert.deepEqual(t.reqs.map((r) => r.id), ['R1', 'R2', 'R4']);
+  const [r1, r2, r4] = t.reqs;
+  assert.match(r1.text, /推播失敗要重試三次/);
+  assert.deepEqual(r1.tasks, [{ n: 1, name: 'retry loop', why: WHY1 }]);
+  assert.deepEqual(r1.components, ['lib/', 'tests/']);
+  assert.deepEqual(r1.commits.map((c) => c.sha), [c1, c2]);
+  assert.deepEqual(r1.commits[0], { sha: c1, subject: 'push: retry three times', why: WHY1, files: ['lib/push.js:1'] });
+  assert.deepEqual(r2.commits.map((c) => c.sha), [c2]);
+  assert.deepEqual(r1.evidence, [{ claim: 'retry waits a second', proof: 'tests/push.test.js:12 passes' }]);
+  assert.deepEqual(r2.evidence, r1.evidence);
+  assert.deepEqual(r1.gaps, []);
+  assert.deepEqual(r4.tasks, [{ n: 2, name: 'summary mail', why: 'Sends the daily summary.' }, { n: 3, name: 'docs', why: 'docs' }]);
+  assert.deepEqual(r4.components, ['lib/', '未列檔案']);
+  assert.deepEqual(r4.commits.map((c) => c.sha), [c3]);
+  assert.deepEqual(r4.gaps, ['evidence']);
+  assert.deepEqual(r4.more, { commits: 0, evidence: 0 });
+});
+
+test('threadOf keeps 20 commits and 20 evidence rows per R and counts the rest', () => {
+  const { root, base, commit } = built();
+  let head = null;
+  for (let i = 0; i < 25; i++) head = commit('lib/push.js', 'push: step ' + i, 'R2');
+  const rows = Array.from({ length: 23 }, (_, i) => `| R2 | claim ${i} | proof ${i} |`);
+  lay({
+    '.fankeel/build/demo/progress.md': progress([`Task 1: complete [${base}..${head}] — retry`]),
+    '.fankeel/build/demo/evidence-task-1.md': { text: ['| R | 主張 | 證據 |', '|---|---|---|', ...rows, ''].join('\n') },
+  }, root);
+  const r2 = threadOf(root, STAMP).reqs.find((r) => r.id === 'R2');
+  assert.equal(r2.commits.length, 20);
+  assert.equal(r2.evidence.length, 20);
+  assert.deepEqual(r2.more, { commits: 6, evidence: 3 });
+});
+
+test('a range git cannot read gives no commits rather than an error', () => {
+  const root = lay({ ...DEMO, '.fankeel/build/demo/progress.md': progress([BOTH[0]]) });
+  const r1 = threadOf(root, STAMP).reqs[0];
+  assert.deepEqual(r1.commits, []);
+  assert.deepEqual(r1.gaps, ['commit', 'evidence']);
+});
+
+test('threadOf names the state when there is no thread to follow', () => {
+  const early = lay({ [TASK_DIR + '/survey.md']: { text: 'survey\n' } });
+  assert.deepEqual(threadOf(early, STAMP), { stamp: STAMP, state: 'before-design', reqs: [] });
+  assert.deepEqual(threadOf(early, '20990101T000000'), { stamp: '20990101T000000', state: 'legacy', reqs: [] });
+  const old = lay({ ...DEMO, 'docs/plans/demo-design.md': 'nor-spec.md', 'docs/plans/demo.md': 'legacy-plan.md' });
+  assert.deepEqual(threadOf(old, STAMP), { stamp: STAMP, state: 'legacy', reqs: [] });
+  const NO_COVERAGE = { text: '# Old Implementation Plan\n\n**Spec:** demo-design.md\n\n## Task 1: old work\n\n**Files:**\n- Modify: `lib/old.js`\n' };
+  const bare = lay({ ...DEMO, 'docs/plans/demo-design.md': 'nor-spec.md', 'docs/plans/demo.md': NO_COVERAGE });
+  assert.deepEqual(threadOf(bare, STAMP), { stamp: STAMP, state: 'legacy', reqs: [] });
+  const designOnly = lay({ 'docs/plans/demo-design.md': 'nor-spec.md', [TASK_DIR + '/design.md']: 'design-handoff.md' });
+  assert.deepEqual(threadOf(designOnly, STAMP), { stamp: STAMP, state: 'legacy', reqs: [] });
+  const t = threadOf(lay({ ...DEMO, 'docs/plans/demo-design.md': 'nor-spec.md' }), STAMP);
+  assert.equal(t.state, 'no-ids');
+  assert.deepEqual(t.reqs, [{ id: '-', text: 'spec 沒有 R 編號', components: [], tasks: [], commits: [], evidence: [], gaps: ALL, more: { commits: 0, evidence: 0 } }]);
+});
+
+test('a task at design reads its spec off the design report, every hop missing', () => {
+  const root = lay({ 'docs/plans/demo-design.md': 'spec.md', [TASK_DIR + '/design.md']: 'design-handoff.md' });
+  const t = threadOf(root, STAMP);
+  assert.equal(t.state, 'ok');
+  assert.deepEqual(t.reqs.map((r) => [r.id, r.gaps]), [['R1', ALL], ['R2', ALL], ['R4', ALL]]);
+});
+
+test('a split plan names each task with its group', () => {
+  const { root } = built({ 'docs/plans/demo-index.md': 'index.md', [TASK_DIR + '/plan.md']: { text: 'docs/plans/demo-index.md — 3 tasks\n' } });
+  assert.equal(threadOf(root, STAMP).reqs[0].tasks[0].name, 'A: retry loop');
+});
+
+test('threadOf writes nothing', () => {
+  const { root } = built();
+  const before = listing(root);
+  threadOf(root, STAMP);
   assert.deepEqual(listing(root), before);
 });
