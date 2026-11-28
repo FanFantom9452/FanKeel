@@ -298,6 +298,25 @@ test('a ## 驗收 with no items falls back to the 完成條件 line, and a done 
     assert.deepEqual(both.body, ['完成條件：舊的', '']);
 });
 
+test('every ## 驗收 section adds its items, as lib/todolint.js blocks() does, and none stays in the body', async () => {
+    const { parseTodoEntry } = await load();
+    const text = ['---', 'title: t', '---', '## 驗收', '- run: a', '## 其他', '- x', '## 驗收', '- run: b', ''].join(String.fromCharCode(10));
+    const e = parseTodoEntry('x-7', text);
+    assert.equal(e.done, ['run: a', 'run: b'].join(String.fromCharCode(10)));
+    assert.equal(e.done, sections(text).accept.map((a) => a.raw).join(String.fromCharCode(10)));
+    assert.deepEqual(e.body, ['## 其他', '- x']);
+});
+
+test('a ## 驗收 holding only prose bullets is no acceptance: the old 完成條件 line stays the done text', async () => {
+    const { parseTodoEntry } = await load();
+    const nl = String.fromCharCode(10);
+    const e = parseTodoEntry('x-8', ['---', 'title: t', '---', '完成條件：舊的', '', '## 驗收', '- 測試通過', ''].join(nl));
+    assert.equal(e.done, '舊的');
+    assert.deepEqual(e.body, ['完成條件：舊的', '', '## 驗收', '- 測試通過']);
+    const mixed = parseTodoEntry('x-9', ['---', 'title: t', '---', '## 驗收', '- 測試通過', '- user: 看得懂', ''].join(nl));
+    assert.equal(mixed.done, 'user: 看得懂');
+});
+
 test('the do-now lint requires each item to open with its entry id: a title alone is refused, whatever it says', async () => {
     const entries = [{ id: 'pane-35', title: 'Pane 本輪 TODO｜點不開' }, { id: 'survey-8', title: '盤點 gate｜只給 md 無頁' }];
     const rows = ['## Ready', '- pane-35 Pane 本輪 TODO｜點不開 — 查了 x：do now', '- survey-8 盤點 gate｜只給 md 無頁 — 查了 y：do now'];

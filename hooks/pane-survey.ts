@@ -181,22 +181,28 @@ export function parseSurvey(text: string): Survey {
 const FRONT = /^---\r?\n([\s\S]*?)\r?\n---\r?(?:\n|$)/
 // lib/todo.js DONE_LINE: what counts as done, on a line of its own.
 const DONE = /^[ \t]*完成條件：(.*)$/
-// lib/todolint.js blocks(): `## 驗收` on a line of its own (right-trimmed) opens the section, the next `#` heading
-// ends it, and each `- ` line in it is one item, the text after `- ` trimmed (todo-acceptance §1). The first such
-// heading is the one read.
+// lib/todolint.js blocks(): `## 驗收` on a line of its own (right-trimmed) opens a section, the next `#` heading
+// ends it, and each `- ` line in it is one item, the text after `- ` trimmed (todo-acceptance §1). Every such
+// heading is read, the items of a later one added to the first's. sections().accept keeps only the items that
+// open with run:, measure: or user:, so prose bullets are no acceptance.
 const HEADING = /^#{1,6} /
 const ACCEPT = '## 驗收'
-function acceptBlock(lines: string[]): { items: string[]; from: number; to: number } {
-  const from = lines.findIndex((l) => l.replace(/[ \t]+$/, '') === ACCEPT)
-  if (from < 0) return { items: [], from, to: from }
+const ITEM = /^(run|measure|user):/
+function acceptBlocks(lines: string[]): { items: string[]; ranges: Array<[number, number]> } {
   const items: string[] = []
-  let to = from + 1
-  for (; to < lines.length; to++) {
-    const line = lines[to]!.replace(/[ \t]+$/, '')
-    if (HEADING.test(line)) break
-    if (line.startsWith('- ')) items.push(line.slice(2).trim())
+  const ranges: Array<[number, number]> = []
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i]!.replace(/[ \t]+$/, '') !== ACCEPT) continue
+    let to = i + 1
+    for (; to < lines.length; to++) {
+      const line = lines[to]!.replace(/[ \t]+$/, '')
+      if (HEADING.test(line)) break
+      if (line.startsWith('- ')) items.push(line.slice(2).trim())
+    }
+    ranges.push([i, to])
+    i = to - 1
   }
-  return { items, from, to }
+  return { items: items.filter((t) => ITEM.test(t)), ranges }
 }
 
 // One TODO entry file's text → what the TODO tab's full view draws. The title falls back to the id, as the
@@ -216,8 +222,9 @@ export function parseTodoEntry(id: string, text: string): TodoEntry {
   // An entry in the three sections: its 驗收 items are what counts as done, and the full view draws them last
   // (hooks/pane-status.ts detailBlock), so the section is not in the body too. An older entry, or one whose
   // 驗收 has no items, keeps its 完成條件 line.
-  const acc = acceptBlock(lines)
-  const body = acc.items.length ? [...lines.slice(0, acc.from), ...lines.slice(acc.to)] : lines
+  const acc = acceptBlocks(lines)
+  const drop = (n: number): boolean => acc.ranges.some(([a, b]) => n >= a && n < b)
+  const body = acc.items.length ? lines.filter((_, n) => !drop(n)) : lines
   let done = acc.items.join('\n')
   const at = done ? -1 : body.findIndex((l) => DONE.test(l))
   if (at >= 0) {
