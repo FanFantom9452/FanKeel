@@ -129,6 +129,6 @@ test('no controlled stage tells the controller to print a path; each names await
         const rules = controlFor(stage, { 'stage.agents': all }, { handoff: '/r/h.md' }).rules.join('\n');
         assert.ok(!rules.includes('Print a returned path'), stage);
         assert.ok(!rules.includes('print this path'), stage);
-        assert.ok(rules.includes('Print the `gate page:`/`phone:` lines, await\'s else the injected, or `station 沒開`, then read /r/h.md'), stage);
+        assert.ok(rules.includes('Print the `gate page:`/`phone:` lines, await\'s else injected, or `station 沒開`, then read /r/h.md'), stage);
     }
 });

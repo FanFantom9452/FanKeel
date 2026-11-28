@@ -18,7 +18,7 @@ const linksOf = (stage, values) => rulesOf(stage, values).find((r) => r.startsWi
 test('a controlled survey names await\'s gate lines in its path rule, with no survey-only links rule', () => {
     const rules = rulesOf('survey', {});
     assert.equal(linksOf('survey', {}), undefined, rules.join('\n'));
-    assert.ok(rules.some((r) => r.startsWith('Print the `gate page:`/`phone:` lines, await\'s else the injected, or `station 沒開`, then read /r/h.md')), rules.join('\n'));
+    assert.ok(rules.some((r) => r.startsWith('Print the `gate page:`/`phone:` lines, await\'s else injected, or `station 沒開`, then read /r/h.md')), rules.join('\n'));
 });
 
 test('no stage carries a survey links rule, on station.link or off it', () => {
