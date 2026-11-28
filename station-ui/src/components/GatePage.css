@@ -109,7 +109,7 @@ details[open] > .rp-sum > .rp-chev { transform: rotate(90deg); }
 .rp-body dd { margin: 0; overflow-wrap: anywhere; }
 
 /* 寬表格：在自己的容器裡左右捲，頁面不跟著變寬 */
-.rp-body div:has(> table) { max-inline-size: 100%; overflow-x: auto; border-radius: 6px; }
+.rp-body div:has(> table) { max-inline-size: 100%; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; border-radius: 6px; }
 .rp-body table { border-collapse: collapse; font-size: 13px; line-height: 1.6; }
 .rp-body th { text-align: start; font-weight: 500; white-space: nowrap; background: var(--muted); }
 .rp-body td { vertical-align: top; min-inline-size: 96px; max-inline-size: 320px; overflow-wrap: anywhere; }

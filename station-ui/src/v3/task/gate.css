@@ -82,7 +82,7 @@
 .gp3-md dt { color: var(--sd-muted-ink); }
 .gp3-md dd { margin: 0; }
 /* 寬表格在自己的框裡左右捲，讀的那欄不跟著變寬 */
-.gp3-md .md-table { max-inline-size: 100%; overflow-x: auto; border-radius: 6px; }
+.gp3-md .md-table { max-inline-size: 100%; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; border-radius: 6px; }
 .gp3-md table { border-collapse: collapse; font-size: 13px; line-height: 1.6; }
 .gp3-md :is(th, td) { padding: 4px 8px; border: 1px solid var(--border); text-align: start; vertical-align: top; }
 .gp3-md th { font-weight: 500; white-space: nowrap; background: var(--muted); }
