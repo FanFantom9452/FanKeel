@@ -1,7 +1,7 @@
 ---
 name: fankeel-plan
 description: The plan stage — decompose an approved design into tasks someone with no context could execute, with constraints generated from the project rather than remembered. Use for the plan stage of a fankeel task, writing an implementation plan, or breaking a spec into tasks before any code is written.
-version: 0.267.0
+version: 0.268.0
 status: current
 last_verified: 2026-11-12
 source_of_truth: lib/stages.js, scripts/map.js, lib/plantasks.js, lib/planindex.js, scripts/ledger.js
@@ -272,6 +272,13 @@ rows of design.md's flow table it walks; a task with no screen writes none.
 with render.json, `flow F3 (…): entry screen …` unless it opens with
 a page in it or `new:<name>` (register it).
 
+Where the design numbers its promises `R<n>`, every task carries
+`**Covers:** R1, R3` or `**Covers:** none — <why>`; `ledger.js lint` lists a
+task with neither, a `none` with no why, and an id the spec lacks. `brief`
+prints `Covers: R1, R3` under the title, and `complete <n>` on a covering task
+stops without `--range`: `ledger: Task <n> covers R… — pass --range <base>..<head>`.
+A design with no `R` bullet asks for none of this.
+
 And one line saying whether that implementer is dispatched at all.
 Four alternatives, one of which every task carries:
 
@@ -440,6 +447,11 @@ These are **plan failures**, not shorthand:
 
    A struck promise is quoted too, with `struck — <why>` in the task cell: the
    design's own `Struck:` convention, kept where `lint` can read it.
+
+   Where the promises carry `R<n>` ids, the table is `| R | promise | task |`
+   and a row matches by its id, not its opening words; `lint` (`coverageOf`,
+   `lib/plantasks.js`) lists a spec `R` with no row, a row whose `R` the spec
+   lacks, and an id used twice.
 2. **Placeholder scan** — the list above.
 3. **Type consistency** — a helper named `clearLayers` in Task 3 and
    `clearFullLayers` in Task 7 is a bug, and only the implementer of Task 7

@@ -236,12 +236,16 @@ const NOT_LOADING = ':not([data-state="loading"]):not([data-state="error"])';
 // A task tab row waits for its panel to leave 讀取中…, not only for the card: the panel mounts with its own loading line.
 const TAB = SCREEN + '[data-block="task-page"]:has(.tp-panel):not(:has(.tp-panel [data-state="loading"])):not(:has(.tp-panel [data-state="error"]))';
 const TABS = ['files', 'diff', 'chat', 'dispatch', 'spend'];
+// pm-station design §3 R18: #/, #/task/<id> (no ?tab=) and #/gate/<id> open the PM shell's 任務 tab. The rows keep
+// their names (their covers: lines stay), wait on the table or the task's thread, and list station-ui/src/v3/pm/**.
+const PM_TABLE = SCREEN + '[data-block="task-table"]:not([aria-busy="true"])' + NOT_LOADING;
+const PM_DETAIL = SCREEN + '[data-block="detail-thread"]' + NOT_LOADING;
 const ROWS = [
-    ['v3-home', '#/', 'station-ui/src/v3/home/**', SCREEN + '[data-block="home-rail"]'],
+    ['v3-home', '#/', 'station-ui/src/v3/pm/**', PM_TABLE],
     ['v3-list', '#/list', 'station-ui/src/v3/home/**', SCREEN + '[data-block="task-list"]:not([aria-busy="true"]):not([data-state="error"])'],
-    ['v3-task', '#/task/' + LIVE_ID, 'station-ui/src/v3/task/**', SCREEN + '[data-block="task-page"]' + NOT_LOADING],
+    ['v3-task', '#/task/' + LIVE_ID, 'station-ui/src/v3/pm/**', PM_DETAIL],
     ...TABS.map((t) => ['v3-task-' + t, '#/task/' + LIVE_ID + '?tab=' + t, 'station-ui/src/v3/task/**', TAB]),
-    ['v3-gate', '#/gate/' + LIVE_ID, 'station-ui/src/v3/task/**', SCREEN + '[data-block="gate-page"]' + NOT_LOADING],
+    ['v3-gate', '#/gate/' + LIVE_ID, 'station-ui/src/v3/pm/**', PM_DETAIL],
     ['v3-review', '#/review', 'station-ui/src/v3/review/**', SCREEN + '[data-block="review-overview"]:has([data-block="rv-big"]):not(:has([data-state="loading"]))'],
     ['v3-spend', '#/review/spend', 'station-ui/src/v3/review/**', SCREEN + '[data-block="spend-table"]' + NOT_LOADING],
 ];
@@ -264,9 +268,43 @@ test('render.json shoots every v3 page at /v3 on the live station, 1440×900, wa
     }
 });
 
-test('every v3 row waits only on names the v3 bundle ships', () => {
+// The PM shell's six tabs, shot against the fixture station (tests/fixtures/focus-station.js), whose registries hold
+// threads, commits and evidence the live station may not. [name, hash, viewport, src it must list, ready]
+const PM_ORIGIN = 'http://127.0.0.1:28890/v3';
+const PM_SRC = ['station-ui/src/v3/pm-tabs/**', 'station-ui/src/v3/pm/**', 'assets/station-v3/**'];
+const PM_TASKS = '[data-block="task-table"]:not([data-state]) a[data-action="open-row"]';
+const PM_TAB = (b) => '[data-block="' + b + '"]' + NOT_LOADING;
+const PM_ROWS = [
+    ['pm-tasks', '#/pm/tasks', '1280,900', ['station-ui/src/v3/pm/**', 'assets/station-v3/**'], PM_TASKS],
+    ['pm-tasks-305', '#/pm/tasks', '305,900', ['station-ui/src/v3/pm/**', 'assets/station-v3/**'], PM_TASKS],
+    ['pm-projects', '#/pm/projects', '1280,900', PM_SRC, PM_TAB('tab-projects')],
+    ['pm-reqs', '#/pm/reqs', '1280,900', PM_SRC, PM_TAB('tab-reqs')],
+    ['pm-commits', '#/pm/commits', '1280,900', PM_SRC, PM_TAB('tab-commits')],
+    ['pm-evidence', '#/pm/evidence', '1280,900', PM_SRC, PM_TAB('tab-evidence')],
+    // 花費 wraps the review spend page: its table carries the loading and error states, the wrapper none.
+    ['pm-spend', '#/pm/spend', '1280,900', [...PM_SRC, 'station-ui/src/v3/review/**'], '[data-block="tab-spend"] [data-block="spend-table"]' + NOT_LOADING],
+];
+
+test('render.json shoots every PM shell tab on the fixture station, waiting for the tab data to be in', () => {
+    const text = fs.readFileSync(RENDER, 'utf8');
+    const t = parseTargets(text);
+    const pages = JSON.parse(text).pages;
+    for (const [name, hash, viewport, src, ready] of PM_ROWS) {
+        const rows = pages.filter((p) => p.name === name);
+        assert.equal(rows.length, 1, name + ' is declared ' + rows.length + ' times');
+        const p = rows[0];
+        assert.ok(t.pages.has(name), name + ' does not parse');
+        assert.equal(p.url, PM_ORIGIN + hash, name);
+        assert.equal(p.viewport, viewport, name);
+        assert.equal(p.ready, ready, name);
+        for (const s of src) assert.ok(p.src.includes(s), name + ' does not list ' + s);
+        assert.ok(!p.src.includes('assets/station-v2/**'), name + ' lists the v2 bundle, whose names it would be held to');
+    }
+});
+
+test('every v3 and PM row waits only on names the v3 bundle ships', () => {
     const js = read('app.js');
-    const rows = JSON.parse(fs.readFileSync(RENDER, 'utf8')).pages.filter((p) => p.name.startsWith('v3-'));
+    const rows = JSON.parse(fs.readFileSync(RENDER, 'utf8')).pages.filter((p) => /^(v3|pm)-/.test(p.name));
     const missing = [];
     for (const p of rows) {
         for (const m of String(p.ready).matchAll(/data-block="([^"]+)"/g)) if (!new RegExp('["\'`]' + m[1] + '["\'`]').test(js)) missing.push(p.name + ': ' + m[1]);
@@ -278,25 +316,21 @@ test('every v3 row waits only on names the v3 bundle ships', () => {
 // when the read fails, and once it is in. [rows it serves, loading, error, loaded...]
 const SCREENS = [
     [['v3-home'],
-        '<div data-block="screen-home" aria-busy="true"><p>讀取中…</p></div>',
-        '<div data-block="screen-home"><div role="alert">首頁沒讀到</div></div>',
-        ['<div data-block="screen-home"><section data-block="list-waiting"></section><aside data-block="home-rail"></aside></div>']],
+        '<div data-block="task-pane"><div data-block="task-table" data-state="loading" aria-busy="true"></div></div>',
+        '<div data-block="task-pane"><div data-block="task-table" data-state="error" role="alert"></div></div>',
+        ['<div data-block="task-pane"><div data-block="task-table"><table></table></div></div>', '<div data-block="task-pane"><div data-block="task-table" data-state="empty"></div></div>', '<div data-block="task-pane"><div data-block="task-table" data-state="filtered-empty"></div></div>']],
     [['v3-list'],
         '<div data-block="screen-list"><section data-block="task-list" data-job="spot" aria-busy="true"><table></table></section></div>',
         '<div data-block="screen-list"><section data-block="task-list" data-state="error"></section></div>',
         ['<div data-block="screen-list"><section data-block="task-list" data-job="spot"><table></table></section></div>', '<div data-block="screen-list"><section data-block="task-list" data-state="empty"></section></div>']],
-    [['v3-task'],
-        '<div data-block="task-page" data-state="loading" aria-busy="true"></div>',
-        '<div data-block="task-page" data-state="error"></div>',
-        ['<div data-block="task-page"><header data-block="card-head"></header></div>']],
+    [['v3-task', 'v3-gate'],
+        '<aside data-block="detail"><section data-block="detail-thread" data-state="loading" aria-busy="true"></section></aside>',
+        '<aside data-block="detail"><section data-block="detail-thread" data-state="error"></section></aside>',
+        ['<aside data-block="detail"><section data-block="detail-thread"></section></aside>', '<aside data-block="detail"><section data-block="detail-thread" data-state="empty"></section></aside>']],
     [TABS.map((t) => 'v3-task-' + t),
         '<div data-block="task-page"><section class="tp-panel"><p data-state="loading" aria-busy="true">讀取中…</p></section></div>',
         '<div data-block="task-page"><section class="tp-panel"><p data-state="error">讀不到這個分頁</p></section></div>',
         ['<div data-block="task-page"><section class="tp-panel"><table></table></section></div>', '<div data-block="task-page"><section class="tp-panel"><p>這個任務還沒有改到檔案。</p></section></div>']],
-    [['v3-gate'],
-        '<div data-block="gate-page" data-state="loading" aria-busy="true"></div>',
-        '<div data-block="gate-page" data-state="error"></div>',
-        ['<div data-block="gate-page"><header data-block="gate-head"></header></div>', '<div data-block="gate-page" data-state="answered"></div>']],
     [['v3-review'],
         '<div data-block="review-overview"><div data-block="rv-kpi"><section data-block="rv-big" data-state="loading" aria-busy="true"></section></div><section data-block="rv-insights" data-state="loading"></section></div>',
         '<div data-block="review-overview"><p role="alert">讀不到回顧紀錄</p></div>',
@@ -305,6 +339,19 @@ const SCREENS = [
         '<div data-block="review-spend"><section data-block="spend-table" data-state="loading" aria-busy="true"></section></div>',
         '<div data-block="review-spend"><section data-block="spend-table" data-state="error"></section></div>',
         ['<div data-block="review-spend"><section data-block="spend-table"></section></div>', '<div data-block="review-spend"><section data-block="spend-table" data-state="empty"></section></div>']],
+    // pm-tasks clicks a row once ready, so it waits for one: an empty table is not its loaded page.
+    [['pm-tasks', 'pm-tasks-305', 'pm-gate-approve', 'pm-detail-rep'],
+        '<div data-block="task-pane"><div data-block="task-table" data-state="loading" aria-busy="true"></div></div>',
+        '<div data-block="task-pane"><div data-block="task-table" data-state="error" role="alert"></div></div>',
+        ['<div data-block="task-pane"><div data-block="task-table"><table><tr><th><a data-action="open-row" href="#/pm/tasks/x">x</a></th></tr></table></div></div>']],
+    ...[['pm-projects', 'tab-projects'], ['pm-reqs', 'tab-reqs'], ['pm-commits', 'tab-commits'], ['pm-evidence', 'tab-evidence']].map(([name, b]) => [[name],
+        '<section data-block="' + b + '" data-state="loading" aria-busy="true"><span class="pj-sk"></span></section>',
+        '<section data-block="' + b + '" data-state="error"><p role="alert">讀不到</p></section>',
+        ['<section data-block="' + b + '"><table></table></section>', '<section data-block="' + b + '" data-state="empty"></section>', '<section data-block="' + b + '" data-state="filtered-empty"></section>']]),
+    [['pm-spend'],
+        '<div data-block="tab-spend"><div data-block="review-spend"><section data-block="spend-table" data-state="loading" aria-busy="true"></section></div></div>',
+        '<div data-block="tab-spend"><div data-block="review-spend"><section data-block="spend-table" data-state="error"></section></div></div>',
+        ['<div data-block="tab-spend"><div data-block="review-spend"><section data-block="spend-table"></section></div></div>', '<div data-block="tab-spend"><div data-block="review-spend"><section data-block="spend-table" data-state="empty"></section></div></div>']],
 ];
 // Review draws its big numbers before the two reads that feed the insights come back; the chart too can still be reading.
 const PARTIAL = [['v3-review',
@@ -312,8 +359,8 @@ const PARTIAL = [['v3-review',
     '<div data-block="review-overview"><div data-block="rv-kpi"><section data-block="rv-big"></section></div><section data-block="rv-chart"><div data-state="loading" aria-busy="true"></div></section></div>']];
 
 // Each row's `ready`, asked of Chrome (:has and :not need a real selector engine) over the markup its page draws.
-test('every v3 row is ready on its loaded page and not on its loading placeholder or its error page', { skip: NO_BROWSER, timeout: 60000 }, async () => {
-    const rows = new Map(JSON.parse(fs.readFileSync(RENDER, 'utf8')).pages.filter((p) => p.name.startsWith('v3-')).map((p) => [p.name, p.ready]));
+test('every v3 and PM row is ready on its loaded page and not on its loading placeholder or its error page', { skip: NO_BROWSER, timeout: 60000 }, async () => {
+    const rows = new Map(JSON.parse(fs.readFileSync(RENDER, 'utf8')).pages.filter((p) => /^(v3|pm)-/.test(p.name)).map((p) => [p.name, p.ready]));
     const profileDir = tmp('fankeel-v3-ready-');
     const browser = findBrowser();
     const child = spawn(browser, launchArgs(browser, profileDir, W + ',' + H), { stdio: 'ignore', windowsHide: true, env: browserEnv(process.env) });
@@ -336,7 +383,7 @@ test('every v3 row is ready on its loaded page and not on its loading placeholde
             }
         }
         for (const [name, ...partial] of PARTIAL) for (const html of partial) assert.equal(await matches(rows.get(name), html), false, name + ' is ready while a read is still out: ' + html);
-        assert.deepEqual([...seen].sort(), [...rows.keys()].sort(), 'a v3 row has no markup to test its ready on');
+        assert.deepEqual([...seen].sort(), [...rows.keys()].sort(), 'a v3 or PM row has no markup to test its ready on');
     } finally {
         if (ws) ws.close();
         reap.kill(reap.select(reap.processes(), { marker: profileDir }));

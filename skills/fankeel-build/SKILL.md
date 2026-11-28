@@ -1,7 +1,7 @@
 ---
 name: fankeel-build
 description: The build stage — run a plan's tasks, or a design's file table where there is no plan, in a loop that does not stop to ask, keeping its place in a ledger and reviewing each task as it lands. Use for the build stage of a fankeel task, implementing an approved plan, resuming build work after a compaction, or when a task loop needs a ledger.
-version: 0.267.0
+version: 0.268.0
 status: current
 last_verified: 2026-11-16
 source_of_truth: lib/stages.js, lib/ledger.js, lib/plantasks.js, scripts/ledger.js, scripts/review-check.js
@@ -317,7 +317,7 @@ below about the task check applies.
 
    The message is the skeleton `land` uses: `type: what changed` under 60
    characters, one bullet per change with the module it landed in, and one
-   paragraph only for what a bullet cannot hold.
+   paragraph only for what a bullet cannot hold. **One commit per plan task, so its requirement ids never merge with another's:** when the task's `Covers:` line in `ledger.js brief` names ids, commit with `node <plugin>/scripts/commit.js <commit file> --req R1,R3` (no space: `--req R1, R3` unquoted fails). `Covers: none` gets no `--req`, nor does a route with no plan. A build brain's commit file holds one block per task, so it passes no `--req` and ends each block with that task's own `Fankeel-Req: R1,R3` line, which commit.js keeps, adding `Fankeel-Task` after it.
 
    Keep BASE and that sha together: step 7 records them as the review range.
 

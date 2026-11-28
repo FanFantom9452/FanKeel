@@ -1,0 +1,17 @@
+/* station-ui/src/v3/pm-tabs/cross.css — 需求、Commit、證據 tab 自己的部分：篩選列、R 編號、元件標籤、sha 與 path:line、所屬任務欄。表格本身在 tabs.css；
+   class 一律 pj-：pm- 是 E 的 pm.css、shell.css 的。可點的東西至少 44x44、彼此隔 8px（lib/probes/a11y.js 的 TAP、GAP）。 */
+.pj-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pj-lab { color: var(--muted-foreground); font-size: 13px; }
+.pj-bar select { max-inline-size: 24ch; min-block-size: 44px; min-inline-size: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: inherit; font: inherit; font-size: 14px; text-overflow: ellipsis; }
+.pj-gap { min-block-size: 44px; min-inline-size: 44px; padding: 0 20px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.pj-gap[aria-pressed="true"] { background: var(--foreground); color: var(--card); }
+.pj-err .pj-more { margin-inline-start: 8px; }
+.pj-id { margin-inline-end: 4px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.pj-tag { display: inline-block; margin: 0 4px 2px 0; padding: 0 6px; border-radius: 4px; background: var(--muted); font-size: 12px; }
+.pj-sha, .pj-path { font-family: ui-monospace, monospace; font-size: 12px; }
+.pj-path { display: block; overflow-wrap: anywhere; }
+.pj-own { min-inline-size: 16ch; max-inline-size: 32ch; }
+.pj-own a { min-inline-size: 0; }
+.pj-own b { display: block; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.pj-own small { color: var(--muted-foreground); }
+:is(.pj-bar select, .pj-gap):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

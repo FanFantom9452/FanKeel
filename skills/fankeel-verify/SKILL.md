@@ -1,7 +1,7 @@
 ---
 name: fankeel-verify
 description: The verify stage — evidence before claims, requirements checked line by line, and the documents this change just made false. Use for the verify stage of a fankeel task, before claiming work is complete or passing, before a commit or PR, or when checking whether a change broke the documentation describing it.
-version: 0.267.0
+version: 0.268.0
 status: current
 last_verified: 2026-11-09
 source_of_truth: lib/stages.js, scripts/docs-check.js
@@ -185,10 +185,16 @@ and a plan of ten goes eight then two. Dispatch it as
 file, not typed by hand here. Say how many and on which model in the response
 that sends them.
 
-Give each one its range, the task's text from the plan, and the path to
+Give each one its range, the task's text from the plan with the task's
+`Covers:` line, and the path to
 `.fankeel/map.md`. Never a paste of the session's history, and never the diff:
 a returned diff puts the whole change back in this context, which is the cost
 dispatching exists to avoid.
+
+**The evidence file is one table headed `| R | 主張 | 證據 |`.** The `R` cell
+holds the ids the row proves, from `Covers:`: `R1` or `R1, R3`; `-` marks a
+row that proves no single `R` (a suite run). `lib/thread.js` joins evidence to
+the spec's `R` bullets by this cell, so a wrong `-` leaves that `R` at `缺`.
 
 **A feature file covers the change: the verifier cites it.** Where
 `.fankeel/verify/` holds feature files, run this for each row's range before

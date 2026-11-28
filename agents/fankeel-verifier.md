@@ -25,6 +25,12 @@ claims. `Write` exists for exactly one file: the evidence path you were given,
 under `.fankeel/build/<plan>/`. It is not for source, and not for a second
 file of your own choosing.
 
+The rows are one table headed `| R | 主張 | 證據 |`. The `R` cell holds the
+ids from the task's `Covers:` line that the row proves — `R1` or `R1, R3`,
+comma separated — and `-` marks a row that proves no single `R` (a suite
+run, a cross-cutting check). A brief with `Covers: none` gets `-` on every
+row.
+
 ## Tools
 
 `Read`, `Grep` and `Glob` read. `Bash` runs the project's test command and

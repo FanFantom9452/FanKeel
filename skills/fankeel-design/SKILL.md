@@ -1,7 +1,7 @@
 ---
 name: fankeel-design
 description: The design stage — one approach with its trade-offs, a success criterion that can fail, and a check against the project map before anything is built. Use for the design stage of a fankeel task, choosing between approaches, writing a spec, or when an approach needs approving before implementation.
-version: 0.267.0
+version: 0.268.0
 status: current
 last_verified: 2026-11-18
 source_of_truth: lib/stages.js, lib/plantasks.js
@@ -136,6 +136,11 @@ components, data flow, error handling, testing.
 `## 2. Discovery` — and write each promise as a first-level bullet: `plan`'s
 coverage table and `ledger.js lint` read them. A bullet under an unnumbered
 heading is context, a nested bullet detail of the one above it.
+
+**Give each promise an id**, unique in the spec: `- R1 推播失敗要重試三次`,
+struck `- ~~R2 <text>~~ — <why>`. Keep it when rewording: nothing detects a
+rename. Plan Coverage, `**Covers:**`, commit trailers and verify's evidence
+carry it (`reqsOf`, `lib/plantasks.js`).
 
 **A task's diagram is a `.board`.** An architecture, flow or dependency
 diagram is a Chartroom `.board` at
