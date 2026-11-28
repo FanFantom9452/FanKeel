@@ -16,6 +16,8 @@
 // was. It runs `git` from the top of the repository the current directory is
 // in, so the paths are relative to that, and leaves a path outside it, or one
 // that is not a path, for git to refuse.
+// `--req R1,R3` (before or after the file) adds `Fankeel-Req: R1,R3` to every block's
+// message, right after `Fankeel-Task`; an id that is not R<n> refuses the run, exit 1.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -329,9 +331,10 @@ function unlockMain(cwd, opts) {
 
 // commit-6: `Fankeel-Task` is the key `.fankeel/build/task-*/` and a bundle are filed under, which
 // survives an adopt (a new session id); the session that made the commit gets its own line.
-function taskTrailers(data, sessionId) {
+function taskTrailers(data, sessionId, reqs = []) {
     const stamp = String((data && data.started) || '').replace(/[-:]/g, '').slice(0, 15);
     const lines = /^\d{8}T\d{6}$/.test(stamp) ? ['Fankeel-Task: task-' + stamp] : [];
+    if (reqs.length) lines.push('Fankeel-Req: ' + reqs.join(','));
     return lines.concat('Fankeel-Session: ' + sessionId).join('\n');
 }
 
@@ -345,9 +348,30 @@ function withTrailers(message, trailers) {
     return message + (inBlock ? '\n' : '\n\n') + fresh;
 }
 
+// pm-station §1: `--req R1,R3` names the plan task's requirement ids, which ride on every block's
+// commit as `Fankeel-Req: R1,R3` (lib/thread.js reads them back). Checked before the commit file is
+// read, so a bad id commits nothing. { rest, reqs } once parsed; { bad } for an id that is not
+// R<n>; { usage: true } for a flag with no value.
+function reqArg(argv) {
+    const at = argv.indexOf('--req');
+    if (at < 0) return { rest: argv, reqs: [] };
+    const value = argv[at + 1];
+    if (value === undefined || value.startsWith('--')) return { usage: true };
+    const reqs = value.split(',').map((s) => s.trim()).filter(Boolean);
+    if (!reqs.length) return { bad: value };
+    const bad = reqs.find((r) => !/^R\d+$/.test(r));
+    if (bad !== undefined) return { bad };
+    return { rest: argv.slice(0, at).concat(argv.slice(at + 2)), reqs: [...new Set(reqs)] };
+}
+
 function main(argv, cwd, opts = {}) {
     if (argv.length === 1 && argv[0] === '--unlock') return unlockMain(cwd, opts);
-    if (argv.length !== 1) return { text: 'commit.js: usage: commit.js <commit file> | commit.js --unlock', code: 2 };
+    const usage = { text: 'commit.js: usage: commit.js <commit file> [--req R1,R3] | commit.js --unlock', code: 2 };
+    const req = reqArg(argv);
+    if (req.usage) return usage;
+    if (req.bad !== undefined) return { text: 'commit: --req ' + req.bad + ' is not R<n>', code: 1 };
+    argv = req.rest;
+    if (argv.length !== 1) return usage;
     let raw;
     try {
         raw = fs.readFileSync(argv[0], 'utf8');
@@ -415,8 +439,10 @@ function main(argv, cwd, opts = {}) {
     // On the parsed blocks, so a `worktree <path>` block's cherry-pick carries them too.
     const sessionId = sessionOf(opts);
     const entry = sessionId ? registry.readSession(home, sessionId) : null;
-    if (entry && entry.active === true) {
-        const trailers = taskTrailers(entry, sessionId);
+    // No active entry: no task or session line, but the ids the caller named still ride.
+    const active = Boolean(entry && entry.active === true);
+    if (active || req.reqs.length) {
+        const trailers = active ? taskTrailers(entry, sessionId, req.reqs) : 'Fankeel-Req: ' + req.reqs.join(',');
         for (const b of parsed.blocks) b.message = withTrailers(b.message, trailers);
     }
     const away = awayFor(home, sessionId);
