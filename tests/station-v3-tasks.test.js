@@ -1,5 +1,5 @@
 'use strict';
-// PM station §4 (docs/90-agent/plans/2026-11-28-pm-station-design.md R19–R21): lib/station-v3-tasks.js
+// PM station §4 (docs/99-archive/2026-11-28-pm-station-design.md R19–R21): lib/station-v3-tasks.js
 // answers /station/v3/tasks, /station/v3/s/<id>/thread and /station/v3/threads. The lib tests run over a
 // synthetic shared model and a stub lib/thread.js; the route tests start serve() over a temp registry.
 const test = require('node:test');

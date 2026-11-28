@@ -780,6 +780,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 - [函式 hook、注入節流與 gate 報告面板（10-05）：決策紀錄](03-decisions/2026-10-05-inject-gate-mod.md)
 - [五項 review 檢查為什麼寫進 build skill](03-decisions/2026-10-07-review-checks-in-build.md)
 - [gate 只印 station 連結＋共用報告渲染器；Pane SVG build 進度條（11-28）：決策紀錄](03-decisions/2026-11-28-gate-report.md)
+- [PM 視角的 station：左側分頁外框，一條需求線（11-29）：決策紀錄](03-decisions/2026-11-29-pm-station.md)
 
 ### 文件與 TODO
 

@@ -1,6 +1,6 @@
 'use strict';
 // lib/thread.js: one task's requirement thread, built from disk on read
-// (docs/90-agent/plans/2026-11-28-pm-station-design.md §2).
+// (docs/99-archive/2026-11-28-pm-station-design.md §2).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

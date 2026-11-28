@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 last_verified: 2026-11-28
 source_of_truth: this page and its mockup .fankeel/build/2026-11-28-pm-station/mockup.html (approved at task-20261127T225042's design gate); becomes current when the 任務 tab ships
 ---
