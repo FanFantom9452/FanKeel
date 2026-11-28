@@ -7,13 +7,14 @@ link: tests/bench-projects.test.js
 group: 整套變快
 timing: after: 機器上沒有其他 session 在跑 node（工作管理員 node.exe 數量為個位數），在主目錄 F:/ymlab/fankeel 重量整套三次
 stamp: 2026-11-26
+accept: a43e5513d9743b868abbe59a316db488cd091b27750e52ee04bcb5b24596a7d9
 ---
 
-來源：[docs/90-agent/judgements/2026-11-03-suite-parallel.md](../judgements/2026-11-03-suite-parallel.md)
+來源：docs/90-agent/judgements/2026-11-03-suite-parallel.md （[2026-11-03-suite-parallel](../judgements/2026-11-03-suite-parallel.md)）
+判決的邊界（不動、不重判、不憑名稱猜的項，照判決不在本條重開）：docs/90-agent/judgements/2026-11-03-suite-parallel.md:39 docs/90-agent/judgements/2026-11-03-suite-parallel.md:63 docs/90-agent/judgements/2026-11-03-suite-parallel.md:104。
 
 來源：2026-11-04 使用者問整套能不能依 CPU 數並行。沒有人傳 --test-concurrency，Node 24 預設就是 availableParallelism()-1 = 63 個 worker、一個測試檔一個行程，所以「依 CPU 數並行」已經在跑。2026-11-02 紅跑 TAP：6291 條測試合計 7032 秒，除以 63 只要 112 秒，牆鐘卻 407 秒；最長的檔 tests/bench-projects.test.js 約 364 秒，commit 282、sensitive 237、ledger 198、orient 181、drift 162（單一測試 158 秒），超過 60 秒的檔有 37 個，平均只用到 17 個 worker。牆鐘等於最長檔，不是總量除以 worker。ab-build-verify 單跑約 25 秒、整套裡 143 秒，沒給 timeout 的 execFileSync('bash') 撞到 tests/subprocess-timeout.js 的 120 秒逾時。test:fast 跳過 @slow 也沒比較快（324–550 秒 vs 全套 424–498 秒）。
 要做：(1) 量：bench-projects、commit、sensitive、ledger、orient、drift 六檔單跑幾秒、整套裡幾秒，算負載膨脹倍數；再用 --test-concurrency=16、32、63 各跑一次整套記牆鐘（suite.js 加 --concurrency 或讀 profile key，預設不變）。(2) 改：超過 100 秒的檔拆成數個檔（bench-projects 一個 bench 一檔；commit、sensitive 按主題拆）；drift 那條 158 秒的測試考慮改成只在 land 跑。(3) 若 16 或 32 個 worker 牆鐘更短，就固定成 availableParallelism() 的比例，不寫死。(4) suite.js 綠的時候也留一份 TAP，slow-tag.js 才有料可標。
-完成條件：整套全跑牆鐘從約 7 分鐘降到 4 分鐘以下，連續三次綠；沒有單一測試檔超過 90 秒；ab-build-verify 在整套裡不再超過 60 秒。
 2026-11-08 拆檔：tests/bench-projects.test.js 拆成 bench-projects（專案檢查 12 條）、bench-role-reader、bench-role-mover、bench-role-mutator、bench-role-implementer（各 13 條）、bench-roles（3 條），共用的 judge、repo 放 tests/bench-judge.js，六檔加總 67 條，與拆前相同。單跑秒數：bench-projects 7、bench-role-reader 46、bench-role-mover 62、bench-role-mutator 48、bench-role-implementer 63、bench-roles 1。
 2026-11-08 verify 量拆檔後整套全跑三次：359、526、502 秒（第一次與 docs-check 並行，其他 session 的負載沒有排除）。三次 G 那三檔都沒紅，但都不是全綠：docs 索引頁數一條（land 已修），serve.test.js 的 3 秒計時測試在第二、三次負載下紅（3456 ms），單跑綠。
 2026-11-08 E 拆檔（只拆單跑超過 90 秒的：bench-role-* 四檔分片、task-render-gate 拆兩檔）後整套連跑三次，9dfbb2640，開跑時機器上另有 node 行程 39、63、86 個：711、841、810 秒；三次都紅，7315/5、7315/5、7314/6，沒有 retried；最長檔 sensitive-path 587 秒、commit-worktree 591 秒、bench-role-reader-2 689 秒；超過 90 秒：40、55、59 檔；ab-build-verify 50、76、133 秒。bench-role-* 的 filetimes 全記在定義測試的 tests/bench-judge.js（2743、4281、5437 秒），各分片秒數由 TAP 逐條加總：implementer-1 391/549/664、implementer-2 388/547/668、reader-1 274/450/583、reader-2 396/551/689、mover-1 221/385/491、mover-2 260/425/524、mover-3 266/434/523、mutator-1 180/304/426、mutator-2 179/310/423、mutator-3 189/325/446。超過 90 秒且 E 不拆的：tests/gate.test.js 123、132、151 秒（A 的檔，E 不拆）；tests/docs-audit.test.js 137、165 秒（第二、三次，第一次未過 90，C 錨定 SKILL.md 的檔，E 不拆）；tests/route.test.js 92 秒（第三次，C 錨定 SKILL.md 的檔，E 不拆）。
@@ -29,3 +30,19 @@ stamp: 2026-11-26
 2026-11-24 第五輪盤點：tasklist 數到 node.exe 9 個，條目要降到 9 以下，機器不閒，沒有量；重蓋日期，等機器閒時在主目錄跑 npm test 三次。
 
 2026-11-26 2026-11-26 TODO 全表盤點：還在等，條件不變，重新蓋日期。
+
+## 要做的
+- scripts/suite.js — 機器上 node.exe 數量降到 9 以下時，在主目錄 F:/ymlab/fankeel 跑整套三次，記每次牆鐘、最長檔與超過 90 秒的檔，寫進本條。
+- lib/render.js — 決定 BRIEF_MAX（:840）要不要扣掉 worktree 路徑長度；扣的話 tests/brief.test.js:1086、1107、1136 三條在 .claude/worktrees 下也綠。
+- tests/brief.test.js — 跟著上一項的決定改。
+
+## 驗收
+- user: docs/90-agent/todo/test-19.md 「測試｜整套太慢，等閒時重量」
+
+## 不算完成
+- limit: tests/subprocess-timeout.js
+- skip: tests/brief.test.js
+- skip: tests/serve.test.js
+- skip: tests/bench-projects.test.js
+
+驗收改過：2026-11-29 改成三段驗收
