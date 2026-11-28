@@ -934,7 +934,7 @@ async function serve(opts) {
         // If-None-Match names it gets 304 with nothing after the headers. `nowMs` is floored to V3_TICK and
         // handed to nowOf, sessionsOf, spendOf, cardOf and tabOf alike, so polls inside one tick with nothing moved build the same body. `opts.clock` is the tests' clock.
         // An error answer (400, 404, 405, 500) carries no ETag.
-        const v3Hit = /^\/station\/v3\/(now\.json|sessions|spend|s\/([0-9A-Za-z-]+)\/(card|gate|tab\/([a-z]+)))$/.exec(url.pathname);
+        const v3Hit = /^\/station\/v3\/(now\.json|sessions|spend|tasks|s\/([0-9A-Za-z-]+)\/(card|gate|tab\/([a-z]+)))$/.exec(url.pathname);
         if (v3Hit) {
             const v3 = (code, value) => {
                 const text = JSON.stringify(value);
@@ -973,6 +973,12 @@ async function serve(opts) {
                     if (!V3_BY.includes(by)) return v3(400, { error: 'by is ' + V3_BY.join(', ') });
                     return v3(200, require('../lib/station-v3-spend.js').spendOf(sharedModel(),
                         { days, by, account: q.get('account') || undefined, row: q.get('row') || undefined }, nowMs));
+                }
+                // PM station R19 (docs/90-agent/plans/2026-11-28-pm-station-design.md): one row per task, 100 a page.
+                if (v3Hit[1] === 'tasks') {
+                    const limit = q.get('limit') ? Number(q.get('limit')) : 100;
+                    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return v3(400, { error: 'limit is a whole number from 1 to 100' });
+                    return v3(200, require('../lib/station-v3-tasks.js').tasksOf(sharedModel(), { cursor: q.get('cursor') || undefined, limit }));
                 }
                 const id = v3Hit[2];
                 const tab = v3Hit[4];
