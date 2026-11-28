@@ -1,0 +1,48 @@
+/* station-ui/src/v3/pm-tabs/tabs.css — 專案、需求、Commit、證據 tab 的表格：mockup.html 的 ke-t、ke-st、ke-steps、ke-miss 照抄成 pm- 前綴（E 的 class 不在共用介面）；640 以下一列變一張卡。
+   每個可點的東西至少 44x44、彼此隔 8px（lib/probes/a11y.js 的 TAP、GAP）。 */
+.pm-tab { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; min-inline-size: 0; }
+.pm-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.pm-head h1 { margin: 0; font-size: 18px; font-weight: 600; }
+.pm-head p { margin: 0; color: var(--muted-foreground); font-size: 13px; }
+/* position：caption 的 sr-only 是 absolute，沒有定位祖先時跑到框外把頁面撐寬（index.css 的 sd-scroll 同一條）。 */
+.pm-tw { position: relative; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+.pm-t { inline-size: 100%; border-collapse: collapse; font-size: 13px; }
+.pm-t th, .pm-t td { padding: 8px 10px; text-align: start; vertical-align: middle; border-block-end: 1px solid var(--border); }
+.pm-t thead th { position: sticky; inset-block-start: 0; background: var(--card); color: var(--muted-foreground); font-weight: 500; }
+.pm-t .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pm-t th[scope="row"] { max-inline-size: 48ch; font-weight: 400; }
+.pm-t th[scope="row"] b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; }
+.pm-t a { display: flex; align-items: center; min-block-size: 44px; color: inherit; text-decoration: none; }
+.pm-t a:hover b, .pm-t a:focus-visible b { text-decoration: underline; }
+.pm-gh th { background: var(--muted); }
+.pm-gh button { display: flex; align-items: center; gap: 8px; inline-size: 100%; min-block-size: 44px; padding: 0 4px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.pm-gh button svg { flex: none; inline-size: 14px; block-size: 14px; transition: transform 0.15s; }
+.pm-gh button[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.pm-gh span { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.pm-st { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pm-st i { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--muted-foreground); }
+.pm-st[data-s="run"] i { background: oklch(0.72 0.15 150); }
+.pm-st[data-s="wait"] i { background: oklch(0.8 0.15 85); }
+.pm-st[data-s="stop"] i { background: oklch(0.65 0.2 25); }
+.pm-stage { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.pm-steps { display: inline-flex; gap: 2px; }
+.pm-steps i { inline-size: 10px; block-size: 6px; border-radius: 2px; background: var(--muted); }
+.pm-steps i.d { background: var(--muted-foreground); }
+.pm-steps i.c { background: var(--foreground); }
+.pm-miss { display: inline-flex; align-items: center; gap: 4px; color: oklch(0.65 0.2 25); font-weight: 500; white-space: nowrap; }
+.pm-miss svg { inline-size: 14px; block-size: 14px; }
+.pm-err { display: flex; align-items: center; gap: 8px; margin: 0; color: oklch(0.65 0.2 25); }
+.pm-err svg { flex: none; inline-size: 16px; block-size: 16px; }
+.pm-note { margin: 0; color: var(--muted-foreground); }
+.pm-sk { display: block; block-size: 160px; border-radius: 8px; background: var(--muted); }
+.pm-more { align-self: center; min-block-size: 44px; min-inline-size: 44px; padding: 0 20px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.pm-more:disabled { opacity: 0.6; cursor: default; }
+:is(.pm-t a, .pm-gh button, .pm-more, .pm-tw):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+@media (max-width: 640px) {
+  .pm-tab { padding: 12px; }
+  .pm-t thead { display: none; }
+  .pm-t tr.pm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 8px 10px; border-block-end: 1px solid var(--border); }
+  .pm-t tr.pm-row > * { padding: 0; border: 0; }
+  .pm-t tr.pm-row > th { grid-column: 1 / -1; order: -1; max-inline-size: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pm-gh button svg { transition: none; } }
