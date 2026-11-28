@@ -1,6 +1,6 @@
 # 任務卡：gate 只印 station 連結＋gate 頁報告渲染器；Pane 總覽與 tasks 分頁 SVG build 進度條
 
-總耗時：17h55m　拆出任務：12 個
+總耗時：18h8m　拆出任務：12 個
 
 ## 要求
 
@@ -30,19 +30,19 @@ gate 只印 station 連結＋gate 頁報告渲染器；Pane 總覽與 tasks 分�
 | build | 2026-11-28 | 20m | — | [build-3.md](build-3.md) |
 | verify | 2026-11-28 | 25m | — | [verify-3.md](verify-3.md) |
 | audit | 2026-11-28 | 7m | 17k tok | [audit.md](audit.md) |
-| land | 2026-11-28 | 4h14m | — | land.md（還沒寫） |
+| land | 2026-11-28 | 4h27m | — | land.md（還沒寫） |
 
-收尾距離：領先 0、落後 0、沒推 3716
+收尾距離：領先 0、落後 0、沒推 3720
 
 ## 攔截
 
-- 共 99 次
+- 共 101 次
 - budget other：30 次
 - guard read-only-agent：21 次
 - guard other：15 次
-- guard delete：9 次
+- guard delete：10 次
 - gate preanswer：7 次
-- stop idle-stage：6 次
+- stop idle-stage：7 次
 - gate gate19-format：3 次
 - gate plain-shape：2 次
 - guard merge：2 次
