@@ -20,7 +20,7 @@ last_verified: 2026-11-28
 - A new file must be `git add`ed before `tests/source.test.js` sees it (CONTRIBUTING.md:24).
 - v3 route contract (scripts/station.js:931-993): every 200 carries `etag: W/"<sha1 of body>"`, a matching `If-None-Match` gets 304 with an empty body; 400 / 404 / 405 / 500 carry no ETag; `nowMs` is floored to `V3_TICK` = 15000. A bad limit answers exactly `{ error: 'limit is a whole number from 1 to 100' }` (scripts/station.js:965).
 - An unknown session id answers `404 { error: 'no such session' }` (scripts/station.js:981).
-- Shapes are fixed by `docs/90-agent/plans/2026-11-28-pm-station-index.md` `## 共用介面`: `GET /station/v3/tasks` rows `{ stamp, title, project, root, stage, route, state, planDone, planTotal, gaps, tokens, sessions }` with `next`; the thread payload is `threadOf` plus `stages` and `gate`; `/threads` rows `{ stamp, project, title, ...item }` with `next`. `limit` is 1..100, default 100.
+- Shapes are fixed by `docs/90-agent/plans/2026-11-28-pm-station-index.md` `## 共用介面`: `GET /station/v3/tasks` rows `{ stamp, title, project, root, stage, route, state, planDone, planTotal, gaps, tokens, sessions }` with `next`; the thread payload is `threadOf` plus `stages`, `gate` and `spend: { stages: [{ stage, tokens }], median: { [stage]: number } | null }`; a `/tasks` row's `sessions` lists the session holding the open gate first, else newest first; `/threads` rows `{ stamp, project, title, ...item }` with `next`. `limit` is 1..100, default 100.
 - `stamp` everywhere is the bare `20261127T225042` form (index `## 共用介面`, first line); `task-<stamp>` appears only in commit trailers and file names. Rows' `stamp` is bare, and `threadOf` / `summaryOf` take the bare stamp and build `'task-' + stamp` themselves (group C plan, `sourcesOf`). `lib/phonetodos.js` `stampOf` returns `task-<15 chars>`, so D strips the prefix in one helper, `bareOf`.
 - The thread route's `<id>` is the session id every existing v3 `s/<id>/…` route takes (`focusRoot(id)`, scripts/station.js:977-981); the payload maps it to the bare stamp of that entry's `started`.
 - Budgets (spec R19, R20): the `/tasks` first page over 1,600 tasks is under 200 KB (`200 * 1024`); a 20-`R` thread payload is under 50 KB (`50 * 1024`).
@@ -33,6 +33,7 @@ last_verified: 2026-11-28
 - A live neighbour, task-20261127T211413 (gate report renderer), is in build and may also edit `scripts/station.js` and `lib/station-v3-card.js` — Tasks 1 and 2 — each task keeps its `scripts/station.js` edit to the regex line and its dispatch branch inside `scripts/station.js:931-993`, puts all logic in `lib/station-v3-tasks.js`, only calls `card.gateOf` from `lib/station-v3-card.js`, and re-reads `scripts/station.js:931-993` before editing (the regex at :937 may have moved or gained a route).
 - `state: 'done'` is read as "the newest session is down at the last stage of its route"; a task that left during land reads as done — Task 1 — the test pins the rule so a later change is deliberate.
 - `threadPayloadOf` calls `handoff.handoffPath` / `readGate` on a checkout with no `.git`; `handoff.baseFor` might want one — Task 2 — run the thread fixture test first; if `handoffPath` returns null without git, init a git repo in the fixture as tests/station-v3-card.test.js:20-29 does. The same test pins `stages[].path` as `.fankeel/build/task-20261128T090000/survey.md`: if `baseFor` resolves the temp root to another spelling (a realpath, a worktree), `path.relative` gives `../…` — make `stagesOf` relative to `baseFor`'s answer then, not to `root`.
+- The index cell says the thread's `spend` comes "from `lib/spend.js`", but its `rowFor` is not exported and folds every stage of a session into one row — Task 2 — tokens per stage are summed from the gathered sessions' `detail.days` rows (lib/detail.js:666 `daysOf`, row built at :674, each `{ stage, tokens }`, the same rows `/v3#/review/spend` splits by stage in lib/station-v3-spend.js `factsOf`), and the median is `lib/spend.js` `median`; no new token parser. A day row with no stage (an older cache, lib/station-v3-spend.js `keptDays`) counts toward no stage, as the spend page files it under 沒有 stage.
 - `/threads` calls `threadOf` (git) per task until a page fills; a page deep into 1,600 mostly old tasks walks many — Task 2 — threads of tasks whose sessions are all down are held in the server's `focusMemo` under a `v3:thread|` slot, and the memo test asserts a second call does not call `threadOf` again.
 
 ## Task 1: `/station/v3/tasks` — one row per task, under 200 KB
@@ -53,7 +54,7 @@ last_verified: 2026-11-28
 
 **Interfaces:**
 - Consumes: `summaryOf(root, stamp) → { planDone: number, planTotal: number, gaps: number } | null` from `lib/thread.js` (group C, index 共用介面), `stamp` bare (`20261128T110000`).
-- Produces: `tasksOf(model, q: { cursor?: string, limit?: number }, opts?: { thread?: { summaryOf, threadOf } }) → { rows: TaskRow[], next: string | null }`, each row's `stamp` bare; `tasksIn(model) → [{ key, root, stamp, sessions, updatedAt }]` (internal, used by Task 2, `stamp` bare); `bareOf(started) → string` (internal, used by Task 2); `LIMIT = 100`; the route `GET /station/v3/tasks?cursor=&limit=`.
+- Produces: `tasksOf(model, q: { cursor?: string, limit?: number }, opts?: { thread?: { summaryOf, threadOf } }) → { rows: TaskRow[], next: string | null }`, each row's `stamp` bare; `tasksIn(model) → [{ key, root, stamp, sessions, updatedAt }]` (internal, used by Task 2, `stamp` bare; `sessions` has the one holding the open gate first, else newest first; `updatedAt` is the newest session's); `stateOf(sessions)`, `KINDS`, `num` (internal, used by Task 2); `bareOf(started) → string` (internal, used by Task 2); `LIMIT = 100`; the route `GET /station/v3/tasks?cursor=&limit=`.
 
 **Dispatch:** implementer, opus — the task is architectural (dispatch.floor opus); the grouping and state rules feed every later group.
 
@@ -123,6 +124,16 @@ test('tasksOf reads a task as gate, running, stopped or done', () => {
         session(5),
     ]), {}, { thread: stub() });
     assert.deepEqual(got.rows.map((r) => r.state), ['gate', 'running', 'stopped', 'stopped', 'done']);
+});
+
+test('tasksOf lists the session holding the open gate first in sessions, else newest first', () => {
+    const gate = session(1, { state: 'live', gateAt: CLOCK - 60e3 });
+    const newer = session(1, { sessionId: uuid(900), updated: iso(CLOCK - 60e3) });
+    const held = tasks.tasksOf(model([newer, gate]), {}, { thread: stub() }).rows[0];
+    assert.deepEqual(held.sessions, [uuid(1), uuid(900)]);
+    assert.equal(held.state, 'gate');
+    const open = tasks.tasksOf(model([session(1), newer]), {}, { thread: stub() }).rows[0];
+    assert.deepEqual(open.sessions, [uuid(900), uuid(1)]);
 });
 
 test('tasksOf leaves out a session with no task name and gives zeros when summaryOf has no answer', () => {
@@ -270,8 +281,8 @@ function limitOf(v) {
     return Number.isFinite(n) && n >= 1 ? Math.min(LIMIT, n) : LIMIT;
 }
 
-// Every task the station may show, one per registry root and bare stamp, its sessions newest
-// first. A session with no task name (an `ask`, an `init` nothing started) or no stamp is in none; a
+// Every task the station may show, one per registry root and bare stamp, its sessions with the one
+// holding the open gate first (the one 去批准 answers), else newest first. A session with no task name (an `ask`, an `init` nothing started) or no stamp is in none; a
 // hidden project is left out as lib/station-v3.js sessionsIn leaves it.
 function tasksIn(model) {
     if (!model || !Array.isArray(model.registries)) return [];
@@ -289,14 +300,15 @@ function tasksIn(model) {
     }
     const out = [...by.values()];
     for (const t of out) {
-        t.sessions.sort((a, b) => updatedOf(b) - updatedOf(a) || (a.sessionId < b.sessionId ? -1 : a.sessionId > b.sessionId ? 1 : 0));
-        t.updatedAt = updatedOf(t.sessions[0]);
+        t.sessions.sort((a, b) => Number(isWaiting(b)) - Number(isWaiting(a)) || updatedOf(b) - updatedOf(a)
+            || (a.sessionId < b.sessionId ? -1 : a.sessionId > b.sessionId ? 1 : 0));
+        t.updatedAt = Math.max(...t.sessions.map(updatedOf));
     }
     return out.sort(newestFirst);
 }
 
-// 等你批准 when any session holds a gate, 進行中 when any runs, 完成 when the newest is down at its
-// route's last stage, else 停了沒收.
+// 等你批准 when any session holds a gate, 進行中 when any runs, 完成 when the newest (sessions[0] once no
+// gate is out) is down at its route's last stage, else 停了沒收.
 function stateOf(sessions) {
     if (sessions.some(isWaiting)) return 'gate';
     if (sessions.some((s) => s.state === 'live')) return 'running';
@@ -386,7 +398,7 @@ node --test tests/station-v3-tasks.test.js
 
 ## Task 2: `/station/v3/s/<id>/thread` and `/station/v3/threads`
 
-**Covers:** R20, R21
+**Covers:** R13, R20, R21
 **Components:** none
 **Flows:** none
 
@@ -397,12 +409,14 @@ node --test tests/station-v3-tasks.test.js
 - Read: `lib/handoff.js` — `handoffPath(root, data, stage, lap)`, `lapOf(data, stage)`, `readGate(file)`.
 - Read: `lib/registry.js` — `sessionPath`, `readSession`, `writeSession`, `ensureLayout`.
 - Read: `lib/thread.js` — group C's `threadOf(root, stamp)`.
+- Read: `lib/spend.js` — `median(values) → number | null`, called only.
+- Read: `lib/station-v3-spend.js` — `factsOf`, how the spend page reads `detail.days` rows by `stage`.
 - Read: `tests/station-v3-card.test.js` — the `GATE` block and `gated()` fixture copied here.
 - Test: `tests/station-v3-tasks.test.js`
 
 **Interfaces:**
-- Consumes: `threadOf(root, stamp: bare) → { stamp, state, reqs: [{ id, text, components, tasks, commits, evidence, gaps, more: { commits, evidence } }] }` from `lib/thread.js` (group C, index 共用介面); `tasksIn(model)`, `bareOf`, `libOf`, `limitOf`, `newestFirst`, `str`, `routeOf` from Task 1 in the same file.
-- Produces: `threadPayloadOf(root, id: session id, opts?: { memo?: Map, thread? }) → threadOf result (called with the entry's bare stamp) + { stages: [{ stage, path: string | null, plain: { done, result, decide, risk } | null }], gate: { question: string, options: string[] } | null } | null` — `path` is the stage's newest-lap report (`<stage>.md`, `<stage>-<n>.md` from lap 2, lib/handoff.js:155) relative to `root` with `/` separators, e.g. `.fankeel/build/task-<stamp>/design.md`, null when that file is absent; group E opens it through `/station/files` (R22); `threadsOf(model, q: { kind: 'req'|'commit'|'evidence', cursor?, limit?, project? }, opts?: { memo?: Map, thread? }) → { rows, next }`; `THREAD_MAX = 50 * 1024`; routes `GET /station/v3/s/<id>/thread` and `GET /station/v3/threads?kind=&cursor=&limit=&project=`.
+- Consumes: `threadOf(root, stamp: bare) → { stamp, state, reqs: [{ id, text, components, tasks, commits, evidence, gaps, more: { commits, evidence } }] }` from `lib/thread.js` (group C, index 共用介面); `tasksIn(model)`, `bareOf`, `libOf`, `limitOf`, `newestFirst`, `str`, `routeOf`, `stateOf`, `KINDS`, `num` from Task 1 in the same file; `median(values: number[]) → number | null` from `lib/spend.js`.
+- Produces: `threadPayloadOf(root, id: session id, opts?: { memo?: Map, thread?, model? }) → threadOf result (called with the entry's bare stamp) + { stages: [{ stage, path: string | null, plain: { done, result, decide, risk } | null }], gate: { question: string, options: string[] } | null, spend: { stages: [{ stage, tokens: number }], median: { [stage]: number } | null } } | null` — `spend.stages` is the route's stages in order, then any other stage the day rows name, each with this task's tokens (all five kinds); `median` is per stage over the same project's `done` tasks in `opts.model` (a done task with nothing at a stage counts 0), null when the project has none or no model is passed — `path` is the stage's newest-lap report (`<stage>.md`, `<stage>-<n>.md` from lap 2, lib/handoff.js:155) relative to `root` with `/` separators, e.g. `.fankeel/build/task-<stamp>/design.md`, null when that file is absent; group E opens it through `/station/files` (R22); `threadsOf(model, q: { kind: 'req'|'commit'|'evidence', cursor?, limit?, project? }, opts?: { memo?: Map, thread? }) → { rows, next }`; `THREAD_MAX = 50 * 1024`; routes `GET /station/v3/s/<id>/thread` and `GET /station/v3/threads?kind=&cursor=&limit=&project=`.
 
 **Dispatch:** implementer, opus — the task is architectural (dispatch.floor opus); the paging over lazily built threads and the byte budget trim have to be reasoned about.
 
@@ -477,6 +491,29 @@ test('threadPayloadOf has no gate once gateAt is gone, and null for an id with n
     const f = entry();
     assert.equal(tasks.threadPayloadOf(f.root, SID, { thread: threadStub(() => []) }).gate, null);
     assert.equal(tasks.threadPayloadOf(f.root, 'ffffffff-0000-4000-8000-000000000000', { thread: threadStub(() => []) }), null);
+});
+
+test('R13: threadPayloadOf adds this task\'s tokens per stage and the median over the same project\'s done tasks', () => {
+    const f = entry();
+    const ROUTE3 = ['survey', 'design', 'plan'];
+    const day = (stage, input) => ({ day: '2026-11-28', stage, tokens: { input, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 } });
+    const back = (h) => iso(Date.parse('2026-11-28T09:00:00.000Z') - h * 3600e3);
+    const one = (sessionId, h, state, stage, days, project) => ({ sessionId, task: 'PM 需求線', project: project || 'proj-x', stage, route: ROUTE3,
+        state, claims: [], started: back(h), updated: back(h), detail: { usd: 1, days } });
+    const m = model([
+        one(SID, 0, 'live', 'design', [day('survey', 100), day('design', 40), day('design', 20), day(null, 999)]),
+        one(uuid(801), 10, 'down', 'plan', [day('survey', 200), day('design', 100), day('plan', 50)]),
+        one(uuid(802), 20, 'down', 'plan', [day('survey', 400), day('design', 300)]),
+        one(uuid(803), 30, 'down', 'plan', [day('survey', 9000)], 'proj-y'),
+        one(uuid(804), 40, 'stale', 'design', [day('survey', 7000)]),
+    ]);
+    const got = tasks.threadPayloadOf(f.root, SID, { thread: threadStub(() => []), model: m });
+    assert.deepEqual(got.spend.stages, [{ stage: 'survey', tokens: 100 }, { stage: 'design', tokens: 60 }, { stage: 'plan', tokens: 0 }]);
+    assert.deepEqual(got.spend.median, { survey: 300, design: 200, plan: 25 });
+    const alone = model([one(SID, 0, 'live', 'design', [day('survey', 100)])]);
+    assert.equal(tasks.threadPayloadOf(f.root, SID, { thread: threadStub(() => []), model: alone }).spend.median, null);
+    assert.deepEqual(tasks.threadPayloadOf(f.root, SID, { thread: threadStub(() => []) }).spend,
+        { stages: ROUTE3.map((stage) => ({ stage, tokens: 0 })), median: null });
 });
 
 test('R20: a 20-R thread stays under 50 KB; at the caps the longest lists give way into `more`', () => {
@@ -555,6 +592,8 @@ test('GET /station/v3/s/<id>/thread and /station/v3/threads answer with ETags, 4
     assert.deepEqual(got.stages.map((x) => x.stage), ['survey', 'design', 'plan']);
     assert.ok(got.stages.every((x) => x.path === null && x.plain === null));
     assert.equal(got.gate, null);
+    assert.deepEqual(got.spend.stages.map((x) => x.stage), ['survey', 'design', 'plan']);
+    assert.ok(got.spend.stages.every((x) => x.tokens === 0));
     assert.equal((await get(s.port, '/station/v3/s/' + B + '/thread', { 'if-none-match': first.headers.etag })).status, 304);
     const none = await get(s.port, '/station/v3/s/ffffffff-0000-4000-8000-000000000000/thread');
     assert.equal(none.status, 404);
@@ -588,6 +627,7 @@ const path = require('node:path');
 const registry = require('./registry.js');
 const handoff = require('./handoff.js');
 const card = require('./station-v3-card.js');
+const spend = require('./spend.js');
 ```
 
 In `lib/station-v3-tasks.js`, below `const bareOf = (started) => stampOf(started).replace(/^task-/, '');`, add:
@@ -628,6 +668,41 @@ function gateNow(root, id, data, memo) {
     return g ? { question: g.question, options: g.options.map((o) => o.label) } : null;
 }
 
+// One task's tokens per stage, all five kinds, from its sessions' day rows (lib/detail.js daysOf — the
+// rows /v3#/review/spend splits by stage, lib/station-v3-spend.js factsOf). A row with no stage counts
+// toward none, as the spend page files it under 沒有 stage.
+function stageTokens(sessions) {
+    const by = new Map();
+    for (const s of sessions) {
+        const days = s && s.detail && Array.isArray(s.detail.days) ? s.detail.days : [];
+        for (const d of days) {
+            if (!d || typeof d.stage !== 'string' || !d.stage || !d.tokens || typeof d.tokens !== 'object') continue;
+            by.set(d.stage, (by.get(d.stage) || 0) + KINDS.reduce((n, k) => n + num(d.tokens[k]), 0));
+        }
+    }
+    return by;
+}
+
+// R13's 花費 by stage: this task's tokens per stage (the route's stages in order, then any other the
+// rows name) and, per stage, lib/spend.js median over the same project's done tasks — a done task with
+// nothing at a stage counts 0 there. The task is found by session id, not root, so a root spelt
+// another way by focusRoot still matches. median is null when the project has no done task.
+function spendFor(model, id, data) {
+    const all = tasksIn(model);
+    const own = all.find((t) => t.sessions.some((s) => s.sessionId === id));
+    const route = routeOf(data);
+    const mine = stageTokens(own ? own.sessions : []);
+    const names = [...route, ...[...mine.keys()].filter((k) => !route.includes(k))];
+    const project = own ? str(own.sessions[0].project) : null;
+    const done = all.filter((t) => stateOf(t.sessions) === 'done' && str(t.sessions[0].project) === project).map((t) => stageTokens(t.sessions));
+    let median = null;
+    if (done.length) {
+        median = {};
+        for (const stage of names) median[stage] = spend.median(done.map((m) => m.get(stage) || 0));
+    }
+    return { stages: names.map((stage) => ({ stage, tokens: mine.get(stage) || 0 })), median };
+}
+
 // R20: keep the payload under THREAD_MAX by dropping, one at a time, the last item of the longest
 // commits or evidence list, counted into that R's `more` so the panel says 還有 <n>.
 function fit(payload) {
@@ -654,14 +729,15 @@ function fit(payload) {
 
 // One task's panel (index 共用介面 `GET /station/v3/s/<id>/thread`): `id` is a session id, as every v3
 // `s/<id>/…` route takes; threadOf gets the bare stamp of that entry's `started`, then its stages'
-// report paths and plain lines and the gate still out are added. null for an id with no entry under `root`.
+// report paths and plain lines, the gate still out and R13's spend by stage (over `opts.model`, the
+// server's shared model) are added. null for an id with no entry under `root`.
 function threadPayloadOf(root, id, opts) {
     const o = opts || {};
     const data = registry.sessionPath(root, id) ? registry.readSession(root, id) : null;
     if (!data) return null;
     const memo = o.memo instanceof Map ? o.memo : null;
     const thread = libOf(o).threadOf(root, bareOf(data.started));
-    return fit(Object.assign({}, thread, { stages: stagesOf(root, data), gate: gateNow(root, id, data, memo) }));
+    return fit(Object.assign({}, thread, { stages: stagesOf(root, data), gate: gateNow(root, id, data, memo), spend: spendFor(o.model || null, id, data) }));
 }
 
 // A task's thread for the cross-task tables. One whose sessions are all down is held in the memo while
@@ -765,9 +841,9 @@ In `scripts/station.js`, after the closing `}` of the `if (v3Hit[1] === 'tasks')
 In `scripts/station.js`, after the line `if (v3Hit[3] === 'gate') return v3(200, card.gateOf(root, id, { memo: focusMemo }));`, add:
 
 ```js
-                // PM station R20: one task's thread, its stages' plain lines and the gate still out.
+                // PM station R20, R13: one task's thread, its stages' plain lines, the gate still out and its spend by stage.
                 if (v3Hit[3] === 'thread') {
-                    const out = require('../lib/station-v3-tasks.js').threadPayloadOf(root, id, { memo: focusMemo });
+                    const out = require('../lib/station-v3-tasks.js').threadPayloadOf(root, id, { memo: focusMemo, model: sharedModel() });
                     return out ? v3(200, out) : v3(404, { error: 'no such session' });
                 }
 ```
@@ -785,6 +861,7 @@ node --test tests/station-v3-tasks.test.js
 | R | promise | task |
 |---|---|---|
 | R19 | A new `/station/v3/tasks?cursor=&limit=100` returns task rows; n/m and 缺 n come from the ledger and the Coverage table counts, without git. Its first page with 1,600 fixture tasks stays under 200 KB, a test asserts it. | Task 1 |
+| R13 | Selecting a row opens the right panel: … 花費 by stage against the median of finished tasks, … | group E2 — draws it from the thread payload's `spend` (Task 2 serves it), index 共用介面 `GET /station/v3/s/<id>/thread` |
 | R20 | The panel fetches `/station/v3/s/<id>/thread` when a row is selected; a test asserts a 20-`R` fixture stays under 50 KB. | Task 2 |
 | R21 | 需求、Commit、證據 read `/station/v3/threads?kind=req\|commit\|evidence&cursor=`, built from each task's thread, a hundred rows a page. | Task 2 |
-| R22 | A stage's full report is fetched only when opened, as html from the shared renderer task-20261127T211413 is building; until that lands the panel shows the report as plain text. | group E — opens `stages[].path` (Task 2 serves it) through the existing `/station/files` content route, index 共用介面 `GET /station/v3/s/<id>/thread` |
+| R22 | A stage's full report is fetched only when opened, as html from the shared renderer task-20261127T211413 is building; until that lands the panel shows the report as plain text. | group E2 — opens `stages[].path` (Task 2 serves it) through the existing `/station/files` content route, index 共用介面 `GET /station/v3/s/<id>/thread` |

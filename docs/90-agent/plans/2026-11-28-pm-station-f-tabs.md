@@ -32,7 +32,8 @@ last_verified: 2026-11-28
 - `fetchTasks` / `fetchThreads` might not return `Promise<{ rows, next }>`, or E's exported row types may differ from the index's shapes — Tasks 1 and 2 — open `station-ui/src/v3/pm/api.ts` first; `model.ts` keeps its own structural types and casts the promise once at the call site, so only a non-Promise return or a renamed field breaks it.
 - The tabs reach the screen only if E's `main.tsx` imports `./pm-tabs/index.ts` and renders `pageOf('pm-' + tab)` inside `<PmShell>`; nothing in 共用介面 says so — Task 3 — written to the notes file beside this plan; Task 3 tests the registration names, not E's mounting.
 - `ReviewSpend` navigates to `#/review/spend?…`; unless E routes that hash into `<PmShell tab="spend">`, the first control click leaves the shell — Task 3 — same notes file; Task 3 checks only that the query reaches `ReviewSpend` unchanged.
-- The spec says 需求、Commit、證據 filter by 缺, but only an `R` item carries `gaps` in the `/threads` row shape — Task 2 — 只看缺 is drawn on 需求 only; on Commit an empty `why` and on 證據 an empty `proof` show `缺` in the cell instead.
+- 只看缺 runs in the browser over the rows already loaded, not on the server: `/threads` takes no gap filter — Task 2 — 需求 keeps rows whose `gaps` is non-empty, Commit rows whose `why` is empty, 證據 rows whose `proof` is empty; 再載 100 列 stays while `next` is non-null so more rows can be pulled into the filter, and an empty result says `已載入的列裡沒有缺的。`
+- A `kind=req` row carries no `commits` or `evidence` list (D's `itemsOf` drops them: `{ stamp, project, title, id, text, components, tasks, gaps, more }`), so 需求's commit and 證據 cells read `gaps` — `缺` when that hop is in it, `有` otherwise — not a count — Task 2.
 - Group sums on 專案 cover only the loaded pages (100 rows each, 1,600 tasks a year) — Task 1 — the head line says `只算已載入的列` while `next` is non-null.
 
 ## Task 1: Shared model, usePages and the 專案 tab
@@ -141,9 +142,10 @@ export type TaskState = 'running' | 'gate' | 'stopped' | 'done';
 export type TaskRow = { stamp: string; title: string; project: string; root: string; stage: string; route: string[]; state: TaskState; planDone: number; planTotal: number; gaps: number; tokens: number; sessions: string[] };
 export type Page<T> = { rows: T[]; next: string | null };
 export type Gap = 'task' | 'commit' | 'evidence';
-export type CommitItem = { sha: string; subject: string; why: string; files: string[] };
-export type EvidenceItem = { claim: string; proof: string };
-export type ReqItem = { id: string; text: string; components: string[]; tasks: { n: number; name: string; why: string }[]; commits: CommitItem[]; evidence: EvidenceItem[]; gaps: Gap[]; more: { commits: number; evidence: number } };
+export type CommitItem = { req: string; sha: string; subject: string; why: string; files: string[] };
+export type EvidenceItem = { req: string; claim: string; proof: string };
+/** kind=req 的列不帶 commits、evidence 清單（D 的 itemsOf 拿掉了），只有 gaps 與 more。 */
+export type ReqItem = { id: string; text: string; components: string[]; tasks: { n: number; name: string; why: string }[]; gaps: Gap[]; more: { commits: number; evidence: number } };
 export type Owner = { stamp: string; project: string; title: string };
 export type ThreadKind = 'req' | 'commit' | 'evidence';
 export type KindRow = { req: Owner & ReqItem; commit: Owner & CommitItem; evidence: Owner & EvidenceItem };
@@ -446,7 +448,7 @@ node scripts/commit.js .fankeel/build/task-20261127T225042/scratch/commit-f1.md
 In `station-ui/src/v3/pm-tabs/CrossTab.test.tsx`, write:
 
 ```tsx
-// station-ui/src/v3/pm-tabs/CrossTab.test.tsx — 需求、Commit、證據 三個跨任務 tab：每列的格子、缺的那一段寫「缺」、所屬任務的連結、專案篩選送給 server、只看缺、再載 100 列、讀不到。
+// station-ui/src/v3/pm-tabs/CrossTab.test.tsx — 需求、Commit、證據 三個跨任務 tab：每列的格子、缺的那一段寫「缺」、所屬任務的連結、專案篩選送給 server、三個 tab 各自的只看缺、再載 100 列、讀不到。
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { fetchThreads } from '../pm/api';
@@ -454,26 +456,26 @@ import { CrossTab } from './CrossTab';
 
 vi.mock('../pm/api', () => ({ fetchThreads: vi.fn() }));
 const own = (stamp: string, project: string) => ({ stamp, project, title: '任務 ' + stamp });
-const req = (id: string, o: object = {}) => ({ ...own('t1', 'fankeel'), id, text: '需求 ' + id, components: ['lib/'], tasks: [{ n: 1, name: 'thread', why: '串起來' }], commits: [{ sha: 'abcdef1234', subject: 's', why: 'w', files: ['lib/thread.js:1'] }], evidence: [{ claim: 'c', proof: 'p' }], gaps: [], more: { commits: 0, evidence: 0 }, ...o });
+const req = (id: string, o: object = {}) => ({ ...own('t1', 'fankeel'), id, text: '需求 ' + id, components: ['lib/'], tasks: [{ n: 1, name: 'thread', why: '串起來' }], gaps: [], more: { commits: 0, evidence: 0 }, ...o });
 const answer = (rows: object[], next: string | null = null) => vi.mocked(fetchThreads).mockResolvedValueOnce({ rows, next } as never);
 const cells = (el: HTMLElement) => [...el.closest('tr')!.children].map((c) => c.textContent);
 afterEach(() => vi.clearAllMocks());
 
 describe('CrossTab', () => {
-  it('需求 lists each R with its components, tasks, commit and evidence counts, writes 缺 for a missing hop, and links its task', async () => {
-    answer([req('R1', { more: { commits: 2, evidence: 0 } }), req('R2', { ...own('t2', 'lab-notes'), components: [], tasks: [{ n: 3, name: 'x', why: '' }], evidence: [], gaps: ['evidence'] }), req('R3', { components: [], tasks: [], commits: [], evidence: [], gaps: ['task', 'commit', 'evidence'] })]);
+  it('需求 lists each R with its components and tasks, reads 有 or 缺 for commit and evidence from gaps, and links its task', async () => {
+    answer([req('R1'), req('R2', { ...own('t2', 'lab-notes'), components: [], tasks: [{ n: 3, name: 'x', why: '' }], gaps: ['evidence'] }), req('R3', { components: [], tasks: [], gaps: ['task', 'commit', 'evidence'] })]);
     const { container } = render(<CrossTab kind="req" />);
     await screen.findByText('需求 R1');
     expect(vi.mocked(fetchThreads).mock.calls[0]).toEqual(['req', undefined, undefined]);
-    expect(cells(screen.getByText('需求 R1'))).toEqual(['R1 需求 R1', 'lib/', 'T1', '3', '1', '任務 t1fankeel']);
-    expect(cells(screen.getByText('需求 R2'))).toEqual(['R2 需求 R2', '未列檔案', 'T3', '1', '缺', '任務 t2lab-notes']);
+    expect(cells(screen.getByText('需求 R1'))).toEqual(['R1 需求 R1', 'lib/', 'T1', '有', '有', '任務 t1fankeel']);
+    expect(cells(screen.getByText('需求 R2'))).toEqual(['R2 需求 R2', '未列檔案', 'T3', '有', '缺', '任務 t2lab-notes']);
     expect(cells(screen.getByText('需求 R3'))).toEqual(['R3 需求 R3', '—', '缺', '缺', '缺', '任務 t1fankeel']);
     expect(screen.getByRole('link', { name: '任務 t2' }).getAttribute('href')).toBe('#/pm/tasks/t2');
     expect([...container.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['需求', '元件', '任務', 'commit', '證據', '所屬任務']);
     expect(container.querySelector('[data-block="tab-reqs"]')?.getAttribute('data-kind')).toBe('req');
   });
   it('the 專案 select asks the server again with project= and keeps the other projects on offer; 只看缺 keeps only R rows with a gap', async () => {
-    const r2 = req('R2', { ...own('t2', 'lab-notes'), evidence: [], gaps: ['evidence'] });
+    const r2 = req('R2', { ...own('t2', 'lab-notes'), gaps: ['evidence'] });
     answer([req('R1'), r2]);
     answer([r2]);
     render(<CrossTab kind="req" />);
@@ -487,7 +489,7 @@ describe('CrossTab', () => {
     await screen.findByText('需求 R2');
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['全部專案', 'fankeel', 'lab-notes']);
   });
-  it('says so when 只看缺 leaves nothing, and when a tab has no row at all; 只看缺 is on 需求 only', async () => {
+  it('says so when 只看缺 leaves nothing, and when a tab has no row at all', async () => {
     answer([req('R1')]);
     const a = render(<CrossTab kind="req" />);
     await screen.findByText('需求 R1');
@@ -499,18 +501,37 @@ describe('CrossTab', () => {
     const b = render(<CrossTab kind="evidence" />);
     expect(await screen.findByText('還沒有證據列。')).toBeTruthy();
     expect(b.container.querySelector('[data-block="tab-evidence"]')?.getAttribute('data-state')).toBe('empty');
-    expect(screen.queryByRole('button', { name: '只看缺' })).toBeNull();
+    expect(screen.getByRole('button', { name: '只看缺' }).getAttribute('aria-pressed')).toBe('false');
   });
   it('Commit shows the short sha, what it did, why, and the first three path:line with a count of the rest; an empty why is 缺', async () => {
-    answer([{ ...own('t1', 'fankeel'), sha: 'abcdef1234567', subject: 'feat: thread', why: '把 R 串成一條線', files: ['lib/thread.js:12', 'lib/thread.js:40', 'tests/thread.test.js:3', 'lib/plantasks.js:9'] }, { ...own('t2', 'lab-notes'), sha: '0123456789', subject: 'fix: x', why: '', files: [] }]);
+    answer([{ ...own('t1', 'fankeel'), req: 'R1', sha: 'abcdef1234567', subject: 'feat: thread', why: '把 R 串成一條線', files: ['lib/thread.js:12', 'lib/thread.js:40', 'tests/thread.test.js:3', 'lib/plantasks.js:9'] }, { ...own('t2', 'lab-notes'), req: 'R2', sha: '0123456789', subject: 'fix: x', why: '', files: [] }]);
     const { container } = render(<CrossTab kind="commit" />);
     expect(cells(await screen.findByText('abcdef1'))).toEqual(['abcdef1', 'feat: thread', '把 R 串成一條線', 'lib/thread.js:12lib/thread.js:40tests/thread.test.js:3還有 1 個', '任務 t1fankeel']);
     expect(cells(screen.getByText('0123456'))[2]).toBe('缺');
     expect(vi.mocked(fetchThreads).mock.calls[0][0]).toBe('commit');
     expect([...container.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['commit', '做了什麼', '為什麼', '檔案', '所屬任務']);
   });
+  it('Commit 只看缺 keeps only the loaded commits with no why, and 再載 100 列 stays to pull in more', async () => {
+    answer([{ ...own('t1', 'fankeel'), req: 'R1', sha: 'abcdef1234567', subject: 'a', why: '有理由', files: [] }, { ...own('t2', 'lab-notes'), req: 'R2', sha: '0123456789', subject: 'b', why: '', files: [] }], 'c2');
+    render(<CrossTab kind="commit" />);
+    await screen.findByText('abcdef1');
+    fireEvent.click(screen.getByRole('button', { name: '只看缺' }));
+    expect(screen.queryByText('abcdef1')).toBeNull();
+    expect(cells(screen.getByText('0123456'))[2]).toBe('缺');
+    expect(screen.getByRole('button', { name: '再載 100 列' })).toBeTruthy();
+    expect(fetchThreads).toHaveBeenCalledTimes(1);
+  });
+  it('證據 只看缺 keeps only the loaded rows with no proof', async () => {
+    answer([{ ...own('t1', 'fankeel'), req: 'R1', claim: '重試三次', proof: 'tests/thread.test.js:20' }, { ...own('t2', 'lab-notes'), req: 'R2', claim: '空清單不報錯', proof: '' }]);
+    const { container } = render(<CrossTab kind="evidence" />);
+    await screen.findByText('重試三次');
+    fireEvent.click(screen.getByRole('button', { name: '只看缺' }));
+    expect(screen.queryByText('重試三次')).toBeNull();
+    expect(cells(screen.getByText('空清單不報錯'))).toEqual(['空清單不報錯', '缺', '任務 t2lab-notes']);
+    expect(container.querySelector('[data-block="tab-evidence"]')?.getAttribute('data-state')).toBeNull();
+  });
   it('證據 pages on with 再載 100 列 and its cursor, and keeps the rows and says why when that read fails', async () => {
-    answer([{ ...own('t1', 'fankeel'), claim: 'R1 重試三次', proof: 'tests/thread.test.js:20' }], 'c2');
+    answer([{ ...own('t1', 'fankeel'), req: 'R1', claim: 'R1 重試三次', proof: 'tests/thread.test.js:20' }], 'c2');
     vi.mocked(fetchThreads).mockRejectedValueOnce(new Error('503 serve down'));
     render(<CrossTab kind="evidence" />);
     expect(cells(await screen.findByText('R1 重試三次'))).toEqual(['R1 重試三次', 'tests/thread.test.js:20', '任務 t1fankeel']);
@@ -534,7 +555,8 @@ In `station-ui/src/v3/pm-tabs/CrossTab.tsx`, write:
 
 ```tsx
 // station-ui/src/v3/pm-tabs/CrossTab.tsx — 需求、Commit、證據 三個跨任務 tab（spec §3 第 6 條）：每個任務的 R 列、commit、證據列，各帶所屬任務與專案；
-// 讀 fetchThreads(kind, cursor, project) 一頁 100 列。專案篩選送給 server；「只看缺」只在需求 tab，因為只有 R 列帶 gaps。沒有的那一段寫「缺」，不留白。
+// 讀 fetchThreads(kind, cursor, project) 一頁 100 列。專案篩選送給 server；「只看缺」在瀏覽器裡篩已載入的列（需求看 gaps、Commit 看空的 why、證據看空的 proof），
+// 「再載 100 列」照舊在。需求列不帶 commit、證據清單，那兩格照 gaps 寫「有」或「缺」。沒有的那一段寫「缺」，不留白。
 import { useRef, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { fetchThreads } from '../pm/api';
@@ -547,9 +569,11 @@ type AnyRow = KindRow[ThreadKind];
 const TITLE: Record<ThreadKind, string> = { req: '需求', commit: 'Commit', evidence: '證據' };
 const BLOCK: Record<ThreadKind, string> = { req: 'tab-reqs', commit: 'tab-commits', evidence: 'tab-evidence' };
 const COLS: Record<ThreadKind, string[]> = { req: ['需求', '元件', '任務', 'commit', '證據'], commit: ['commit', '做了什麼', '為什麼', '檔案'], evidence: ['主張', '證據'] };
-const NUM: Record<ThreadKind, string[]> = { req: ['commit', '證據'], commit: [], evidence: [] };
 const EMPTY: Record<ThreadKind, string> = { req: '還沒有需求：design 站之後才有需求線。', commit: '還沒有帶需求編號的 commit。', evidence: '還沒有證據列。' };
 const Miss = () => <span className="pm-miss"><CircleAlert aria-hidden="true" />缺</span>;
+/** 只看缺留下哪些列：R 有缺的一段、commit 沒寫為什麼、證據沒有出處。 */
+const GAP: { [K in ThreadKind]: (r: KindRow[K]) => boolean } = { req: (r) => r.gaps.length > 0, commit: (r) => !r.why, evidence: (r) => !r.proof };
+const hasGap = (kind: ThreadKind, r: AnyRow): boolean => (GAP[kind] as (x: AnyRow) => boolean)(r);
 
 function Owned({ o }: { o: Owner }) {
   return <td className="cx-own"><a href={taskHref(o.stamp)} data-action="open-task"><b dir="auto" title={o.title}>{o.title}</b></a><small dir="auto">{o.project}</small></td>;
@@ -560,8 +584,8 @@ function ReqCells({ r }: { r: KindRow['req'] }) {
     <th scope="row"><b className="cx-id">{r.id}</b> <span dir="auto">{r.text}</span></th>
     <td>{r.components.length ? r.components.map((c) => <span key={c} className="cx-tag">{c}</span>) : r.tasks.length ? <span className="pm-note">未列檔案</span> : '—'}</td>
     <td>{g.has('task') || !r.tasks.length ? <Miss /> : r.tasks.map((t) => 'T' + t.n).join(', ')}</td>
-    <td className="num">{g.has('commit') || !r.commits.length ? <Miss /> : r.commits.length + r.more.commits}</td>
-    <td className="num">{g.has('evidence') || !r.evidence.length ? <Miss /> : r.evidence.length + r.more.evidence}</td>
+    <td>{g.has('commit') ? <Miss /> : '有'}</td>
+    <td>{g.has('evidence') ? <Miss /> : '有'}</td>
   </>;
 }
 function CommitCells({ r }: { r: KindRow['commit'] }) {
@@ -583,7 +607,7 @@ export function CrossTab({ kind }: { kind: ThreadKind }) {
   const seen = useRef(new Set<string>());
   for (const r of p.rows) seen.current.add(r.project);
   const projects = [...seen.current].sort();
-  const rows = kind === 'req' && onlyGaps ? p.rows.filter((r) => (r as KindRow['req']).gaps.length > 0) : p.rows;
+  const rows = onlyGaps ? p.rows.filter((r) => hasGap(kind, r)) : p.rows;
   const state = rows.length ? undefined : p.loading ? 'loading' : p.error ? 'error' : p.rows.length ? 'filtered-empty' : 'empty';
   return (
     <section className="pm-tab" data-block={BLOCK[kind]} data-kind={kind} data-state={state} aria-labelledby="pm-cross-h" aria-busy={p.loading || undefined}>
@@ -593,7 +617,7 @@ export function CrossTab({ kind }: { kind: ThreadKind }) {
         <select id="cx-project" data-action="set-project" value={project} onChange={(e) => setProject(e.target.value)}>
           <option value="">全部專案</option>{projects.map((x) => <option key={x} value={x}>{x}</option>)}
         </select>
-        {kind === 'req' && <button type="button" className="cx-gap" data-action="only-gaps" aria-pressed={onlyGaps} onClick={() => setOnlyGaps(!onlyGaps)}>只看缺</button>}
+        <button type="button" className="cx-gap" data-action="only-gaps" aria-pressed={onlyGaps} onClick={() => setOnlyGaps(!onlyGaps)}>只看缺</button>
       </div>
       {p.error && <p className="pm-err" role="alert"><CircleAlert aria-hidden="true" />讀不到{TITLE[kind]}：{p.error}。</p>}
       {state === 'loading' && <span className="pm-sk" />}
@@ -601,7 +625,7 @@ export function CrossTab({ kind }: { kind: ThreadKind }) {
       {state === 'filtered-empty' && <p className="pm-note">已載入的列裡沒有缺的。</p>}
       {rows.length > 0 && <div className="pm-tw" tabIndex={0} aria-label={TITLE[kind] + '，可捲動'}><table className="pm-t">
         <caption className="sr-only">{TITLE[kind]}，每列帶所屬任務與專案</caption>
-        <thead><tr>{COLS[kind].map((c) => <th key={c} scope="col" className={NUM[kind].includes(c) ? 'num' : undefined}>{c}</th>)}<th scope="col">所屬任務</th></tr></thead>
+        <thead><tr>{COLS[kind].map((c) => <th key={c} scope="col">{c}</th>)}<th scope="col">所屬任務</th></tr></thead>
         <tbody>{rows.map((r, i) => (
           <tr key={r.stamp + ':' + i} className="pm-row">
             {kind === 'req' ? <ReqCells r={r as KindRow['req']} /> : kind === 'commit' ? <CommitCells r={r as KindRow['commit']} /> : <EvidenceCells r={r as KindRow['evidence']} />}
@@ -768,4 +792,4 @@ node scripts/commit.js .fankeel/build/task-20261127T225042/scratch/commit-f3.md
 |---|---|---|
 | R14 | 專案 is the 任務 table grouped by project, with each group's task count, n/m sum and token sum. | Task 1 |
 | R15 | 花費 opens the existing spend page (`/v3#/review/spend`) inside the shell. | Task 3 |
-| R16 | 需求、Commit、證據 are cross-task tables: every task's `R` rows, commits and evidence rows, each with its task and project, filterable by project and 缺. | Task 2 |
+| R16 | 需求、Commit、證據 are cross-task tables: every task's `R` rows, commits and evidence rows, each with its task and project, filterable by project and 缺. | Task 2 (只看缺 on all three, over the loaded pages) |

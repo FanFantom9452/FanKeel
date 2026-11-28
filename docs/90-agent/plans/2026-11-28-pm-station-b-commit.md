@@ -223,7 +223,7 @@ last_verified: 2026-11-28
    }
    ```
 
-   In `scripts/commit.js`, replace the first three lines of `main()`'s body:
+   In `scripts/commit.js`, replace the first two lines of `main()`'s body:
 
    ```js
        if (argv.length === 1 && argv[0] === '--unlock') return unlockMain(cwd, opts);

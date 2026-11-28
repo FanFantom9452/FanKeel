@@ -388,9 +388,12 @@ Reads one task's plan, spec and ledgers off disk and counts plan completion and 
        return out;
    }
 
-   // Everything the thread is read from. `legacy`: no handoff directory, or a
-   // plan whose Coverage rows carry no id. `before-design`: neither a design
-   // nor a plan report yet. `no-ids`: a spec with no `R` bullet.
+   // Everything the thread is read from. `before-design`: neither a design
+   // nor a plan report yet. `legacy`: no handoff directory; a plan whose
+   // Coverage rows all carry no id; or a spec with no `R` bullet and no
+   // id-carrying Coverage row (no plan, no Coverage table, or old rows) — a task
+   // finished before ids. `no-ids`: a spec with no `R` bullet while the
+   // plan's Coverage rows do carry ids.
    function sourcesOf(root, stamp) {
        const none = { state: 'legacy', spec: null, reqs: [], plans: [] };
        if (!STAMP.test(String(stamp || ''))) return none;
@@ -408,8 +411,10 @@ Reads one task's plan, spec and ledgers off disk and counts plan completion and 
        }
        const reqs = spec ? plantasks.reqsOf(readText(spec) || '') : [];
        const rows = plans.flatMap((p) => p.coverage);
-       if (rows.length && rows.every((r) => r.id === null)) return { state: 'legacy', spec, reqs, plans };
-       return { state: reqs.length ? 'ok' : 'no-ids', spec, reqs, plans };
+       const idRows = rows.some((r) => r.id !== null);
+       if (rows.length && !idRows) return { state: 'legacy', spec, reqs, plans };
+       if (!reqs.length) return { state: idRows ? 'no-ids' : 'legacy', spec, reqs, plans };
+       return { state: 'ok', spec, reqs, plans };
    }
 
    // The task table's n/m and 缺 n, without git: tasks the ledger marks
@@ -600,6 +605,11 @@ Follows each spec `R` to its plan tasks, the commits inside those tasks' ledger 
      assert.deepEqual(threadOf(early, '20990101T000000'), { stamp: '20990101T000000', state: 'legacy', reqs: [] });
      const old = lay({ ...DEMO, 'docs/plans/demo-design.md': 'nor-spec.md', 'docs/plans/demo.md': 'legacy-plan.md' });
      assert.deepEqual(threadOf(old, STAMP), { stamp: STAMP, state: 'legacy', reqs: [] });
+     const NO_COVERAGE = { text: '# Old Implementation Plan\n\n**Spec:** demo-design.md\n\n## Task 1: old work\n\n**Files:**\n- Modify: `lib/old.js`\n' };
+     const bare = lay({ ...DEMO, 'docs/plans/demo-design.md': 'nor-spec.md', 'docs/plans/demo.md': NO_COVERAGE });
+     assert.deepEqual(threadOf(bare, STAMP), { stamp: STAMP, state: 'legacy', reqs: [] });
+     const designOnly = lay({ 'docs/plans/demo-design.md': 'nor-spec.md', [TASK_DIR + '/design.md']: 'design-handoff.md' });
+     assert.deepEqual(threadOf(designOnly, STAMP), { stamp: STAMP, state: 'legacy', reqs: [] });
      const t = threadOf(lay({ ...DEMO, 'docs/plans/demo-design.md': 'nor-spec.md' }), STAMP);
      assert.equal(t.state, 'no-ids');
      assert.deepEqual(t.reqs, [{ id: '-', text: 'spec 沒有 R 編號', components: [], tasks: [], commits: [], evidence: [], gaps: ALL, more: { commits: 0, evidence: 0 } }]);
