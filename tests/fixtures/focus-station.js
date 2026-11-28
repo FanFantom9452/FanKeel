@@ -28,6 +28,10 @@
 //         saved, so it stays pending; SCHEMA-ERROR's saved layout is an error; SCHEMA-EMPTY started after 09:30,
 //         so nothing changed and the ERD is empty.                                    /f/<id>/gate
 //   MULTI a survey gate asking four questions at once (the third multi-select).    /m#/s/<id>/gate
+//   THREAD a build-stage task in a third project, a git repo, whose requirement thread (lib/thread.js) is in
+//         state ok: tests/fixtures/thread/'s spec, plan, stage reports and evidence, and a ledger whose ranges
+//         hold three commits with Fankeel-Req trailers. R1 and R2 are covered end to end; R4 has a task and
+//         a commit but no evidence row, so the 任務 tab's R matrix draws a 缺 cell.     #/pm/tasks/<stamp>
 // The ids are fixed, so .fankeel/render.json can name the pages. Prints the ids, then the /m url.
 // The phone gate screen's diagram needs a wait before it draws, which render.json pages cannot declare, so it
 // is shot by hand, and so is the photo chat (a --config shot of a /m page that waits on fetch came out blank): the
@@ -77,6 +81,7 @@ const IDS = {
     survey: 'f0c05000-0000-4000-8000-000000000013',
     multi: 'f0c05000-0000-4000-8000-000000000014',
     gateboard: 'f0c05000-0000-4000-8000-000000000015',
+    thread: 'f0c05000-0000-4000-8000-000000000016',
 };
 const SLUG = 'fankeel-focus-fixture';
 const SURVEY_TODOS = [['ask-4', 'ask 截圖｜事後查不回'], ['audit-14', 'audit 技能｜沒提 sweep'], ['design-19', '工作流從使用者出發｜待做'], ['handoff-6', '交棒｜away 被當 handoff'],
@@ -151,7 +156,8 @@ function seed(base) {
     fs.copyFileSync(PLAN, path.join(root, 'docs', 'plans', 'x.md'));
     fs.copyFileSync(path.join(__dirname, 'gate-plan.md'), path.join(root, 'docs', 'plans', 'gate-plan.md'));
     const db = path.join(base, 'db-ws');
-    fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), JSON.stringify({ [path.resolve(root)]: new Date().toISOString(), [path.resolve(db)]: new Date().toISOString() }) + '\n');
+    const tw = path.join(base, 'thread-ws');
+    fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), JSON.stringify({ [path.resolve(root)]: new Date().toISOString(), [path.resolve(db)]: new Date().toISOString(), [path.resolve(tw)]: new Date().toISOString() }) + '\n');
     if (!profile.write(profile.machineFile(cfg), 'station.remote', 'true').ok) throw new Error('station.remote not written');
     const handoff = require('../../lib/handoff.js');
     const until = Date.now() + 24 * 3600e3;
@@ -228,6 +234,7 @@ function seed(base) {
         fs.writeFileSync(path.join(root, 'docs', '90-agent', 'todo', id + '.md'), '---\nlabel: ' + label + '\ntitle: ' + title + '\ndescription: 現在：' + title + '。 缺什麼：照 survey 的 do now 補上。 不補會怎樣：這條一直留在清單裡。\nstate: ready\n---\n\n' + title + ' 的內文：畫面驗證用的假資料，給關卡頁的 TODO 面板有東西可翻。\n- 第一步：讀現況\n- 第二步：照 survey 結論修\n');
     }
     mk(IDS.photo, '畫面驗證用：手機傳來的照片', { stage: 'build', moves: [['build', 1]], route: ['survey', 'build', 'verify'] });
+    threadSeed(tw, mk, gitEnv);
 
     // SHELL: a transcript that launched `node scripts/suite.js` in the background; its output file has no exit line, so it is running.
     const tdir = path.join(cfg, 'projects', SLUG);
@@ -254,11 +261,46 @@ function seed(base) {
     phone.append(root, IDS.photo, { role: 'assistant', text: '好，改好了，你看一下現在的樣子。', at: Date.now() - 4 * 60e3 });
     phone.append(root, IDS.photo, { role: 'phone', text: '按鈕還是歪的，看這兩張\n[圖片] ' + a + '\n[圖片] ' + b, at: Date.now() - 2 * 60e3 });
     // lib/live.js keeps a sessions/<pid>.json whose pid runs: this process.
-    [IDS.gate, IDS.shell, IDS.photo, IDS.board, IDS.lanes, IDS.plan, IDS.verify, IDS.audit, IDS.schema, IDS.schemaPending, IDS.schemaError, IDS.schemaEmpty, IDS.survey, IDS.multi, IDS.gateboard].forEach((id, i) => {
-        fs.writeFileSync(path.join(cfg, 'sessions', (process.pid + i) + '.json'), JSON.stringify({ pid: process.pid, sessionId: id, cwd: i > 7 && i < 12 ? db : root, entrypoint: 'cli', status: 'busy', startedAt: Date.now() - 10 * 60e3 }));
+    [IDS.gate, IDS.shell, IDS.photo, IDS.board, IDS.lanes, IDS.plan, IDS.verify, IDS.audit, IDS.schema, IDS.schemaPending, IDS.schemaError, IDS.schemaEmpty, IDS.survey, IDS.multi, IDS.gateboard, IDS.thread].forEach((id, i) => {
+        fs.writeFileSync(path.join(cfg, 'sessions', (process.pid + i) + '.json'), JSON.stringify({ pid: process.pid, sessionId: id, cwd: i > 7 && i < 12 ? db : i === 15 ? tw : root, entrypoint: 'cli', status: 'busy', startedAt: Date.now() - 10 * 60e3 }));
     });
     if (RICH) richSeed(cfg);
-    return { cfg, db, schema, tasksRoot: path.join(os.tmpdir(), 'claude', SLUG) };
+    return { cfg, db, tw, schema, tasksRoot: path.join(os.tmpdir(), 'claude', SLUG) };
+}
+
+// THREAD: its own project, so its commits touch neither ws (not a repo) nor db (the schema snapshot's history).
+function threadSeed(tw, mk, gitEnv) {
+    const handoff = require('../../lib/handoff.js');
+    const fix = (name) => fs.readFileSync(path.join(__dirname, 'thread', name), 'utf8');
+    const put = (rel, text) => {
+        fs.mkdirSync(path.dirname(path.join(tw, rel)), { recursive: true });
+        fs.writeFileSync(path.join(tw, rel), text);
+    };
+    registry.ensureLayout(tw);
+    const data = mk(IDS.thread, '畫面驗證用：需求線對得上的任務', { stage: 'build', started: '2026-10-30T11:00:00.000Z', moves: [['build', 1]], claims: ['lib/push.js', 'lib/mail.js'] }, tw);
+    const dir = path.relative(tw, handoff.dirFor(tw, data));
+    put('docs/plans/demo-design.md', fix('spec.md'));
+    put('docs/plans/demo.md', fix('plan.md'));
+    put(path.join(dir, 'design.md'), fix('design-handoff.md'));
+    put(path.join(dir, 'plan.md'), fix('plan-handoff.md'));
+    const git = (...args) => execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args],
+        { cwd: tw, env: gitEnv('2026-10-30T11:00:00Z'), windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    git('init', '-q');
+    put('.gitignore', '.fankeel/\n');
+    git('add', '.gitignore', 'docs');
+    git('commit', '-q', '-m', 'docs: the demo spec and plan');
+    const c0 = git('rev-parse', 'HEAD');
+    const commit = (file, text, subject, req) => {
+        put(file, text);
+        git('add', file);
+        git('commit', '-q', '-m', subject, '-m', 'Fankeel-Task: ' + path.basename(dir) + '\nFankeel-Req: ' + req);
+        return git('rev-parse', 'HEAD');
+    };
+    commit('lib/push.js', "'use strict';\n// retry a failed push three times, a second apart\nmodule.exports = { tries: 3, waitMs: 1000 };\n", 'push: retry a failed push three times', 'R1');
+    const c2 = commit('tests/push.test.js', "'use strict';\n// waits a second between tries\n", 'push: test the wait between tries', 'R2');
+    const c3 = commit('lib/mail.js', "'use strict';\n// one summary mail a day\nmodule.exports = { daily: true };\n", 'mail: send the daily summary', 'R4');
+    put('.fankeel/build/demo/progress.md', ['# fankeel build ledger — plan: docs/plans/demo.md', 'Task 1: complete [' + c0 + '..' + c2 + '] — retry', 'Task 2: complete [' + c2 + '..' + c3 + '] — mail', ''].join('\n'));
+    put('.fankeel/build/demo/evidence-task-1.md', fix('evidence.md'));
 }
 
 // --rich: a transcript for four sessions (usage on every request, a stage move, edits, tests, a commit, a
@@ -330,7 +372,7 @@ function tailscaleRun() {
 
 async function main() {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-focus-fixture-'));
-    const { cfg, db, schema, tasksRoot } = seed(base);
+    const { cfg, db, tw, schema, tasksRoot } = seed(base);
     await layOut(db, schema);
     process.chdir(base);
     if (FLIP) {
@@ -353,7 +395,7 @@ async function main() {
             return h(req, res);
         });
     }
-    const s = await serve({ configDir: cfg, roots: [path.join(base, 'ws'), db], port: PORT, portWasExplicit: true, idleMs: IDLE_MIN * 60e3, exitOnIdle: true, open: false, tailscaleRun: tailscaleRun(), probeGet: async () => ({ status: 401 }) });
+    const s = await serve({ configDir: cfg, roots: [path.join(base, 'ws'), db, tw], port: PORT, portWasExplicit: true, idleMs: IDLE_MIN * 60e3, exitOnIdle: true, open: false, tailscaleRun: tailscaleRun(), probeGet: async () => ({ status: 401 }) });
     // exit, not stop: the idle timer calls process.exit itself.
     process.on('exit', () => { for (const d of [base, tasksRoot]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* tmp-clean gets it */ } } });
     const stop = () => { s.close(); process.exit(0); };

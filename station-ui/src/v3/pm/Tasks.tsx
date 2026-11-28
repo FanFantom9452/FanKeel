@@ -1,7 +1,7 @@
 // station-ui/src/v3/pm/Tasks.tsx — 任務 tab（design §3 R12；mockup.html 的 task-pane、task-filters、task-table）：跨專案一列一個任務，
 // 篩選 進行中／等你批准／停了沒收／全部 與 專案、站、排序；點一列在右側開 Detail（#/pm/tasks/<stamp>）。640 寬以下表格改卡片（pm.css）。
 // 檔尾自己登記成 pm-tasks（main.tsx 的 glob 載它）。第一頁與外框共用 usePoll(tasksPath())；「載入更多」用 fetchTasks(next) 往下接，一頁 100 列。
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePoll } from '../api';
 import { registerPage } from '../pages';
 import { goPm, hrefPm } from '../route';
@@ -94,8 +94,30 @@ export function TasksTab({ id, query }: { id: string | null; query: URLSearchPar
     }
   };
   const count = (on: (r: TaskRow) => boolean) => rows.filter(on).length;
+  // 關掉詳情後 focus 回到那一列，鍵盤使用者不用從頁首重新 Tab 下來。要等路由把 id 拿掉才 focus：
+  // 640 寬以下詳情開著時任務表是 visibility: hidden（pm.css），藏著的列拿不到 focus。
+  // 記 id 不記 sel：Escape 的 listener 可能還是列載到之前那次 render 的，那時 sel 是 null。
+  const back = useRef<string | null>(null);
+  const close = () => {
+    back.current = id;
+    goPm('tasks', null, query);
+  };
+  useEffect(() => {
+    const was = back.current;
+    if (id || !was) return;
+    back.current = null;
+    const r = rows.find((x) => x.stamp === was || x.sessions.includes(was));
+    const href = r ? hrefPm('tasks', r.stamp, query) : null;
+    [...document.querySelectorAll<HTMLAnchorElement>('[data-block="task-table"] a[data-action="open-row"]')].find((a) => a.getAttribute('href') === href)?.focus();
+  }, [id, query, rows]);
+  useEffect(() => {
+    if (!id) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) close(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  });
   return (
-    <div className="pm-tasks">
+    <div className="pm-tasks" data-detail={id ? '' : undefined}>
       <section className="pm-pane" data-block="task-pane" aria-labelledby="pm-h">
         <div className="pm-head">
           <h1 id="pm-h">任務</h1>
@@ -141,7 +163,7 @@ export function TasksTab({ id, query }: { id: string | null; query: URLSearchPar
           </div>
         )}
       </section>
-      {id && <Detail key={id} id={id} row={sel} onClose={() => goPm('tasks', null, query)}
+      {id && <Detail key={id} id={id} row={sel} onClose={close}
         absent={data ? { loaded: rows.length, more: next ? () => void more() : null, busy: loadingMore, err: moreErr } : undefined} />}
     </div>
   );

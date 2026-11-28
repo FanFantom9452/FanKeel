@@ -16,6 +16,8 @@
 .pm-tw { position: relative; overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
 .pm-t th, .pm-t td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: middle; }
 .pm-t .num { text-align: end; font-variant-numeric: tabular-nums; }
+/* 詳情打開時表格只剩約 800 寬，欄頭（專案、需求線）會被擠成一字一行；寧可讓 .pm-tw 橫向捲動。 */
+.pm-t thead th, .pm-mx thead th { white-space: nowrap; }
 .pm-row[data-on] { background: var(--accent); }
 .pm-row a { display: flex; align-items: center; min-height: 44px; }
 .pm-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -83,5 +85,7 @@
   .pm-t td:nth-of-type(-n+3) { order: -2; }
   .pm-t td:empty { display: none; }
   .pm-detail { position: fixed; inset: 0; z-index: 40; flex: none; padding-bottom: 88px; border: 0; }
+  /* 詳情整頁蓋住任務表：蓋住的列仍能被 Tab 走到、仍被 a11y 探針量到間距，所以藏起來。 */
+  .pm-tasks[data-detail] .pm-pane { visibility: hidden; }
   .pm-act { position: fixed; inset-inline: 0; bottom: 0; justify-content: flex-end; padding: 12px; border-top: 1px solid var(--border); background: var(--background); }
 }

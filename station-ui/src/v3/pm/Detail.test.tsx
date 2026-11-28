@@ -97,6 +97,14 @@ describe('Detail', () => {
     expect(screen.getByText('同類中位數')).toBeTruthy();
   });
 
+  it('a median of 0, or a stage the median map lacks, shows — and is not flagged over', async () => {
+    open(threadOf({ spend: { stages: [{ stage: 'survey', tokens: 120_000 }, { stage: 'build', tokens: 640_000 }], median: { survey: 0 } } }));
+    await waitFor(() => expect(document.querySelectorAll('[data-block="detail-spend"] tbody tr')).toHaveLength(2));
+    const rows = [...document.querySelectorAll('[data-block="detail-spend"] tbody tr')];
+    expect(rows.map((tr) => tr.textContent)).toEqual(['survey120K—', 'build640K—']);
+    expect(rows.map((tr) => tr.hasAttribute('data-over'))).toEqual([false, false]);
+  });
+
   it('with the row not loaded yet, 去批准 waits and says why', async () => {
     serve(() => threadOf());
     render(<Detail id="s-T9" row={null} onClose={() => {}} />);

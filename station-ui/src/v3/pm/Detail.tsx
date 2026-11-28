@@ -155,7 +155,8 @@ export function SpendBox({ row, spend }: { row: TaskRow | null; spend: Spend | n
           <caption className="sr-only">各站 token 與同專案已落地任務的中位數</caption>
           <thead><tr><th scope="col">站</th><th scope="col" className="num">token</th><th scope="col" className="num">同類中位數</th></tr></thead>
           <tbody>{spend.stages.map((s) => {
-            const m = spend.median?.[s.stage];
+            // 沒有已落地任務在這站花過 token 時 lib/spend.js 的中位數是 0：0 不是可比的數字，照「沒有中位數」放 —。
+            const m = spend.median?.[s.stage] || null;
             return (
               <tr key={s.stage} data-stage={s.stage} data-over={(m != null && s.tokens > m) || undefined}>
                 <th scope="row">{s.stage}</th><td className="num">{tokText(s.tokens)}</td>

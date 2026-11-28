@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApi } from '../api';
+import { hrefPm } from '../route';
 import { rowOf, serve, threadOf } from './fixtures';
 import { pick, TasksTab } from './Tasks';
 
@@ -74,6 +75,31 @@ describe('TasksTab', () => {
     await waitFor(() => expect(document.querySelector('[data-block="detail"] h2')?.textContent).toBe('成員頁照片延遲載入'));
     expect(document.querySelector('[data-on] [data-action="open-row"]')?.getAttribute('aria-current')).toBe('true');
     await waitFor(() => expect(urls(f)).toContain('/station/v3/s/s-T2a/thread'));
+  });
+
+  it('Escape closes the open detail and puts focus back on its row', async () => {
+    serve((url) => (url.includes('/thread') ? threadOf() : { rows: ROWS, next: null }));
+    location.hash = hrefPm('tasks', 'T2');
+    const { rerender } = render(<TasksTab id="T2" query={q('')} />);
+    await waitFor(() => expect(document.querySelector('[data-block="detail"] h2')?.textContent).toBe('成員頁照片延遲載入'));
+    expect(document.querySelector('.pm-tasks')?.hasAttribute('data-detail')).toBe(true);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(location.hash).toBe(hrefPm('tasks'));
+    // The route drops the id on the hash change; focus waits for that, when the pane is shown again.
+    rerender(<TasksTab id={null} query={q('')} />);
+    expect(document.querySelector('[data-block="detail"]')).toBeNull();
+    expect(document.querySelector('.pm-tasks')?.hasAttribute('data-detail')).toBe(false);
+    expect(document.activeElement?.getAttribute('href')).toBe(hrefPm('tasks', 'T2', q('')));
+  });
+
+  it("Escape on a detail opened by a session id puts focus back on that task's row", async () => {
+    serve((url) => (url.includes('/thread') ? threadOf() : { rows: ROWS, next: null }));
+    location.hash = hrefPm('tasks', 's-T2b');
+    const { rerender } = render(<TasksTab id="s-T2b" query={q('')} />);
+    await waitFor(() => expect(document.querySelector('[data-block="detail"] h2')?.textContent).toBe('成員頁照片延遲載入'));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    rerender(<TasksTab id={null} query={q('')} />);
+    expect(document.activeElement?.getAttribute('href')).toBe(hrefPm('tasks', 'T2', q('')));
   });
 
   it('載入更多 asks for the next cursor and adds its rows', async () => {
@@ -165,5 +191,18 @@ describe('pm.css', () => {
     expect(rule).toMatch(/border-radius/);
     expect(rule).toMatch(/overflow(-x)?:\s*auto/);
     expect(rule).toMatch(/position:\s*relative/);
+  });
+
+  it('keeps the task table and the R matrix column headers on one line', () => {
+    const css = readFileSync(resolve(__dirname, 'pm.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const nowrap = [...css.matchAll(/([^{}]+)\{([^}]*white-space:\s*nowrap[^}]*)\}/g)].map((m) => m[1]).join(',');
+    expect(nowrap).toMatch(/\.pm-t thead th/);
+    expect(nowrap).toMatch(/\.pm-mx thead th/);
+  });
+
+  it('hides the task pane behind the full-screen detail at 640 and below', () => {
+    const css = readFileSync(resolve(__dirname, 'pm.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const narrow = css.slice(css.indexOf('@media (max-width: 640px)'));
+    expect(narrow).toMatch(/\.pm-tasks\[data-detail\] \.pm-pane\s*\{[^}]*visibility:\s*hidden/);
   });
 });
