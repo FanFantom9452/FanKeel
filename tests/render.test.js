@@ -867,7 +867,7 @@ test('with a station serving, every controlled stage block stays under the 2,400
   }
 });
 
-// gate-report §1 (docs/90-agent/plans/2026-11-28-gate-report-design.md): a
+// gate-report §1 (docs/99-archive/2026-11-28-gate-report-design.md): a
 // controlled stage's block carries the gate page links too, so its controller
 // has them when await.js prints none (a group brain's report, a workflow or a
 // fan-out hand-back). Not GATE_LINKS_RULE: the controller's own rule already

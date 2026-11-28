@@ -957,7 +957,7 @@ test('option one is told to run the stage its own label names, not a pre-baked a
   assert.match(text, /for down\/收工/, 'a label that says down/收工 runs the down command, not `stage down`');
 });
 
-// gate-report §1 (docs/90-agent/plans/2026-11-28-gate-report-design.md): a
+// gate-report §1 (docs/99-archive/2026-11-28-gate-report-design.md): a
 // stage in profile `station.link` — all seven by default — prints only
 // await's gate page:, phone: or station-down lines; a stage taken off the
 // list also prints the report's text above its gate.

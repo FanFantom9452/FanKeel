@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 last_verified: 2026-11-28
 task: task-20261127T211413
 ---

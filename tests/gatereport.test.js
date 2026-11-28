@@ -360,7 +360,7 @@ test('land reads the six record fields, the old keys still parse', () => {
     assert.deepEqual(p.rest, []);
 });
 
-// gate-report §3 (docs/90-agent/plans/2026-11-28-gate-report-design.md): the gate response carries
+// gate-report §3 (docs/99-archive/2026-11-28-gate-report-design.md): the gate response carries
 // the report drawn server-side by lib/mdhtml.js reportHtml, its toc beside it; `text` stays.
 const sectionIds = (html) => [...html.matchAll(/<section id="(r-\d+)">/g)].map((m) => m[1]);
 

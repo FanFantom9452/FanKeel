@@ -779,6 +779,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 - [guard 的 `seen` 與 ab.sh 重跑（09-28）：決策紀錄](03-decisions/2026-09-28-guard-seen-ab-rerun.md)
 - [函式 hook、注入節流與 gate 報告面板（10-05）：決策紀錄](03-decisions/2026-10-05-inject-gate-mod.md)
 - [五項 review 檢查為什麼寫進 build skill](03-decisions/2026-10-07-review-checks-in-build.md)
+- [gate 只印 station 連結＋共用報告渲染器；Pane SVG build 進度條（11-28）：決策紀錄](03-decisions/2026-11-28-gate-report.md)
 
 ### 文件與 TODO
 

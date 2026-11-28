@@ -397,7 +397,7 @@ function lineFor(state, o, commitFile) {
 }
 
 // gate tab §1 (docs/90-agent/plans/2026-10-18-gate-tab-design.md) and
-// gate-report §1 (docs/90-agent/plans/2026-11-28-gate-report-design.md): a
+// gate-report §1 (docs/99-archive/2026-11-28-gate-report-design.md): a
 // stage that stops at a gate the station draws gets its gate page on the desk
 // and on the phone, the two lines lib/render.js gateLinks builds, with a
 // station answering (the record in `<configDir>/fankeel/serve.json`, probed

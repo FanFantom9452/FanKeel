@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 last_verified: 2026-11-28
 source_of_truth: docs/90-agent/judgements/2026-11-27-gate-station-only.md, docs/90-agent/judgements/2026-11-27-pane-build-progress-2.md
 ---

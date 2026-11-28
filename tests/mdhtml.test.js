@@ -1,5 +1,5 @@
 'use strict';
-// gate-report §2 (docs/90-agent/plans/2026-11-28-gate-report-design.md): lib/mdhtml.js is the one
+// gate-report §2 (docs/99-archive/2026-11-28-gate-report-design.md): lib/mdhtml.js is the one
 // md→HTML renderer. mdToHtml moved here from lib/judgepage.js unchanged; reportHtml draws a gate report.
 const test = require('node:test');
 const assert = require('node:assert/strict');
