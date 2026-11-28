@@ -1,6 +1,6 @@
 # 任務卡：收集內部系統版型截圖並依頁面骨架分類（design-sources）
 
-總耗時：2h11m　拆出任務：無
+總耗時：2h12m　拆出任務：無
 
 ## 要求
 
@@ -20,9 +20,9 @@
 | design | 2026-11-28 | 22m | 20k tok | [design.md](design.md) |
 | build | 2026-11-28 | 40m | 19k tok | [build.md](build.md) |
 | verify | 2026-11-28 | 11m | 6k tok | [verify.md](verify.md) |
-| land | 2026-11-28 | 53m | 17k tok | land.md（還沒寫） |
+| land | 2026-11-28 | 54m | 17k tok | land.md（還沒寫） |
 
-收尾距離：領先 0、落後 0、沒推 3688
+收尾距離：領先 0、落後 0、沒推 3689
 
 ## 攔截
 
