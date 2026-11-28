@@ -72,7 +72,7 @@ describe('Detail', () => {
   it('a refused answer says why and leaves 去批准 to press again', async () => {
     open(threadOf(), () => new Response('boom', { status: 500 }));
     fireEvent.click(await screen.findByText('去批准'));
-    await waitFor(() => expect(screen.getByText('沒送出：station 回了 500')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('沒送出：station 回了 500：boom')).toBeTruthy());
     expect((screen.getByText('去批准') as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -127,5 +127,44 @@ describe('Detail', () => {
   it('a failed thread read says so in the thread block', async () => {
     open(new Response(JSON.stringify({ error: 'no such task' }), { status: 404 }));
     await waitFor(() => expect(document.querySelector('[data-block="detail-thread"][data-state="error"]')?.textContent).toContain('no such task'));
+  });
+
+  it("a 400 refusal shows the first line of the server's text", async () => {
+    open(threadOf(), () => new Response('answers every question asked\nsecond line', { status: 400 }));
+    fireEvent.click(await screen.findByText('去批准'));
+    await waitFor(() => expect(screen.getByText('沒送出：station 回了 400：answers every question asked')).toBeTruthy());
+  });
+
+  it('a terminal-only gate says to answer it in the terminal, with no buttons', async () => {
+    open(threadOf({ gate: { question: '', options: [] } }));
+    await waitFor(() => expect(screen.getByText('這題在終端機問，回終端機答')).toBeTruthy());
+    expect(document.querySelector('.pm-ask')).toBeNull();
+    expect(document.querySelector('[data-block="gate-actions"] button')).toBeNull();
+  });
+
+  it('a gate with no (Recommended) option shows only the option buttons', async () => {
+    const f = open(threadOf({ gate: { question: Q, options: ['Go to Audit', '退回 build 補 R3'] } }));
+    await waitFor(() => expect(screen.getByText('Go to Audit')).toBeTruthy());
+    expect(document.querySelector('[data-action="approve"]')).toBeNull();
+    expect([...document.querySelectorAll('[data-action="answer-other"]')].map((b) => b.textContent)).toEqual(['Go to Audit', '退回 build 補 R3']);
+    fireEvent.click(screen.getByText('Go to Audit'));
+    await waitFor(() => expect(posted(f)).toHaveLength(1));
+    expect(posted(f)[0].answers).toBe(JSON.stringify({ [Q]: 'Go to Audit' }));
+  });
+
+  it('a thread read that fails after a good one says the screen is stale and stops 去批准', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let thread: ThreadPayload | Response = threadOf();
+      serve(() => (thread instanceof Response ? thread.clone() : thread));
+      render(<Detail id="T1" row={rowOf('T1')} onClose={() => {}} />);
+      expect(((await screen.findByText('去批准')) as HTMLButtonElement).disabled).toBe(false);
+      thread = new Response(JSON.stringify({ error: 'station down' }), { status: 503 });
+      await vi.advanceTimersByTimeAsync(15000);
+      await waitFor(() => expect(document.querySelector('.pm-stale')?.textContent).toContain('station down'));
+      expect((screen.getByText('去批准') as HTMLButtonElement).disabled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

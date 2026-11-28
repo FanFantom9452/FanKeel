@@ -14,10 +14,13 @@ export const SEVEN = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'l
 const PLAIN: [keyof Plain, string][] = [['done', '做了'], ['result', '結果'], ['decide', '要你決定'], ['risk', '風險']];
 const EMPTY = { 'before-design': 'design 站之後才有需求線', 'no-ids': 'spec 沒有 R 編號', legacy: '舊格式，沒有需求線' } as const;
 const bare = (o: string) => o.replace(/\s*\(Recommended\)\s*$/i, '');
-const recOf = (opts: string[]) => opts.find((o) => bare(o) !== o) ?? opts[0] ?? null;
+// 沒有標 (Recommended) 就沒有去批准：替使用者挑第一個選項等於幫他答。
+const recOf = (opts: string[]) => opts.find((o) => bare(o) !== o) ?? null;
 const Miss = () => <span className="pm-miss">缺</span>;
 const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start' });
 const STAMP = /^\d{8}T\d{6}$/;
+const whyOf = (status: number, text: string) =>
+  status === 409 ? '這關已經不在等了' : status === 0 ? 'station 沒回應，再按一次' : 'station 回了 ' + status + (text.trim() ? '：' + text.trim().split('\n')[0] : '');
 
 function Report({ root, path }: { root: string; path: string }) {
   const [got, setGot] = useState<string | null>(null);
@@ -49,7 +52,7 @@ export function Chain({ route, stage }: { route: string[]; stage: string | null 
 
 type Send = { kind: 'idle' | 'busy' } | { kind: 'sent'; label: string } | { kind: 'fail'; why: string };
 
-function GateBox({ row, sid, thread }: { row: TaskRow | null; sid: string; thread: ThreadPayload }) {
+function GateBox({ row, sid, thread, stale }: { row: TaskRow | null; sid: string; thread: ThreadPayload; stale: boolean }) {
   const [st, setSt] = useState<Send>({ kind: 'idle' });
   const g = thread.gate;
   const said = thread.stages.filter((s) => s.plain || s.path);
@@ -59,17 +62,18 @@ function GateBox({ row, sid, thread }: { row: TaskRow | null; sid: string; threa
     if (!g || !row || st.kind === 'busy' || st.kind === 'sent') return;
     setSt({ kind: 'busy' });
     const r = await postForm('/answer', { id: sid, root: row.root, answers: JSON.stringify({ [g.question]: label }) });
-    setSt(r.ok ? { kind: 'sent', label: bare(label) } : { kind: 'fail', why: r.status === 409 ? '這關已經不在等了' : r.status === 0 ? 'station 沒回應，再按一次' : 'station 回了 ' + r.status });
+    setSt(r.ok ? { kind: 'sent', label: bare(label) } : { kind: 'fail', why: whyOf(r.status, r.text) });
   };
-  const off = !row || st.kind === 'sent';
-  const note = !row ? '這個任務還沒載到，載到才能批准' : st.kind === 'sent' ? '已送出「' + st.label + '」' : st.kind === 'fail' ? '沒送出：' + st.why : '去批准送出「' + bare(rec ?? '') + '」';
+  const off = !row || stale || st.kind === 'sent';
+  const note = !row ? '這個任務還沒載到，載到才能批准' : st.kind === 'sent' ? '已送出「' + st.label + '」' : st.kind === 'fail' ? '沒送出：' + st.why
+    : stale ? '畫面是舊的，讀到新的才能批准' : rec ? '去批准送出「' + bare(rec) + '」' : '沒有建議的選項，選一個送出';
   return (
     <section className="pm-sec" data-block="detail-gate" aria-labelledby="pm-g-h">
       <h3 id="pm-g-h">{g ? '這個 gate 要你批准' : '前幾站說過什麼'} {row?.stage && <small>{row.stage}</small>}</h3>
-      {g && <p className="pm-ask" dir="auto">{g.question}</p>}
-      {g && rec && (
+      {g && (g.question ? <p className="pm-ask" dir="auto">{g.question}</p> : <p className="pm-empty">這題在終端機問，回終端機答</p>)}
+      {g && g.question && g.options.length > 0 && (
         <div className="pm-act" data-block="gate-actions">
-          <button type="button" className="pm-btn" data-primary="" data-action="approve" disabled={off} aria-busy={st.kind === 'busy' || undefined} aria-describedby="pm-g-st" onClick={() => void send(rec)}>{st.kind === 'busy' ? '批准中' : '去批准'}</button>
+          {rec && <button type="button" className="pm-btn" data-primary="" data-action="approve" disabled={off} aria-busy={st.kind === 'busy' || undefined} aria-describedby="pm-g-st" onClick={() => void send(rec)}>{st.kind === 'busy' ? '批准中' : '去批准'}</button>}
           {g.options.filter((o) => o !== rec).map((o) => <button key={o} type="button" className="pm-btn" data-action="answer-other" disabled={off} onClick={() => void send(o)}>{bare(o)}</button>)}
           <p id="pm-g-st" role="status" className="pm-gst" data-state={st.kind}>{note}</p>
         </div>
@@ -165,7 +169,10 @@ export function SpendBox({ row, spend }: { row: TaskRow | null; spend: Spend | n
   );
 }
 
-export function Detail({ id, row, onClose }: { id: string; row: TaskRow | null; onClose(): void }) {
+// absent：任務表讀到了卻沒有這一列（第 100 列之後，或從專案 tab 連進來）；more 是任務表的載入更多，沒有下一頁時是 null。
+type Absent = { loaded: number; more: (() => void) | null; busy: boolean };
+
+export function Detail({ id, row, onClose, absent }: { id: string; row: TaskRow | null; onClose(): void; absent?: Absent }) {
   const sid = row?.sessions[0] ?? (STAMP.test(id) ? null : id);
   const { data, error } = usePoll<ThreadPayload>(sid ? threadPath(sid) : null, 15000);
   const title = row?.title || id;
@@ -187,12 +194,21 @@ export function Detail({ id, row, onClose }: { id: string; row: TaskRow | null; 
           {sid && <a href={hrefV3('task', sid, { tab: 'files' })} data-action="open-task-page">檔案、diff、對話、派工 ›</a>}
         </p>
       </div>
-      {error && !data ? (
+      {!row && absent && (
+        <section className="pm-sec" data-block="detail-absent" role="status">
+          <p className="pm-empty">{absent.more ? '這個任務不在已載入的 ' + absent.loaded + ' 列裡' : '任務表裡沒有這個任務'}</p>
+          {absent.more && <button type="button" className="pm-btn" data-action="load-more" disabled={absent.busy} aria-busy={absent.busy || undefined} onClick={absent.more}>載入更多</button>}
+        </section>
+      )}
+      {!sid && absent ? null : error && !data ? (
         <section className="pm-sec" data-block="detail-thread" data-state="error"><h3>需求線</h3><p role="alert">讀不到需求線：{error}。15 秒後會自己再讀。</p></section>
       ) : !data ? (
         <section className="pm-sec" data-block="detail-thread" data-state="loading" aria-busy="true"><h3>需求線</h3><span className="sk" /><span className="sk" /></section>
       ) : (
-        <>{sid && <GateBox key={data.gate?.question} row={row} sid={sid} thread={data} />}<ThreadBox thread={data} /><CodeBox thread={data} /></>
+        <>
+          {error && <p className="pm-stale" role="alert">畫面是舊的：{error}。15 秒後會自己再讀。</p>}
+          {sid && <GateBox key={data.gate?.question} row={row} sid={sid} thread={data} stale={!!error} />}<ThreadBox thread={data} /><CodeBox thread={data} />
+        </>
       )}
       <SpendBox row={row} spend={data?.spend ?? null} />
     </aside>

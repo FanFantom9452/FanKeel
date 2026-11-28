@@ -54,6 +54,7 @@
 .pm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .pm-gst { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--muted-foreground); }
 .pm-gst[data-state='fail'] { color: var(--destructive); }
+.pm-stale { margin: 0 0 12px; font-size: 13px; color: var(--destructive); }
 .pm-prev ol { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
 .pm-prev li { display: grid; gap: 2px; font-size: 13px; }
 .pm-prev em { margin-inline-end: 6px; font-style: normal; color: var(--muted-foreground); }

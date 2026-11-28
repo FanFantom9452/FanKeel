@@ -17,6 +17,12 @@ const ROWS = [
 const q = (s: string) => new URLSearchParams(s);
 const stamps = (rows: { stamp: string }[]) => rows.map((r) => r.stamp);
 const urls = (f: ReturnType<typeof serve>) => f.mock.calls.map((c) => String(c[0]));
+const FAR = '20261101T080000';
+const absentBlock = () => waitFor(() => {
+  const e = document.querySelector('[data-block="detail-absent"]');
+  expect(e).not.toBeNull();
+  return e as HTMLElement;
+});
 
 describe('pick', () => {
   it('filters by segment, project, stage and text, and sorts', () => {
@@ -108,5 +114,34 @@ describe('TasksTab', () => {
     await waitFor(() => expect(sel.options.length).toBe(4));
     fireEvent.change(sel, { target: { value: 'ymlab-site' } });
     expect(location.hash).toBe('#/pm/tasks?project=ymlab-site');
+  });
+
+  it('載入更多 drops rows the first page already has', async () => {
+    serve((url) => (url.includes('cursor=c2') ? { rows: [rowOf('T2'), rowOf('T9', { title: '第二頁的任務' })], next: null } : { rows: ROWS, next: 'c2' }));
+    render(<TasksTab id={null} query={q('seg=all')} />);
+    fireEvent.click(await screen.findByText('載入更多'));
+    await waitFor(() => expect(screen.getByText('第二頁的任務')).toBeTruthy());
+    expect(stamps([...document.querySelectorAll('tbody [data-action="open-row"]')].map((a) => ({ stamp: a.getAttribute('href')!.split('/')[3].split('?')[0] })))).toEqual(['T1', 'T2', 'T3', 'T4', 'T9']);
+    expect(document.querySelector('[data-seg="all"] em')?.textContent).toBe('5');
+  });
+
+  it('a stamp past the loaded rows says so in the detail and its 載入更多 brings the row', async () => {
+    const f = serve((url) => (url.includes('/thread') ? threadOf() : url.includes('cursor=c2') ? { rows: [rowOf(FAR, { title: '第二頁的任務' })], next: null } : { rows: ROWS, next: 'c2' }));
+    render(<TasksTab id={FAR} query={q('seg=all')} />);
+    const absent = await absentBlock();
+    expect(absent.textContent).toContain('這個任務不在已載入的 4 列裡');
+    expect(document.querySelector('[data-block="detail-thread"][data-state="loading"]')).toBeNull();
+    fireEvent.click(absent.querySelector('[data-action="load-more"]') as HTMLButtonElement);
+    await waitFor(() => expect(document.querySelector('[data-block="detail"] h2')?.textContent).toBe('第二頁的任務'));
+    await waitFor(() => expect(urls(f)).toContain('/station/v3/s/s-' + FAR + '/thread'));
+    expect(document.querySelector('[data-block="detail-absent"]')).toBeNull();
+  });
+
+  it('a stamp on no page at all says so with no 載入更多', async () => {
+    serve(() => ({ rows: ROWS, next: null }));
+    render(<TasksTab id={FAR} query={q('seg=all')} />);
+    const absent = await absentBlock();
+    expect(absent.textContent).toContain('任務表裡沒有這個任務');
+    expect(absent.querySelector('button')).toBeNull();
   });
 });

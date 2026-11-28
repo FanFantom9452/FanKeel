@@ -63,7 +63,11 @@ export function TasksTab({ id, query }: { id: string | null; query: URLSearchPar
   const [extra, setExtra] = useState<TasksPage | null>(null);
   const [moreErr, setMoreErr] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const rows = useMemo(() => [...(data?.rows ?? []), ...(extra?.rows ?? [])], [data, extra]);
+  // 第一頁每 15 秒重讀：新任務把列往下推，下一頁就會有第一頁已經有的列。
+  const rows = useMemo(() => {
+    const have = new Set((data?.rows ?? []).map((r) => r.stamp));
+    return [...(data?.rows ?? []), ...(extra?.rows ?? []).filter((r) => !have.has(r.stamp))];
+  }, [data, extra]);
   const next = extra ? extra.next : (data?.next ?? null);
   const shown = useMemo(() => pick(rows, query), [rows, query]);
   const sel = id ? (rows.find((r) => r.stamp === id || r.sessions.includes(id)) ?? null) : null;
@@ -137,7 +141,8 @@ export function TasksTab({ id, query }: { id: string | null; query: URLSearchPar
           </div>
         )}
       </section>
-      {id && <Detail key={id} id={id} row={sel} onClose={() => goPm('tasks', null, query)} />}
+      {id && <Detail key={id} id={id} row={sel} onClose={() => goPm('tasks', null, query)}
+        absent={data ? { loaded: rows.length, more: next ? () => void more() : null, busy: loadingMore } : undefined} />}
     </div>
   );
 }
