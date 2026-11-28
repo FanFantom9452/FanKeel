@@ -135,3 +135,35 @@ test('taskTrailers with two arguments is unchanged for land.js', () => {
     assert.equal(commit.taskTrailers({ started: STARTED }, ID), 'Fankeel-Task: task-20261109T010203\nFankeel-Session: ' + ID);
     assert.equal(commit.taskTrailers({ started: STARTED }, ID, ['R1', 'R3']), 'Fankeel-Task: task-20261109T010203\nFankeel-Req: R1,R3\nFankeel-Session: ' + ID);
 });
+
+// pm-station §1: verify's per-task evidence rows carry the R ids lib/thread.js joins on.
+test('the verify skill and the verifier write the same R | 主張 | 證據 header', () => {
+    const ROOT = path.join(__dirname, '..');
+    const flat = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\s+/g, ' ');
+    for (const rel of ['skills/fankeel-verify/SKILL.md', 'agents/fankeel-verifier.md']) {
+        const text = flat(rel);
+        assert.ok(text.includes('`| R | 主張 | 證據 |`'), rel + ': header');
+        assert.ok(text.includes('`R1` or `R1, R3`'), rel + ': id cell');
+        assert.ok(text.includes('`-` marks a row that proves no single `R`'), rel + ': dash cell');
+    }
+    assert.ok(flat('skills/fankeel-verify/SKILL.md').includes("the task's `Covers:` line"), 'brief carries Covers');
+});
+
+// pm-station R4: a build brain's batch file names each task's ids in that block's own message.
+test('each block of a batch keeps the Fankeel-Req its message carries', () => {
+    const dir = repo(true);
+    const r = commit.main([request('a.txt\n\nfix: change a\n\nFankeel-Req: R1\n---\nb.txt\n\nfix: change b\n\nFankeel-Req: R2,R3\n')], dir);
+    assert.equal(r.code, undefined, r.text);
+    assert.match(body(dir, 'HEAD~1'), /^fix: change a\n\nFankeel-Req: R1\nFankeel-Task: task-20261109T010203\nFankeel-Session: /);
+    assert.match(body(dir, 'HEAD'), /^fix: change b\n\nFankeel-Req: R2,R3\nFankeel-Task: task-20261109T010203\nFankeel-Session: /);
+});
+
+test('the build skill commits one task at a time with its Covers ids', () => {
+    const lines = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel-build', 'SKILL.md'), 'utf8').split(/\r?\n/);
+    const text = lines.join(' ').replace(/\s+/g, ' ');
+    assert.ok(text.includes("One commit per plan task, so its requirement ids never merge with another's"), 'one commit per task');
+    assert.ok(text.includes('`node <plugin>/scripts/commit.js <commit file> --req R1,R3`'), 'the --req command');
+    assert.ok(text.includes('`Covers: none` gets no `--req`'), 'none gets no flag');
+    assert.ok(text.includes("that task's own `Fankeel-Req: R1,R3` line"), 'batch blocks carry their own line');
+    assert.ok(lines[677].includes('todo.js new'), 'skills/fankeel-build/SKILL.md:678 moved');
+});

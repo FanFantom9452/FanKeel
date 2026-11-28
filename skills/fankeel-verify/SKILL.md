@@ -185,10 +185,18 @@ and a plan of ten goes eight then two. Dispatch it as
 file, not typed by hand here. Say how many and on which model in the response
 that sends them.
 
-Give each one its range, the task's text from the plan, and the path to
+Give each one its range, the task's text from the plan — the task's `Covers:` line
+with it, as `ledger.js brief` prints it — and the path to
 `.fankeel/map.md`. Never a paste of the session's history, and never the diff:
 a returned diff puts the whole change back in this context, which is the cost
 dispatching exists to avoid.
+
+**The evidence file is one table headed `| R | 主張 | 證據 |`.** The `R` cell
+holds the requirement ids the row proves, from the task's `Covers:` line:
+`R1` or `R1, R3`, comma separated. `-` marks a row that proves no single `R`
+(a suite run, a cross-cutting check). The station's requirement thread
+(`lib/thread.js`) joins evidence to the spec's `R` bullets by this cell, so a
+row proving `R2` that says `-` leaves `R2` showing `缺` for evidence.
 
 **A feature file covers the change: the verifier cites it.** Where
 `.fankeel/verify/` holds feature files, run this for each row's range before
