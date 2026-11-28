@@ -340,7 +340,7 @@ const SCREENS = [
         '<div data-block="review-spend"><section data-block="spend-table" data-state="error"></section></div>',
         ['<div data-block="review-spend"><section data-block="spend-table"></section></div>', '<div data-block="review-spend"><section data-block="spend-table" data-state="empty"></section></div>']],
     // pm-tasks clicks a row once ready, so it waits for one: an empty table is not its loaded page.
-    [['pm-tasks', 'pm-tasks-305'],
+    [['pm-tasks', 'pm-tasks-305', 'pm-gate-approve', 'pm-detail-rep'],
         '<div data-block="task-pane"><div data-block="task-table" data-state="loading" aria-busy="true"></div></div>',
         '<div data-block="task-pane"><div data-block="task-table" data-state="error" role="alert"></div></div>',
         ['<div data-block="task-pane"><div data-block="task-table"><table><tr><th><a data-action="open-row" href="#/pm/tasks/x">x</a></th></tr></table></div></div>']],
