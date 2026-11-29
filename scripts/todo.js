@@ -267,7 +267,7 @@ function main(argv, now) {
             try {
                 shut = todo.close(root, arg, { sha: str('sha'), session: str('session'),
                     disposition: str('disposition'), reason: str('reason'),
-                    transcriptOf: require('../lib/detail.js').transcriptOf, turnsOf: require('../lib/conversation.js').turnsOf,
+                    transcriptOf: require('../lib/detail.js').harnessTranscriptOf, turnsOf: require('../lib/conversation.js').turnsOf,
                     at: str('at') || todo.isoDay(at), record: str('record'),
                     commits: (str('commits') || '').split(',').map((s) => s.trim()).filter(Boolean) });
             } catch (e) {
