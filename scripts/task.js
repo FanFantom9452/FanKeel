@@ -207,6 +207,8 @@ const STRING_FLAGS = {
     run: 'run',
     // `land merge --from <branch>`: the branch land.js merge --branch merged.
     from: 'from',
+    // `down --reason "<words>"`: why the task stopped, kept on the entry as downReason (the card's 停下原因).
+    reason: 'reason',
 };
 
 // `strict: false` keeps an unknown flag silent. A declared flag given no value
@@ -1862,12 +1864,18 @@ function cmdDown(root, opts) {
     // needs an active entry). Said once, never refused.
     const unlanded = Boolean(before) && before.active === true && before.stage === 'land'
         && (normaliseRoute(before.route) || FULL_ROUTE).includes('land') && !before.land;
+    // R9 (docs/90-agent/plans/2026-11-29-handoff-sweep-design.md §3): the words given to --reason are kept,
+    // trimmed; an empty or missing one writes no key, and the card says 沒寫原因.
+    const reason = typeof opts.reason === 'string' ? opts.reason.trim() : '';
     let data = null;
     let already = false;
     const wrote = registry.update(root, id, (d) => {
         data = d;
         if (d.active !== true) { already = true; return false; }
         d.active = false;
+        if (reason) d.downReason = reason;
+        // R13: the card's last stage row runs to here, not to whenever the card is written again.
+        d.downAt = new Date().toISOString();
         delete d.preanswer;
         delete d.stopped; delete d.leavingAt; delete d.awayAt; delete d.handoverAt; delete d.gateAnswered;
         return true;
@@ -1881,12 +1889,13 @@ function cmdDown(root, opts) {
     if (unlanded) {
         lines.push('land: not recorded — task.js land never ran, so nothing says the branch was merged or pushed;'
             + ' check git status and git log before you leave');
-        // land-23: the card is written anyway, marked `land: not recorded` (lib/taskcard.js cardMd). Said, never blocking.
-        try {
-            const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
-            for (const l of require('./record.js').fileClosing({ root, projectRoot, sessionId: id, data })) lines.push(l);
-        } catch (e) { lines.push('record: card not written — ' + e.message); }
     }
+    // R13: every stand-down writes the card, wherever the task stopped, and files the land.md there is now
+    // beside it (record.js fileClosing). land-23's `land: not recorded` mark stays (lib/taskcard.js cardMd). Said, never blocking.
+    try {
+        const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
+        for (const l of require('./record.js').fileClosing({ root, projectRoot, sessionId: id, data })) lines.push(l);
+    } catch (e) { lines.push('record: card not written — ' + e.message); }
     // land-21: the processes this session started go with the task (land.js reapLines). Said, never blocking.
     try {
         const { reapLines } = require('./land.js');
