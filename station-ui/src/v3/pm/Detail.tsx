@@ -17,7 +17,12 @@ const bare = (o: string) => o.replace(/\s*\(Recommended\)\s*$/i, '');
 // 沒有標 (Recommended) 就沒有去批准：替使用者挑第一個選項等於幫他答。
 const recOf = (opts: string[]) => opts.find((o) => bare(o) !== o) ?? null;
 const Miss = () => <span className="pm-miss">缺</span>;
-const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start' });
+// 只捲詳情窗格自己（station-ui-29）：scrollIntoView 會連 overflow:hidden 的外殼（shell.css .pm）一起捲，1280 寬整頁上移約 177px、露出黑帶。
+const jump = (id: string) => {
+  const el = document.getElementById(id);
+  const pane = el?.closest<HTMLElement>('.pm-detail');
+  if (el && pane) pane.scrollTop += el.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+};
 const STAMP = /^\d{8}T\d{6}$/;
 const whyOf = (status: number, text: string) =>
   status === 409 ? '這關已經不在等了' : status === 0 ? 'station 沒回應，再按一次' : 'station 回了 ' + status + (text.trim() ? '：' + text.trim().split('\n')[0] : '');
@@ -188,7 +193,8 @@ export function Detail({ id, row, onClose, absent }: { id: string; row: TaskRow 
         </nav>
         <button type="button" className="pm-x" aria-label="關閉詳情" data-action="close-detail" onClick={onClose}>×</button>
         <h2 dir="auto">{title}</h2>
-        {row && <p className="pm-dim">{row.project} · plan {row.planTotal ? row.planDone + '/' + row.planTotal : '—'} · {row.stage || '—'}</p>}
+        {/* project 空（單 repo 任務）時連同它後面的 · 一起略過（station-122）；plan 與 stage 一定有字。 */}
+        {row && <p className="pm-dim">{[row.project, 'plan ' + (row.planTotal ? row.planDone + '/' + row.planTotal : '—'), row.stage || '—'].filter(Boolean).join(' · ')}</p>}
         <Chain route={row?.route ?? []} stage={row?.stage || null} />
         <p className="pm-jump">
           <button type="button" onClick={() => jump('pm-th')}>需求線</button>
