@@ -598,3 +598,46 @@ test('a commit made only on the fk/ branch refreshes the held change map', () =>
     assert.deepEqual(got, [{ name: 'lib/', kind: '+', files: ['lib/y.js'], add: 1, del: 0, evidence: 'none', why: 'feat: y' }]);
     assert.deepEqual(card.cardOf(f.root, SID, { model: null }).blocks, got, 'the held answer and a fresh read agree');
 });
+
+// station-119: the /card route itself (scripts/station.js:1020-1022, inside the try that answers 500)
+// carries the card's change map, so a route that stopped passing blocks through turns this red.
+test('GET /station/v3/s/<id>/card answers 200 with the task\'s change map in blocks', async () => {
+    const http = require('node:http');
+    const { serve } = require('../scripts/station.js');
+    const f = fixture();
+    const g = gitIn(f.root);
+    fs.mkdirSync(path.join(f.root, 'lib'), { recursive: true });
+    fs.writeFileSync(path.join(f.root, 'lib', 'x.js'), 'x\ny\n');
+    g('add', 'lib/x.js');
+    g('commit', '-q', '-m', 'feat: x', '-m', 'Fankeel-Task: task-' + stampOf(f.data));
+    const cfg = f.data.configDir;
+    fs.mkdirSync(path.join(cfg, 'sessions'), { recursive: true });
+    fs.mkdirSync(path.join(cfg, 'fankeel'), { recursive: true });
+    fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), JSON.stringify({ [path.resolve(f.root)]: new Date().toISOString() }) + '\n');
+    const back = process.cwd();
+    let s;
+    process.chdir(f.root);
+    try {
+        s = await serve({ configDir: cfg, port: 0, idleMs: 60e3, memoMs: 60e3, open: false });
+    } finally {
+        process.chdir(back);
+    }
+    try {
+        const port = Number(new URL(s.url).port);
+        const got = await new Promise((resolve, reject) => {
+            http.get({ hostname: '127.0.0.1', port, path: '/station/v3/s/' + SID + '/card' }, (res) => {
+                let text = '';
+                res.setEncoding('utf8');
+                res.on('data', (c) => { text += c; });
+                res.on('end', () => resolve({ status: res.statusCode, text }));
+            }).on('error', reject);
+        });
+        assert.equal(got.status, 200, got.text);
+        const body = JSON.parse(got.text);
+        assert.equal(body.row.id, SID);
+        assert.deepEqual(body.blocks, [{ name: 'lib/', kind: '+', files: ['lib/x.js'], add: 2, del: 0, evidence: 'none', why: 'feat: x' }]);
+        assert.deepEqual(body.blocks, card.cardOf(f.root, SID, { model: null }).blocks, 'the route carries cardOf\'s blocks');
+    } finally {
+        s.close();
+    }
+});
