@@ -179,6 +179,16 @@ names moves the entry to `ready` or `decision` and drops its `group`,
   `## 驗收` and no `accept:` in its git history closes unchecked. A refusal prints
   `not closed <id> — every check that did not pass:` and one check a line;
   land stops there and shows the user those lines.
+  Before any of that, `--disposition done` on an open entry whose `## 驗收`
+  has `run:` or `measure:` needs `--ran <file>`, the output of those commands
+  this time. One with `user:` needs `--user "<原話>"`, the user's own words. A
+  sha alone exits 1 with `todo done: <id> 只有 sha，要 --ran 或 --user`, and
+  the file is not touched. Once closed, the last 40 lines of the `--ran` file
+  and the words go under a `## 驗收證據` heading after the three sections,
+  before any `## 完成紀錄`. They sit outside the sections, so `accept:` holds.
+  A `run: npx vitest run station-ui/<file>` line is run by hand as
+  `cd station-ui && npx vitest run <file>`, after `npm ci` in `station-ui/`.
+  From the repository root vitest finds no `vite.config.ts` and runs 0 tests.
   The entry turns `state: done` with a `done:` record, and the file stays.
   `--record` appends a plain-language completion section: write full
   sentences, with no jargon, ending in a link to the `filed:` record, then the

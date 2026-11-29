@@ -8,7 +8,8 @@
 //                        a relative --root, or a file landing outside it, is refused (todo-11)
 //                        [--link <path>] [--group <title> --timing <cond> --stamp YYYY-MM-DD] [--id <id>]
 //                        [--from <judgement>]...  each judgement's 不要／不採用 lines must be named or cited
-//   node todo.js done    <id> --sha <sha> --session <id> [--disposition done|measured-no-change|abandoned] [--reason <text>] [--record <text> --commits <sha,sha>]
+//   node todo.js done    <id> --sha <sha> --session <id> [--ran <output file>] [--user "<原話>"] [--disposition done|measured-no-change|abandoned] [--reason <text>] [--record <text> --commits <sha,sha>]
+//                        an entry whose ## 驗收 has run:/measure: needs --ran, one with user: needs --user (R6)
 //   node todo.js amend   <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>] | amend <id> --state ready|decision
 //   node todo.js rewrite <id> --body <file> --why <一句話> [--from <judgement>]... [--state ready|decision|watch|blocked --group --timing]
 //   node todo.js lint    --all | lint <id>
@@ -21,7 +22,7 @@ const path = require('node:path');
 const { checkFile, PATHISH, resolveRef } = require('./docs-check.js');
 const todo = require('../lib/todo.js');
 const { resolveRoot } = require('../lib/registry.js');
-const { lint, acceptHash } = require('../lib/todolint.js');
+const { lint, acceptHash, sections } = require('../lib/todolint.js');
 
 // todo-acceptance §2: `<plugin>` in a run: line is this plugin's root, the
 // directory above scripts/.
@@ -145,15 +146,82 @@ function insideRoot(root, file) {
     return rel !== '' && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
 }
 
+// R6 (docs/90-agent/plans/2026-11-29-handoff-sweep-design.md §2): closing as
+// done an entry whose ## 驗收 has run: or measure: takes this run's output
+// (--ran <file>), one with user: the user's own words (--user). A sha alone
+// is refused before close runs anything; null when nothing is owed.
+function evidenceRefusal(root, id, disposition, ran, user) {
+    if (disposition !== 'done' || !todo.ID.test(String(id || ''))) return null;
+    const folder = todo.folderOf(root);
+    const full = folder ? path.join(root, folder, id + '.md') : '';
+    if (!full || !fs.existsSync(full)) return null;
+    const entry = todo.parse(fs.readFileSync(full, 'utf8'));
+    if (entry.state === 'done') return null;
+    const kinds = sections(entry.body).accept.map((a) => a.kind);
+    const needRan = kinds.includes('run') || kinds.includes('measure');
+    const needUser = kinds.includes('user');
+    if (!needRan && !needUser) return null;
+    const said = String(user || '').trim();
+    if (!ran && !said) return 'todo done: ' + id + ' 只有 sha，要 --ran 或 --user';
+    if (needRan && !ran) return 'todo done: ' + id + ' 驗收有 run:／measure:，要 --ran <這次的輸出檔>';
+    if (needUser && !said) return 'todo done: ' + id + ' 驗收有 user:，要 --user "<使用者原話>"';
+    if (ran) {
+        let text;
+        try {
+            text = fs.readFileSync(path.resolve(ran), 'utf8');
+        } catch (e) {
+            return 'todo done: ' + id + ' --ran ' + ran + ' 讀不到';
+        }
+        if (!text.trim()) return 'todo done: ' + id + ' --ran ' + ran + ' 是空的';
+    }
+    return null;
+}
+
+// What a close carried, under ## 驗收證據 after the three sections, which end
+// at the next heading (lib/todolint.js blocks), so accept: does not move: the
+// last EVIDENCE_TAIL lines of the --ran output in a text fence, and the user's
+// words. It goes before a ## 完成紀錄 if one is there, so recordOf
+// (lib/todo.js) keeps reading only the record. scripts/sha-only.js reads the
+// heading as "has evidence". False when there was nothing to attach.
+const EVIDENCE_HEADING = '## 驗收證據';
+const EVIDENCE_TAIL = 40;
+const RECORD_HEADING = '## 完成紀錄';
+function attachEvidence(root, id, { at, ranFile, ranText, user } = {}) {
+    const folder = todo.folderOf(root);
+    if (!folder) throw new Error('no todo folder under ' + root);
+    const full = path.join(root, folder, id + '.md');
+    const e = todo.parse(fs.readFileSync(full, 'utf8'));
+    const day = at || todo.isoDay(Date.now());
+    const parts = [];
+    const text = ranText !== undefined ? String(ranText) : (ranFile ? fs.readFileSync(path.resolve(ranFile), 'utf8') : '');
+    if (text.trim()) {
+        const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n');
+        const name = ranFile ? path.basename(ranFile) : 'output';
+        const cut = lines.length > EVIDENCE_TAIL ? '，末 ' + EVIDENCE_TAIL + ' 行' : '';
+        parts.push(day + ' 實跑輸出（' + name + '，' + lines.length + ' 行' + cut + '）：\n\n```text\n'
+            + lines.slice(-EVIDENCE_TAIL).join('\n').replace(/```/g, "'''") + '\n```');
+    }
+    const said = String(user || '').replace(/\s+/g, ' ').trim();
+    if (said) parts.push(day + ' 使用者原話：「' + said + '」');
+    if (!parts.length) return false;
+    const block = (e.body.includes(EVIDENCE_HEADING) ? '' : EVIDENCE_HEADING + '\n\n') + parts.join('\n\n');
+    const at2 = e.body.indexOf(RECORD_HEADING);
+    e.body = at2 === -1
+        ? e.body + '\n\n' + block
+        : e.body.slice(0, at2).replace(/\s+$/, '') + '\n\n' + block + '\n\n' + e.body.slice(at2);
+    fs.writeFileSync(full, todo.serialize(e));
+    return true;
+}
+
 const USAGE = [
     'usage: todo.js list | new --label --title --description --state --body [--root <absolute dir>] [--link --group --timing --stamp --id --from <judgement>...]',
-    '       | done <id> --sha <sha> --session <id> [--disposition done|measured-no-change|abandoned] [--reason <text>] [--record <text> --commits <sha,sha>] | migrate    [--root <dir>]',
+    '       | done <id> --sha <sha> --session <id> [--ran <file>] [--user "<原話>"] [--disposition done|measured-no-change|abandoned] [--reason <text>] [--record <text> --commits <sha,sha>] | migrate    [--root <dir>]',
     '       | amend <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>] | amend <id> --state ready|decision',
     '       | rewrite <id> --body <file> --why <一句話> [--from <judgement>]... [--state ready|decision|watch|blocked --group --timing] | lint --all | lint <id>',
 ].join('\n');
 
 const FLAGS = ['root', 'label', 'title', 'description', 'state', 'body', 'link', 'group', 'timing', 'stamp', 'id',
-    'sha', 'session', 'disposition', 'at', 'record', 'commits', 'append', 'reason', 'why'];
+    'sha', 'session', 'disposition', 'at', 'record', 'commits', 'append', 'reason', 'why', 'ran', 'user'];
 
 function main(argv, now) {
     const at = now === undefined ? Date.now() : now;
@@ -263,6 +331,8 @@ function main(argv, now) {
         }
         if (cmd === 'done') {
             if (!arg) return { text: USAGE, ok: false };
+            const owed = evidenceRefusal(root, arg, str('disposition') || 'done', str('ran'), str('user'));
+            if (owed) return { text: owed, ok: false };
             let shut;
             try {
                 shut = todo.close(root, arg, { sha: str('sha'), session: str('session'),
@@ -278,6 +348,7 @@ function main(argv, now) {
                 const lines = String((e && e.message) || e).split('\n').filter((l) => l.trim());
                 return { text: refusal('not closed ' + arg + ' — every check that did not pass:', lines), ok: false };
             }
+            if (shut.done) attachEvidence(root, arg, { at: str('at') || todo.isoDay(at), ranFile: str('ran'), user: str('user') });
             return { text: 'fankeel todo: closed ' + shut.file, ok: true };
         }
         if (cmd === 'amend') {
@@ -426,4 +497,4 @@ if (require.main === module) {
     process.exit(ok ? 0 : 1);
 }
 
-module.exports = { main };
+module.exports = { main, attachEvidence, EVIDENCE_HEADING };

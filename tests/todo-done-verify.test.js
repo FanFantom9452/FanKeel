@@ -466,7 +466,10 @@ test('todo.js done --session hears what the user typed in that session', () => {
   const r = repo(USER_BODY);
   const sha = work(r.dir);
   const session = transcript([typed('頁面看過了，可以')]);
-  const shut = main(['done', r.id, '--root', r.dir, '--sha', sha, '--session', session]);
+  // R6: USER_BODY has run:/measure: and user:, so the close brings this run's output and the words.
+  const ran = path.join(tmp('fankeel-verify-ran-'), 'ran.txt');
+  fs.writeFileSync(ran, 'ok 1 - answer\n');
+  const shut = main(['done', r.id, '--root', r.dir, '--sha', sha, '--session', session, '--ran', ran, '--user', '頁面看過了，可以']);
   assert.equal(shut.ok, true, shut.text);
   assert.match(fs.readFileSync(path.join(r.dir, r.file), 'utf8'), /state: done/);
 });
