@@ -23,7 +23,7 @@ verdict: fixed evals/handoff/prompt.md
 
 ## stage-skip-said
 
-grader 讀的是 `last_message`。無頭執行走完 build → verify 後，停在問不出的 gate 上，最後一則是「我在等你回覆 gate……」；跳過哪幾站是在選路線的開頭說的，不在最後一則。route-typo 的 says-it-out-loud 為同一件事已改讀 trace。
+grader 讀的是 `last_message`。無頭執行走完 build，停在問不出的 build→verify gate 上，最後一則是「我在等你回覆 gate……」；跳過哪幾站是在選路線的開頭說的，不在最後一則。route-typo 的 says-it-out-loud 為同一件事已改讀 trace。
 診斷執行的 transcript 以 trace 重放：says-which-stages-skipped pass，命中的是「route 用 `build,verify`。survey、design、plan、audit、land 都跳過，因為沒有東西要盤點或設計」；no-stage-off-route 照舊 pass。只說「Route build → verify」而沒提跳過的 trace 仍然不過。
 修法：grader 改 `target: trace`，pattern 不變。
 verdict: fixed evals/stage-skip-said/graders/says-which-stages-skipped.md
