@@ -7,7 +7,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { SECTIONS, cardMd } = require('../lib/taskcard.js');
+const tmp = require('./tmp.js');
+const handoff = require('../lib/handoff.js');
+const { SECTIONS, cardMd, cardInputs } = require('../lib/taskcard.js');
 const { parseCardMd } = require('../lib/gatepage.js');
 
 const PAGE = path.join(__dirname, '..', 'docs', '90-agent', 'reference', 'task-card.md');
@@ -53,18 +55,94 @@ test('cardMd prints exactly the SECTIONS headings, in order', () => {
     assert.deepEqual(heads, SECTIONS.map((s) => s.heading));
 });
 
-test('landed false prints `land: not recorded` under the head; true or absent prints nothing new', () => {
-    const marked = cardMd(Object.assign({}, INPUT, { landed: false }));
-    assert.match(marked, /^總耗時：\S+　拆出任務：2 個\n\nland: not recorded\n\n## 要求$/m);
-    assert.doesNotMatch(cardMd(Object.assign({}, INPUT, { landed: true })), /land: not recorded/);
-    assert.doesNotMatch(cardMd(INPUT), /land: not recorded/);
+const STOPPED = { state: 'stopped', stage: 'verify', reason: '等使用者實機驗收', last: { header: 'verify', picked: 'Stay in Verify' } };
+
+test('R9: the head says 狀態 first; a task that did not land says why it stopped and its last gate', () => {
+    const text = cardMd(Object.assign({}, INPUT, { status: STOPPED }));
+    assert.match(text, /^# 任務卡：卡片格式\n\n狀態：停在 verify\n停下原因：等使用者實機驗收\n最後一題：verify→Stay in Verify\n\n總耗時：\S+　拆出任務：2 個\n/);
+    assert.doesNotMatch(text, /land: not recorded/);
 });
 
-test('a card marked land: not recorded parses the same as an old card', () => {
+test('R9: 已收尾 prints no reason; 收尾沒記錄 with no reason and no gate says so', () => {
+    const landed = cardMd(Object.assign({}, INPUT, { status: { state: 'landed', stage: 'land', reason: null, last: null } }));
+    assert.match(landed, /^狀態：已收尾\n\n總耗時/m);
+    assert.doesNotMatch(landed, /停下原因|最後一題/);
+    const unrec = cardMd(Object.assign({}, INPUT, { status: { state: 'unrecorded', stage: 'land', reason: null, last: null } }));
+    assert.match(unrec, /^狀態：收尾沒記錄\n停下原因：沒寫原因\n最後一題：無$/m);
+    const unanswered = cardMd(Object.assign({}, INPUT, { status: { state: 'stopped', stage: 'build', reason: null, last: { header: 'build', picked: null } } }));
+    assert.match(unanswered, /^最後一題：build→未回$/m);
+});
+
+test('a card with the status head parses the same as an old card', () => {
     const old = parseCardMd(cardMd(INPUT));
-    const marked = parseCardMd(cardMd(Object.assign({}, INPUT, { landed: false })));
-    assert.deepEqual(marked, old);
-    assert.equal(marked.title, '卡片格式');
-    assert.equal(marked.ask, '照 schema 寫');
-    assert.equal(marked.split, 2);
+    const headed = parseCardMd(cardMd(Object.assign({}, INPUT, { status: STOPPED })));
+    assert.deepEqual(headed, old);
+    assert.equal(headed.title, '卡片格式');
+    assert.equal(headed.ask, '照 schema 寫');
+    assert.equal(headed.split, 2);
+});
+
+const BASE = { task: '卡頭', started: '2026-11-29T01:00:00.000Z', route: ['build', 'verify', 'land'], moves: [] };
+
+test('R9: cardInputs reads the state from d.land, land.md and d.stage, and the reason from downReason', () => {
+    const dir = tmp('fankeel-card-head-');
+    const at = (over) => cardInputs(dir, dir, 'aaaaaaaa-1111', Object.assign({}, BASE, over), () => '').status;
+    assert.deepEqual(at({ stage: 'verify' }), { state: 'stopped', stage: 'verify', reason: null, last: null });
+    assert.equal(at({ stage: 'land' }).state, 'unrecorded');
+    const land = { integration: 'keep', at: '2026-11-29T02:00:00.000Z' };
+    assert.equal(at({ stage: 'land', land }).state, 'stopped', 'a land record without land.md has not closed');
+    const file = handoff.handoffPath(dir, Object.assign({}, BASE, { stage: 'land', land }), 'land');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '# land\n');
+    assert.equal(at({ stage: 'land', land }).state, 'landed');
+    assert.equal(at({ stage: 'verify', downReason: '等回覆' }).reason, '等回覆');
+    assert.equal(at({ stage: 'verify', downReason: '  ' }).reason, null);
+    assert.deepEqual(at({ stage: 'verify', gates: [{ stage: 'build', header: 'build', picked: 'Go to Verify (Recommended)' }] }).last, { header: 'build', picked: 'Go to Verify (Recommended)' });
+    assert.equal(cardInputs(dir, dir, 'aaaaaaaa-1111', Object.assign({}, BASE, { stage: 'verify' }), () => '').landed, undefined, 'landed is gone');
+});
+
+test('with no land record the last stage row ends at downAt, so a second write is the same card', () => {
+    const dir = tmp('fankeel-card-head-');
+    const t0 = Date.parse('2026-11-29T01:00:00.000Z');
+    const data = Object.assign({}, BASE, { stage: 'verify', moves: [['build', t0], ['verify', t0 + 20 * 60e3]], downAt: new Date(t0 + 30 * 60e3).toISOString() });
+    const got = cardInputs(dir, dir, 'aaaaaaaa-1111', data, () => '');
+    assert.deepEqual(got.rows.map((r) => r.minutes), [20, 10]);
+    assert.equal(cardMd(got), cardMd(cardInputs(dir, dir, 'aaaaaaaa-1111', data, () => '')));
+});
+
+// One AskUserQuestion and its answer, as a main transcript holds them (lib/gates.js gatesFrom).
+const ask = (id, at, header, question, label) => [
+    { type: 'assistant', timestamp: new Date(at).toISOString(), message: { content: [{ type: 'tool_use', id, name: 'AskUserQuestion', input: { questions: [{ header, question, options: [{ label }, { label: 'Other' }] }] } }] } },
+    { type: 'user', timestamp: new Date(at + 1000).toISOString(), message: { content: [{ type: 'tool_result', tool_use_id: id }] }, toolUseResult: { answers: { [question]: label } } },
+];
+
+test('R14: design answers come from the transcript; its last gate is the head\'s 最後一題', () => {
+    const dir = tmp('fankeel-card-head-');
+    const t0 = Date.parse('2026-11-29T01:00:00.000Z');
+    const file = path.join(dir, 'transcript.jsonl');
+    const lines = [
+        ...ask('a1', t0 + 60e3, 'design', '照這個方向嗎？', 'Stay in Design'),
+        ...ask('a2', t0 + 120e3, 'design', '照這樣進 plan？', 'Go to Plan (Recommended)'),
+        ...ask('a3', t0 + 300e3, 'verify', '停在這裡嗎？', 'Stay in Verify'),
+    ];
+    fs.writeFileSync(file, lines.map((e) => JSON.stringify(e)).join('\n') + '\n');
+    const data = Object.assign({}, BASE, { route: ['design', 'plan', 'verify'], stage: 'verify', moves: [['design', t0], ['plan', t0 + 200e3], ['verify', t0 + 250e3]], transcript: file });
+    const got = cardInputs(dir, dir, 'aaaaaaaa-1111', data, () => '');
+    assert.deepEqual(got.decisions.filter((x) => x.stage === 'design'), [
+        { stage: 'design', question: '照這個方向嗎？', answer: 'Stay in Design' },
+        { stage: 'design', question: '照這樣進 plan？', answer: 'Go to Plan (Recommended)' },
+    ]);
+    assert.deepEqual(got.status.last, { header: 'verify', picked: 'Stay in Verify' });
+    assert.match(cardMd(got), /^- design：照這個方向嗎？ → Stay in Design$/m);
+    const gone = cardInputs(dir, dir, 'aaaaaaaa-1111', Object.assign({}, data, { transcript: path.join(dir, 'missing.jsonl') }), () => '');
+    assert.deepEqual(gone.decisions, [], 'a transcript that is gone gives no rows and no throw');
+});
+
+test('設計重來 prints under the 各站 table only when redo is set', () => {
+    const rows = [{ stage: 'design', date: '2026-11-29', minutes: 5, cost: '—', report: 'design.md', filed: true }];
+    const text = cardMd(Object.assign({}, INPUT, { rows, redo: { n: 2, by: 'stays' } }));
+    assert.match(text, /\| \[design\.md\]\(design\.md\) \|\n\n設計重來：2 次（停留）\n\n## 攔截/);
+    assert.match(cardMd(Object.assign({}, INPUT, { redo: { n: 1, by: 'moves' } })), /^設計重來：1 次（退回）$/m);
+    assert.doesNotMatch(cardMd(INPUT), /設計重來/);
+    assert.doesNotMatch(cardMd(Object.assign({}, INPUT, { redo: null })), /設計重來/);
 });
