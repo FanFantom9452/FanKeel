@@ -245,8 +245,8 @@ test('parseTodoEntry reads the five fields and the body lib/todo.js parse reads,
 
 test('an entry with no frontmatter, no title or no 完成條件 still reads: the id stands in for the title', async () => {
     const { parseTodoEntry } = await load();
-    assert.deepEqual(parseTodoEntry('x-1', 'just body'), { id: 'x-1', title: 'x-1', description: '', state: '', label: '', group: '', done: '', body: ['just body'] });
-    assert.deepEqual(parseTodoEntry('x-2', '---\nstate: "done"\n---\n'), { id: 'x-2', title: 'x-2', description: '', state: 'done', label: '', group: '', done: '', body: [] });
+    assert.deepEqual(parseTodoEntry('x-1', 'just body'), { id: 'x-1', title: 'x-1', description: '', state: '', label: '', group: '', done: '', accepted: false, body: ['just body'] });
+    assert.deepEqual(parseTodoEntry('x-2', '---\nstate: "done"\n---\n'), { id: 'x-2', title: 'x-2', description: '', state: 'done', label: '', group: '', done: '', accepted: false, body: [] });
     const wrapped = parseTodoEntry('x-3', '---\ntitle: t\n---\n\n  完成條件：第一行\n第二行\n\n不算\n');
     assert.equal(wrapped.done, '第一行\n第二行');
     assert.equal(parseTodoEntry('x-4', '---\ntitle: t\n---\n完成條件：\n').done, '');

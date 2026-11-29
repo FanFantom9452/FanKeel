@@ -44,3 +44,11 @@ test('in English the three-section label is acceptance:', async () => {
   const got = await detail(NEW, 'en');
   assert.ok(got.includes('acceptance: run: node scripts/a.js'), got.join(' | '));
 });
+
+const BOTH = ['---', 'title: 盤點｜已做完未關', 'state: done', 'label: todo', '---', '', '逐條找做完它的 commit。', '完成條件：舊的一行', '', '## 驗收', '- run: node scripts/a.js'].join('\n');
+
+test('an entry with both a 完成條件 line and ## 驗收 items labels the items 驗收：', async () => {
+  const got = await detail(BOTH, 'zh');
+  assert.ok(got.includes('驗收：run: node scripts/a.js'), got.join(' | '));
+  assert.ok(!got.some((t) => t.startsWith('完成條件：')), got.join(' | '));
+});
