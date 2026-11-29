@@ -170,7 +170,8 @@ names moves the entry to `ready` or `decision` and drops its `group`,
   it means to close; `orient`'s `todo:` block prints the ids it offers.
 - `record.js write` prints, after `filed:`, `todo.js done <id> --sha <sha>
   --session <id> --root <dir> --record "<text>" --commits <sha,sha>` for each;
-  run it with the sha that landed the work.
+  run it with the sha that landed the work, and for an entry whose `## 驗收`
+  has `run:`, `measure:` or `user:` add `--ran <file>` or `--user "<words>"`.
   `done` checks the work (`close`, `lib/todo.js`) only for `--disposition
   done` on an entry with a lock: the sha, every `run:` green, every
   `measure:`, and every `user:` in the session's transcript; the paths changed

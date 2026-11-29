@@ -230,7 +230,7 @@ function closeLines(projectRoot, ids, session, filed, todoScript) {
     if (!out.length) return [];
     // todo-acceptance §4: done checks the work now; a refusal is the user's
     // to read, not a reason to close the entry some other way.
-    return ['close now, each with the sha that landed it and the --record link below:'].concat(out,
+    return ['close now, each with the sha that landed it and the --record link below; an entry whose 驗收 has run:, measure: or user: also needs --ran <file> or --user "<words>":'].concat(out,
         ['a refused done stops land here: print its lines to the user as they are, and close the entry no other way.']);
 }
 
