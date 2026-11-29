@@ -469,6 +469,7 @@ entries.
 - path:line — what is there
 
 planned, not built: <pages or "none">
+doc differs: <doc path:line vs code path:line, or "none">
 not found: <unmatched terms>
 unknown: <needs confirming, or "none">
 skipped: <what, why — not N>
