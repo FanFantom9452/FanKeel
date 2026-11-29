@@ -26,6 +26,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const registry = require('../lib/registry.js');
@@ -384,17 +385,53 @@ function mergeBranch(root, sessionId, branch) {
 }
 
 // The tests of the merged main: --command, else .fankeel/suite.json's daily
-// tier, else package.json's `test` — runSuite's shape, or { error }.
-function runTests(tree, command) {
+// tier, else package.json's `test` — runSuite's shape, or { error }. What to run
+// is read from `tree`; it runs in `dir`, a clean checkout of tree's HEAD unless
+// suite.json says clean: false (R17, release below).
+function runTests(tree, command, dir = tree) {
     const suite = require('../lib/suite.js');
-    if (command) return suite.runSuite(tree, command);
+    if (command) return suite.runSuite(dir, command);
     const decl = suite.declared(tree);
     if (decl && decl.error) return { error: decl.error };
-    if (decl && decl.daily.length) return suite.runDeclared(tree, 'daily', decl.daily);
+    if (decl && decl.daily.length) return suite.runDeclared(dir, 'daily', decl.daily);
     const found = suite.testCommand(tree);
     if (found && found.error) return { error: found.error };
     if (!found) return { error: 'no test command in ' + tree + ' — pass --command "<cmd>"' };
-    return suite.runSuite(tree, found);
+    return suite.runSuite(dir, found);
+}
+
+// R17 goal 1 (suite-12; docs/90-agent/records/2026-11-28-land-test-gaps.md class C):
+// fn(dir) in a detached worktree of tree at its HEAD, removed after — only what
+// git ls-files lists is in it, so a neighbour's untracked test file in the shared
+// folder cannot turn the land red. node_modules is linked in as suite.js's clean
+// run does (suite-11), and the checkout sits under the temp directory as
+// `fankeel-base-*`, the name residue.js --sweep takes when one is left behind.
+// Returns fn's value, or { error }.
+function inCleanCheckout(tree, fn) {
+    const { linkModules, unlinkModules } = require('./suite.js');
+    const head = run(tree, ['rev-parse', 'HEAD']);
+    if (head.status !== 0) return { error: 'cannot read HEAD in ' + tree + ': ' + oneLine(head.stderr) };
+    const sha = head.stdout.trim();
+    const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-base-'));
+    const dir = path.join(parent, 'tree');
+    const made = run(tree, ['worktree', 'add', '--detach', '--quiet', dir, sha]);
+    if (made.status !== 0) {
+        fs.rmSync(parent, { recursive: true, force: true });
+        return { error: 'git worktree add at ' + sha.slice(0, 8) + ' failed: ' + oneLine(made.stderr || made.stdout) };
+    }
+    let links = [];
+    try {
+        links = linkModules(tree, dir);
+        return fn(dir);
+    } finally {
+        const stuck = unlinkModules(links);
+        if (stuck.length) {
+            process.stderr.write('land.js: left the clean checkout ' + dir + ' — ' + stuck.join(', ') + ' would not come off, and removing the tree through a link would empty what it points at; remove the link by hand, then git worktree remove --force ' + dir + '\n');
+        } else {
+            run(tree, ['worktree', 'remove', '--force', dir]);
+            try { fs.rmSync(parent, { recursive: true, force: true }); } catch (e) { /* residue.js --sweep takes a fankeel-base- leftover */ }
+        }
+    }
 }
 
 // profile-priority §3: the land lock covers the land until the merged main is
@@ -410,13 +447,18 @@ function release(root, sessionId, command) {
     const wt = worktreeOf(data);
     const repo = projectRepo(root, data);
     const tree = (wt && mainCheckout(path.resolve(root, wt.path))) || mainCheckout(repo) || path.resolve(repo);
-    const r = runTests(tree, command);
+    // R17 goal 1: the merged main's own commit, not the shared folder; `tree`
+    // stays what the land-log names, since awayProof compares it with the main checkout.
+    const decl = require('../lib/suite.js').declared(tree);
+    const shared = Boolean(decl && decl.clean === false);
+    const where = shared ? ' (shared folder: suite.json clean: false)' : ' (tracked files only)';
+    const r = shared ? runTests(tree, command) : inCleanCheckout(tree, (dir) => runTests(tree, command, dir));
     if (r.error) return { text: 'land.js: ' + r.error + ' — land.lock kept', code: 1 };
-    landlog.done(log, 'test', { sha: r.sha, tree, ok: r.ok === true, pass: r.pass, fail: r.fail });
+    landlog.done(log, 'test', { sha: r.sha, tree, ok: r.ok === true, pass: r.pass, fail: r.fail, clean: !shared });
     const sha8 = String(r.sha || '').slice(0, 8);
-    if (r.ok !== true) return { text: 'land.js: suite red at ' + sha8 + ' in ' + tree + ' — land.lock kept; fix it on main, or task.js stuck', code: 1 };
+    if (r.ok !== true) return { text: 'land.js: suite red at ' + sha8 + ' in ' + tree + where + ' — land.lock kept; fix it on main, or task.js stuck', code: 1 };
     landlog.dropLock(root, sessionId);
-    return { text: 'land.js: released land.lock — suite green at ' + sha8 + ' in ' + tree, code: 0 };
+    return { text: 'land.js: released land.lock — suite green at ' + sha8 + ' in ' + tree + where, code: 0 };
 }
 
 // docs/03-decisions/2026-11-16-snapshot-tag.md: an annotated tag at the base
