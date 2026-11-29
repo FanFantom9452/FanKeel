@@ -432,7 +432,7 @@ function groupsReport(root, planOpt) {
 // other heading is invisible to it and survives untouched, which is what makes
 // a hand-kept table beside a generated one safe.
 const SCAN_HEADING = '## groups';
-const LEDGER_LINE = /^(Task \d+: complete\b|Ruling: |Fix: |Plan: |## )/;
+const LEDGER_LINE = /^(Task \d+: complete\b|Ruling: |Fix: |Plan: |Time: |## )/;
 
 // Replaces `scan`'s previous block in place, rather than appending a second
 // copy below whatever was written after it. Not found is not a failure: the
@@ -848,6 +848,33 @@ function coveredBy(root, planOpt, n) {
 // One task's brief file, written beside the ledger, and its path. `brief <n>`
 // and `workflow --group <N>` both write through here, so the brief a Workflow
 // implementer reads is the one `brief <n>` would have written.
+// pane-38: when each task went out and came back, for the Pane's per-task
+// minutes (hooks/pane-status.ts ledgerTimes reads the same shape). A task's
+// first brief is its start — a second brief is a re-dispatch of the same task,
+// and the time counts the whole of it — and `complete` writes its end. Lines
+// of their own, so `completionLine`'s shape and every reader of it stay as
+// they were.
+const TIME_LINE = /^Time: Task (\d+) (start|end) /;
+const timeLine = (n, edge) => 'Time: Task ' + n + ' ' + edge + ' ' + new Date().toISOString();
+
+// Only into a ledger that is already this plan's: a brief printed before
+// `init` (a plan reviewer reading one) starts nothing, and neither does one
+// for a task already complete.
+function markStart(root, planOpt, n) {
+    let text;
+    try {
+        text = fs.readFileSync(ledger.ledgerPath(root, planOpt), 'utf8');
+    } catch (e) {
+        return;
+    }
+    if (!ledger.owns(text, planOpt) || ledger.completed(text).includes(n)) return;
+    const started = text.split(/\r?\n/).some((line) => {
+        const m = TIME_LINE.exec(line.trim());
+        return !!m && Number(m[1]) === n && m[2] === 'start';
+    });
+    if (!started) ledger.append(root, planOpt, timeLine(n, 'start'));
+}
+
 function writeBrief(root, planOpt, n) {
     const { file, text: planText } = readPlan(root, planOpt);
     const { header, tasks } = plantasks.parsePlan(planText);
@@ -938,7 +965,10 @@ function workflowFile(root, planOpt, group) {
         fail('fankeel ledger — group ' + n + ' sends ' + sent.length + ' implementers, fewer than three: send them as Agents.');
     }
     const briefs = {};
-    for (const t of sent) briefs[t.n] = writeBrief(root, planOpt, t.n);
+    for (const t of sent) {
+        briefs[t.n] = writeBrief(root, planOpt, t.n);
+        markStart(root, planOpt, t.n);
+    }
     let script;
     try {
         script = plantasks.workflowScript(tasks, row.tasks, {
@@ -1048,6 +1078,7 @@ function main(argv) {
         const unchecked = taskCheckRefusal(root, opts.range, opts, n);
         if (unchecked) fail(unchecked);
         ledger.append(root, opts.plan, ledger.completionLine(n, note + suffix, opts.range));
+        ledger.append(root, opts.plan, timeLine(n, 'end'));
         return 'fankeel ledger — Task ' + n + ' complete.';
     }
 
@@ -1160,7 +1191,9 @@ function main(argv) {
         }
         const n = Number(text[0]);
         if (!Number.isInteger(n) || n < 1) fail('brief <task number>');
-        return 'fankeel ledger — ' + writeBrief(root, opts.plan, n);
+        const out = writeBrief(root, opts.plan, n);
+        markStart(root, opts.plan, n);
+        return 'fankeel ledger — ' + out;
     }
 
     if (verb === 'workflow') {
