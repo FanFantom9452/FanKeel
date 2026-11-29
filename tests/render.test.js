@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { INPUT_WARN_TOKENS, endOfRoute, render, renderInit, SCRIPTS, PLUGIN_ROOT, PLUGIN_MARK, planDir } = require('../lib/render.js');
+const { BLOCK_CAP, bytesAtReference, TASK_BYTES, INPUT_WARN_TOKENS, endOfRoute, render, renderInit, SCRIPTS, PLUGIN_ROOT, PLUGIN_MARK, planDir } = require('../lib/render.js');
 const tmp = require('./tmp.js');
 const { ALWAYS, NAMES, byName, rulesFor, TOKENS, SCRIPT_TOKENS, nextStage, templateFor } = require('../lib/stages.js');
 
@@ -167,6 +167,73 @@ test('a neighbour that took part of my work says so on its line, and a third ses
   const line = (me) => blockAfter(render({ mine: entry(me), others, now: NOW }), 'also in progress:')[0];
   assert.match(line(MINE), /\(took over from you: 寫 agent\)$/);
   assert.equal(line(THIRD).includes('took over'), false);
+});
+
+// 2026-11-29 patrol §3: the header's user data has caps of its own. The task
+// name is cut to TASK_BYTES; neighbours stop at NEIGHBOUR_MAX lines plus one
+// `+N more` line, and an overlapping neighbour is always shown, because its
+// line carries the CLASH warning (docs/90-agent/judgements/2026-11-29-inject-cap.md:206).
+const NEIGHBOUR = (i) => 'dddddddd-0000-4000-8000-00000000000' + i;
+
+test('a task name past TASK_BYTES is cut to it, ending in an ellipsis, in the header and on a neighbour line', () => {
+  const long = '盤點'.repeat(40);
+  const out = render({ mine: entry(MINE, { task: long }), others: [entry(THEIRS, { task: long, claims: ['x.ts'] })], now: NOW });
+  const shown = /^FANKEEL ACTIVE — (.*) @ implement$/m.exec(out)[1];
+  assert.ok(Buffer.byteLength(shown, 'utf8') <= TASK_BYTES && Buffer.byteLength(shown, 'utf8') > TASK_BYTES - 3, shown);
+  assert.ok(shown.endsWith('…'), shown);
+  assert.ok(blockAfter(out, 'also in progress:')[0].startsWith('  - ' + shown + ' @ '));
+});
+
+test('a task name of exactly TASK_BYTES bytes is left whole', () => {
+  const exact = 'a'.repeat(TASK_BYTES);
+  assert.match(render({ mine: entry(MINE, { task: exact }), others: [], now: NOW }), new RegExp('^FANKEEL ACTIVE — ' + exact + ' @ implement$', 'm'));
+});
+
+test('neighbours stop at NEIGHBOUR_MAX lines plus a +N more line, in the order given', () => {
+  const { NEIGHBOUR_MAX } = require('../lib/render.js');
+  const others = Array.from({ length: NEIGHBOUR_MAX + 2 }, (_, i) => entry(NEIGHBOUR(i), { task: 'neighbour ' + i, claims: ['n' + i + '.ts'] }));
+  const lines = blockAfter(render({ mine: entry(MINE), others, now: NOW }), 'also in progress:');
+  assert.equal(lines.length, NEIGHBOUR_MAX + 1);
+  assert.ok(lines[0].includes('neighbour 0'));
+  assert.equal(lines[NEIGHBOUR_MAX], '  - +2 more');
+});
+
+test('an overlapping neighbour past NEIGHBOUR_MAX is still shown, with its warning', () => {
+  const { NEIGHBOUR_MAX } = require('../lib/render.js');
+  const others = Array.from({ length: NEIGHBOUR_MAX + 1 }, (_, i) => entry(NEIGHBOUR(i), { task: 'neighbour ' + i, claims: ['n' + i + '.ts'] }));
+  others.push(entry(THEIRS, { task: 'retune the 5h ramp', claims: ['statusline.ps1'] }));
+  const lines = blockAfter(render({ mine: entry(MINE), others, now: NOW }), 'also in progress:');
+  assert.ok(lines.some((l) => l.includes('retune the 5h ramp') && l.includes('<< overlaps: statusline.ps1')), lines.join('\n'));
+  assert.equal(lines.length, NEIGHBOUR_MAX + 2);
+  assert.equal(lines[lines.length - 1], '  - +1 more');
+});
+
+test('with NEIGHBOUR_MAX neighbours or fewer there is no +N more line', () => {
+  const { NEIGHBOUR_MAX } = require('../lib/render.js');
+  const others = Array.from({ length: NEIGHBOUR_MAX }, (_, i) => entry(NEIGHBOUR(i), { task: 'neighbour ' + i, claims: ['n' + i + '.ts'] }));
+  const lines = blockAfter(render({ mine: entry(MINE), others, now: NOW }), 'also in progress:');
+  assert.equal(lines.length, NEIGHBOUR_MAX);
+  assert.equal(lines.some((l) => /\+\d+ more$/.test(l)), false);
+});
+
+// 2026-11-29 patrol §6 (group E): a Bash command past about 8,000 characters
+// fails before fanout.js runs, so a long fan-out goes in parts with `add`.
+test('with dispatch.workflow on, the stage-agent and judge briefs say to send items past PART_MAX in parts', () => {
+  const { renderBrief } = require('../lib/render.js');
+  const { PART_MAX } = require('../lib/workflow-fanout.js');
+  const { KEYS } = require('../lib/profile.js');
+  const values = Object.assign(Object.fromEntries(Object.entries(KEYS).map(([k, v]) => [k, v.builtin])), { 'stage.agents': ['survey'], 'dispatch.workflow': true });
+  const root = tmp('fankeel-render-parts-');
+  fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
+  const at = (stage) => entry(MINE, { stage, started: '2026-09-19T09:30:12.345Z' });
+  // group E's sentence, word for word (its plan's `partsRule`), so all five places read alike.
+  const partsRule = (n) => 'Past ' + n + ' characters of items, a Bash command is cut before fanout.js reads it:'
+    + ' send them in parts, `fanout.js add --session <id> --stage <stage> --items -` once per part,'
+    + ' then the same `write` with `--pending` in place of `--items -`.';
+  const brain = renderBrief({ mine: at('survey'), agentType: 'fankeel:fankeel-brain', root, profile: { values } });
+  assert.ok(brain.includes('  - ' + partsRule(PART_MAX)), brain);
+  const judge = renderBrief({ mine: at('design'), agentType: 'fankeel:fankeel-judge', root, profile: { values } });
+  assert.ok(judge.includes('  - ' + partsRule(PART_MAX)), judge);
 });
 
 test('a missing stage renders as ? rather than throwing', () => {
@@ -524,8 +591,9 @@ test('the whole injection stays a readable size with everything populated', (t) 
   fs.unlinkSync(heavy);
   assert.match(drawn(heavy) || '', /^FANKEEL/, 'the fixture transcript is gone, and a missing one still renders');
   t.diagnostic('compacted: ' + compacted.name + ' at ' + compacted.worst + '; busy with no window: ' + uncompacted.name + ' at ' + uncompacted.worst);
+  // 2026-11-29 patrol: 3500 — survey's rule 1 now also tells the session to use the ran: lines, about 60 bytes longer; the rules themselves are capped by BLOCK_CAP in tests/inject-caps.test.js.
   for (const [what, got] of [['compacted', compacted], ['busy with no window set', uncompacted]]) {
-    assert.ok(got.worst < 3400, 'worst ' + what + ' injection is ' + got.name + ' at ' + got.worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
+    assert.ok(got.worst < 3500, 'worst ' + what + ' injection is ' + got.name + ' at ' + got.worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
   }
 });
 
@@ -534,30 +602,10 @@ test('no stage’s rules cost more than a readable preamble', (t) => {
   // stage rather than only on the one the fixture happens to sit in, and each
   // size is reported so the margin is visible without editing this file.
   //
-  // 2400 is the third raise on this branch and should be the last. `land` is
-  // the binding stage at 2397, with `audit` at 2392, `design` at 2371, `build`
-  // at 2357, `plan` at 2356, `survey` at 2350 and `verify` at 2277. This line
-  // said 2387, 2382 and 2364 until 2026-08-29, when the run
-  // said otherwise — the prose had been kept by hand and the diagnostics by the
-  // machine, and only one of them was right. It is the same failure the plugin
-  // exists to catch, in the file that reports the number. `build` reached 2399
-  // the same day, buying the twelve characters its output shape needed to name a
-  // denominator other than the ledger; a stale figure would have refused them,
-  // which is exactly what a stale number costs. That
-  // change is what a full cap looks like from the inside: the classification
-  // could not be spelled out in `build`'s deferral rule at all, so it rides the
-  // output template instead, and `audit` paid for its `routed:` slot by giving
-  // up "knip or deptry for unused packages" — a phrase its own template already
-  // carried as a runnable command. Read the diagnostics below before adding a
-  // clause to any of them. The two raises
-  // before it were paid for by content that had to exist: the ledger, without
-  // which a compacted session redoes committed work, and the four things that
-  // stop the loop, without which the default is to stop and ask. What stops a
-  // fourth raise is that a stage now has to displace a rule to gain one — which
-  // is what the split of survey's dispatch arm into a dispatch and a report did,
-  // and then what moving the dispatch disclosure into ALWAYS did again: `survey`
-  // gave up its own copy of it and "which no flag lifts", `build` gave up "in
-  // passing", ALWAYS[1] gave up a word, and nobody asked for more room.
+  // 2026-11-29 patrol §3: one cap for every stage, BLOCK_CAP in bytes, the sum
+  // of the three parts tests/inject-caps.test.js holds one by one. The
+  // per-stage numbers it replaced (2640, 2670 for land, 2720 for survey) had
+  // been raised eight times in four weeks (inject-cap.md:146).
   // Rendered with a profile, because the profile picks which `when` rules are
   // in the block: `land.archivePlan` picks one of two land rules, so a render
   // with no profile measures a block no session with one produces. Seven keys
@@ -575,11 +623,8 @@ test('no stage’s rules cost more than a readable preamble', (t) => {
     const out = outs.reduce((a, b) => (sizeAtReference(b) > sizeAtReference(a) ? b : a));
     const size = sizeAtReference(out);
     t.diagnostic(stage.padEnd(7) + size + ' chars at a ' + REFERENCE_ROOT + '-char root  (' + out.length + ' here)');
-    // raised by the considerations row (11-06 patrol), then survey's scale:
-    // template line (11-24 todo patrol 5, 2648 → 2708); land's rule gained the
-    // ", except off the base branch with no worktree: ask" tail (branch-gap), so
-    // only land needs 2670
-    assert.ok(size < (stage === 'survey' ? 2720 : stage === 'land' ? 2670 : 2640), stage + ' injection is ' + size + ' chars under a ' + REFERENCE_ROOT + '-character plugin root');
+    const { BLOCK_CAP, bytesAtReference } = require('../lib/render.js');
+    assert.ok(bytesAtReference(out) <= BLOCK_CAP, stage + ' injection is ' + bytesAtReference(out) + ' of ' + BLOCK_CAP + ' bytes under a ' + REFERENCE_ROOT + '-character plugin root');
     assert.ok(!/fankeel-judge/.test(out), stage + ' injection still names fankeel-judge');
     assert.ok(!/fankeel-judge/.test(rulesFor(stage).join(' ')), stage + ' rules still name fankeel-judge');
     if (stage === 'survey') assert.match(rulesFor('survey').join(' '), /one workflow, every path:line checked/,
@@ -810,7 +855,7 @@ test('a controlled build and verify tell their controller to run commit.js on `c
   }
 });
 
-test('every controlled stage\'s block stays under the 2,400-character cap at a real plugin root, from render and from renderResume', (t) => {
+test('every controlled stage\'s block stays under BLOCK_CAP at a real plugin root, from render and from renderResume', (t) => {
   const { renderResume } = require('../lib/render.js');
   const on = { values: { 'stage.agents': NAMES.slice() }, sources: {}, unreadable: [] };
   assert.equal(NAMES.length, 7);
@@ -821,23 +866,23 @@ test('every controlled stage\'s block stays under the 2,400-character cap at a r
       const out = outs[from];
       assert.ok(out.includes('fankeel:fankeel-brain'), stage + ' ' + from + ' is not a controlled block');
       assert.equal(out.includes('{{'), false, stage + ' ' + from);
-      const size = sizeAtReference(out);
-      t.diagnostic((stage + ' ' + from).padEnd(20) + size + ' chars at a ' + REFERENCE_ROOT + '-char root');
-      assert.ok(size < 2400, 'a controlled ' + stage + ' block from ' + from + ' is ' + size + ' chars at a real plugin root');
+      const size = bytesAtReference(out);
+      t.diagnostic((stage + ' ' + from).padEnd(20) + size + ' bytes at a ' + REFERENCE_ROOT + '-char root');
+      assert.ok(size <= BLOCK_CAP, 'a controlled ' + stage + ' block from ' + from + ' is ' + size + ' of ' + BLOCK_CAP + ' bytes at a real plugin root');
     }
   }
 });
 
 // With station.link empty every stage takes REPORT_RULE, the longer rule; the
 // cap holds for it too, at every controlled stage and from both renderers.
-test('with station.link empty every controlled stage block stays under the 2,400-character cap, from render and from renderResume', () => {
+test('with station.link empty every controlled stage block stays under BLOCK_CAP, from render and from renderResume', () => {
   const { renderResume } = require('../lib/render.js');
   const on = { values: { 'stage.agents': NAMES.slice(), 'station.link': [] }, sources: {}, unreadable: [] };
   for (const stage of NAMES) {
     const mine = entry(MINE, { stage, started: '2026-09-19T09:30:12.345Z' });
     for (const [from, out] of [['render', render({ mine, others: [], now: NOW, root: '/r', profile: on })], ['renderResume', renderResume({ mine, profile: on, root: '/r' })]]) {
       assert.ok(out.includes("or `station 沒開` + report text"), stage + " " + from + " did not take the report rule");
-      assert.ok(sizeAtReference(out) < 2400, 'a controlled ' + stage + ' block from ' + from + ' with station.link empty is ' + sizeAtReference(out) + ' chars');
+      assert.ok(bytesAtReference(out) <= BLOCK_CAP, 'a controlled ' + stage + ' block from ' + from + ' with station.link empty is ' + bytesAtReference(out) + ' of ' + BLOCK_CAP + ' bytes');
     }
   }
 });
@@ -1026,9 +1071,10 @@ test('a bounded design with design.mockup on and no stage agents is under the ca
   const profile = { values: { 'land.integration': 'merge', 'land.push': false, 'land.archivePlan': true, guard: 'ask', 'dispatch.floor': 'sonnet', 'judge.model': 'fable', 'design.mockup': 'opus' }, sources: {}, unreadable: [] };
   const out = render({ mine: entry(MINE, { stage: 'design', class: 'bounded', route }), others: [], now: NOW, profile });
   assert.match(out, /Mockup first: one page at `design\.mockup`'s model/, 'the rule is in the block being measured');
-  const size = sizeAtReference(out);
-  t.diagnostic('bounded design with a mockup ' + size + ' chars at a ' + REFERENCE_ROOT + '-char root');
-  assert.ok(size < BLOCK_CAP, 'the bounded design block with design.mockup on is ' + size + ' chars');
+  const { bytesAtReference } = require('../lib/render.js');
+  const size = bytesAtReference(out);
+  t.diagnostic('bounded design with a mockup ' + size + ' bytes at a ' + REFERENCE_ROOT + '-char root');
+  assert.ok(size <= BLOCK_CAP, 'the bounded design block with design.mockup on is ' + size + ' bytes');
 });
 
 test('the plan rule names the plan bucket the project\'s docs.json declares', () => {

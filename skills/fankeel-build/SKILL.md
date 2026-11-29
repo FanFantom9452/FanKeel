@@ -1,7 +1,7 @@
 ---
 name: fankeel-build
 description: The build stage — run a plan's tasks, or a design's file table where there is no plan, in a loop that does not stop to ask, keeping its place in a ledger and reviewing each task as it lands. Use for the build stage of a fankeel task, implementing an approved plan, resuming build work after a compaction, or when a task loop needs a ledger.
-version: 0.270.0
+version: 0.271.0
 status: current
 last_verified: 2026-11-16
 source_of_truth: lib/stages.js, lib/ledger.js, lib/plantasks.js, scripts/ledger.js, scripts/review-check.js
@@ -25,9 +25,9 @@ say so, then ask.
 
 | Looks like a finding | Why it is not |
 |---|---|
-| Dead code left in the diff, not deleted | Only dead code this change created gets removed — `lib/stages.js:323` (`Remove what your own change orphaned`); an orphan predating this task stays, named. |
-| A new ask from mid-build routed to a TODO entry instead of built | That is the routing rule working, not the ask dropped — `lib/stages.js:320` (`one TODO entry at the detail`), not silence. |
-| A ruling recorded instead of a fifth stopper firing | `lib/stages.js:322` names deciding as the normal outcome (`Decide`) — only irreversible, security-sensitive, out-of-workspace or every-path-a-guess stop the loop. |
+| Dead code left in the diff, not deleted | Only dead code this change created gets removed — this skill's dispatch text (`remove what your own change orphaned`); an orphan predating this task stays, named. |
+| A new ask from mid-build routed to a TODO entry instead of built | That is the routing rule working, not the ask dropped — `lib/stages.js:315` (`one TODO entry at the detail`), not silence. |
+| A ruling recorded instead of a fifth stopper firing | `lib/stages.js:317` names deciding as the normal outcome (`Decide`) — only irreversible, security-sensitive, out-of-workspace or every-path-a-guess stop the loop. |
 
 Why each rule is what it is, under the same headings: [rationale-build.md](../../docs/90-agent/reference/rationale-build.md).
 
@@ -114,7 +114,7 @@ verdict:**
 Write the table into the ledger, rule on anything it surfaces, and record each
 ruling.
 
-Then run it rather than remembering it:
+Then run it:
 
 ```
 node <plugin>/scripts/ledger.js --plan <plan bucket>/<file>.md groups
@@ -421,7 +421,7 @@ below about the task check applies.
      lists them.
      Where the diff makes one branch yield to another because "something was already emitted" (a suppress, an early return, a `!emit(...) &&`), the tests must feed that other branch each shape it can emit, a warn/context-only verdict as well as a deny; a shape no test feeds is a finding.
      Where the diff adds a value that only a caller can supply (a field one hook hands a shared function), the tests must run the real caller, not just the function, and go red when the caller stops passing it; and every branch of the lookup behind it (one per source: Desktop store, config dir, home fallback) needs a test through the public entry that reaches it, since a green leaf helper proves neither.
-     For a page task, name the real-page shot of every state the mockup draws; a state with only unit tests is a finding.
+     For a page task, name the real-page shot of every state the mockup draws; a state with only unit tests is a finding. Short page+`next`; frame per route.
      Where the diff is a docs page that says what a page shows or does, open the code lines it describes and check every claim, especially a "no X" or "only Y", a count or "the other N", against them: one the code contradicts is a finding. Run `node <plugin>/scripts/docs-check.js` and read only the findings on the range's pages: a sentence over its width limit is a finding.
    Part 4 — cuts, over the lines this diff added and no others, in the
      format of the `## Cuts` section of your agent file. A cut is a finding.
@@ -591,6 +591,9 @@ which writes a `Fix:` line `ranges` lists beside the task rows. `--task <n>`
 names the task the defeated row cites, and is left off for a row no task owns;
 the station's gate tab counts each task's fix rounds from it. `--range` is
 required on `fix`.
+
+A fix round with no plan — verify sent a row back and no ledger holds it — still sends step 5's reviewer on its pinned range, and the render reviewer beside it when the row changed a page; that round's brief lists the checks verify added this round, so the same miss is not sent back twice
+(build-23, task-20261126T160536).
 
 **The close runs three things at once.** When the last task is done, send them
 in one response: the fast suite in the background —

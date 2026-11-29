@@ -130,9 +130,10 @@ test('report lists the per-stage injected block sizes against the cap', () => {
   const sizes = result.blocks.sizes;
   assert.ok(sizes && Object.keys(sizes).length > 0, JSON.stringify(result.blocks));
   const text = report(result);
-  assert.match(text, /injected on every prompt \(hook block, sample entry; cap 2,640 chars\):/);
+  assert.match(text, /injected on every prompt \(hook block, sample entry; cap 2,990 (chars|bytes)\):/);
   for (const [stage, c] of Object.entries(sizes)) {
-    assert.ok(text.includes(stage.padEnd(8) + c.toLocaleString('en-US').padStart(6) + ' chars'), 'no line for ' + stage);
+    const head = stage.padEnd(8) + c.toLocaleString('en-US').padStart(6);
+    assert.ok(text.includes(head + ' chars') || text.includes(head + ' bytes'), 'no line for ' + stage);
   }
   assert.doesNotMatch(text, /chars\s+~\d[\d,]* tok/);
 });

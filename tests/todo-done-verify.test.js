@@ -262,12 +262,15 @@ test('a bad commit beside a real one still has the real one diff-checked', () =>
     /^commit deadbeef: no such commit[\s\S]*^touch: lib\/keep\.js — changed by/m);
 });
 
-// A transcript where Claude Code keeps one: <CLAUDE_CONFIG_DIR>/projects/<p>/<session>.jsonl.
+// A transcript where Claude Code keeps one: <CLAUDE_CONFIG_DIR>/projects/<p>/<session>.jsonl,
+// every entry stamped with its session, as Claude Code writes it (todo-12, lib/detail.js harnessTranscriptOf).
 function transcript(lines) {
   const cfg = tmp('fankeel-donever-cfg-');
   process.env.CLAUDE_CONFIG_DIR = cfg;
+  // A caller the environment names with no transcript under cfg is refused; this fixture runs as a plain terminal.
+  delete process.env.CLAUDE_CODE_SESSION_ID;
   const session = 'sess-' + path.basename(cfg).replace(/[^a-z0-9]/gi, '').toLowerCase();
-  write(cfg, 'projects/p/' + session + '.jsonl', lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  write(cfg, 'projects/p/' + session + '.jsonl', lines.map((l) => JSON.stringify({ sessionId: session, ...l })).join('\n') + '\n');
   return session;
 }
 

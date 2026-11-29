@@ -61,13 +61,15 @@ test('negations: an upstream given as a span is read whole, 使用者原話 and 
   assert.deepEqual(lines(up), [1, 2]);
 });
 
-test('negations: inject-8 against 2026-11-24-workflow-users-first drops 214「別的領域」, 9 → 8', () => {
-  // Before §5: 19, 23, 33, 34, 35, 121, 150, 209, 214.
-  assert.deepEqual(lines([judgement(USERS_FIRST)], INJECT_8), [19, 23, 33, 34, 35, 121, 150, 209]);
+test('negations: inject-8 against 2026-11-24-workflow-users-first keeps only its rule lines, 8 → 4', () => {
+  // Before §5: 19, 23, 33, 34, 35, 121, 150, 209, 214. §5 dropped 214「別的領域」;
+  // upstream-1 drops 19, 33, 34 and 35, whose negations are all inside 「…」.
+  assert.deepEqual(lines([judgement(USERS_FIRST)], INJECT_8), [23, 121, 150, 209]);
 });
 
-test('negations: inject-8 against 2026-11-26-todo-skill-injection drops every 別人／別家／別的 line, 21 → 10', () => {
+test('negations: inject-8 against 2026-11-26-todo-skill-injection keeps only its rule lines, 10 → 6', () => {
   // Before §5: 54, 63, 73, 90, 91, 103, 109, 122, 125, 127, 133, 135, 138,
-  // 139, 153, 162, 228, 229, 238, 271, 272.
-  assert.deepEqual(lines([judgement(INJECTION)], INJECT_8), [54, 63, 90, 91, 122, 135, 162, 228, 238, 271]);
+  // 139, 153, 162, 228, 229, 238, 271, 272. upstream-1 drops the TODO rows 54
+  // and 63 and the option lines 122 and 135; 271 is a table row and stays.
+  assert.deepEqual(lines([judgement(INJECTION)], INJECT_8), [90, 91, 162, 228, 238, 271]);
 });

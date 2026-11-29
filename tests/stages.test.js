@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const { ALWAYS, STAGES, NAMES, FULL_ROUTE, CLASSES, byName, nextStage, rulesFor, templateFor } = require('../lib/stages.js');
 const { KEYS } = require('../lib/profile.js');
@@ -67,42 +69,6 @@ test('the survey shape has a slot for what is not known', () => {
   assert.match(templateFor('survey'), /^unknown: <needs confirming, or "none">$/m);
 });
 
-test('a full injection of rules stays under a few hundred characters', () => {
-  // 1250. It went 900 to 1000 when the always-on block took on naming the tool
-  // and the three options a stage ends with, back to 950 once every stage's last
-  // rule became a format with a number in it, then up again for the fourth
-  // always-on rule and for line formats replacing word counts.
-  //
-  // The templates are deliberately not counted here — they are a separate block
-  // and a separate trade. This number is about the prose the model has to read
-  // before it reaches the shape it is being asked to fill in.
-  //
-  // 2000. It went 1600 — 1800 when the seventh stage arrived, and 1800 — 2000
-  // when `build` gained the ledger. Both moves were made before the rules that
-  // needed them, not after, because a cap raised to fit a rule already written
-  // is a cap that decides nothing.
-  //
-  // The ALWAYS block is 686 of whatever the number is, plus the newline joining
-  // it to the rest, so a stage's own rules get 1313. `build` and `plan` bind
-  // here, at 1122 each — `build` because it is the only stage that runs a loop
-  // without stopping, and so carries both the discipline and the means of
-  // recovering its place after a compaction; `plan` because every task it writes
-  // has to carry a dispatch decision as well as its files, interfaces and steps.
-  // 191 characters left against this cap, and a tie means either of them can be
-  // the one that fails it.
-  //
-  // That headroom is not the real constraint any more. `tests/render.test.js`
-  // caps the whole injection at 2400 measured against a reference plugin root,
-  // and every stage sits within twenty characters of it — measured 2026-09-05,
-  // when design had 13 spare and build 2. Read the diagnostics that test prints
-  // rather than this sentence before deciding a stage has room: a rule added
-  // here displaces one there first. That is the point.
-  for (const name of NAMES) {
-    const size = rulesFor(name).join('\n').length;
-    assert.ok(size < 2000, name + ' rules are ' + size + ' chars');
-  }
-});
-
 // Two rules taken from Karpathy's guidelines after checking them against these
 // line by line. Most of that list was already here in one form or another, and
 // over-engineering is the one subject left out on purpose: audit's code half
@@ -128,10 +94,14 @@ test('design says what would prove the work done, not only what it touches', () 
 // test files behind, and each was found in a separate round rather than with the
 // change that orphaned it.
 test('build says to clean up after itself, and only after itself', () => {
-  const text = byName('build').rules.join(' ');
-  assert.match(text, /Every changed line traces to the ask/);
-  assert.match(text, /do not improve adjacent code/);
-  assert.match(text, /Remove what your own change orphaned/);
+  // The sentence left build's station rules (judgement inject-vague-build-traces);
+  // the build skill's dispatch text and reviewer template carry it.
+  const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel-build', 'SKILL.md'), 'utf8');
+  assert.match(skill, /every\s+changed line traces to the plan's task/);
+  assert.match(skill, /do not improve adjacent code/);
+  assert.match(skill, /remove what your own change orphaned/);
+  assert.match(skill, /Extra: a change no line of the task asks for/);
+  assert.equal(/Every changed line traces/.test(byName('build').rules.join(' ')), false);
   // `; dead code you did not create gets mentioned, not deleted` was cut for
   // the render cap (Task 4's cap ruling); "remove what your own change
   // orphaned" is what remains injected, and the distinction from dead code
@@ -422,6 +392,39 @@ test('survey generates the map and reads what it says about intent', () => {
   assert.match(text, /planned but not built/);
 });
 
+// 2026-11-29 patrol §2 and §4: `task.js stage` runs map.js at survey and plan,
+// intends and lint at plan once a plan is written, and docs-check.js and
+// residue.js at audit, each under `ran: <command>` (group B). The rules say how
+// to use those lines and keep the command for whoever has none in view: a
+// survey entered by `start`, and a stage agent reading its brief.
+test('survey, plan and audit read the ran: lines task.js stage printed, and keep the command for whoever has none', () => {
+  const survey = byName('survey').rules;
+  assert.equal(survey[1], 'Map: quote `node {{MAP}}`\'s `ran:` line; entered by `start`, or none in view: run it. Read what is planned but not built.');
+  assert.equal(survey.some((r) => r.startsWith('Run `node {{MAP}}`')), false);
+  const plan = byName('plan').rules;
+  assert.equal(plan[3], 'Before the gate: re-run `task.js stage plan`; its `ran:` lint line must read clean (none in view: `task.js intends <f>`, `ledger.js --plan <f> lint`). Then one fankeel-reviewer over design and plan, returning only promises with no task and Files blocks that disagree with their task.');
+  const audit = byName('audit').rules;
+  assert.equal(audit.length, 6);
+  assert.equal(audit[0], 'Quote the `ran:` lines for `node {{DOCS_CHECK}}` and `node {{RESIDUE}}`, non-git too (none in view: run them) — dead references, never opinions.');
+  assert.equal(audit.some((r) => /^Run `node \{\{(DOCS_CHECK|RESIDUE)\}\}`/.test(r)), false);
+});
+
+// inject-verdicts.md:65: none of the eight rows classed 已由腳本擋 is blocked
+// whole, so no rule shrank for it; the plan rule that names three blocks stays.
+test('the rules the re-judge kept are still there, word for word', () => {
+  assert.equal(byName('design').rules[0], '`## Situation` confirmed, then the approach; wait for a yes.');
+  assert.match(byName('plan').rules.join('\n'), /^Every `## Task N:` carries `\*\*Files:\*\*`, `\*\*Interfaces:\*\*` and a `\*\*Dispatch:\*\*` line/m);
+  assert.ok(byName('design').when.some((w) => w.text.startsWith('Mockup first: one page at')));
+  const land = byName('land').rules;
+  assert.equal(land[land.length - 1], 'Output: `node {{SUITE}} --session <id> --check` first; red stops.');
+});
+
+// 2026-11-29 patrol §3: the seven hand-written budgets are gone; the three caps
+// in lib/render.js are the only numbers a stage answers to.
+test('no stage carries a hand-written budget', () => {
+  for (const name of NAMES) assert.equal(byName(name).budget, undefined, name + ' still carries a hand-written budget');
+});
+
 test('design is checked against the map rather than only against itself', () => {
   assert.match(byName('design').rules.join(' '), /map\.md/);
 });
@@ -446,7 +449,7 @@ test('land closes the documents and rewrites the map', () => {
 // active with no session reading it, because a cleared session gets a new id.
 test('land names what shipped, and the order a clear comes in', () => {
   const text = byName('land').rules.join(' ');
-  assert.match(text, /做了什麼: one line per thing someone can now do/);
+  assert.equal(/one line per thing someone can now do/.test(text), false);
   assert.match(text, /`\/clear` after, never before/);
   assert.match(templateFor('land'), /\n做了什麼:\n/);
 });
@@ -799,8 +802,18 @@ test('the design template gained no slot', () => {
 // Where a rule and the shape it is filed under disagree, the rule stays and
 // the shape gives way — the Calibration meta-rule this same sentence carries
 // into skills/fankeel/SKILL.md.
-test('the always-on block says the constraint wins over the shape', () => {
-  assert.match(ALWAYS[2], /the constraint wins and the shape stays/);
+test('the always-on block no longer carries the clash sentence', () => {
+  assert.equal(/shape stays/.test(ALWAYS[2]), false);
+});
+
+test('the vague-principle sentences are gone from their stations, and design asks for costliest:', () => {
+  const rules = (n) => byName(n).rules.join(' ');
+  assert.equal(/Cut whatever the stated ask/.test(rules('design')), false);
+  assert.equal(/what you claimed to change did change/.test(rules('verify')), false);
+  assert.equal(/one-line ask confirmed/.test(rules('survey')), false);
+  const t = templateFor('design');
+  assert.match(t, /^costliest: <part> — without it the user <sees or does what instead>$/m);
+  assert.ok(t.indexOf('costliest:') < t.indexOf('proves it done:'));
 });
 
 // build's third rule used to name four things that stop the loop with no
@@ -1247,18 +1260,21 @@ test('land sends a plan that chose nothing to a report, not a decision record', 
 });
 
 // 2026-10-10 workflow-gaps: verify ran the tests by hand and left no record, so
-// land ran the whole suite a second time to get one.
-test('verify runs the suite through suite.js, land asks --check first, and all seven stages stay inside their budgets', () => {
+// land ran the whole suite a second time to get one. 2026-11-29 patrol §3: every
+// stage answers to the three caps, not to a hand-written budget.
+test('verify runs the suite through suite.js, land asks --check first, and every stage fits the three parts of the cap', () => {
   const { buildRegistry } = require('../lib/stage-registry.js');
+  const { HEADER_CAP, ALWAYS_CAP, STAGE_CAP, BLOCK_CAP } = require('../lib/render.js');
   assert.match(byName('verify').rules[0], /^Run `node \{\{SUITE\}\} --session <id> --fast`/);
   const land = byName('land').rules;
   assert.match(land[land.length - 1], /^Output: `node \{\{SUITE\}\} --session <id> --check` first/);
-  for (const name of NAMES) {
-    const stage = byName(name);
-    assert.ok(Buffer.byteLength(stage.rules.join('\n'), 'utf8') <= stage.budget, name + ' rules alone are over ' + stage.budget + ' bytes');
-  }
   for (const s of buildRegistry(require('node:path').join(__dirname, '..')).stages) {
-    assert.ok(s.prompt_bytes <= s.prompt_byte_budget, s.name + ' spends ' + s.prompt_bytes + ' of ' + s.prompt_byte_budget + ' bytes');
+    const p = s.prompt_parts;
+    assert.ok(p.header <= HEADER_CAP, s.name + ' header is ' + p.header + ' of ' + HEADER_CAP + ' bytes — shorten the header in lib/render.js');
+    assert.ok(p.always <= ALWAYS_CAP, s.name + ' ALWAYS is ' + p.always + ' of ' + ALWAYS_CAP + ' bytes — shorten ALWAYS in lib/stages.js');
+    assert.ok(p.own <= STAGE_CAP, s.name + ' own rules are ' + p.own + ' of ' + STAGE_CAP + ' bytes — cut a ' + s.name + ' rule in lib/stages.js');
+    assert.equal(s.prompt_byte_budget, BLOCK_CAP);
+    assert.ok(s.prompt_bytes <= BLOCK_CAP, s.name + ' spends ' + s.prompt_bytes + ' of ' + BLOCK_CAP + ' bytes');
   }
 });
 

@@ -15,7 +15,7 @@ export type Survey = {
   reads: { path: string; why: string }[]
   counts: { notFound: number; unknown: number; skipped: number }
 }
-export type TodoEntry = { id: string; title: string; description: string; state: string; label: string; group: string; done: string; body: string[] }
+export type TodoEntry = { id: string; title: string; description: string; state: string; label: string; group: string; done: string; accepted: boolean; body: string[] }
 
 // lib/handoff.js fileFor names the first lap `survey.md` and the n-th `survey-<n>.md`; the newest lap is the one shown.
 export function surveyName(names: string[]): string | null {
@@ -237,5 +237,5 @@ export function parseTodoEntry(id: string, text: string): TodoEntry {
     done = [first, ...more].join('\n').trim()
   }
   const get = (k: string): string => fm.get(k) ?? ''
-  return { id, title: get('title') || id, description: get('description'), state: get('state'), label: get('label'), group: get('group'), done, body }
+  return { id, title: get('title') || id, description: get('description'), state: get('state'), label: get('label'), group: get('group'), done, accepted: acc.items.length > 0, body }
 }

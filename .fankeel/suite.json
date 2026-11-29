@@ -17,9 +17,21 @@
     },
     {
       "pattern": "renameSync(",
-      "allow": ["lib/registry.js", "tests/"],
+      "allow": [
+        "lib/registry.js",
+        "tests/",
+        { "path": "lib/phone.js", "max": 1, "why": "take() claims the inbox by renaming it to a .taking name, so a second reader finds nothing (lib/phone.js:89-90): a move, no contents written" },
+        { "path": "lib/suitelock.js", "max": 2, "why": "clearStale() moves a stale lock aside and back (lib/suitelock.js:113-118); the rename is the mutual exclusion, and writeAtomic would overwrite a lock another process took" },
+        { "path": "scripts/commit.js", "max": 1, "why": "renames a landed -commit.md to .done.md, the marker scripts/await.js reads (scripts/commit.js:520-524): a move, no contents written" },
+        { "path": "scripts/tune.js", "max": 2, "why": "moves stray files outside --src aside into the run's .stray folder (scripts/tune.js:469-471, :630-632): a move, no contents written" },
+        { "path": "hooks/inject.js", "max": 1, "why": "hand-rolled temp-then-rename of live.json; registry.writeAtomic(file, contents) replaces it the next time this file is changed" },
+        { "path": "lib/gatereport.js", "max": 1, "why": "hand-rolled temp-then-rename of the schema cache; registry.writeAtomic(file, contents) replaces it the next time this file is changed" },
+        { "path": "lib/taskcard.js", "max": 1, "why": "hand-rolled temp-then-rename of a task card; registry.writeAtomic(file, contents) replaces it the next time this file is changed" },
+        { "path": "scripts/compact-window.js", "max": 1, "why": "hand-rolled temp-then-rename keeping the target's mode; registry.writeAtomic(file, contents, mode) replaces it the next time this file is changed" },
+        { "path": "scripts/migrate.js", "max": 1, "why": "hand-rolled temp-then-rename of a pack zip; registry.writeAtomic(file, buf) replaces it the next time this file is changed" }
+      ],
       "instead": "registry.writeAtomic(file, contents) (lib/registry.js:359), which retries EPERM and EBUSY and removes its temp file",
-      "incident": "8f74caabf folded five hand-rolled atomic writes into registry.writeAtomic; 11 more in 9 files are held to no more"
+      "incident": "8f74caabf folded five hand-rolled atomic writes into registry.writeAtomic; suite-13 judged the 11 left one by one (docs/90-agent/todo/suite-13.md:9), and a new one is still red"
     }
   ]
 }

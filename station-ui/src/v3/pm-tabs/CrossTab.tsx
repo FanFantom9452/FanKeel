@@ -9,6 +9,7 @@ import type { KindRow, Owner, Page, ThreadKind } from './model';
 import './tabs.css';
 import './cross.css';
 
+const PAGE = 100;
 type AnyRow = KindRow[ThreadKind];
 const TITLE: Record<ThreadKind, string> = { req: '需求', commit: 'Commit', evidence: '證據' };
 const BLOCK: Record<ThreadKind, string> = { req: 'tab-reqs', commit: 'tab-commits', evidence: 'tab-evidence' };
@@ -48,7 +49,7 @@ function EvidenceCells({ r }: { r: KindRow['evidence'] }) {
 // project：外框網址的 ?project=（從專案連進來時帶著），當專案篩選的起點。
 export function CrossTab({ kind, project: first = '' }: { kind: ThreadKind; project?: string }) {
   const [project, setProject] = useState(first), [onlyGaps, setOnlyGaps] = useState(false);
-  const p = usePages<AnyRow>((c) => fetchThreads(kind, c, project || undefined) as Promise<Page<AnyRow>>, kind + '|' + project);
+  const p = usePages<AnyRow>((c) => fetchThreads(kind, c, project || undefined) as Promise<Page<AnyRow>>, kind + '|' + project, PAGE);
   // 選了一個專案後 server 只回那個專案的列：已看過的專案留在選單裡，才換得回去。
   const seen = useRef(new Set<string>());
   if (project) seen.current.add(project);

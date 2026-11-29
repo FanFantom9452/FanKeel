@@ -39,9 +39,9 @@ test('survey copies task.js start\'s branch: line into the report and plain.risk
     assert.ok(lines.indexOf('branch: <start\'s branch: line|none>, also plain.risk') < lines.indexOf('class: <class> — <why>'), 'the line sits above class:');
 });
 
-test('survey paid for the line inside its own rules: same rule count, same openings, same prompt bytes', () => {
+test('survey paid for the line inside its own rules: seven rules after the ask-confirmed cut, same openings, same prompt bytes', () => {
     const rules = byName('survey').rules;
-    assert.equal(rules.length, 8);
+    assert.equal(rules.length, 7);
     assert.ok(rules.includes('Read whatever documents this area; say if code differs.'));
     assert.ok(rules.some((r) => r.startsWith('Scope from the tree before the first term. Capped scan: `--all`; truncated: `--root`;')));
     const { buildRegistry } = require('../lib/stage-registry.js');

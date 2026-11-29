@@ -8,7 +8,7 @@ const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
 const tmp = require('./tmp.js');
-const { renderResume } = require('../lib/render.js');
+const { render, renderResume, blockParts, ALWAYS_CAP, STAGE_CAP, bytesAtReference } = require('../lib/render.js');
 const { routeForClass } = require('../lib/stages.js');
 const { REFERENCE_ROOT, sizeAtReference } = require('./reference-size.js');
 
@@ -314,21 +314,29 @@ const PROFILES = [true, false].flatMap((archive) => [false, 'opus'].map((mockup)
 })));
 
 test('renderResume stays a readable size across every route and profile', (t) => {
-  let worst = 0;
+  let worst = -Infinity;
   let name = '';
   for (const cls of ['spike', 'bounded', 'architectural']) {
     for (const stage of routeForClass(cls)) {
       for (const profile of [null].concat(PROFILES)) {
         const mine = entry(MINE, { stage, class: cls, gateAt: NOW - 60000 });
         const out = renderResume(profile ? { mine, profile } : { mine }) || '';
-        const size = sizeAtReference(out);
         assert.match(out, /^stage rules:$/m, cls + '@' + stage + ' rendered nothing to measure');
-        if (size > worst) { worst = size; name = cls + '@' + stage + (profile ? '+profile' : ''); }
-        t.diagnostic(cls + '@' + stage + (profile ? '+profile' : '') + ': ' + size);
+        // Held to what the block cap measures (lib/render.js, three parts in
+        // bytes). A resume block's header also carries the `profile:` line the
+        // per-turn block leaves out; past that line it is the per-turn header's
+        // size, which tests/inject-caps.test.js holds to HEADER_CAP (a bounded
+        // class line is longer than the architectural one that test samples).
+        const p = blockParts(out);
+        const extra = bytesAtReference((out.split('\n').find((l) => l.startsWith('profile: ')) || '') + '\n');
+        const turn = blockParts(render({ mine, others: [], now: NOW, profile: profile || undefined }));
+        const over = Math.max(p.header - extra - turn.header, p.always - ALWAYS_CAP, p.own - STAGE_CAP);
+        if (over > worst) { worst = over; name = cls + '@' + stage + (profile ? '+profile' : '') + ' ' + JSON.stringify(p); }
+        t.diagnostic(cls + '@' + stage + (profile ? '+profile' : '') + ': ' + JSON.stringify(p) + ' profile line ' + extra);
       }
     }
   }
-  assert.ok(worst < 2880, 'worst resume is ' + name + ' at ' + worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
+  assert.ok(worst <= 0, 'worst resume is ' + name + ', ' + worst + ' bytes over a part cap under a ' + REFERENCE_ROOT + '-character root');
 });
 
 const SURVEY_DIR = (root) => path.join(root, '.fankeel', 'build', 'task-20260919T093012');

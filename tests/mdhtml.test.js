@@ -174,3 +174,27 @@ test('a 120 KB report draws to at most 100 KB, ends in the cut line, and its toc
     assert.equal(got.toc.length, sections(got.html).length);
     for (const t of got.toc) assert.ok(got.html.includes('<section id="' + t.id + '">'), t.id);
 });
+
+// render-17 (docs/90-agent/todo/render-17.md): images are drawn before links, and a [x](..) in an
+// image's alt or src used to be rewritten by the link pass. That put an a href, and with it a quote,
+// into the img tag: `![[x](y.png)](x/onerror=alert//)` drew an img whose onerror ran when y.png failed
+// to load. Attribute names are read with the quoted values blanked, the way a browser splits them.
+const attrs = (tag) => [...tag.replace(/"[^"]*"/g, '""').matchAll(/[\s/]([a-z-]+)=/g)].map((m) => m[1]);
+test('an image whose alt or src holds [x](..) keeps src, alt and loading only: no a href, no onerror attribute', () => {
+    for (const md of ['![[x](y.png)](x/onerror=alert//)', '![a](x[y) ](q/onerror=alert//)']) {
+        const out = mdhtml.mdToHtml(md);
+        const tag = out.match(/<img[^>]*>/)[0];
+        assert.deepEqual(attrs(tag), ['src', 'alt', 'loading'], md + ' drew ' + out);
+        assert.doesNotMatch(out, /<a\s/, md + ' drew ' + out);
+    }
+    assert.equal(mdhtml.mdToHtml('![[x](y.png)](x/onerror=alert//)'),
+        '<p><img src="y.png" alt="&#91;x" loading="lazy">](x/onerror=alert//)</p>');
+    assert.equal(mdhtml.mdToHtml('![**a](b.png) x**'), '<p><img src="b.png" alt="&#42;&#42;a" loading="lazy"> x**</p>');
+});
+
+test('an image beside a link, and an image inside a link label, draw as before', () => {
+    assert.equal(mdhtml.mdToHtml('![a](b.png) and [t](docs/a.md)'),
+        '<p><img src="b.png" alt="a" loading="lazy"> and <a href="docs/a.md">t</a></p>');
+    assert.equal(mdhtml.mdToHtml('[![a](b.png)](docs/x.md)'),
+        '<p><a href="docs/x.md"><img src="b.png" alt="a" loading="lazy"></a></p>');
+});

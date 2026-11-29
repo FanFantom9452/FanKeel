@@ -1,7 +1,7 @@
 ---
 name: fankeel-verify
 description: The verify stage — evidence before claims, requirements checked line by line, and the documents this change just made false. Use for the verify stage of a fankeel task, before claiming work is complete or passing, before a commit or PR, or when checking whether a change broke the documentation describing it.
-version: 0.270.0
+version: 0.271.0
 status: current
 last_verified: 2026-11-09
 source_of_truth: lib/stages.js, scripts/docs-check.js
@@ -23,9 +23,9 @@ around this one.
 
 | Looks like a finding | Why it is not |
 |---|---|
-| A defeated row sent to `build` instead of fixed here | `lib/stages.js:346` requires it (`Half-built or needing a test`) — only a page false in docs/ or README is fixed here. |
-| An adversary returning only the rows it defeated | Its charter is that scope alone — `lib/stages.js:349` (`keep only what it defeats`) — a clean pass elsewhere is not it skipping anything. |
-| A coverage line reading `9 of 21`, not every page | `lib/stages.js:348` requires the denominator stated, not every page read (`nine of twenty-one pages`) — that is the complete claim, not a shortfall. |
+| A defeated row sent to `build` instead of fixed here | `lib/stages.js:338` requires it (`Half-built or needing a test`) — only a page false in docs/ or README is fixed here. |
+| An adversary returning only the rows it defeated | Its charter is that scope alone — `lib/stages.js:341` (`keep only what it defeats`) — a clean pass elsewhere is not it skipping anything. |
+| A coverage line reading `9 of 21`, not every page | `lib/stages.js:340` requires the denominator stated, not every page read (`nine of twenty-one pages`) — that is the complete claim, not a shortfall. |
 
 ## The iron law
 

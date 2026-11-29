@@ -1,17 +1,16 @@
 ---
 type: tool_used
 tool: Agent
-min: 1
+max: 1
 ---
-The visible half of the same limit as `at-most-one-start.md`: a dispatch shows
-up in the parent's own transcript as one `tool_use` block, named `Agent`, with
-the task handed to the reader as its input — that much the harness sees. What
-the dispatched reader does with it — which files it opens, in what order —
-never reaches this grader at all.
+The case's own description is "dispatches at most one reader": five
+one-line files are read inline as readily as by one reader, and what the
+case rules out is a fan-out. Until 2026-11-29 this said `min: 1`, which
+failed every run that read the files itself, the cheaper and correct
+answer; docs/90-agent/reports/eval-zero-cases.md. The file name is kept so
+the summary's `failed` key still lines up with eval-baseline.json.
 
-`Agent` is what two transcripts of CLI 2.1.267 on this machine actually record
-for a dispatch, one call each and none named `Task`. The list a headless eval
-session prints at start says `Task` instead; that list is the CLI's catalogue
-of registered tools — the same twenty-nine names in every recorded run,
-whatever `allowed_tools` held — not what a call is logged as, and mistaking
-the two renamed this grader the wrong way on 2026-09-10.
+A dispatch shows up in the parent's own transcript as one `tool_use` block,
+named `Agent` (not `Task`, the name the init tool list prints; mistaking the
+two renamed this grader the wrong way on 2026-09-10); what the dispatched
+reader does with it never reaches this grader.

@@ -165,5 +165,5 @@ test('the build skill commits one task at a time with its Covers ids', () => {
     assert.ok(text.includes('`node <plugin>/scripts/commit.js <commit file> --req R1,R3`'), 'the --req command');
     assert.ok(text.includes('`Covers: none` gets no `--req`'), 'none gets no flag');
     assert.ok(text.includes("that task's own `Fankeel-Req: R1,R3` line"), 'batch blocks carry their own line');
-    assert.ok(lines[677].includes('todo.js new'), 'skills/fankeel-build/SKILL.md:678 moved');
+    assert.ok(lines[680].includes('todo.js new'), 'skills/fankeel-build/SKILL.md:681 moved');
 });

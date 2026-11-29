@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-04
+last_verified: 2026-11-29
 source_of_truth: hooks/brief.js, lib/render.js, lib/stages.js, hooks/carry.js, lib/plantasks.js, lib/requires.js, lib/usage.js, lib/prices.js, scripts/judge.js, scripts/await.js, scripts/commit.js
 ---
 
@@ -957,7 +957,8 @@ whoever typed the sentence
 
 Setting the key prints what it costs: the estimated tokens the injected line
 adds per prompt, and each stage's remaining room under the reference-root
-2400-character cap with the profile as it now reads — a warning, never a
+2990-byte block cap (header 360, ALWAYS 880 and the stage's own rules 1750
+bytes) with the profile as it now reads — a warning, never a
 refusal, since the cap belongs to the tests and the sentence belongs to the
 user (`scripts/task.js:1653`, `set anyway; this is a warning, not a refusal`)
 — computed in `cmdProfile`'s `set` branch off `input-check.js`'s

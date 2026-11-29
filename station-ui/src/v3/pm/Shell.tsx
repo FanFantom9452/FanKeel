@@ -22,7 +22,9 @@ const TABS: { tab: PmTab; label: string; group: string; icon: LucideIcon; more?:
   { tab: 'spend', label: '花費', group: '產出', icon: Coins },
 ];
 export const PM_NAME = Object.fromEntries(TABS.map((t) => [t.tab, t.label])) as Record<PmTab, string>;
-// mockup 在專案、需求、Commit、證據 tab 上也有數字（9、612、1,284、506）：/station/v3/tasks 不帶這些，這裡不畫。
+// station-ui-33：專案、需求、Commit、證據 tab 的數字從 /station/v3/tasks 的 counts 來（lib/station-v3-tasks.js），
+// 鍵是這裡的 tab id，四個一起送；舊 server 沒送就不畫，不寫 0 冒充。api.ts 的 TasksPage 不歸這組，先在這裡加寬。
+type Counted = TasksPage & { counts?: { projects: number; reqs: number; commits: number; evidence: number } };
 
 // 640 以下長的 placeholder 會被切成「搜尋任務、需求、con」，換短的。
 const NARROW = '(max-width: 640px)';
@@ -39,7 +41,8 @@ function useNarrow() {
 
 export function PmShell({ tab, children }: { tab: PmTab; children: ReactNode }) {
   const route = useV3Route();
-  const { data, error } = usePoll<TasksPage>(tasksPath(), TASKS_MS);
+  const { data, error } = usePoll<Counted>(tasksPath(), TASKS_MS);
+  const counts: Partial<Record<string, number>> = data?.counts ?? {};
   const [folded, setFolded] = useState(false);
   const box = useRef<HTMLInputElement>(null);
   const more = useRef<HTMLDetailsElement>(null);
@@ -52,19 +55,27 @@ export function PmShell({ tab, children }: { tab: PmTab; children: ReactNode }) 
   const keep = project ? { project } : null;
   useEffect(() => {
     // 「更多」是蓋在畫面上的選單：Escape 或按在選單外要收起來，不然只能再按一次「更多」。
-    const shut = (e: Event) => {
-      if (more.current?.open && !(e.type === 'pointerdown' && more.current.contains(e.target as Node))) more.current.open = false;
+    const down = (e: PointerEvent) => {
+      if (more.current?.open && !more.current.contains(e.target as Node)) more.current.open = false;
     };
-    const down = (e: PointerEvent) => shut(e);
+    // station-ui-30：Escape 只關最上層。選單開著時在 capture 階段收起它、preventDefault 並停下事件，
+    // 底下任務詳情的監聽（Tasks.tsx 看 defaultPrevented）就不動，與誰先註冊無關；選單沒開時不攔。
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !more.current?.open) return;
+      more.current.open = false;
+      e.preventDefault();
+      e.stopPropagation();
+    };
     const on = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return shut(e);
       if (e.key !== '/' || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
       e.preventDefault();
       box.current?.focus();
     };
+    window.addEventListener('keydown', esc, true);
     window.addEventListener('keydown', on);
     document.addEventListener('pointerdown', down);
     return () => {
+      window.removeEventListener('keydown', esc, true);
       window.removeEventListener('keydown', on);
       document.removeEventListener('pointerdown', down);
     };
@@ -87,7 +98,9 @@ export function PmShell({ tab, children }: { tab: PmTab; children: ReactNode }) 
     <a key={t.tab} href={hrefPm(t.tab, null, keep)} onClick={onClick} data-action={'pm-' + t.tab} data-more={t.more} aria-current={t.tab === tab ? 'page' : undefined} className="pm-nav-tab">
       <t.icon aria-hidden="true" />
       <span className="truncate" title={t.label}>{t.label}</span>
-      {t.tab === 'tasks' && data && <em data-count="tasks">{rows.length}{plus}</em>}
+      {t.tab === 'tasks'
+        ? data && <em data-count="tasks">{rows.length}{plus}</em>
+        : typeof counts[t.tab] === 'number' && <em data-count={t.tab}>{(counts[t.tab] as number).toLocaleString('en')}</em>}
     </a>
   );
   const group = (g: string) => TABS.filter((t) => t.group === g).map((t) => link(t));

@@ -259,9 +259,9 @@ function report(result) {
     const b = result.blocks;
     if (b) {
         lines.push('');
-        lines.push('  injected on every prompt (hook block, sample entry; cap ' + n(b.cap) + ' chars):');
+        lines.push('  injected on every prompt (hook block, sample entry; cap ' + n(b.cap) + ' bytes):');
         if (b.sizes) {
-            for (const [stage, c] of Object.entries(b.sizes)) lines.push('    ' + stage.padEnd(8) + n(c).padStart(6) + ' chars');
+            for (const [stage, c] of Object.entries(b.sizes)) lines.push('    ' + stage.padEnd(8) + n(c).padStart(6) + ' bytes');
         } else lines.push('    block: not measured');
         if (b.orient !== undefined) {
             lines.push(b.orient ? '  orient.js output, once per session: ' + n(b.orient.chars) + ' chars  ~' + n(b.orient.tokens) + ' tok' : '  orient: not measured');

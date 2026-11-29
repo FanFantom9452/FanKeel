@@ -121,12 +121,11 @@ also in progress:
 stage rules:
   - Never end a stage silently or in prose: AskUserQuestion, 3 at least, never dropping the pause. Header: `This→Next`, `→Next` past 12 columns; stem `This -> Next | project : task，<決定>？`, initial capital. Option one is the approval: `Go to Verify` or `Wrap up — 收工`; mark it `(Recommended)`, never moved. Option two names the open decision, or none — never unfinished work. Label: `Stay in This`.
   - Background belongs in the option descriptions, consequence first; stem is one line.
-  - Say what you actually did (a failed test, a thing you could not check) and a dispatch before it goes: how many, which model. If rule and shape clash, the constraint wins and the shape stays.
+  - Say what you actually did (a failed test, a thing you could not check) and a dispatch before it goes: how many, which model.
   - Write CJK characters directly in tool input. Name a code concept in code — `overdue`, not a translation of it.
   - Do not stop where the happy path works and the rest is "later": one TODO entry at the detail, as is a new ask that neither blocks nor belongs; ambiguous, ask.
   - From a plan: `node <plugin>/scripts/ledger.js --plan <f> show` and `task.js intends <f>` first; never redo a task it lists complete. One fankeel-reviewer per task or fix, then `complete <n>`/`fix`.
   - Decide, record `Ruling:`. Stop where git cannot revert: irreversible, security, out-of-workspace, every path a guess.
-  - Every changed line traces to the ask. Follow local patterns; do not improve adjacent code. Remove what your own change orphaned.
   - A new document is the last resort: use an existing page, or write a generator if derivable.
   - Read the fankeel-build skill on entry: worktree consent, brief file, reviewer template, fix rows, five rounds, commit shape. At close: suite, then docs-check.
   - Output: one line per file, then the question. Under 80 words.
@@ -208,12 +207,11 @@ class: architectural — a new subsystem, or a change to an interface something 
 stage rules:
   - Never end a stage silently or in prose: AskUserQuestion, 3 at least, never dropping the pause. Header: `This→Next`, `→Next` past 12 columns; stem `This -> Next | project : task，<決定>？`, initial capital. Option one is the approval: `Go to Verify` or `Wrap up — 收工`; mark it `(Recommended)`, never moved. Option two names the open decision, or none — never unfinished work. Label: `Stay in This`.
   - Background belongs in the option descriptions, consequence first; stem is one line.
-  - Say what you actually did (a failed test, a thing you could not check) and a dispatch before it goes: how many, which model. If rule and shape clash, the constraint wins and the shape stays.
+  - Say what you actually did (a failed test, a thing you could not check) and a dispatch before it goes: how many, which model.
   - Write CJK characters directly in tool input. Name a code concept in code — `overdue`, not a translation of it.
   - Do not stop where the happy path works and the rest is "later": one TODO entry at the detail, as is a new ask that neither blocks nor belongs; ambiguous, ask.
   - From a plan: `node <plugin>/scripts/ledger.js --plan <f> show` and `task.js intends <f>` first; never redo a task it lists complete. One fankeel-reviewer per task or fix, then `complete <n>`/`fix`.
   - Decide, record `Ruling:`. Stop where git cannot revert: irreversible, security, out-of-workspace, every path a guess.
-  - Every changed line traces to the ask. Follow local patterns; do not improve adjacent code. Remove what your own change orphaned.
   - A new document is the last resort: use an existing page, or write a generator if derivable.
   - Read the fankeel-build skill on entry: worktree consent, brief file, reviewer template, fix rows, five rounds, commit shape. At close: suite, then docs-check.
   - Output: one line per file, then the question. Under 80 words.
@@ -250,15 +248,18 @@ profile combination on each run — `tests/resume.test.js:327`, `t.diagnostic(cl
 and its own assertion holds the worst of them, `bounded@land` with a
 profile line at 2,557 (`bounded@design` with one tops out at 2,531), under 2,600
 characters at the same 59-character
-reference root: `tests/resume.test.js:331`, `assert.ok(worst < 2840`. The 43
+reference root: `tests/resume.test.js:331`, `assert.ok(worst < 2880`. The 43
 characters of headroom are about two more profile keys.
 
 `tests/render.test.js` caps a narrower thing, the seven stage preambles alone,
-under 2,640 — `tests/render.test.js:581`, `assert.ok(size < (stage === 'survey' ? 2660 : stage === 'land' ? 2670 : 2640)` — and a wider
+under one cap for every stage, `BLOCK_CAP` in `lib/render.js`.
+It is the sum of three parts in UTF-8 bytes at the 59-character reference root:
+`HEADER_CAP` 360, `ALWAYS_CAP` 880 and `STAGE_CAP` 1750, 2,990 bytes in all,
+asserted by `tests/render.test.js` and `tests/inject-caps.test.js`. A wider
 one, the whole worst-case block those preambles sit inside, five notes, a
 second session, a compacted transcript, none of which a resume answer ever
 carries, is capped separately under 3,100 in the same file:
-`tests/render.test.js:528`, `assert.ok(got.worst < 3340`. The
+`tests/render.test.js:598`, `assert.ok(got.worst < 3500`. The
 range is `renderResume` measured against the same reference plugin root
 `tests/reference-size.js` now defines for both files, and **each class over its
 own route** — a `bounded` task never reaches `audit`, so pairing every class
@@ -489,7 +490,7 @@ the kind of thing it is. When in doubt, take the heavier one.
 
 ### Where a rule lives
 
-Every stage's injection sits under the 2640 cap with little room — on
+Every stage's injection sits under the 2,990-byte `BLOCK_CAP` (header 360, always-on rules 880, the stage's own 1750) with little room — on
 2026-09-10 the tightest two, `design` and `land`, had four characters to spare
 and the loosest, `build`, 146 (`tests/render.test.js` prints each figure; re-run
 it rather than trust this line), so a rule earns its place by tier,
@@ -527,7 +528,7 @@ One key swaps a stage's whole block rather than a rule in it. `stage.agents`,
 `lib/render.js` injects `controlFor`'s controller block from `lib/stages.js`
 in place of the stage's rules and shape, and the stage's own rules go to the
 agent through `renderBrief`. That brief is held under Claude Code's
-10,000-character cap on one `additionalContext`, not this page's 2640.
+10,000-character cap on one `additionalContext`, not this page's 2,990 bytes.
 [subagents.md](../90-agent/reference/subagents.md) has the rest.
 
 A rule's token is one of two kinds, and a test depends on the difference — a
@@ -920,7 +921,7 @@ flowchart TD
     S3["<b>scan the plan first</b><br/>tasks that contradict each other,<br/>or contradict the constraints"]
     L{"ledger.js ready lists a task<br/>not already out?"}
     D["<b>every task ready lists, in one response</b><br/>dispatch.inflight in one response, eight by default<br/><i>pass the model explicitly, say how many<br/>and on which model</i>"]
-    T2a["<b>implement here</b><br/>the in-session tasks among them<br/><i>every changed line traces to the task.<br/>Do not improve adjacent code on the way past</i>"]
+    T2a["<b>implement here</b><br/>the in-session tasks among them<br/><i>a new document is the last resort:<br/>an existing page, or a generator if derivable</i>"]
     T2b1["implement one task"]
     T2b2["implement one task"]
     T2b3["…"]

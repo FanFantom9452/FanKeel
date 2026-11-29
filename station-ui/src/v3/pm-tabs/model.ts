@@ -44,7 +44,7 @@ export const files3 = (files: string[]): { shown: string[]; rest: number } => ({
 
 type S<T> = { key: string; rows: T[]; next: string | null; loading: boolean; error: string | null };
 /** load 每次 render 都可以是新的箭頭函式：存在 ref 裡，只有 key 變了才從頭讀。 */
-export function usePages<T>(load: (cursor?: string) => Promise<Page<T>>, key: string): Pages<T> {
+export function usePages<T>(load: (cursor?: string) => Promise<Page<T>>, key: string, fill = 0): Pages<T> {
   const [s, set] = useState<S<T>>({ key, rows: [], next: null, loading: true, error: null });
   const ld = useRef(load), gen = useRef(0);
   ld.current = load;
@@ -58,5 +58,7 @@ export function usePages<T>(load: (cursor?: string) => Promise<Page<T>>, key: st
   }, [key]);
   useEffect(() => { run(undefined, []); }, [run]);
   const mine = s.key === key;
+  // fill：server 一頁最多讀 THREAD_BUILDS 個任務，所以一頁可以很短、甚至是空的卻帶 next；列數不到 fill 又沒出錯就自己接下一頁，滿了才交給「再載」。
+  useEffect(() => { if (fill > 0 && mine && s.next && !s.loading && !s.error && s.rows.length < fill) run(s.next, s.rows); }, [fill, mine, s, run]);
   return { rows: mine ? s.rows : [], next: mine ? s.next : null, loading: !mine || s.loading, error: mine ? s.error : null, more: () => { if (mine && s.next && !s.loading) run(s.next, s.rows); }, reload: () => run(undefined, []) };
 }

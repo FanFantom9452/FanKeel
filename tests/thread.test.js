@@ -41,21 +41,22 @@ const BOTH = ['Task 1: complete [aaaaaaa..bbbbbbb] — retry', 'Task 2: complete
 
 const listing = (root) => fs.readdirSync(root, { recursive: true }).map(String).sort();
 
-test('summaryOf counts done tasks and the Coverage rows whose task is not complete', () => {
+test('summaryOf counts done tasks, and its gaps are the thread\'s R with a missing hop', () => {
   const root = lay({ ...DEMO, '.fankeel/build/demo/progress.md': progress([BOTH[0]]) });
-  assert.deepEqual(summaryOf(root, STAMP), { planDone: 1, planTotal: 3, gaps: 1 });
+  assert.deepEqual(summaryOf(root, STAMP), { planDone: 1, planTotal: 3, gaps: 3 });
 });
 
-test('summaryOf has no gap once every covered task is complete, and skips a struck row', () => {
+test('summaryOf counts both tasks done; with no commit or evidence on disk every R is still a gap', () => {
   const root = lay({ ...DEMO, '.fankeel/build/demo/progress.md': progress(BOTH) });
-  assert.deepEqual(summaryOf(root, STAMP), { planDone: 2, planTotal: 3, gaps: 0 });
+  assert.deepEqual(summaryOf(root, STAMP), { planDone: 2, planTotal: 3, gaps: 3 });
 });
 
-test('summaryOf skips a bare struck row, whose reason reads empty', () => {
+test('summaryOf does not count the R behind a bare struck row', () => {
   const bare = coverageOf(fs.readFileSync(path.join(FIX, 'plan.md'), 'utf8')).filter((r) => r.id && r.struck === '');
   assert.equal(bare.length, 1);
   const root = lay({ ...DEMO, '.fankeel/build/demo/progress.md': progress(BOTH) });
-  assert.equal(summaryOf(root, STAMP).gaps, 0);
+  assert.equal(threadOf(root, STAMP).reqs.some((r) => r.id === bare[0].id), false);
+  assert.equal(summaryOf(root, STAMP).gaps, 3);
 });
 
 test('summaryOf reads a split plan through its index, each group plan with its own ledger', () => {
@@ -65,7 +66,7 @@ test('summaryOf reads a split plan through its index, each group plan with its o
     [TASK_DIR + '/plan.md']: { text: 'docs/plans/demo-index.md — 3 tasks\n' },
     '.fankeel/build/demo/progress.md': progress(BOTH),
   });
-  assert.deepEqual(summaryOf(root, STAMP), { planDone: 2, planTotal: 3, gaps: 0 });
+  assert.deepEqual(summaryOf(root, STAMP), { planDone: 2, planTotal: 3, gaps: 3 });
 });
 
 test('summaryOf on an old two-column Coverage counts tasks and no gaps', () => {

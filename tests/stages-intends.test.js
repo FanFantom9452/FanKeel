@@ -8,7 +8,7 @@ const path = require('node:path');
 const { byName } = require('../lib/stages.js');
 
 test('the plan gate and the start of build both run task.js intends', () => {
-  assert.match(byName('plan').rules.join('\n'), /^Before the gate: `task\.js intends <f>`, `ledger\.js --plan <f> lint` clean/m);
+  assert.match(byName('plan').rules.join('\n'), /^Before the gate: re-run `task\.js stage plan`; its `ran:` lint line must read clean/m);
   assert.match(byName('build').rules.join('\n'), /--plan <f> show` and `task\.js intends <f>` first;/);
 });
 

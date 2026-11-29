@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-28
+last_verified: 2026-11-29
 source_of_truth: .fankeel/render.json, station-ui/src/components/Shell.tsx, assets/station-v2/index.html, lib/station.js, scripts/station.js, station-ui/package.json, lib/remote.js, hooks/pane.ts, lib/overview-fields.json, hooks/pane-svg.ts, station-ui/src/v3/pm/Shell.tsx, lib/station-v3-tasks.js
 ---
 
@@ -31,8 +31,11 @@ nature: tool, app
   Next is the task with its route as a station timeline, then ctx / 5h / 7d, the counts and the spend.
   Every overview block but the clash carries a › and opens its tab; the gate opens the station's gate page (`#/s/<id>/gate`).
   The agents tab folds each agent's own agents away at its chevron and marks one quiet past ten minutes as stalled.
-  The overview's TODO block comes right after the spend block (`hooks/pane-status.ts:1223`, `indexOf(v3 ? 'spend' : 'summary')`): one row of TODO, the open count, then each state's word and count, and pressing it opens the Pane's todo tab (`hooks/pane-svg.ts:1278`, `name === 'todo' ? 'todo'`).
-  The ring split by state is drawn only on the todo tab (`hooks/pane-svg.ts:1344`, `todoSvg(`).
+  The overview's TODO block comes right after the summary cards (`hooks/pane-status.ts:1239`, `indexOf('summary') + 0.5`).
+  It holds one row of TODO, the open count, then each state's word and count.
+  With a survey to show, pressing it opens the Pane's todo tab (`hooks/pane-status.ts:1244`, `todo: 'todo' as const`).
+  With none, it opens the station's TODO panel.
+  On Desktop the block is drawn as the ring split by state (`hooks/pane-svg.ts:1414`, `const t = todoSvg(`).
   A session with no task entry gets plain rows, no drawing (`hooks/pane-svg.ts:1408`, `if (!entry) {`).
   The foot is a status bar two rows high.
   Its first row holds 模型 with the model, 思考 with the effort as a five-step bar, and 遠端, the Remote Control chip.

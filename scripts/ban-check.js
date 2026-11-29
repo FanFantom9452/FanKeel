@@ -13,10 +13,15 @@
 // The table is `bans` in <root>/.fankeel/suite.json — a file lib/lenses.js
 // grades as check config, so a range that drops a row without naming the file
 // is blocked — or --table <file>, holding { bans: [...] } or a bare array.
-// A row: { "pattern": "oldCall(", "allow": ["lib/registry.js", "tests/"],
-// "instead": "...", "incident": "..." }; `allow` is exact paths or prefixes
-// ending in `/`; a pattern starting with a name character does not match
-// inside a longer name (`oldCall(` is not `myoldCall(`). Scanned: the tracked files (git ls-files) with a code
+// A row: { "pattern": "oldCall(", "allow": ["lib/registry.js", "tests/",
+// { "path": "lib/a.js", "max": 2, "why": "..." }], "instead": "...",
+// "incident": "..." }; a string in `allow` is an exact path or a prefix ending
+// in `/`, where the pattern is the owner's own; { path, max, why } is a call
+// the table has judged where it stands (suite-13): up to `max` matching lines
+// of that one file pass, past it every line of the file is a hit, and `why`
+// says why it stays. A pattern starting with a name character does not match
+// inside a longer name (`oldCall(` is not `myoldCall(`).
+// Scanned: the tracked files (git ls-files) with a code
 // extension. Exit 0 no hit, 1 any hit, 2 the table or an argument is wrong.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -24,6 +29,18 @@ const { execFileSync } = require('node:child_process');
 
 const CODE = /\.(?:[cm]?js|jsx|tsx?|py)$/;
 const FIELDS = ['pattern', 'instead', 'incident'];
+
+const norm = (p) => p.replace(/\\/g, '/').replace(/^\.\//, '');
+
+// Null for a good allow entry, else what is wrong with it.
+function allowError(a) {
+    if (typeof a === 'string') return a ? null : 'allow is a list of paths';
+    if (!a || typeof a !== 'object' || Array.isArray(a)) return 'allow is a list of paths';
+    if (typeof a.path !== 'string' || !a.path || a.path.endsWith('/')) return 'an allow entry with max names one file';
+    if (!Number.isInteger(a.max) || a.max < 1) return 'allow ' + a.path + ' has no max — how many lines stay';
+    if (typeof a.why !== 'string' || !a.why.trim()) return 'allow ' + a.path + ' has no why — every call left in place says why';
+    return null;
+}
 
 // { rows } or { error }: a row with no instead or no incident is refused
 // (verify-11 完成條件 4) — a ban with no reason is a rule nobody can weigh.
@@ -46,18 +63,26 @@ function readTable(root, file) {
                 errors.push('row ' + i + ' (' + name + ') has no ' + f + ' — every row says what to write instead and what happened');
             }
         }
-        if (r && r.allow !== undefined && (!Array.isArray(r.allow) || r.allow.some((a) => typeof a !== 'string' || !a))) {
-            errors.push('row ' + i + ' (' + name + '): allow is a list of paths');
+        if (r && r.allow !== undefined) {
+            if (!Array.isArray(r.allow)) errors.push('row ' + i + ' (' + name + '): allow is a list of paths');
+            else for (const a of r.allow) {
+                const bad = allowError(a);
+                if (bad) errors.push('row ' + i + ' (' + name + '): ' + bad);
+            }
         }
     });
     if (errors.length) return { error: errors.join('\n') };
     return {
-        rows: rows.map((r) => ({
-            pattern: r.pattern,
-            allow: (r.allow || []).map((a) => a.replace(/\\/g, '/').replace(/^\.\//, '')),
-            instead: r.instead.trim(),
-            incident: r.incident.trim(),
-        })),
+        rows: rows.map((r) => {
+            const allow = r.allow || [];
+            return {
+                pattern: r.pattern,
+                allow: allow.filter((a) => typeof a === 'string').map(norm),
+                caps: allow.filter((a) => typeof a === 'object').map((a) => ({ path: norm(a.path), max: a.max, why: a.why.trim() })),
+                instead: r.instead.trim(),
+                incident: r.incident.trim(),
+            };
+        }),
     };
 }
 
@@ -95,9 +120,17 @@ function scan(root, rows) {
             throw e;
         }
         if (!live.some((r) => text.includes(r.pattern))) continue;
-        text.split(/\r?\n/).forEach((line, i) => {
-            for (const r of live) if (matches(line, r.pattern)) hits.push({ file, line: i + 1, row: r });
-        });
+        const lines = text.split(/\r?\n/);
+        const mine = [];
+        for (const r of live) {
+            const found = [];
+            lines.forEach((line, i) => { if (matches(line, r.pattern)) found.push(i + 1); });
+            const cap = r.caps.find((c) => c.path === file);
+            if (cap && found.length <= cap.max) continue;
+            for (const line of found) mine.push({ file, line, row: r, over: cap ? { n: found.length, max: cap.max } : null });
+        }
+        mine.sort((a, b) => a.line - b.line);
+        hits.push(...mine);
     }
     return hits;
 }
@@ -118,7 +151,11 @@ function main(argv) {
         if (e.readFail) return { text: 'ban-check: cannot read ' + e.readFail + ': ' + e.message, code: 2 };
         return { text: 'ban-check: git ls-files failed in ' + opts.root, code: 2 };
     }
-    return { text: hits.map((h) => h.file + ':' + h.line + ': ' + h.row.pattern + ' — ' + h.row.instead).join('\n'), code: hits.length ? 1 : 0 };
+    return {
+        text: hits.map((h) => h.file + ':' + h.line + ': ' + h.row.pattern + ' — ' + h.row.instead
+            + (h.over ? ' (' + h.over.n + ' here, the table allows ' + h.over.max + ')' : '')).join('\n'),
+        code: hits.length ? 1 : 0,
+    };
 }
 
 if (require.main === module) {

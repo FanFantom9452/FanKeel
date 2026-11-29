@@ -114,7 +114,7 @@ describe('Detail', () => {
     expect(screen.getByText('這個任務還沒載到，載到才能批准')).toBeTruthy();
   });
 
-  it('a stage report is read only when its details open, as plain text', async () => {
+  it('a stage report is read only when its details open, and its markdown is drawn', async () => {
     const f = open(threadOf());
     await waitFor(() => expect(screen.getByText('看這站的全文')).toBeTruthy());
     const url = '/station/v3/s/s-T1/report?stage=survey';
@@ -123,7 +123,8 @@ describe('Detail', () => {
     const d = screen.getByText('看這站的全文').closest('details') as HTMLDetailsElement;
     d.open = true;
     fireEvent(d, new Event('toggle'));
-    await waitFor(() => expect(screen.getByText('# survey 全文')).toBeTruthy());
+    await waitFor(() => expect(d.querySelector('.pm-md h4')?.textContent).toBe('survey 全文'));
+    expect(d.querySelector('pre')).toBeNull();
     expect(f.mock.calls.map((c) => String(c[0]))).toContain(url);
   });
 

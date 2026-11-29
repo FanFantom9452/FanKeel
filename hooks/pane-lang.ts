@@ -106,7 +106,10 @@ const ZH = {
   'survey.gone': '? 找不到 {id}.md：可能已改名或刪除',
   'survey.pick': '為什麼本輪做：',
   'survey.skip': '為什麼沒挑：',
+  // pane-39: an entry in three sections shows its ## 驗收 items under 驗收; 完成條件 is for an older entry's line,
+  // which hooks/pane-status.ts tells by a 完成條件 line left in the body.
   'survey.done': '完成條件：',
+  'survey.accept': '驗收：',
   // The rows outside the picks, grouped by verdict as the mockup's T_GROUP; other is a verdict A1 could not name.
   'survey.g.ask': '要你決定',
   'survey.g.wait': '在等別的',
@@ -287,6 +290,7 @@ const EN: Record<Word, string> = {
     'survey.pick': 'why this round: ',
     'survey.skip': 'why not picked: ',
     'survey.done': 'done when: ',
+    'survey.accept': 'acceptance: ',
     'survey.g.ask': 'needs you',
     'survey.g.wait': 'waiting on something',
     'survey.g.keep': 'not now',
