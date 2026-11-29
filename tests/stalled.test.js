@@ -1,0 +1,129 @@
+'use strict';
+// handoff-sweep R8 (docs/90-agent/plans/2026-11-29-handoff-sweep-design.md §2):
+// scripts/stalled.js sorts the build directories with no land.md into 補卡,
+// 有未併 commit <n> 個 <branch> and 判不出, and clears nothing.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync, spawnSync } = require('node:child_process');
+const tmp = require('./tmp.js');
+
+const CFG = tmp('fankeel-stalled-cfg-');
+process.env.CLAUDE_CONFIG_DIR = CFG;
+const stalled = require('../scripts/stalled.js');
+
+const SCRIPT = path.join(__dirname, '..', 'scripts', 'stalled.js');
+const DIRECT = 'aaaaaaaa-1111-4111-8111-111111111111';
+const AHEAD = 'bbbbbbbb-2222-4222-8222-222222222222';
+const GONE = 'cccccccc-3333-4333-8333-333333333333';
+const MERGED = 'dddddddd-4444-4444-8444-444444444444';
+const LANDED = 'eeeeeeee-5555-4555-8555-555555555555';
+const DELETED = 'ffffffff-6666-4666-8666-666666666666';
+const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const slugOf = (started) => 'task-' + started.replace(/[-:]/g, '').slice(0, 15);
+
+function session(dir, id, started, over) {
+    const data = Object.assign({ task: 'stalled ' + id.slice(0, 8), claims: [], route: ['build', 'verify', 'land'], stage: 'build',
+        active: true, started, updated: started }, over);
+    fs.writeFileSync(path.join(dir, '.fankeel', 'sessions', id + '.json'), JSON.stringify(data, null, 2) + '\n');
+    buildDir(dir, slugOf(started), []);
+}
+
+function buildDir(dir, slug, files) {
+    const at = path.join(dir, '.fankeel', 'build', slug);
+    fs.mkdirSync(at, { recursive: true });
+    for (const f of files) fs.writeFileSync(path.join(at, f), '# ' + f + '\n');
+}
+
+function repo() {
+    const dir = tmp('fankeel-stalled-');
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.email', 't@example.com');
+    git(dir, 'config', 'user.name', 't');
+    git(dir, 'config', 'commit.gpgsign', 'false');
+    fs.writeFileSync(path.join(dir, 'README.md'), '# r\n');
+    fs.writeFileSync(path.join(dir, '.gitignore'), '.fankeel/\n');
+    git(dir, 'add', 'README.md', '.gitignore');
+    git(dir, 'commit', '-q', '-m', 'init');
+    fs.mkdirSync(path.join(dir, '.fankeel', 'sessions'), { recursive: true });
+    // fk/bbbbbbbb holds one commit main lacks; fk/dddddddd is main's own tip; fk/cccccccc never existed
+    // and no merge names it; fk/ffffffff was merged into main the way land.js merge does, then deleted
+    // the way land.js clean does.
+    const wt = path.join(tmp('fankeel-stalled-wt-'), 'b');
+    git(dir, 'worktree', 'add', '-q', '-b', 'fk/bbbbbbbb', wt);
+    fs.writeFileSync(path.join(wt, 'work.txt'), 'not merged\n');
+    git(wt, 'add', 'work.txt');
+    git(wt, 'commit', '-q', '-m', 'work');
+    git(dir, 'branch', 'fk/dddddddd');
+    const wf = path.join(tmp('fankeel-stalled-wt-'), 'f');
+    git(dir, 'worktree', 'add', '-q', '-b', 'fk/ffffffff', wf);
+    fs.writeFileSync(path.join(wf, 'done.txt'), 'merged then deleted\n');
+    git(wf, 'add', 'done.txt');
+    git(wf, 'commit', '-q', '-m', 'done');
+    git(dir, 'merge', '-q', '--no-ff', '-m', 'merge: stalled ffffffff',
+        '-m', 'Fankeel-Task: task-20261118T010000\nFankeel-Session: ' + DELETED, 'fk/ffffffff');
+    git(dir, 'worktree', 'remove', wf);
+    git(dir, 'branch', '-d', 'fk/ffffffff');
+    session(dir, DIRECT, '2026-11-12T01:00:00.000Z', {});
+    session(dir, AHEAD, '2026-11-13T01:00:00.000Z', { worktree: { path: '.fankeel/worktrees/bbbbbbbb', branch: 'fk/bbbbbbbb' } });
+    session(dir, GONE, '2026-11-14T01:00:00.000Z', { worktree: { path: '.fankeel/worktrees/cccccccc', branch: 'fk/cccccccc' } });
+    session(dir, MERGED, '2026-11-15T01:00:00.000Z', { worktree: { path: '.fankeel/worktrees/dddddddd', branch: 'fk/dddddddd' } });
+    session(dir, LANDED, '2026-11-16T01:00:00.000Z', { stage: 'land' });
+    session(dir, DELETED, '2026-11-18T01:00:00.000Z', { worktree: { path: '.fankeel/worktrees/ffffffff', branch: 'fk/ffffffff' } });
+    buildDir(dir, 'task-20261116T010000', ['land.md']);
+    buildDir(dir, 'task-20261117T010000', ['survey.md']);
+    buildDir(dir, 'task-20261101T010000', []);
+    return dir;
+}
+
+const EXPECTED = [
+    '- task-20261112T010000｜補卡',
+    '- task-20261113T010000｜有未併 commit 1 個 fk/bbbbbbbb',
+    '- task-20261114T010000｜判不出',
+    '- task-20261115T010000｜補卡',
+    '- task-20261117T010000｜判不出',
+    '- task-20261118T010000｜補卡',
+].join('\n') + '\n';
+
+const run = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8',
+    env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: CFG }) });
+const actives = (dir) => fs.readdirSync(path.join(dir, '.fankeel', 'sessions'))
+    .map((n) => JSON.parse(fs.readFileSync(path.join(dir, '.fankeel', 'sessions', n), 'utf8')).active);
+
+test('scan: no land.md since 11-10 is a row; land.md or an earlier date is not', () => {
+    const dir = repo();
+    assert.equal(stalled.rowsText(stalled.scan(dir, { since: '20261110', into: 'main' })), EXPECTED);
+});
+
+test('a branch deleted after its merge is 補卡; a branch never merged and gone is 判不出', () => {
+    const dir = repo();
+    assert.equal(git(dir, 'branch', '--list', 'fk/ffffffff'), '');
+    const kinds = Object.fromEntries(stalled.scan(dir, { since: '20261110', into: 'main' }).map((r) => [r.slug, r.kind]));
+    assert.equal(kinds['task-20261118T010000'], '補卡');
+    assert.equal(kinds['task-20261114T010000'], '判不出');
+});
+
+test('the CLI writes --out, prints the count line, and leaves every session active', () => {
+    const dir = repo();
+    const out = path.join(dir, '.fankeel', 'build', 'task-20261129T142248', 'stalled.md');
+    const r = run(['--root', dir, '--out', out]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(fs.readFileSync(out, 'utf8'), EXPECTED);
+    assert.match(r.stdout, /^stalled: 6 — 補卡 3、有未併 commit 1、判不出 2$/m);
+    assert.deepEqual(actives(dir), [true, true, true, true, true, true]);
+});
+
+test('--session leaves that session own task out', () => {
+    const dir = repo();
+    const out = path.join(dir, 'stalled.md');
+    const r = run(['--root', dir, '--out', out, '--session', DIRECT]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(fs.readFileSync(out, 'utf8'), /task-20261112T010000/);
+});
+
+test('no --out is exit 2 with the usage line', () => {
+    const r = run(['--root', repo()]);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /^stalled\.js --out <file>/);
+});
