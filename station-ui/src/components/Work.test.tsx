@@ -443,4 +443,18 @@ describe('Work clear controls and old tabs', () => {
     expect(container.textContent).not.toContain('這個分頁還沒有做好。');
     expect(container.querySelector('[data-block="task-card"]')).not.toBeNull();
   });
+
+  it('the split handle is ringed on keyboard focus like the card controls', () => {
+    expect(ruleOf(css)('.wk-split:focus-visible')).toMatch(/outline:\s*2px solid var\(--primary\)/);
+  });
+
+  it('every ellipsised span in the left column carries its full text as a title', () => {
+    for (const q of ['', 'left=todo&todo=station-9']) {
+      const { container, unmount } = render(<Work {...props({ id: 'aaaa1111', q })} />);
+      const spans = [...container.querySelectorAll('.wk-list a > span:not(.wk-tone)')];
+      expect(spans.length).toBeGreaterThan(0);
+      for (const sp of spans) expect(sp.getAttribute('title'), sp.textContent ?? '').toBe(sp.textContent);
+      unmount();
+    }
+  });
 });

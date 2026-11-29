@@ -236,12 +236,12 @@ function Left({ p, all, sel }: { p: PageProps; all: Sess[]; sel: Sess | null }) 
       {todo ? (
         <ul data-block="work-todo" className="wk-list">{todos.map((x, i) => {
           const t = todoTone(x, p.now);
-          return <li key={x.id ?? i} data-need={t.tone || undefined}><a href={withQuery(here, q, { todo: x.id })}><span dir="auto">{plain(x.title)}</span><span className="wk-tone">{t.text}</span></a></li>;
+          return <li key={x.id ?? i} data-need={t.tone || undefined}><a href={withQuery(here, q, { todo: x.id })}><span dir="auto" title={plain(x.title)}>{plain(x.title)}</span><span className="wk-tone">{t.text}</span></a></li>;
         })}</ul>
       ) : (
         <ul ref={list} data-block="work-list" className="wk-list">{all.map((s) => (
           <li key={s.id} data-row={s.id} data-need={needOf(s)} aria-current={s.id === sel?.id || undefined}><a href={withQuery(hrefOf('work', s.id), q, { path: null, todo: null })}>
-            <span dir="auto">{s.task ?? s.id.slice(0, 8)}</span><span className="wk-tone">{s.stage ?? ''} · {NEED_WORD[needOf(s)]}</span></a></li>))}</ul>
+            <span dir="auto" title={s.task ?? s.id}>{s.task ?? s.id.slice(0, 8)}</span><span className="wk-tone">{s.stage ?? ''} · {NEED_WORD[needOf(s)]}</span></a></li>))}</ul>
       )}
     </>
   );
@@ -250,6 +250,7 @@ function Left({ p, all, sel }: { p: PageProps; all: Sess[]; sel: Sess | null }) 
 function Changes({ s, p, files }: { s: Sess; p: PageProps; files: Files }) {
   const cur = p.route.query.get('path');
   return (
+    // d-changes is the dock panel beside the card, not a card row, so the card mockup does not draw it; design.md Q6 asks "動了哪些 commit 和檔案" and this is where the file list lives.
     <div data-block="d-changes" className="wk-changes">
       <header className="wk-ph">
         <span className="wk-ph-t">改的檔 <span className="num">{countOf(files)}</span></span>
@@ -469,6 +470,7 @@ function TaskCard({ s, p, all, files, openFiles }: { s: CardSess; p: PageProps; 
       {c && c.owed && <Owed list={c.owed} s={s} />}
       <details className="ca-fold" data-block="card-laps">
         <summary><span className="ca-fold-h">中間繞了幾圈</span><span className="ca-fold-v">{laps}</span></summary>
+        {/* card-history is the body of card-laps: design.md Q5 "退回幾次、我在關卡選過什麼"; the mockup draws only the folded summary row. */}
         <table data-block="card-history" className="wk-hist">
           <caption>關卡紀錄</caption>
           <thead><tr><th>站</th><th>耗時</th><th>關卡回答</th><th>花費</th></tr></thead>
@@ -478,6 +480,7 @@ function TaskCard({ s, p, all, files, openFiles }: { s: CardSess; p: PageProps; 
       </details>
       <details className="ca-fold" data-block="card-spend">
         <summary><span className="ca-fold-h">花費與改動</span><span className="ca-fold-v">{spend}</span></summary>
+        {/* card-facts is the body of card-spend: design.md Q6 "花了多少時間和 token"; the mockup draws only the folded summary row. */}
         <dl data-block="card-facts" className="wk-facts">
           <div><dt>開始</dt><dd className="num">{clockText(startOf(s) || null) ?? '—'}</dd></div>
           <div><dt>經過</dt><dd className="num">{took(p.now - startOf(s)) ?? '—'}</dd></div>

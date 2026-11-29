@@ -16,7 +16,7 @@
 .wk-dock[data-side="bottom"] .wk-split { width: auto; height: 44px; flex: 0 0 44px; margin-inline: 0; margin-block: -20px; cursor: row-resize; }
 .wk-dock[data-side="bottom"] .wk-split::before { inset-inline: 0; inset-block: 20px auto; inline-size: auto; block-size: 4px; }
 .wk-split:hover::before, .wk-split:focus-visible::before { background: var(--ring); }
-.wk-split:focus-visible { outline: none; }
+.wk-split:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .wk-ph, .wk-dbar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .wk-ph-t, .wk-hist caption { font-weight: 600; }
 .wk-seg { display: flex; gap: 4px; flex: 1; } .wk-tabs-sp { flex: 1; }
