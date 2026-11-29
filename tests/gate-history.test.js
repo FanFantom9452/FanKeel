@@ -135,8 +135,13 @@ const focusFixture = () => {
 test('the gate detail carries history, and a held focus re-reads it after a new answer', () => {
     const { root, data } = focusFixture();
     const memo = new Map();
+    const dir = require('../lib/handoff.js').dirFor(root, data);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.utimesSync(dir, 1.7e9, 1.7e9);
     assert.deepEqual(station.focusOf(root, SID, { memo }).detail.history, []);
     writeAnswer(answerPath(root, data, 'survey'), json({ questions: QS, answers: { [Q]: 'Stay in Design' } }));
+    // An answer moves no mtime focusKey stats (R23): put the directory's back so only the held-hit path can see it.
+    fs.utimesSync(dir, 1.7e9, 1.7e9);
     const got = station.focusOf(root, SID, { memo }).detail.history;
     assert.deepEqual(got.map((r) => [r.stage, r.picked, r.by]), [['survey', 'Stay in Design', 'user']]);
 });

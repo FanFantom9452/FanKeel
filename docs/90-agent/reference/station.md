@@ -37,7 +37,7 @@ nothing serves it. The asking is `ensureServe` (`lib/serve.js:169`, `function en
 `station/health`, which has to answer inside a second. `health()` (`lib/serve.js:102`, `function health(record, timeoutMs) {`) sorts what comes back three ways.
 
 - **answered** — the response names the record's pid. Its body then has to
-  carry a fingerprint matching what is on disk right now: `diskFingerprint` (`lib/serve.js:59`, `function diskFingerprint(pluginDir) {`) stamps the mtime and size of lib/station.js (`lib/serve.js:69`, `path.join(dir, 'lib', 'station.js')`), the two files the old shell left under `assets/station/` (`station.js` and `index.html`, which now read `missing`), and the three built files of v2 that `modulesOf` names — a fixed list that ignores its argument (`lib/station.js:1523`, `return PAGE.map((n) => '../station-v2/' + n);`), `index.html`, `app.js` and `app.css` — and `package.json`'s `version`, computed once when the station started serving. A
+  carry a fingerprint matching what is on disk right now: `diskFingerprint` (`lib/serve.js:59`, `function diskFingerprint(pluginDir) {`) stamps the mtime and size of lib/station.js (`lib/serve.js:69`, `path.join(dir, 'lib', 'station.js')`), the two files the old shell left under `assets/station/` (`station.js` and `index.html`, which now read `missing`), and the three built files of v2 that `modulesOf` names — a fixed list that ignores its argument (`lib/station.js:1544`, `return PAGE.map((n) => '../station-v2/' + n);`), `index.html`, `app.js` and `app.css` — and `package.json`'s `version`, computed once when the station started serving. A
   station answering with the old fingerprint is stopped and a fresh one
   started, rather than handing back a page a newer checkout no longer matches.
 - **busy** — the record's pid is running and the request timed out. A station
@@ -134,7 +134,7 @@ Those two counts reach the footer by two routes. A `--scan` walk is
 `discover`'s own, and `discover` (`lib/station.js:153`, `function discover(opts) {`) forwards `opts.deadline` into it, so the
 counts come back in the model it builds. The first-run walk is not
 `discover`'s — `autoScan` (`scripts/station.js:294`, `function autoScan() {`) does it before `write()` is
-called at all — so that walk hands its own numbers in as `opts.scanStats` (`lib/station.js:896`, `const handed = opts.scanStats`).
+called at all — so that walk hands its own numbers in as `opts.scanStats` (`lib/station.js:899`, `const handed = opts.scanStats`).
 Both can happen on one call, and then `gather` **adds** them rather than
 choosing: cuts summed, timed-out true if either ran short. They are two walks,
 not two opinions of one, so neither is authoritative over the other — letting
@@ -214,8 +214,8 @@ date the table was read.
 The serialised session carries two dollar figures, `usd` for its own requests and
 `agentUsd` for its agents' (`agentCost` is `usage.subagents`, priced the same way as its own `usage`), each `0`
 when none of its models is in the price table
-(`lib/station.js:1280`, `usd: s.cost && s.cost.priced.length ? s.cost.usd : 0,`,
-`lib/station.js:1281`, `agentUsd: s.agentCost && s.agentCost.priced.length ? s.agentCost.usd : 0,`).
+(`lib/station.js:1297`, `usd: s.cost && s.cost.priced.length ? s.cost.usd : 0,`,
+`lib/station.js:1298`, `agentUsd: s.agentCost && s.agentCost.priced.length ? s.agentCost.usd : 0,`).
 How a page shows them is its own choice, and the old page's single `cost(s)` total is gone:
 工作's task card adds the two as 這個任務花了 (`costOf`, `station-ui/src/lib/sessions.ts:21`, `export const costOf = (s: Sess) => (s.usd || 0) + (s.agentUsd || 0);`,
 drawn at `station-ui/src/components/Work.tsx:341`, `<div data-fact="usd"><dt>這個任務花了</dt>`),
@@ -238,7 +238,7 @@ with the 7d meter and `每 1% 7d 額度約` (`station-ui/src/components/Spend.ts
 and `viewOf` opens them on 用量與額度 (`station-ui/src/components/Spend.tsx:235`, `export function viewOf(route: { query: URLSearchParams; parts: string[] }): View {`); the stepped 7d and 5h charts have no v2 counterpart.
 
 Every row also carries the registry it belongs to, as `root` on its session
-object (`lib/station.js:1274`, `id: s.sessionId, root: s.root, project: s.project, task: s.task,`) — the raw path, not the
+object (`lib/station.js:1291`, `id: s.sessionId, root: s.root, project: s.project, task: s.task,`) — the raw path, not the
 shortened label shown on the row — and the clear button sends that same field as `root`
 (`station-ui/src/components/Work.tsx:145`, `postForm('/clear', { root, id: s.id, nonce: nonceOf(p), force: '1' })`) rather than a DOM
 attribute, because every row is drawn from the polled `window.STATION` in the
@@ -247,26 +247,26 @@ below.
 
 A project whose profile sets `station.hide: 'true'` produces no row at
 all — not a greyed-out one, an absent one. The check is one function,
-`hiddenPkeys()` (`lib/station.js:930`, `function hiddenPkeys(model) {`),
+`hiddenPkeys()` (`lib/station.js:933`, `function hiddenPkeys(model) {`),
 and every session under a hidden project is dropped before anything else on
 the page is built from it: `flatten()` is where that happens
-(`lib/station.js:989`, `const key = pkeyOf(r, s);`, then `if (hidden.has(key)) continue;`), and
+(`lib/station.js:992`, `const key = pkeyOf(r, s);`, then `if (hidden.has(key)) continue;`), and
 everything the page renders — the facets, the charts, three of the home
 page's four groups — reads `flatten()`'s output rather than the model
 itself, so no view filters a second time. Every aggregation that walks
 `model.registries` instead carries its own check, and a new one has to:
 the live/stale/down counts `write()` returns for the terminal summary
-(`lib/station.js:1504`, `if (hidden.has(pkeyOf(r, s))) continue;`),
+(`lib/station.js:1525`, `if (hidden.has(pkeyOf(r, s))) continue;`),
 the sixth card's gate tally
-(`lib/station.js:1027`, `if (hidden.has(pkeyOf(r, s))) continue;`),
+(`lib/station.js:1030`, `if (hidden.has(pkeyOf(r, s))) continue;`),
 the `docs` list `serialize()` hands the page for the 文件 card
-(`lib/station.js:1251`, `docs: (r.docs || []).filter((d) => !hidden.has(d.pkey)),`),
+(`lib/station.js:1267`, `docs: (r.docs || []).filter((d) => !hidden.has(d.pkey)),`),
 the profile list `serialize()` hands the page
-(`lib/station.js:1261`, `if (values && values['station.hide'] === true) continue;`) —
+(`lib/station.js:1278`, `if (values && values['station.hide'] === true) continue;`) —
 an inline copy of the predicate rather than a `hiddenPkeys()` call, because
 that loop is keyed by the raw profiles directory rather than by pkey —
 `write()`'s detail-file loop described below
-(`lib/station.js:1580`, `if (hidden.has(pkeyOf(r, s))) continue;`), and `--json`'s own pass
+(`lib/station.js:1601`, `if (hidden.has(pkeyOf(r, s))) continue;`), and `--json`'s own pass
 outside this file
 (`scripts/station.js:2001`, `r.sessions = r.sessions.filter((s) => !hidden.has(station.pkeyOf(r, s)));`).
 There is no trace on
@@ -278,7 +278,7 @@ them; the terminal is the only place the fact surfaces at all.
 The last thing a row holds is the completion record `scripts/record.js write`
 files at land (`scripts/record.js:237`, `function write(opts) {`): six fields — 要求, 做了什麼, 為什麼這樣做, 驗過・沒驗過, 花費,
 還剩什麼 — kept on the registry entry as `s.record`
-(`lib/station.js:1301`, `record: s.record || null, card: s.card || null,`) and, for git, in the month's
+(`lib/station.js:1318`, `record: s.record || null, card: s.card || null,`) and, for git, in the month's
 file under `docs/90-agent/records`. The old page drew it in three blocks you could name in a mockup:
 `record` was the card in the opened row, `record-page` the same record at full width on the session page, and
 `list-ask` the one-line 要求 under a row in the list; their muted `record-none` and `record-page-none` lines are gone with them.
@@ -450,12 +450,12 @@ sees the shape it always had, is in [registry.md](registry.md).
 
 The page is an `index.html` and a directory. `index.html` is a shell with no session data in it,
 copied byte for byte from the `index.html` under `assets/station-v2/`, at the top of
-`.fankeel/` (`lib/station.js:1494`, `return fs.readFileSync(path.join(V2, 'index.html'), 'utf8');`); it names two files beside it, `app.css` and `app.js`
+`.fankeel/` (`lib/station.js:1515`, `return fs.readFileSync(path.join(V2, 'index.html'), 'utf8');`); it names two files beside it, `app.css` and `app.js`
 (`assets/station-v2/index.html:7`, `<link rel="stylesheet" href="app.css">`), which are what `npm --prefix station-ui run build` left under `assets/station-v2/`,
-copied the same way, and with them the editor and review bundles `app.js` lazy-loads beside itself (`station-ui/src/lib/lazy.ts:25`) (`lib/station.js:1492`, `const PAGE = ['index.html', 'app.js', 'app.css', 'editor.js', 'review.js', 'review.css'];`). The vanilla modules the old shell loaded are gone from
+copied the same way, and with them the editor and review bundles `app.js` lazy-loads beside itself (`station-ui/src/lib/lazy.ts:25`) (`lib/station.js:1513`, `const PAGE = ['index.html', 'app.js', 'app.css', 'editor.js', 'review.js', 'review.css'];`). The vanilla modules the old shell loaded are gone from
 `assets/station/`, and `station.css`, still there, is loaded by nothing; what the server still reads from that directory is
 `quota-share.js`, for the figures above, `flows.json`, copied beside the page
-(`lib/station.js:1525`, `const EMITTED = [...PAGE, 'station/station-data.js', 'station/flows.json', 'station/detail'];`), and the QR decoder
+(`lib/station.js:1546`, `const EMITTED = [...PAGE, 'station/station-data.js', 'station/flows.json', 'station/detail'];`), and the QR decoder
 (`scripts/station.js:87`, `const SERVED = ['vendor/jsqr.js', 'flows.json'];`). `station-data.js`
 is the only generated one, and holds `window.STATION` — the scan, and nothing
 else. The shell is copied rather than pointed at, because the plugin directory
@@ -471,7 +471,7 @@ The old `station.css` placeholders and the `計算中…` spinner are gone with 
 
 `write()` compares the copied files before writing them, so a prompt that
 changed nothing rewrites `station-data.js` alone
-(`lib/station.js:1570`, `if (!same(at, text)) fs.writeFileSync(at, text);`). It is written at several
+(`lib/station.js:1591`, `if (!same(at, text)) fs.writeFileSync(at, text);`). It is written at several
 moments, not only on a prompt — *When it is written, and where*, below —
 which is why that comparison is there.
 
@@ -486,7 +486,7 @@ loads a detail file. `detailOf` (`lib/detail.js:1025`, `function detailOf(config
 of the transcript, its agents' files and its workflow run files: a session is
 read again only when one of them changed, and one that has ended is read once.
 A write spends at most a second and a half reading
-(`lib/station.js:1542`, `const DETAIL_BUDGET_MS = 1500;`) — the `/fankeel` prompt
+(`lib/station.js:1563`, `const DETAIL_BUDGET_MS = 1500;`) — the `/fankeel` prompt
 writes the page only when no station serves, otherwise the server reads per
 request, and a changed session costs about half a second — and a session reached after that reuses its cache as it
 stands. `node scripts/station.js` reads every changed session however long it
@@ -503,11 +503,11 @@ line, with a `phone:` line under it when a remote is set, both built by `gateLin
 or, with no station answering, one `station 沒開，啟動：` line naming `station.js serve` instead — are redirects to `#/s/<id>/<tab>` on the v2 page
 (`scripts/station.js:1098`, `if (req.method === 'GET' && focusPage) return redirect('/#/s/' + focusPage[1] + '/' + focusPage[2]);`), so `gate` lands on the gate page above and
 `plan` on 經過. `GET /station/focus/<id>.js` still answers one session's data, built by `focusOf`
-(`lib/station.js:1436`, `function focusOf(root, id, opts) {`) from the session's registry entry, its handoff directory,
+(`lib/station.js:1455`, `function focusOf(root, id, opts) {`) from the session's registry entry, its handoff directory,
 its claimed plans and their ledgers — no `gather()`, and no transcript read
 except the one `shellsNow` does for an active session's shells — and held in
 memory while the mtimes of those files are unchanged; the shells are read
-again on every request, and are empty for an inactive session. The gate page's own read, `/station/detail/<id>.js`,
+again on every request, and are empty for an inactive session. The gate detail carries `history` (`gateHistory` rows, newest first, re-read on every request), and each root's row in the status JSON a `mainRed` field (`mainRedOf`, `{ red, tests, at }` or null). The gate page's own read, `/station/detail/<id>.js`,
 falls back to that same focus data for a session at its first gate that has no transcript yet
 (`scripts/station.js:1126`, `A session at its first gate may have no transcript yet`).
 The old `FK_FOCUS` and `FK_GATE.frame` layouts, `gate-frame.js` and `focusBoot` went with the old page.
@@ -528,7 +528,7 @@ diagram drawing are not part of it.
 `.fankeel/build/task-<started>/` (`handoff.dirFor`) — to SVG with the render
 code vendored in `lib/chartroom/` (`lib/board.js:66`, `function sceneOf(m, doc, viewId) {`). Nothing in v2 draws it any more: the old session card's
 `AI 畫的圖` block is gone, and the gate page draws the board through the `.json` form below. Each session in `station-data.js` still lists its boards as
-`boards: [{ name, updated }]` (`lib/station.js:1306`, `boards: Array.isArray(s.boards) ? s.boards : [],`). Like the screenshot it skips the nonce: it is a
+`boards: [{ name, updated }]` (`lib/station.js:1323`, `boards: Array.isArray(s.boards) ? s.boards : [],`). Like the screenshot it skips the nonce: it is a
 GET that writes nothing. `<name>` must match `^[0-9A-Za-z._-]+$` (`lib/board.js:20`, `const NAME = /^[0-9A-Za-z._-]+$/;`) and resolve
 inside that directory, or the answer is 404; an unknown session, a name that
 fails `board.NAME`, or a file that cannot be read is also 404
@@ -712,7 +712,7 @@ last data and puts one line above it saying why and when it was last read
 from here down narrows what the browser draws from data that already arrived: clearing a facet or the
 search box brings a row straight back, because it was in `window.STATION` all along. `station.hide`
 instead runs once, before that, in `flatten()`
-(`lib/station.js:984`, `function flatten(model) {`), which `serialize()` calls to build `sessions` before any of it
+(`lib/station.js:987`, `function flatten(model) {`), which `serialize()` calls to build `sessions` before any of it
 reaches the browser (see What each row holds, above). There is no view state that could bring a hidden
 project's rows back, because the browser never received them; the only way is to change the profile and
 reload.
@@ -816,11 +816,11 @@ The old arithmetic, `FK_QSHARE`, still sits in `assets/station/quota-share.js:1`
 
 The sixth card of the old 明細 view, 最常被換掉, which named the option-one gate wording most often swapped for another answer, is not drawn.
 `station-data.js` still carries what feeds it, `gates`
-(`lib/station.js:1270`, `gates: gateSummary(model, hidden),`), from `gateSummary`
-(`lib/station.js:1018`, `function gateSummary(model, hidden) {`), which no v2 page reads. An option offered as
+(`lib/station.js:1287`, `gates: gateSummary(model, hidden),`), from `gateSummary`
+(`lib/station.js:1021`, `function gateSummary(model, hidden) {`), which no v2 page reads. An option offered as
 `verify (Recommended)` or `land（建議）` is still counted as the bare `verify` or `land` (`bareLabel`), and `gateSummary` walks the model
 rather than `flatten()`'s output, so it skips hidden sessions itself
-(`lib/station.js:1027`, `if (hidden.has(pkeyOf(r, s))) continue;`); once a transcript is gone it falls back to the entry's own `gates`
+(`lib/station.js:1030`, `if (hidden.has(pkeyOf(r, s))) continue;`); once a transcript is gone it falls back to the entry's own `gates`
 (see [registry.md](registry.md)).
 
 **專案**, the old `#/projects` page, is gone; `#/projects/<pkey>` and `#/p/<pkey>` open 工作's TODO column for that project
@@ -861,7 +861,7 @@ Where a report has a questions block, `weekly-questions` saves each reply with `
 
 ## When it is written, and where
 
-`write` (`lib/station.js:1544`, `function write(opts) {`) runs at four moments: the `/fankeel` prompt
+`write` (`lib/station.js:1565`, `function write(opts) {`) runs at four moments: the `/fankeel` prompt
 (`hooks/inject.js:174`, `return station.write({ configDir: dir, cwd: launch, root, plugin: PLUGIN_ROOT });`), which writes only when no
 station serves; when one serves, it names the served url and no counts), every `task.js` verb that moves an entry
 (`scripts/task.js:175`, `station.write({ configDir: dir, root, plugin: PLUGIN });`; `start`, `stage`, `task`, `route`, `guard`, `adopt`, `down`
@@ -870,11 +870,11 @@ and `clear`, not `note` or `next`), every session end
 and `node scripts/station.js`. Each writes `~/.claude/fankeel/index.html`, the copy that is always newest, and, when the caller is
 inside a registry, the same page at `<registry>/.fankeel/index.html`, kept out of git — the mechanism is in [registry.md](registry.md). That copy is
 refreshed by the sessions in its registry. What a write puts in a directory is the v2 page: `index.html`, `app.js`, `app.css`, `station/flows.json`
-and `station/station-data.js` (`lib/station.js:1567`, `['station/flows.json', flowsText()],`), each rewritten only when its text changed. Only those three page files are copied, so the static copy has no editor or review bundle and 檔案 and 回顧 need the live station.
+and `station/station-data.js` (`lib/station.js:1588`, `['station/flows.json', flowsText()],`), each rewritten only when its text changed. Only those three page files are copied, so the static copy has no editor or review bundle and 檔案 and 回顧 need the live station.
 
 A session under a hidden project produces no `station/detail/<id>.js` either, on every one of those four writes. `write()` walks
 `model.registries` directly for this loop rather than through `flatten()`, so it carries its own check
-(`lib/station.js:1580`, `if (hidden.has(pkeyOf(r, s))) continue;`): hiding a project after its sessions already had a
+(`lib/station.js:1601`, `if (hidden.has(pkeyOf(r, s))) continue;`): hiding a project after its sessions already had a
 detail file does not delete that file, it just stops being rewritten — nothing in `write()` removes a file it once wrote.
 
 `node scripts/station.js --json` is the same model as one JSON document on stdout, and it writes nothing — no page, no `roots.json`, no first-run
@@ -914,7 +914,7 @@ Rendering afresh does not mean reading everything afresh. A running `serve` hold
 moved — an ended session held since after it ended without so much as a stat, any other once `keyOf()`
 (`lib/detail.js:869`, `function keyOf(transcript) {`), the size and mtime of the transcript and of every agent and run file, says what it said when the detail was read —
 so a re-read of an unchanged session reads neither the transcript nor the cache file. A request spends at most a second and a half on transcripts
-(`lib/station.js:1542`, `const DETAIL_BUDGET_MS = 1500;`) and answers past it from what is cached; the detail route serves an ended session from the shared
+(`lib/station.js:1563`, `const DETAIL_BUDGET_MS = 1500;`) and answers past it from what is cached; the detail route serves an ended session from the shared
 model and gathers only a live one, or one missing there, for that request. A `write()` spends the same budget and takes about that long: 1954–2664ms measured
 on 2026-10-05, medians of 3.0–3.3s and a max of 4107ms later (`docs/90-agent/reports/2026-10-05-inject-cold-start.md`). That is why the `/fankeel` hook stopped
 writing while a station serves.
@@ -1209,7 +1209,7 @@ so it is never counted as running, and its row opens the same session page, with
 
 Each live session's row still carries its project's tune queue (`tuneOf`, `lib/station.js:347`, `function tuneOf(dir, now) {`, read with `queueState` from `.fankeel/build/tune/queue.jsonl`,
 `lib/tune.js:116`, `function queueState(text) {`): how many requests are in progress, how many are done, and the url `tune.js serve` recorded, and `station-data.js` carries it as `tune`
-(`lib/station.js:1310`, `tune: s.tune || null,`). Nothing in v2 reads it. The old page's bell panel, which compared each request's status on the three-second re-read and raised an 已修改完成 or 沒有修改 note
+(`lib/station.js:1327`, `tune: s.tune || null,`). Nothing in v2 reads it. The old page's bell panel, which compared each request's status on the three-second re-read and raised an 已修改完成 or 沒有修改 note
 (`noteHtml`, `floatNotes`), a 編輯中 note for a block `tune.js wait` had handed out, and a browser notification behind 背景時通知我, went with the old page, as did the masthead chip and the toasts. What stays is on the queue's
 side: a request `wait` took more than 24 hours ago and nobody settled reads as `expired` (`statusOf`, `lib/tune.js:138`, `function statusOf(row, now) {`), and `tune.js drop <id>` settles a `queued` or `taken` request by hand,
 as `dropped`. The changed page itself reloads through tune's own overlay; the station opens no connection of its own for this.
@@ -1244,7 +1244,7 @@ way, `400`; an empty value is not refused but clears that key from the scope's f
 
 Hiding a project (`station.hide: 'true'`) costs two things, both accepted rather than treated as defects. First: the project drops out of `ProfileSetup`'s project picker, the same way its sessions disappear from 清單 —
 `serialize()`'s `profiles.projects` drops it exactly where `flatten()` drops its sessions (see What each row holds)
-(`lib/station.js:1261`, `if (values && values['station.hide'] === true) continue;`) — so there is no control left on the served page to reach it again. This is not because the `POST` above would refuse it: `known` there is built
+(`lib/station.js:1278`, `if (values && values['station.hide'] === true) continue;`) — so there is no control left on the served page to reach it again. This is not because the `POST` above would refuse it: `known` there is built
 from the model the server gathers for the request rather than from the page's filtered one (`scripts/station.js:1716`, `const known = model.registries.some((r) => Object.keys(r.profiles || {}).some((p) => path.resolve(p) === want));`), so a hidden
 project's directory is still in it, and a request naming one that somehow still reached the server would succeed, not `404`. The picker simply never offers it, so unhiding is
 `node <plugin>/scripts/task.js profile set station.hide false --project <path>`, run by hand.
