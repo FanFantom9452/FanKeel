@@ -1,6 +1,6 @@
 # 任務卡：TODO 全表盤點：逐條判定，再和使用者討論工作流相關條目
 
-總耗時：5h36m　拆出任務：無
+總耗時：6h4m　拆出任務：無
 
 ## 要求
 
@@ -28,16 +28,16 @@
 | verify | 2026-11-29 | 13m | — | [verify-2.md](verify-2.md) |
 | build | 2026-11-29 | 31m | — | [build-3.md](build-3.md) |
 | verify | 2026-11-29 | 24m | — | [verify-3.md](verify-3.md) |
-| land | 2026-11-29 | 16m | 28k tok | land.md（還沒寫） |
+| land | 2026-11-29 | 44m | — | land.md（還沒寫） |
 
-收尾距離：領先 0、落後 0、沒推 3885
+收尾距離：領先 0、落後 0、沒推 3889
 
 ## 攔截
 
-- 共 124 次
+- 共 125 次
 - budget other：54 次
 - guard read-only-agent：18 次
-- guard delete：14 次
+- guard delete：15 次
 - guard other：9 次
 - gate preanswer：7 次
 - stop idle-stage：6 次
