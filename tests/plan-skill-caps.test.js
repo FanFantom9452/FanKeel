@@ -25,8 +25,7 @@ test('the plan skill says when a plan splits, the index shape, and who writes ea
   assert.ok(at >= 0, 'no split section');
   assert.ok(at > SKILL.indexOf('## Where it goes') && at < SKILL.indexOf('## The header'),
     'the split section is not between Where it goes and The header');
-  assert.match(SKILL.slice(at, SKILL.indexOf('## The header')), /\[split\.md\]\(split\.md\)/);
-  const section = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel-plan', 'split.md'), 'utf8');
+  const section = SKILL.slice(at, SKILL.indexOf('## The header'));
   assert.match(section, /more than 8 tasks/);
   assert.match(section, /`context:` line/);
   assert.match(section, /`<plan bucket>\/<stem>-index\.md`/);
