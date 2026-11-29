@@ -499,7 +499,7 @@ function taskBlock(entry: Entry, inner: number, open: Partial<Record<Fold, boole
   // The stations behind the stage are green, the stage is the terminal's own and bold, those ahead are grey.
   const route = list(entry.route)
   const at = route.indexOf(str(entry.stage))
-  // The route opens with its head row, `▾ route 2/6`; folded, the head alone, with the stage after it.
+  // The route opens with its head row, `route.count` (路線 第 2/6 站 / route stage 2/6); folded, the head alone, with the stage after it.
   if (at >= 0) rows.push(row('task', head('route', folded, `${say(lang, 'route.count', { k: at + 1, n: route.length })}${folded ? ` ${route[at]}` : ''}`)))
   if (at >= 0 && !folded) {
     let cur: Seg[] = []
@@ -752,7 +752,7 @@ function surveyBlock(survey: Survey | null, inner: number, readsOpen: boolean, g
 const STATE_WORD: Record<string, Word> = { ready: 'todo.ready', decision: 'todo.decide', blocked: 'todo.blocked', watch: 'todo.watch' }
 
 // design-2 §2: one TODO whole, in the list's place. The back row comes first (back-todo, and Esc on Desktop), then
-// `id · state · label · group`, the title bold and wrapped whole, why survey picked it, the description, every body
+// `{id}.md · 狀態 {state} · 標籤 {label}` then the group (`—` for an empty label), the title bold and wrapped whole, why survey picked it, the description, every body
 // line wrapped, and the done items last (the `## 驗收` items, or the 完成條件 line on an older entry). A file that is gone says so under the back row; one not read yet is `…`.
 function detailBlock(open: { id: string; entry: TodoFile | null | undefined }, why: string, picked: boolean, inner: number, lang?: Lang): Row[] {
   const pad: Seg = { text: ' ' }
@@ -774,11 +774,12 @@ function detailBlock(open: { id: string; entry: TodoFile | null | undefined }, w
   return rows
 }
 
-// Why the survey picked or filed the TODO `id`: its row's reason in the report, '' where no row names it.
+// Whether the survey picked the TODO `id` (it is among the report's picks).
 function pickedOf(survey: Survey | null | undefined, id: string): boolean {
   return !!survey && survey.picks.some((t) => t.id === id)
 }
 
+// Why the survey picked or filed the TODO `id`: its row's reason in the report, '' where no row names it.
 function whyOf(survey: Survey | null | undefined, id: string): string {
   if (!survey) return ''
   return [...survey.picks, ...survey.groups.flatMap((g) => g.rows)].find((t) => t.id === id)?.why ?? ''
