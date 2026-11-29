@@ -391,7 +391,8 @@ test('the memo stays at MEMO_CAP entries, the oldest going first', () => {
     const m = model([session(1), session(2), session(3)]);
     tasks.tasksOf(m, {}, { thread: lib, memo });
     assert.equal(memo.size, tasks.MEMO_CAP);
-    assert.deepEqual([memo.has('other|0'), memo.has('other|2'), memo.has('other|3')], [false, false, true]);
+    // Three summaries and three tab counts went in, so the six oldest went out.
+    assert.deepEqual([memo.has('other|0'), memo.has('other|5'), memo.has('other|6')], [false, false, true]);
     tasks.tasksOf(m, {}, { thread: lib, memo });
     assert.equal(asked.length, 3, asked.join(', '));
 });
