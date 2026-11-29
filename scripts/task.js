@@ -207,7 +207,7 @@ const STRING_FLAGS = {
     run: 'run',
     // `land merge --from <branch>`: the branch land.js merge --branch merged.
     from: 'from',
-    // `down --reason "<words>"`: why the task stopped, kept on the entry as downReason (the card's 停下原因).
+    // `down --reason "<words>"`: why the task stopped, kept on the entry as downReason (group F2 shows it on the card).
     reason: 'reason',
 };
 
@@ -1865,7 +1865,7 @@ function cmdDown(root, opts) {
     const unlanded = Boolean(before) && before.active === true && before.stage === 'land'
         && (normaliseRoute(before.route) || FULL_ROUTE).includes('land') && !before.land;
     // R9 (docs/90-agent/plans/2026-11-29-handoff-sweep-design.md §3): the words given to --reason are kept,
-    // trimmed; an empty or missing one writes no key, and the card says 沒寫原因.
+    // trimmed; an empty or missing one writes no key, and group F2 shows the card's no-reason line.
     const reason = typeof opts.reason === 'string' ? opts.reason.trim() : '';
     let data = null;
     let already = false;
