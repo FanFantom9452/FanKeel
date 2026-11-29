@@ -10,6 +10,8 @@ vi.mock('../pm/api', () => ({ fetchThreads: vi.fn() }));
 const own = (stamp: string, project: string) => ({ stamp, project, title: '任務 ' + stamp });
 const req = (id: string, o: object = {}) => ({ ...own('t1', 'fankeel'), id, text: '需求 ' + id, components: ['lib/'], tasks: [{ n: 1, name: 'thread', why: '串起來' }], gaps: [], more: { commits: 0, evidence: 0 }, ...o });
 const answer = (rows: object[], next: string | null = null) => vi.mocked(fetchThreads).mockResolvedValueOnce({ rows, next } as never);
+// 一整頁 100 列：server 的 next 只有在頁滿時才表示「還有」，短頁的 next 由 usePages 自己接下去。
+const filler = (kind: string, n: number) => Array.from({ length: n }, (_, i) => ({ ...own('f' + i, 'fankeel'), req: 'R9', sha: String(1000000 + i), subject: 'f' + i, why: '有', files: [], claim: '填' + i, proof: 'p' }));
 const cells = (el: HTMLElement) => [...el.closest('tr')!.children].map((c) => c.textContent);
 afterEach(() => vi.clearAllMocks());
 
@@ -64,7 +66,7 @@ describe('CrossTab', () => {
     expect([...container.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['commit', '做了什麼', '為什麼', '檔案', '所屬任務']);
   });
   it('Commit 只看缺 keeps only the loaded commits with no why, and 再載 100 列 stays to pull in more', async () => {
-    answer([{ ...own('t1', 'fankeel'), req: 'R1', sha: 'abcdef1234567', subject: 'a', why: '有理由', files: [] }, { ...own('t2', 'lab-notes'), req: 'R2', sha: '0123456789', subject: 'b', why: '', files: [] }], 'c2');
+    answer([{ ...own('t1', 'fankeel'), req: 'R1', sha: 'abcdef1234567', subject: 'a', why: '有理由', files: [] }, { ...own('t2', 'lab-notes'), req: 'R2', sha: '0123456789', subject: 'b', why: '', files: [] }, ...filler('commit', 98)], 'c2');
     render(<CrossTab kind="commit" />);
     await screen.findByText('abcdef1');
     fireEvent.click(screen.getByRole('button', { name: '只看缺' }));
@@ -83,7 +85,7 @@ describe('CrossTab', () => {
     expect(container.querySelector('[data-block="tab-evidence"]')?.getAttribute('data-state')).toBeNull();
   });
   it('證據 pages on with 再載 100 列 and its cursor, and keeps the rows and says why when that read fails, offering no 重試', async () => {
-    answer([{ ...own('t1', 'fankeel'), req: 'R1', claim: 'R1 重試三次', proof: 'tests/thread.test.js:20' }], 'c2');
+    answer([{ ...own('t1', 'fankeel'), req: 'R1', claim: 'R1 重試三次', proof: 'tests/thread.test.js:20' }, ...filler('evidence', 99)], 'c2');
     vi.mocked(fetchThreads).mockRejectedValueOnce(new Error('503 serve down'));
     render(<CrossTab kind="evidence" />);
     expect(cells(await screen.findByText('R1 重試三次'))).toEqual(['R1 重試三次', 'tests/thread.test.js:20', '任務 t1fankeel']);
@@ -117,6 +119,27 @@ describe('CrossTab', () => {
     fireEvent.click(more);
     await screen.findByText('abcdef1');
     expect(vi.mocked(fetchThreads).mock.calls.map((c) => c[1])).toEqual([undefined, 'c2']);
+  });
+  // verify 第二輪：server 讀滿 THREAD_BUILDS 個任務就收頁，3 列的一頁也帶 next；畫面不能因此寫「還有更多」、放「再載 100 列」。
+  it('a short page with a next cursor is followed on its own until next is null, so 3 rows show no 還有更多 and no 再載 100 列', async () => {
+    answer([req('R1'), req('R2'), req('R3')], 'c2');
+    answer([], null);
+    const { container } = render(<CrossTab kind="req" />);
+    await waitFor(() => expect(vi.mocked(fetchThreads).mock.calls.map((c) => c[1])).toEqual([undefined, 'c2']));
+    await waitFor(() => expect(container.querySelector('.pj-head p')?.textContent).toBe('已載入 3 列'));
+    expect(screen.queryByRole('button', { name: '再載 100 列' })).toBeNull();
+  });
+  it('stops following when a later read fails, and when 100 rows are loaded leaves the rest to 再載 100 列', async () => {
+    answer([req('R1')], 'c2');
+    vi.mocked(fetchThreads).mockRejectedValueOnce(new Error('503 serve down'));
+    render(<CrossTab kind="req" />);
+    expect((await screen.findByRole('alert')).textContent).toContain('503 serve down');
+    expect(fetchThreads).toHaveBeenCalledTimes(2);
+    vi.clearAllMocks();
+    answer(Array.from({ length: 100 }, (_, i) => req('R' + i)), 'c2');
+    render(<CrossTab kind="req" />);
+    await screen.findAllByRole('button', { name: '再載 100 列' });
+    expect(fetchThreads).toHaveBeenCalledTimes(1);
   });
   it('puts the full text in a title on the cut-off task name and on the project select', async () => {
     answer([{ ...own('t1', 'fankeel'), req: 'R1', claim: 'c', proof: 'p' }]);
