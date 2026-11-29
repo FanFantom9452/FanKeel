@@ -1,10 +1,20 @@
 # 任務卡：Station 前端重新設計：先談使用定義、使用者場景、每個功能做什麼，分清 overview 與點進去看的 detail
 
+狀態：已收尾
+
 總耗時：13h1m　拆出任務：無
 
 ## 要求
 
 Station 前端重新設計，先定使用者場景與每個功能，分清 overview 和點進去看的 detail
+
+## 做到了沒
+
+這個任務沒有列出承諾
+
+## 還欠
+
+沒有還欠
 
 ## 決定
 
@@ -21,26 +31,28 @@ Station 前端重新設計，先定使用者場景與每個功能，分清 overv
 
 | 站 | 日期 | 耗時 | 花費 | 報告 |
 |---|---|---|---|---|
-| survey | 2026-11-27 | 12m | 21k tok | [survey-2.md](survey-2.md) |
-| design | 2026-11-27 | 4h47m | — | [design-2.md](design-2.md) |
-| plan | 2026-11-27 | 1h22m | 161k tok | [plan-2.md](plan-2.md) |
-| build | 2026-11-27 | 4h37m | — | [build-2.md](build-2.md) |
-| verify | 2026-11-27 | 19m | 108k tok | [verify-2.md](verify-2.md) |
+| survey | 2026-11-27 | 12m | $9.07 | [survey-2.md](survey-2.md) |
+| design | 2026-11-27 | 4h47m | $27.37 | [design-2.md](design-2.md) |
+| plan | 2026-11-27 | 1h22m | $39.15 | [plan-2.md](plan-2.md) |
+| build | 2026-11-27 | 4h37m | $36.62 | [build-2.md](build-2.md) |
+| verify | 2026-11-27 | 19m | $7.92 | [verify-2.md](verify-2.md) |
 | build | 2026-11-27 | 1h0m | — | [build-3.md](build-3.md) |
 | verify | 2026-11-27 | 9m | — | [verify-3.md](verify-3.md) |
-| audit | 2026-11-27 | 9m | — | [audit-2.md](audit-2.md) |
-| land | 2026-11-27 | 26m | 32k tok | [land-2.md](land-2.md) |
+| audit | 2026-11-27 | 9m | $5.58 | [audit-2.md](audit-2.md) |
+| land | 2026-11-27 | 26m | $2.07 | [land-2.md](land-2.md) |
 
 收尾距離：領先 0、落後 0、沒推 3541
 
+設計重來：0 次（退回）
+
 ## 攔截
 
-- 共 203 次
+- 共 204 次
 - budget other：82 次
 - guard other：52 次
 - guard delete：30 次
 - guard read-only-agent：19 次
-- gate preanswer：5 次
+- gate preanswer：6 次
 - guard controlled-stage：4 次
 - gate survey-links：2 次
 - relay-cap other：2 次
