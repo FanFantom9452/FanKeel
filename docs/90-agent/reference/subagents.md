@@ -377,7 +377,7 @@ holds the list, and it holds the join.
 The number is profile `dispatch.inflight`, a whole number from 1 to 20 (or `unlimited`) with a
 builtin of 8, held to the platform cap minus one (19; `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` moves it, and a station agent takes one slot itself; `unlimited` is that number), and `hooks/dispatch-gate.js` reads it: the call past it asks the
 user. Where the mod is loaded, `hooks/mod.ts` hands that ask to the person
-(`tool.check` with `decider: "person"`, Claude Code 2.1.304), so the auto-mode
+(`tool.check` with `decider: "person"`, Claude Code 2.1.304) — not re-measured on CLI 2.1.332 (2026-11-30): the decider path needs the mod loaded in an auto-mode session with a person to answer, which `claude -p` is not —, so the auto-mode
 classifier cannot answer it and a session with nobody to ask refuses the call
 with the gate's reason; without the mod it is a plain ask. It guards API spend, the main context's residue and collisions in a shared
 checkout, not CPU. 20 is the key's maximum, by decision. Measured 2026-10-16
@@ -694,6 +694,7 @@ set for the moment the agent would count as lost, which re-arms every `idleMs`
 controller turn by itself, so the line `await.js` prints on exit is the wake
 it was built to be. A foreground call that reached its timeout came back as
 `Command did not complete within its 5s timeout and was moved to the background (ID: <id>).`, and the shell went on.
+Re-measured on CLI 2.1.332 (2026-11-30) under `claude -p`: a background Bash exit started a controller turn by itself (the `<task-notification>` arrived after the turn had ended and a new assistant turn followed), but a foreground call that reached its 5s timeout came back as `Exit code 143` / `Command timed out after 5s`, the shell killed and its task `failed`, not moved to the background; the 2.1.316 wording above no longer holds.
 
 The unit tests above were all this had until the first live run: on `build`
 the brain wrote every commit file to `.fankeel/build/<plan file's basename>/`
@@ -711,7 +712,8 @@ stage agent actually writes to still wakes the controller.
 **Monitor does not replace the background Bash (await-18, decided 2026-11-02).**
 Claude Code 2.1.310 added a `Monitor` tool: a `command` whose every stdout
 line is an event, a `timeout_ms` capped at 1800000, and a notification to
-Claude when it exits or expires. `await.js` already is that until-loop and
+Claude when it exits or expires.
+Re-measured on CLI 2.1.332 (2026-11-30): `Monitor` is in `claude -p`'s tool list, and a `timeout_ms` of 1900000 was accepted (the tool answered `expires in 10m`; no refusal at 1800000 was observed). `await.js` already is that until-loop and
 prints one line, then exits, so a Monitor would carry the same single event
 with a deadline equal to `await.js`'s own thirty minutes and a re-arm step
 added; the states are decided in `awaitState` and `awaitHandoff`
@@ -722,7 +724,7 @@ observed, so the switch buys nothing. What 2.1.314 did change is that a
 hook matching `Bash` also runs on a Monitor's shell command and can only
 block or ask: `hooks/guard.js` takes `Monitor` as a shell call for its two
 refusals (a read-only agent's write, and the controller's write in a
-controlled stage) and skips its commit scan. This routing is unobserved: it comes from the changelog only, `.claude-plugin/plugin.json:161` still matches `Bash|PowerShell`, and `tests/guard-monitor.test.js` feeds a hand-made Monitor payload. Reopen this if the observation
+controlled stage) and skips its commit scan. Re-measured on CLI 2.1.332 (2026-11-30) under `claude -p`: a `PreToolUse` hook matching `Bash` ran on the Monitor call, but with `tool_name: "Bash"` and the shell command as `command`, not `tool_name: "Monitor"`, `.claude-plugin/plugin.json:161` still matches `Bash|PowerShell`, and `tests/guard-monitor.test.js` feeds a hand-made Monitor payload. Reopen this if the observation
 above finds that a background Bash exit does not start a controller turn.
 
 A stage agent's or a judge's own readers go the other way: each goes out
@@ -730,7 +732,8 @@ with `run_in_background: false` (`agents/fankeel-judge.md`'s `## Reading`,
 `agents/fankeel-brain.md`'s `## Tools`), so its result comes back as the
 dispatching agent's own tool result. Claude Code 2.1.302 made that the
 default for a subagent's own `Agent` calls in `claude -p`, the Agent SDK,
-the desktop app and VS Code, and in the same release made the desktop app and
+the desktop app and VS Code
+(re-measured on CLI 2.1.332 (2026-11-30) under `claude -p`: a subagent's own `Agent` call came back as its tool result, inner reply inline; the desktop app and VS Code halves were not re-measured, they need those hosts), and in the same release made the desktop app and
 VS Code run every subagent the main conversation dispatches in the
 background: a `run_in_background` on the controller's dispatch changes
 nothing there, the dispatch returns at once and the result arrives as a
@@ -1018,6 +1021,7 @@ section records them.
   background; `backgroundedShell` (`lib/handoff.js`) reads such a result, until
   the shell's `<task-notification>` arrives, as a call still out, so `lost`
   waits the same eleven minutes for it (await-17).
+  Re-measured on CLI 2.1.332 (2026-11-30): the timeout answer is `Exit code 143` / `Command timed out after 5s` (see "How the controller waits"), and `BACKGROUNDED` in `lib/handoff.js` does not match it: under `claude -p` the call is killed, not moved to the background.
   That wait stays. No `SubagentStop` hook clears a mark: whether it fires when a
   stage agent ends its turn with `waiting` has not been measured, and clearing
   the mark of an agent that is only waiting would let the controller send a
