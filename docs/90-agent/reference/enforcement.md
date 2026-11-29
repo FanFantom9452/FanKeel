@@ -81,7 +81,7 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | land.6 | Integration — {{PROFILE_LAND}}. | none — prose only | none | — |
 | land.7 | Read the fankeel-land skill on | none — prose only | none | — |
 | land.8 | Gate: 收工, open, record.js session | none — prose only | none | — |
-| land.9 | Output: node {{SUITE}} --session <id> | `scripts/task.js` | none | The land verb refuses through blocker in `lib/suite.js` (scripts/task.js:2165-2166): no record, a red one, a fast one, or code changed since its sha. Not held: a project with no test command and no declared tier (blocker returns null, lib/suite.js:692), a red run whose failures were red at base too (:695-701), and a land that never runs the land verb. The output shape is not checked. |
+| land.9 | Output: node {{SUITE}} --session <id> | `scripts/task.js` | none | The land verb refuses through blocker in `lib/suite.js` (scripts/task.js:2264-2265): no record, a red one, a fast one, or code changed since its sha. Not held: a project with no test command and no declared tier (blocker returns null with no command and no daily tier, lib/suite.js:692), a red run whose failures were red at base too (:695-701), and a land that never runs the land verb. The output shape is not checked. |
 | land.when.land.archivePlan=true | A plan that chose an | none — prose only | none | — |
 | land.when.!land.archivePlan | A plan that chose an | none — prose only | none | — |
 | land.when.land.archivePlan=cited | A plan that chose an | `scripts/archive.js` | none | — |
@@ -92,14 +92,14 @@ The 2026-11-29 reader table classed eight rules 已由腳本擋 — a hook alrea
 
 | row | rule | the half a hook blocks | the half nothing blocks | verdict |
 |---|---|---|---|---|
-| C11 | AWAY_RULE (lib/stages.js:715) | Once `task.js away` set `leavingAt`, hooks/away-deny.js:83-89 denies the permission prompt and queues it; :43-52 returns null, and nothing is denied, while away is unset. | Running `task.js away` when the user says they are leaving; never writing that a gate passed, never answering one. | half — text stays |
-| C12 | PREANSWER_HOLD (lib/stages.js:711) | hooks/gate.js:202-207 preanswerFor answers a single-question gate the pre-answer names, and refuses the rest after a handover. | Writing the report and gate as always with exactly one `(Recommended)`; a means the spec and plan do not name is asked about, and its refusal noted with `task.js note "later: …"`. | half — text stays |
-| C13 | GATE_REPORT_RULE (lib/stages.js:668) | hooks/gate.js:775-779 refuses a stage gate while the report file is missing; a controlled stage gets no copy (lib/stages.js:674). | That the report's `json gate` block holds the questions actually asked. | half — text stays |
-| C14 | FOUND_RULE (lib/stages.js:643) | scripts/task.js:1179-1182 refuses a forward `task.js stage` while a `found:` item names no TODO id (foundRefusal, :1047). | A problem met on the way that never reaches a `found:` line. | half — text stays |
+| C11 | AWAY_RULE (lib/stages.js:706) | Once `task.js away` set `leavingAt`, hooks/away-deny.js:83-89 denies the permission prompt and queues it; :43-52 returns null, and nothing is denied, while away is unset. | Running `task.js away` when the user says they are leaving; never writing that a gate passed, never answering one. | half — text stays |
+| C12 | PREANSWER_HOLD (lib/stages.js:702) | hooks/gate.js:202-207 preanswerFor answers a single-question gate the pre-answer names, and refuses the rest after a handover. | Writing the report and gate as always with exactly one `(Recommended)`; a means the spec and plan do not name is asked about, and its refusal noted with `task.js note "later: …"`. | half — text stays |
+| C13 | GATE_REPORT_RULE (lib/stages.js:659) | hooks/gate.js:775-779 refuses a stage gate while the report file is missing; a controlled stage gets no copy (lib/stages.js:665). | That the report's `json gate` block holds the questions actually asked. | half — text stays |
+| C14 | FOUND_RULE (lib/stages.js:634) | scripts/task.js:1277 refuses a forward `task.js stage` while a `found:` item names no TODO id (foundRefusal, :1047). | A problem met on the way that never reaches a `found:` line. | half — text stays |
 | design 1 | design.0 | hooks/guard.js:401-404 refuses a fankeel-mockup dispatch, and hooks/guard.js:518 a front-end edit, until `## Situation` is confirmed. | A design with no mockup and no front-end edit: confirming the Situation first and waiting for a yes. | half — text stays |
 | design M | design.when.design.mockup | Nothing: hooks/guard.js:401-404 holds the opposite order, Situation before mockup. | Drawing the mockup before the approach. | not blocked — necessary |
 | plan 5 | plan.4 | Nothing for the three blocks: lib/plantasks.js:1200-1202 reports only a fence naming no Files path; scripts/ledger.js:387-388 serialises a task with no Files block and says so; a missing Dispatch line is not reported. | Every task carrying Files, Interfaces and Dispatch. | not blocked — necessary |
-| land 10 | land.9 | scripts/task.js:2165-2166 refuses the land verb through `suite.blocker`. | No test command (lib/suite.js:692 returns null), a base already red (:695-701), and a land that skips the verb. | half — text stays |
+| land 10 | land.9 | scripts/task.js:2264-2265 refuses the land verb through `suite.blocker`. | No test command and no daily tier (lib/suite.js:692 returns null), a base already red (:695-701), and a land that skips the verb. | half — text stays |
 
 ## 換站順序
 
