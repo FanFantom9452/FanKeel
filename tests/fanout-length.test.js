@@ -17,11 +17,15 @@ test('PART_MAX leaves at least 400 characters of command line under the measured
 
 test('the hint names the cut, what was read, and the two commands that get around it', () => {
     const h = tooLongHint(13478);
-    assert.match(h, new RegExp('over ' + MEASURED_MAX + ' characters'));
+    assert.match(h, new RegExp('over about ' + MEASURED_MAX + ' characters'));
     assert.match(h, /read 13478/);
     assert.match(h, new RegExp('at most ' + PART_MAX + ' characters'));
     assert.match(h, /`fanout\.js add`/);
     assert.match(h, /`fanout\.js write --pending`/);
+});
+
+test('the hint says each single quote counts as 5', () => {
+    assert.match(tooLongHint(9000), /each single quote in them counts as 5/);
 });
 
 test('checkItems refuses what fanoutScript refuses, in the same words', () => {
