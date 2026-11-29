@@ -22,6 +22,42 @@ done:
 
 完成條件：`skills/fankeel-build/SKILL.md` 寫有這兩項檢查，而且有一支測試釘住它們（一支新的 tests 檔讀到這兩句）；或者 build 的 render 在 stress 下會跑 `cutNoTitle`，並且讓 review 結果轉成 fix。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（build-22.txt，29 行）：
+
+```text
+$ node --test tests/stage-registry.test.js
+TAP version 13
+# Subtest: skills/registry.json is exactly what regenerating it produces
+ok 1 - skills/registry.json is exactly what regenerating it produces
+  ---
+  duration_ms: 10.4356
+  type: 'test'
+  ...
+# Subtest: every stage fits its own budget, and the set is the canonical seven
+ok 2 - every stage fits its own budget, and the set is the canonical seven
+  ---
+  duration_ms: 5.3849
+  type: 'test'
+  ...
+# Subtest: a part over its cap actually fails the check it exists for
+ok 3 - a part over its cap actually fails the check it exists for
+  ---
+  duration_ms: 3.934
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 121.5215
+```
+
 ## 完成紀錄
 
 build skill 寫進了重跑 stage-registry 與檢查切字有沒有留 title 這兩項，並有測試讀到這兩句。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-25-efc6564f)

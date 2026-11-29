@@ -11,7 +11,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const lib = require('../lib/todo.js');
-const { acceptHash } = require('../lib/todolint.js');
+const { acceptHash, runCheck } = require('../lib/todolint.js');
 const { main } = require('../scripts/todo.js');
 const { select, run, commandFor, failLine } = require('../scripts/sha-only.js');
 const tmp = require('./tmp.js');
@@ -113,4 +113,16 @@ test('failLine names the first not ok, else the last line', () => {
   assert.equal(failLine('TAP version 13\n    not ok 1 - inner\nnot ok 1 - outer\n'), 'not ok — inner');
   assert.equal(failLine(' FAIL  src/a.test.tsx > x\n'), 'FAIL — src/a.test.tsx > x');
   assert.equal(failLine('\nboom\n\n'), 'boom');
+});
+
+// A fake station-ui vitest that passes only when it runs from station-ui/ and
+// gets the file without the station-ui/ prefix, as the real one needs.
+test('a run: npx vitest run station-ui/<file> line runs from station-ui/ with the prefix stripped', () => {
+  const dir = tmp('fankeel-shaonly-vt-');
+  write(dir, 'station-ui/node_modules/vitest/vitest.mjs',
+    "process.exit(process.argv.slice(2).join(' ') === 'run src/a.test.tsx' && process.cwd().endsWith('station-ui') ? 0 : 1);\n");
+  write(dir, 'station-ui/src/a.test.tsx', 'x\n');
+  const got = runCheck({ kind: 'run', argv: ['npx', 'vitest', 'run', 'station-ui/src/a.test.tsx'] }, { root: dir });
+  assert.deepEqual(got.argv.slice(2), ['run', 'src/a.test.tsx']);
+  assert.equal(got.ok, true);
 });

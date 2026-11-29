@@ -28,3 +28,50 @@ done:
 - 不借：錄製再重播（act 檔加 expect 已能不靠模型重跑，2026-11-26-mobile-agent-testers.md:196）、去重／嚴重度／版本比較（2026-11-26-mobile-agent-testers.md:197）、上次截圖後的事件（`lib/pageload.js` 已逐張保留，2026-11-26-mobile-agent-testers.md:198）、人物設定與只限 Android 的爬蟲（2026-11-26-mobile-agent-testers.md:199、2026-11-26-mobile-agent-testers.md:200）。
 - 讀它的 repo 只讀檔，不跑它的 script、不裝它的依賴（2026-11-26-mobile-agent-testers.md:38）；它在 seen 裡原本沒有紀錄（2026-11-26-mobile-agent-testers.md:37）；授權 MIT，移植做法或程式要保留版權聲明（2026-11-26-mobile-agent-testers.md:208）。它的 a11y、濾鏡、爬蟲是什麼見 2026-11-26-mobile-agent-testers.md:127。
 - 判官修正了 brief 的背景（2026-11-26-mobile-agent-testers.md:159）：`scripts/drive.js` 是每階段開一個 `claude -p`、`scripts/phone.js` 是把 session 交給手機，都不操作畫面，畫面驅動是 `render.js --act`；`tests/mobile-*.js` 跑在沒有排版引擎的替身裡，看不到截斷、重疊和實際點擊大小（2026-11-26-mobile-agent-testers.md:162）。之後的階段別再照錯的背景寫。
+
+## 驗收證據
+
+2026-11-30 實跑輸出（render-13.txt，83 行，末 40 行）：
+
+```text
+  ...
+# Subtest: contrast just over the line passes and just under fails, 4.5 for text and 3 for large text
+ok 8 - contrast just over the line passes and just under fails, 4.5 for text and 3 for large text
+  ---
+  duration_ms: 0.1678
+  type: 'test'
+  ...
+# Subtest: unmeasured items come through classify as notes, not errors
+ok 9 - unmeasured items come through classify as notes, not errors
+  ---
+  duration_ms: 0.1491
+  type: 'test'
+  ...
+# Subtest: in a browser: a clean page has no error, body text and motion are measured, unreadable things are listed @slow
+ok 10 - in a browser: a clean page has no error, body text and motion are measured, unreadable things are listed @slow
+  ---
+  duration_ms: 12326.116
+  type: 'test'
+  ...
+# Subtest: run turns focus emulation on before it evaluates the page, so :focus-visible matches a scripted focus
+ok 11 - run turns focus emulation on before it evaluates the page, so :focus-visible matches a scripted focus
+  ---
+  duration_ms: 0.3761
+  type: 'test'
+  ...
+# Subtest: run sends a key event before it evaluates the page, so a click earlier in the act does not hide :focus-visible
+ok 12 - run sends a key event before it evaluates the page, so a click earlier in the act does not hide :focus-visible
+  ---
+  duration_ms: 0.1785
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 16265.2431
+```

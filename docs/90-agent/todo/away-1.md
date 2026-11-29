@@ -17,6 +17,53 @@ done:
 
 完成的樣子：核准硬停後，下一次 band 重畫時「停在」那一行消失，tests/guard-preanswer.test.js 有一條鎖住這個時序。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（away-1.txt，163 行，末 40 行）：
+
+```text
+  ...
+# Subtest: the merge stays queued off land, without merge in the profile, and for any other merge
+ok 21 - the merge stays queued off land, without merge in the profile, and for any other merge
+  ---
+  duration_ms: 0.6483
+  type: 'test'
+  ...
+# Subtest: after the handover at land, this session's own land.js clean runs and no other deletion does
+ok 22 - after the handover at land, this session's own land.js clean runs and no other deletion does
+  ---
+  duration_ms: 0.6317
+  type: 'test'
+  ...
+# Subtest: through the hook, the profile lets land's merge and the own clean through after the handover
+ok 23 - through the hook, the profile lets land's merge and the own clean through after the handover
+  ---
+  duration_ms: 712.321
+  type: 'test'
+  ...
+# Subtest: through the hook, with land.integration pr, keep or unset the merge and the clean stay queued
+ok 24 - through the hook, with land.integration pr, keep or unset the merge and the clean stay queued
+  ---
+  duration_ms: 1522.1088
+  type: 'test'
+  ...
+# Subtest: a task with no pre-answer is left to the user's own rules whatever the profile says
+ok 25 - a task with no pre-answer is left to the user's own rules whatever the profile says
+  ---
+  duration_ms: 318.2193
+  type: 'test'
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 25
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4339.6779
+```
+
 ## 完成紀錄
 
 核准後第一次 PostToolUse 清掉 stopped. 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-06-00d40354)

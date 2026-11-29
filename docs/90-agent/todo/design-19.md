@@ -46,6 +46,53 @@ done:
 
 2026-11-24 2026-11-24 第五輪（task-20261124T130719）：任務一裡，users.md 第 0 步、direction.md 與 entryProblem 由 B1 組做；plan lint 的兩條（design 有 ## Situation 卻沒有 flow 表；## Situation 底下那一行裸的 budget: 沒有 task 用 **Budget:** 認領，認領的檔要是那個 task 的 Test:）、renderFileRefusal(file, claimed) 的 walk 檢查（每個認領的 flow 要有 walk F<n>: ok），以及 ledger.js complete／fix --render 用 lib/plantasks.js 的 flowsClaimed(plan, n) 把認領的 flow 傳進去，由 B2 組做。還沒做：task.js stage --render 走沒有 plan 的路線，不認領 flow；fankeel-plan skill 沒寫 **Budget:**，規則只在 lint 訊息裡；任務二；下一個 Station 分段讀取任務的實地驗收。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（design-19.txt，149 行，末 40 行）：
+
+```text
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 15853.5541
+
+$ node --test tests/skill-size.test.js
+TAP version 13
+# Subtest: input-check --skills lists every stage skill with its size
+ok 1 - input-check --skills lists every stage skill with its size
+  ---
+  duration_ms: 28.5311
+  type: 'test'
+  ...
+# Subtest: every SKILL.md has its own byte cap, and none grows past it
+ok 2 - every SKILL.md has its own byte cap, and none grows past it
+  ---
+  duration_ms: 6.5353
+  type: 'test'
+  ...
+# Subtest: design step 3 lives in mockup.md, and SKILL.md points at it once
+ok 3 - design step 3 lives in mockup.md, and SKILL.md points at it once
+  ---
+  duration_ms: 0.4615
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 139.9348
+```
+
 ## 完成紀錄
 
 plan lint 認得流程表與 budget 行，render walk 只看被認領的檔. 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-25-12404e2d)

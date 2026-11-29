@@ -16,6 +16,53 @@ done:
 開工前先定：預答自動走 Back to Build 的圈數上限（docs/90-agent/records/2026-11.md 記過預答 gate 無人看著跑了五輪）。
 完成條件：上述測試先紅後綠；五個 away 測試檔 36 則維持全綠；skills/fankeel-verify/SKILL.md 的紅 gate 順序與 isGate 認得的形狀一致。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（preanswer-1.txt，155 行，末 40 行）：
+
+```text
+  ...
+# Subtest: answering 每站照問 writes neither
+ok 20 - answering 每站照問 writes neither
+  ---
+  duration_ms: 100.9001
+  type: 'test'
+  ...
+# Subtest: a handover label answered at a stage other than the label's writes nothing
+ok 21 - a handover label answered at a stage other than the label's writes nothing
+  ---
+  duration_ms: 99.8485
+  type: 'test'
+  ...
+# Subtest: a route without plan hands over at design
+ok 22 - a route without plan hands over at design
+  ---
+  duration_ms: 104.9321
+  type: 'test'
+  ...
+# Subtest: the handover carries the project's preanswer.rules
+ok 23 - the handover carries the project's preanswer.rules
+  ---
+  duration_ms: 108.794
+  type: 'test'
+  ...
+# Subtest: a handover the registry cannot write says so on stderr and still exits 0 @slow
+ok 24 - a handover the registry cannot write says so on stderr and still exits 0 @slow
+  ---
+  duration_ms: 9474.0582
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11885.4836
+```
+
 ## 完成紀錄
 
 第一個選項是 Back to 某站的 gate 也能預答，同一站只預答一次，第二次停下來問人。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-10-2624ae72)

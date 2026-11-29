@@ -36,6 +36,53 @@ done:
 - 在 worktree 裡 `rm -rf x &` 不會被 SEGMENT 切開，單獨的 `&` 不是分隔符。
 - 免刪判斷改成白名單後，帶重導的 rm（`rm -rf /tmp/x 2>/dev/null`）、帶引號的路徑（`rm -rf "$TMP/x"`、`"/tmp/x"`）、worktree 內含 `\`、`*` 的路徑一律算 delete；要放行得另外決定怎麼解析。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（guard-8.txt，185 行，末 40 行）：
+
+```text
+  ...
+# Subtest: task.js stuck carries a merge, a launch or a push in its quoted --run without hitting it
+ok 25 - task.js stuck carries a merge, a launch or a push in its quoted --run without hitting it
+  ---
+  duration_ms: 0.3477
+  type: 'test'
+  ...
+# Subtest: a pre-answered task changing land.integration or land.push is the rules stop
+ok 26 - a pre-answered task changing land.integration or land.push is the rules stop
+  ---
+  duration_ms: 0.3973
+  type: 'test'
+  ...
+# Subtest: after the handover the deny names the layer that stopped it and what lifts it
+ok 27 - after the handover the deny names the layer that stopped it and what lifts it
+  ---
+  duration_ms: 0.4577
+  type: 'test'
+  ...
+# Subtest: the away queue and the present-user ask keep their words
+ok 28 - the away queue and the present-user ask keep their words
+  ---
+  duration_ms: 0.1076
+  type: 'test'
+  ...
+# Subtest: through the hook, the handover deny reads the profile it was stopped under
+ok 29 - through the hook, the handover deny reads the profile it was stopped under
+  ---
+  duration_ms: 287.8145
+  type: 'test'
+  ...
+1..29
+# tests 29
+# suites 0
+# pass 29
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 559.4596
+```
+
 ## 完成紀錄
 
 用 mktemp 建的暫存目錄、在同一行以 && 串接後 rm 掉的固定寫法重新放行，其他寫法照舊判成刪除。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-07-06b0ac9b)

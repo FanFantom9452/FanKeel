@@ -14,6 +14,36 @@ done:
 要做成：在 docs/90-agent/reference/sources.md 的 CONTROLLER-BUDGET-260921 與 LONG-TASK-PROJECTION-260921 兩列 Cited by 加 `docs/90-agent/judgements/2026-11-18-before-after-cost-stat.md`。
 完成條件：node --test tests/sources-doc.test.js 全綠。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（test-28.txt，23 行）：
+
+```text
+$ node --test tests/sources-doc.test.js
+TAP version 13
+# Subtest: every top-level report has exactly one row in docs/sources.md, and every row links a report that is there @docs
+ok 1 - every top-level report has exactly one row in docs/sources.md, and every row links a report that is there @docs
+  ---
+  duration_ms: 1.5317
+  type: 'test'
+  ...
+# Subtest: every docs/ page that cites a sources.md report is in that row's Cited by, and every Cited by path exists @docs
+ok 2 - every docs/ page that cites a sources.md report is in that row's Cited by, and every Cited by path exists @docs
+  ---
+  duration_ms: 1102.2633
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1184.2685
+```
+
 ## 完成紀錄
 
 sources.md 兩列報告的 Cited by 補上引用它們的判決與 TODO，sources-doc 測試轉綠。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-18-83c1dbf8)

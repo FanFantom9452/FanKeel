@@ -21,6 +21,53 @@ done:
 
 2026-11-15 task-20261115T061851：`scripts/suite.js` 紅燈時從 TAP 數失敗葉子，帶 `ETIMEDOUT` 的超過一半且至少 3 條就在結果行接上 ` — machine stall: <n> of <m> red tests hit a subprocess ETIMEDOUT; busiest now: <前三名行程>`，前三名取自一次 `scripts/stall.js snap`，suite.json 留在 `stall`（`tests/suite-stall.test.js`）。完成條件的後半由此滿足；連跑三次整套的前半在這輪 verify 量。元凶（雲端同步／防毒掃暫存目錄）還沒查。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（flaky-8.txt，57 行，末 40 行）：
+
+```text
+  ...
+# Subtest: stallLine names the counts and the busiest three, or why they are unknown
+ok 3 - stallLine names the counts and the busiest three, or why they are unknown
+  ---
+  duration_ms: 0.2614
+  type: 'test'
+  ...
+# Subtest: busiestNow runs stall.js snap on the tree and reads the first three of the record it names
+ok 4 - busiestNow runs stall.js snap on the tree and reads the first three of the record it names
+  ---
+  duration_ms: 2.295
+  type: 'test'
+  ...
+# Subtest: busiestNow: a snap that fails or names no readable file gives no processes and why
+ok 5 - busiestNow: a snap that fails or names no readable file gives no processes and why
+  ---
+  duration_ms: 0.7807
+  type: 'test'
+  ...
+# Subtest: main: a red run of three ETIMEDOUT leaves ends its text with the machine stall line @slow
+ok 6 - main: a red run of three ETIMEDOUT leaves ends its text with the machine stall line @slow
+  ---
+  duration_ms: 4177.0952
+  type: 'test'
+  ...
+# Subtest: --wait on a record carrying a stall prints the stall line from suite.json
+ok 7 - --wait on a record carrying a stall prints the stall line from suite.json
+  ---
+  duration_ms: 246.4401
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4542.9315
+```
+
 ## 完成紀錄
 
 suite.js 紅燈時若 ETIMEDOUT 占多數，結果行會標出機器卡住並列出最吃資源的三個行程，有測試鎖住；卡住的元凶還沒查。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-15-f0fcb7d0)

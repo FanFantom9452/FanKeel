@@ -16,6 +16,53 @@ done:
 已有的：tests/guard-preanswer.test.js:279 證明 land.integration=merge 時 landAllows 放行 land 的 merge 與自己的 clean。
 完成條件：表寫進 docs/90-agent/reference/ 下一頁（新頁在 docs/README.md 加一列）；每個不一致處有判決，判「改 hook」的各有一條測試證明 hook 依 profile 行事，測試檔名為 tests/hook-reads-profile.test.js。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（profile-5.txt，199 行，末 40 行）：
+
+```text
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3979.255
+
+$ node --test tests/hook-reads-profile.test.js
+TAP version 13
+# Subtest: every key in lib/profile.js KEYS has one row, and every row is a key
+ok 1 - every key in lib/profile.js KEYS has one row, and every row is a key
+  ---
+  duration_ms: 0.9917
+  type: 'test'
+  ...
+# Subtest: every file a row cites still names its key, and the cited line is inside the file
+ok 2 - every file a row cites still names its key, and the cited line is inside the file
+  ---
+  duration_ms: 21.5403
+  type: 'test'
+  ...
+# Subtest: a ruling that is not 一致 links a TODO entry that is on disk
+ok 3 - a ruling that is not 一致 links a TODO entry that is on disk
+  ---
+  duration_ms: 0.7013
+  type: 'test'
+  ...
+# Subtest: the stage.agents section names the value it set and the measurement it rests on
+ok 4 - the stage.agents section names the value it set and the measurement it rests on
+  ---
+  duration_ms: 0.2164
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 103.1894
+```
+
 ## 完成紀錄
 
 profile-keys.md 列出每個 profile 鍵由哪條規則讀，並有測試鎖住。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-17-857d9661)

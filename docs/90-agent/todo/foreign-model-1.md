@@ -28,6 +28,53 @@ done:
 
 2026-11-25 冷讀第二輪補充：來源標記寫模型、廠商與走哪條路（other-cli-subscription.md:194），不只模型與主機。區網另一台雖然離開這台電腦、走明文 http，仍在自己的機器上（other-model-experiment.md:165）。這張是 ready 而不是 watch，因為使用者說的 WATCH 指 Gemini 與 Codex，開源自架的部分「可以做做看」。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（foreign-model-1.txt，114 行，末 40 行）：
+
+```text
+ok 11 - foreign.send: a prompt carrying a key shape or a listed word sends nothing
+  ---
+  duration_ms: 6.7492
+  type: 'test'
+  ...
+# Subtest: foreign.send: a host that is not this machine is refused without confirm, and asked with it
+ok 12 - foreign.send: a host that is not this machine is refused without confirm, and asked with it
+  ---
+  duration_ms: 2.2252
+  type: 'test'
+  ...
+# warning: in the working copy of 'a.js', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'a.js', LF will be replaced by CRLF the next time Git touches it
+# Subtest: security-local: a diff carrying a key shape exits non-zero, sends nothing and writes nothing @slow
+ok 13 - security-local: a diff carrying a key shape exits non-zero, sends nothing and writes nothing @slow
+  ---
+  duration_ms: 602.9539
+  type: 'test'
+  ...
+# Subtest: security-local: a lan url without --confirm is refused before any connection @slow
+ok 14 - security-local: a lan url without --confirm is refused before any connection @slow
+  ---
+  duration_ms: 501.3768
+  type: 'test'
+  ...
+# Subtest: foreign.send: a ledger row that cannot be written says so on stderr
+ok 15 - foreign.send: a ledger row that cannot be written says so on stderr
+  ---
+  duration_ms: 1.7372
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4056.8717
+```
+
 ## 完成紀錄
 
 外部模型改走新的 foreign 傳輸模組，有逾時，送出前會遮蔽並確認；security-local 也改用它，測試全綠。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-25-efc6564f)
