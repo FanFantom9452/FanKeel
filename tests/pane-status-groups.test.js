@@ -45,7 +45,7 @@ test('a group whose agent still runs is marked running, and English says build a
     const running = [Object.assign({}, GROUPS[0], { end: null }), GROUPS[1]];
     const total = { done: 2, total: 3, ms: 50 * MIN, tokens: 1200500, usd: 3.1 };
     const rows = body(status(m, { groups: running, total, lang: 'en' }));
-    assert.equal(rows[0], '▾ tasks 2/3');
+    assert.equal(rows[0], '▾ plan steps 2/3');
     assert.match(rows[1], /^build .* 2 \/ 3$/);
     assert.equal(rows[2], '◉ a-data 1/2 · 50 min · 1.2M tok · $3.10');
     assert.equal(rows[4], 'total 0h50m · 1.2M tok · $3.10');

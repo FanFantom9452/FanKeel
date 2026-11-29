@@ -10,7 +10,7 @@ type Target = { x: number; y: number; w: number; h: number; name: string; key?: 
 // The targets the layer was last drawn with, by surface: its listeners are set once, on the first draw, and a redraw
 // can hand it others (the foot gains the station button when one comes up).
 const LATEST = new WeakMap<object, Target[]>()
-export default function Hit(props: { id: string; columns: number; rows: number; targets?: Target[] }, surface: any) {
+export default function Hit(props: { id: string; columns: number; rows: number; targets?: Target[]; probe?: boolean }, surface: any) {
   const { Box, Text } = surface.elements
   const targets = props.targets ?? []
   LATEST.set(surface, targets)
@@ -30,9 +30,10 @@ export default function Hit(props: { id: string; columns: number; rows: number; 
         return
       }
       const at = e.type === 'leave' ? -1 : under(e.x, e.y)
-      if (at === over) return
+      // The probe reads the cell under the pointer, so it posts on every move, not only on a change of target.
+      if (at === over && !props.probe) return
       over = at
-      surface.post({ id: props.id, hover: at })
+      surface.post(props.probe ? { id: props.id, hover: at, x: e.x, y: e.y, fine: e.fine } : { id: props.id, hover: at })
     })
     // Not every surface hands a Client its keys: where none does, the layer takes the pointer alone.
     if (typeof surface.onKey === 'function') {

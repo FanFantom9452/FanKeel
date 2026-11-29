@@ -433,7 +433,7 @@ test('paneParts on a folded route draws no ring, only its head, and keeps the ma
         const kept = parts.filter((p) => 'rows' in p).flatMap((p) => p.rows).map((r) => r.segs.map((seg) => seg.text).join(''));
         const head = client ? parts.findIndex((p) => p.id === 'fold-route') : -1;
         if (client) assert.ok(head >= 0 && 'source' in parts[head], 'client true: no route head Svg');
-        else assert.ok(kept.some((t) => t.includes('▸') && t.includes('4/6 build')), 'client false: no folded route head row');
+        else assert.ok(kept.some((t) => t.includes('▸') && t.includes('4/6 站 build')), 'client false: no folded route head row');
         assert.ok(kept.some((t) => /主對話 · opus 5\.5/.test(t)), `client ${client}: the main row is gone`);
         assert.ok(!kept.some((t) => t.includes('survey')), `client ${client}: a route row was drawn`);
     }

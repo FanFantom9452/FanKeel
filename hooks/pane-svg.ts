@@ -1504,3 +1504,15 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
   return parts
 }
 
+
+// The probe's ruler (FANKEEL_PANE_PROBE): `rows` stripes of `cellPx` px, explicit width and height so the engine does
+// not scale it to its slot; from a screenshot, stripe px ÷ cells is the real cell height.
+export function rulerSvg(rows: number, cellPx = 16): string {
+  const width = 40
+  const stripes = []
+  for (let i = 0; i < rows; i++) {
+    stripes.push(`<rect x="0" y="${i * cellPx}" width="${width}" height="${cellPx}" fill="${i % 2 ? '#888' : '#ccc'}"/>`)
+    if (i % 5 === 0) stripes.push(`<text x="2" y="${i * cellPx + cellPx - 4}" font-size="10" fill="#000">${i}</text>`)
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${rows * cellPx}" viewBox="0 0 ${width} ${rows * cellPx}">${stripes.join('')}</svg>`
+}

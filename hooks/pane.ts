@@ -22,13 +22,16 @@ import { agentRan, agentStart, agentTree, orderAgents, workflowNode, agentTokens
 import type { Ran, Spend, Calls, SpendCats } from './pane-agents.ts'
 import type { AgentFile, AgentNode } from './pane-agents.ts'
 // @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
-import { paneParts, tabsSvg, tabCounts, hitAt, cellsOf } from './pane-svg.ts'
+import { paneParts, tabsSvg, tabCounts, hitAt, cellsOf, rulerSvg } from './pane-svg.ts'
 import type { Act, Hit, Mark } from './pane-svg.ts'
 // @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { say, langAt } from './pane-lang.ts'
 // @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { limitRow, appendRow, accountOf } from './pane-limits.ts'
 import type { Lang } from './pane-lang.ts'
+// @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
+import { stepsOf } from './pane-steps.ts'
+import type { Step } from './pane-steps.ts'
 
 // The fankeel mod's drawing: the Pane, on the terminal and Claude Desktop. It opens itself when the session starts
 // /fankeel init or owns a task, and is never closed by the mod; /fankeel-panel toggles it. Since 2026-11-17 (F12)
@@ -52,6 +55,9 @@ type Seen = {
   context: Context | null
   limits: Limit[]
   plan: PlanInfo | null
+  // The session's own step list (stepsOf over $.session.messages()), read only while there is no plan: null when it
+  // listed none, 'unread' when the messages could not be read.
+  steps: Step[] | null | 'unread'
   // pane-31: the groups of an index-plus-groups build this task runs (groupsOf), null where it runs fewer than two.
   groups: PlanGroup[] | null
   // Whether Remote Control is connected, from Claude Code's own session file; null where that cannot be read (remoteOf).
@@ -93,10 +99,10 @@ type Seen = {
 // session's own registry file, the pending file and the ledger are read every tick.
 type Cache = Map<string, { stamp: string; value: unknown }>
 
-const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, groups: null, remote: null, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], picks: [], survey: null, model: null, effort: null, spend: null, lang: 'zh', root: '' })
+const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, steps: null, groups: null, remote: null, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], picks: [], survey: null, model: null, effort: null, spend: null, lang: 'zh', root: '' })
 
 // The last message each silent catch logged: the tick runs four times a second, and a failure that stays is said once.
-type Logged = { context: string; plan: string; groups: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; remoteRun: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string; survey: string; todoFile: string }
+type Logged = { context: string; plan: string; groups: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; remoteRun: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; steps: string; paneFile: string; main: string; survey: string; todoFile: string }
 
 // A registry file that is there and does not parse: told apart so `tick` can wait it out for a while, then give up on it.
 class Unreadable extends Error {}
@@ -283,7 +289,7 @@ async function writePane($: EngineInterface, seen: Seen, at: number, logged: Log
   if (!seen.entry || !seen.root) return
   try {
     const input: StatusInput = {
-      id: seen.id, entry: seen.entry, others: seen.others, plan: seen.plan, groups: seen.groups, total: seen.groups ? groupTotals(seen.groups, at) : null, cols: PANE_COLS, room: 0, now: at, probe: seen.probe,
+      id: seen.id, entry: seen.entry, others: seen.others, plan: seen.plan, steps: seen.steps, groups: seen.groups, total: seen.groups ? groupTotals(seen.groups, at) : null, cols: PANE_COLS, room: 0, now: at, probe: seen.probe,
       gateAt: seen.pending ? (seen.pending.at ?? at) : openGateAt(seen.entry), agents: seen.agents, shells: seen.shells, station: seen.station,
       todos: seen.todos, picks: seen.picks, pkey: seen.pkey, lang: seen.lang, limits: overviewLimits(seen.context, seen.limits), remote: seen.remote,
     }
@@ -365,6 +371,27 @@ export async function planOf($: EngineInterface, root: string, entry: Entry, cac
     if (own !== null) return null
   }
   return null
+}
+
+// The session's own step list, parsed again only when its message count moved; 'unread' when messages() throws, says
+// deny or gives no list.
+export async function stepsFor($: EngineInterface, id: string, cache: Cache, logged: Logged): Promise<Step[] | null | 'unread'> {
+  try {
+    const messages: unknown = await $.session.messages()
+    if (!Array.isArray(messages)) throw new Error('messages() gave no list')
+    const key = `steps:${id}`
+    const stamp = String(messages.length)
+    let hit = cache.get(key)
+    if (!hit || hit.stamp !== stamp) {
+      hit = { stamp, value: stepsOf(messages) }
+      cache.set(key, hit)
+    }
+    logged.steps = ''
+    return hit.value as Step[] | null
+  } catch (err) {
+    logOnce($, logged, 'steps', `fankeel pane: session steps unreadable, ${String(err)}`)
+    return 'unread'
+  }
 }
 
 // pane-31: one group of an index-plus-groups build (skills/fankeel-plan, "Splitting a plan that will not fit"): its
@@ -1184,6 +1211,7 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   const { context, limits } = await contextOf($, logged, found)
   await recordLimits($, found.root, id, found.entry, limits, logged)
   const plan = await planOf($, found.root, entry, cache, logged)
+  const steps = plan ? null : await stepsFor($, id, cache, logged)
   const probe = await probeOf($)
   const remote = await remoteOf($, entry, id, cache, logged)
   const { nodes: agents, spent } = await agentsOf($, entry, id, found.root, cache, logged)
@@ -1209,7 +1237,7 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   } catch (err) {
     logOnce($, logged, 'model', `fankeel pane: session model unreadable, ${String(err)}`)
   }
-  return { id, entry, init: false, others, pending, context, limits, plan, groups, remote, probe, agents, main, spend, shells: [], station, pkey, todos, picks, survey, model, effort: null, lang: 'zh', root: found.root }
+  return { id, entry, init: false, others, pending, context, limits, plan, steps, groups, remote, probe, agents, main, spend, shells: [], station, pkey, todos, picks, survey, model, effort: null, lang: 'zh', root: found.root }
 }
 
 // How often the running shells' output files are read again: `$.fs.read` takes a file whole, and a suite's output grows every tick.
@@ -1286,6 +1314,8 @@ type State = {
   // The target the pointer is over and the one a left press holds down, by hit layer id and index (hooks/pane-tabs.ts
   // posts them), handed to the drawing as hooks/pane-svg.ts Mark: memory only.
   mark: Mark
+  // The last cell a probe-mode hit layer reported the pointer in, with the sub-cell `fine` where the terminal has it.
+  pointer: { x: number; y: number; fine: unknown } | null
   // The station button's press still opening (StatusInput.opening): that press's number, 0 for none; `openSeq` numbers
   // the presses, so an earlier press's timer coming due during a later one leaves it alone. Memory only.
   opening: number
@@ -1312,6 +1342,17 @@ function remark($: EngineInterface, state: State, which: keyof Mark, to: Mark['h
   if (was === to || (was && to && was.id === to.id && was.at === to.at)) return
   state.mark = { ...state.mark, [which]: to }
   $.ui.invalidate('ui.render')
+}
+
+// The probe's ruler: a column of row numbers, the explicit-size stripes beside it, and a Client over both that reports the
+// cell under the pointer. `hits` gets an empty list under its id so ui.message lets the posts through.
+function rulerOf(Box: any, Text: any, Svg: any, Client: any, hits: Map<string, Hit[]>, rows: number) {
+  hits.set('ruler', [])
+  const numbers = Array.from({ length: rows }, (_, i) => h(Text, { key: `n${i}` }, String(i).padStart(2)))
+  return h(Box, { key: 'ruler', flexDirection: 'row', width: 44, height: rows },
+    h(Box, { flexDirection: 'column', width: 3 }, ...numbers),
+    h(Svg, { source: rulerSvg(rows), alt: 'probe ruler' }),
+    h(Box, { position: 'absolute', top: 0, left: 0 }, h(Client, { key: 'hit-ruler', module: './pane-tabs.ts', props: { id: 'ruler', columns: 44, rows, targets: [], probe: true }, width: 44, height: rows })))
 }
 
 // An unplaced pane (narrow terminal) is registered but not drawn: not open.
@@ -1350,7 +1391,7 @@ async function tick($: EngineInterface, state: State): Promise<void> {
     next.todoEntry = next.entry && state.todo.open ? await todoFileOf($, next.pkey, state.todo.open, state.cache, state.logged) : undefined
     const minute = Math.floor(clock / 60000)
     const second = next.pending ? Math.floor(clock / 1000) : 0
-    const now = JSON.stringify([next.entry, next.others, next.context, next.limits, next.plan, next.groups, next.remote, next.probe, next.agents, next.main ?? null, next.spend, next.shells, next.station, next.pkey, next.todos, next.picks, next.survey, next.todoEntry ?? null, next.model, next.effort, next.lang, minute, second])
+    const now = JSON.stringify([next.entry, next.others, next.context, next.limits, next.plan, next.steps, next.groups, next.remote, next.probe, next.agents, next.main ?? null, next.spend, next.shells, next.station, next.pkey, next.todos, next.picks, next.survey, next.todoEntry ?? null, next.model, next.effort, next.lang, minute, second])
     // The opens and closes have their own memory, `edge`, which moves only when they all went through: a rejected
     // one is met again next tick as the same edge, while `seen` and the redraw below never wait on them.
     try {
@@ -1379,8 +1420,8 @@ async function tick($: EngineInterface, state: State): Promise<void> {
 export const register: Register = (on) => {
   const state: State = {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
-    logged: { context: '', plan: '', groups: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', remoteRun: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '', survey: '', todoFile: '' },
-    folded: {}, collapsed: [], shells: [], shellAt: 0, tasksDir: '', tab: 'overview', hits: new Map(), mark: { hover: null, down: null }, opening: 0, openSeq: 0,
+    logged: { context: '', plan: '', groups: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', remoteRun: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', steps: '', paneFile: '', main: '', survey: '', todoFile: '' },
+    folded: {}, collapsed: [], shells: [], shellAt: 0, tasksDir: '', tab: 'overview', hits: new Map(), mark: { hover: null, down: null }, pointer: null, opening: 0, openSeq: 0,
     spendSel: null, remoteOpening: 0, remoteSeq: 0, remoteRefused: null, swept: false, todo: { open: null, cur: null, group: null },
   }
 
@@ -1444,6 +1485,11 @@ export const register: Register = (on) => {
     const id = d && typeof d.id === 'string' ? d.id : null
     const hits = id !== null && (!e.element || e.element === `hit-${id}`) ? state.hits.get(id) : undefined
     if (d && id !== null && hits) {
+      const f = (d as { fine?: unknown }).fine
+      if (state.seen.probe && typeof d.x === 'number' && typeof d.y === 'number' && typeof d.hover === 'number' && (!state.pointer || state.pointer.x !== d.x || state.pointer.y !== d.y || JSON.stringify(state.pointer.fine) !== JSON.stringify(f))) {
+        state.pointer = { x: d.x, y: d.y, fine: f }
+        $.ui.invalidate('ui.render')
+      }
       const x = typeof d.x === 'number' ? d.x : null
       const y = typeof d.y === 'number' ? d.y : null
       let act: Act | null = null
@@ -1488,12 +1534,13 @@ export const register: Register = (on) => {
       entry: seen.entry,
       others: seen.others,
       plan: seen.plan,
+      steps: seen.steps,
       groups: seen.groups,
       total: seen.groups ? groupTotals(seen.groups, now) : null,
       cols,
       room,
       now,
-      probe: seen.probe,
+      probe: seen.probe && e.surface === 'desktop' ? `${seen.probe} · hover ${state.pointer ? `${state.pointer.x},${state.pointer.y} ${JSON.stringify(state.pointer.fine ?? null)}` : '-'} · ${cols}×${room}` : seen.probe,
       gateAt: seen.pending ? (seen.pending.at ?? now) : openGateAt(seen.entry),
       agents: seen.agents,
       shells: seen.shells,
@@ -1560,8 +1607,9 @@ export const register: Register = (on) => {
           if (part.hits && part.id && part.cells) return [layer(part.id, part.source, part.alt, part.cells, part.hits)]
           return [h(Svg, { source: part.source, alt: part.alt })]
         })
+        const ruler = seen.probe ? [rulerOf(Box, Text, Svg, Client, hits, room)] : []
         state.hits = hits
-        return h(Box, { flexDirection: 'column' }, ...head, ...parts) as RenderElement
+        return h(Box, { flexDirection: 'column' }, ...head, ...parts, ...ruler) as RenderElement
       } catch (err) {
         logOnce($, state.logged, 'paneSvg', `fankeel pane: Pane Svg not drawn, ${String(err)}`)
       }

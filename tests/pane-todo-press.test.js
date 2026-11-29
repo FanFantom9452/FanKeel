@@ -216,16 +216,21 @@ async function pageParts() {
         '<body><main data-block="pane-todo">' + frames + '</main>' + (frames.includes('pane-todo-press') ? SCRIPT : '') + '</body></html>';
     const html = doc('Pane TODO 分頁',
         frame('pane-todo-loading', { survey: null }) +
-        frame('pane-todo-list', {}) +
+        frame('pane-todo-list', { survey: p.surveyNext(sv.parseSurvey(THREE), entry.route) }) +
         frame('pane-todo-reads', { folded: { survey: true } }) +
         frame('pane-todo-detail', opened) +
-        frame('pane-todo-groups', { survey: p.surveyNext(sv.parseSurvey(THREE), entry.route) }) +
         frame('pane-todo-empty', { survey: EMPTY }) +
         frame('pane-todo-notes', { tab: 'tasks', entry: NOTES }) +
         press +
         frame('pane-todo-extreme', { survey: EXTREME }));
     const empty = doc('Pane TODO 分頁 — 空', frame('pane-todo-empty', { survey: EMPTY }));
-    return { html, empty };
+    // The tasks tab with no plan (render-verdict F1 Q3): the session's own steps under 本站步驟, and the unread state.
+    const STEPS = [{ content: '讀 pane-status.ts 的任務分頁', status: 'completed' }, { content: '改用詞表', status: 'completed' },
+        { content: '接上本站步驟', status: 'in_progress' }, { content: '補測試', status: 'pending' }, { content: '跑 pane 測試', status: 'pending' }];
+    const stepped = (steps) => frame('pane-tasks-steps', { tab: 'tasks', entry: Object.assign({}, entry, { stage: 'build', notes: [] }), steps });
+    const tasks = doc('Pane 任務分頁 — 本站步驟', stepped(STEPS));
+    const unread = doc('Pane 任務分頁 — 讀不到步驟', stepped('unread'));
+    return { html, empty, tasks, unread };
 }
 
 test('writes the pane-todo page render.json names: the list, a TODO opened from it, survey reading, and pane-33\'s frames', async () => {
@@ -241,14 +246,14 @@ test('writes the pane-todo page render.json names: the list, a TODO opened from 
     fs.writeFileSync(file, html);
     assert.ok(page.states && page.states.empty, 'pane-todo declares its empty state');
     fs.writeFileSync(path.resolve(path.join(root, '.fankeel'), page.states.empty), empty);
-    assert.match(fs.readFileSync(file, 'utf8'), /survey 挑的這輪任務/);
+    assert.match(fs.readFileSync(file, 'utf8'), /本輪 TODO/);
     assert.match(html, /survey 讀取中…/);
     assert.ok(html.indexOf('data-block="pane-todo-loading"') < html.indexOf('data-block="pane-todo-detail"'), 'the loading frame is above the tall frames');
     const reads = html.slice(html.indexOf('data-block="pane-todo-reads"'));
     assert.ok(reads.includes('lib/todo.js — STATES 與 done 的寫法') && reads.includes('scripts/todo-check.js — 哪條檢查擋'), 'the reads fold is open, its rows listed with their reasons');
     assert.ok(html.includes('.pane{width:100%;max-width:328px}') && html.includes('max-width:100%;height:auto'), 'the pane and its drawings yield to a narrow viewport');
-    for (const chip of ['要你決定 2', '等 1', '保留 1']) assert.ok(html.includes(chip), chip + ' on the page');
-    assert.match(html, /‹ 回到 TODO 清單/);
+    for (const chip of ['要你決定 2', '在等別的 1', '先不做 1']) assert.ok(html.includes(chip), chip + ' on the page');
+    assert.match(html, /‹ 回到 TODO 分頁/);
     for (const name of ['pane-todo-empty', 'pane-todo-notes', 'pane-todo-press', 'pane-todo-extreme']) assert.ok(html.includes('data-block="' + name + '"'), name + ' frame on the page');
     assert.ok(empty.includes('data-block="pane-todo"') && empty.includes('data-block="pane-todo-empty"') && empty.includes('<svg'), 'the empty-state file has the ready selector\'s svg');
     const notes = html.slice(html.indexOf('data-block="pane-todo-notes"'), html.indexOf('data-block="pane-todo-press"'));
@@ -257,6 +262,24 @@ test('writes the pane-todo page render.json names: the list, a TODO opened from 
     assert.match(pressed, /<button type="button" data-action="open-todo" data-id="todo-12"/, 'the first button is the first pick');
     assert.ok(pressed.includes('完成條件：12 條都關掉'), 'the open half holds the first pick\'s detail');
     assert.match(html, /e\.key==="Escape"/);
+});
+
+test('writes the pane-tasks-steps page render.json names: the tasks tab with no plan shows 本站步驟, and its unread state', async () => {
+    const { tasks, unread } = await pageParts();
+    const root = path.join(__dirname, '..');
+    const conf = JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'render.json'), 'utf8'));
+    const page = conf.pages.find((x) => x.name === 'pane-tasks-steps');
+    assert.ok(page, 'render.json has a pane-tasks-steps page');
+    assert.equal(page.url, 'build/pane-tasks/index.html');
+    assert.deepEqual(page.states, { error: 'build/pane-tasks/unread.html' });
+    assert.equal(page.ready, '[data-block="pane-todo"] svg');
+    fs.mkdirSync(path.join(root, '.fankeel', 'build', 'pane-tasks'), { recursive: true });
+    fs.writeFileSync(path.resolve(path.join(root, '.fankeel'), page.url), tasks);
+    fs.writeFileSync(path.resolve(path.join(root, '.fankeel'), page.states.error), unread);
+    assert.ok(tasks.includes('data-block="pane-tasks-steps"') && tasks.includes('<svg'), 'the steps page draws');
+    assert.ok(tasks.includes('本站步驟 做完 2/5 步'), 'the head counts done of all');
+    assert.ok(tasks.includes('接上本站步驟'), 'the doing step is listed');
+    assert.ok(unread.includes('這個 session 讀不到步驟清單') && !unread.includes('本站步驟 做完'), 'the unread state says so and has no block');
 });
 
 test('pane-33: render.json shoots pane-todo at 412, its empty state, and one press on the first pick then Esc', async () => {
@@ -332,7 +355,7 @@ test('pane.ts pressed: a press on a pick opens that TODO whole, and the back row
     await r.open('todo-12');
     const open = await r.drawn();
     assert.ok(open.includes('完成條件：12 條都關掉') && !open.includes('關掉 ask-5'), 'the TODO is shown whole, in place of the list');
-    const back = (await r.layer('survey')).targets.findIndex((t) => t.name.includes('回到 TODO 清單'));
+    const back = (await r.layer('survey')).targets.findIndex((t) => t.name.includes('回到 TODO 分頁'));
     assert.equal(back, 0, 'the back row is the first target');
     await r.send('survey', { at: back });
     const list = await r.drawn();
@@ -447,10 +470,10 @@ test('pane.ts pressed: a TODO file in three sections opens with its ## 驗收 it
     assert.ok(!open.includes('## 驗收'), 'the 驗收 heading is not drawn as a body line');
 });
 
-test('a survey with three groups lists 要你決定, 等 and 保留 each with its count', async () => {
+test('a survey with three groups lists 要你決定, 在等別的 and 先不做 each with its count', async () => {
     const m = await hook('pane-status.ts');
     const sv = await hook('pane-survey.ts');
     const survey = (await hook('pane.ts')).surveyNext(sv.parseSurvey(THREE), entry.route);
     const list = words(m.statusRows(base({ survey })), 'survey');
-    assert.ok(list.includes('▸ 要你決定 2') && list.some((t) => /^▸ 等 1/.test(t)) && list.some((t) => /^▸ 保留 1/.test(t)), list.join(' | '));
+    assert.ok(list.includes('▸ 要你決定 2') && list.some((t) => /^▸ 在等別的 1/.test(t)) && list.some((t) => /^▸ 先不做 1/.test(t)), list.join(' | '));
 });

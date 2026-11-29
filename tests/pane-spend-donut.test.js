@@ -207,9 +207,9 @@ test('TODO 0: an empty ring with 0 in the centre and one line, no arcs and no hi
 test('TODO narrow: the head aside goes where it does not fit, the four rows stay', async () => {
     const { todoSvg } = await load('pane-svg');
     const list = todos(1, 0, 0, 1);
-    assert.ok(words(todoSvg(list, 'F:/ws', true, 41, 'zh').source).includes('這個專案的待辦'));
+    assert.ok(words(todoSvg(list, 'F:/ws', true, 41, 'zh').source).includes('整個專案，不只本輪'));
     const narrow = words(todoSvg(list, 'F:/ws', true, 24, 'zh').source);
-    assert.ok(!narrow.includes('這個專案的待辦'));
+    assert.ok(!narrow.includes('整個專案，不只本輪'));
     for (const w of ['可做', '待決定', '卡住', '觀察']) assert.ok(narrow.includes(w), w);
 });
 
