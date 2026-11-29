@@ -107,7 +107,7 @@ the set:
 | `<config dir>/sessions/<pid>.json`, its `cwd`, walked up, for every config dir the station reads (below) | every registry a running session is in, whether or not it has started a task |
 | the directory the command runs in, walked up — at `SessionEnd`, the ending session's own launch directory | the registry in front of you, including the one whose session is leaving the running set at that moment |
 | the registry the caller is writing into — a `task.js` verb's own | the one registry a verb can be sure of, whether or not anything else still points at it: `hideBadge` clears the lead before the page is written |
-| the first run, when there is no `roots.json` at all | one walk of every drive, under a five-second budget, on the default form only — `serve`, `--forget` and `--json` return before the check, so a first `serve` or `--json` on a machine sees only what the leads and running sessions point at. What stops it repeating is the file itself: `main()` (`scripts/station.js:1979`, `function main() {`) runs the walk only when `roots.json` is absent, and every `write()` creates it. It runs from the CLI only (`scripts/station.js:294`, `function autoScan() {`) and never from `write()` — the hook calls `write()` only when no station serves (`hooks/inject.js:163`, `The page, written only where no station serves it`; `FANKEEL_SERVE=off` or a failed start), and a walk this long inside a hook would stall the prompt that triggered it |
+| the first run, when there is no `roots.json` at all | one walk of every drive, under a five-second budget, on the default form only — `serve`, `--forget` and `--json` return before the check, so a first `serve` or `--json` on a machine sees only what the leads and running sessions point at. What stops it repeating is the file itself: `main()` (`scripts/station.js:2004`, `function main() {`) runs the walk only when `roots.json` is absent, and every `write()` creates it. It runs from the CLI only (`scripts/station.js:294`, `function autoScan() {`) and never from `write()` — the hook calls `write()` only when no station serves (`hooks/inject.js:163`, `The page, written only where no station serves it`; `FANKEEL_SERVE=off` or a failed start), and a walk this long inside a hook would stall the prompt that triggered it |
 | `--scan <dir>` | a one-off walk of `<dir>`, eight levels deep, skipping `node_modules`, `.git` and dot-directories, under a sixty-second budget — a directory somebody named gets longer than one nobody asked about. What it finds is remembered, so it is run once per drive |
 | `--root <dir>` | anything else |
 | `--forget <dir>` | a remembered root a person tells the page to stop tracking |
@@ -218,13 +218,13 @@ when none of its models is in the price table
 `lib/station.js:1298`, `agentUsd: s.agentCost && s.agentCost.priced.length ? s.agentCost.usd : 0,`).
 How a page shows them is its own choice, and the old page's single `cost(s)` total is gone:
 工作's task card adds the two as 這個任務花了 (`costOf`, `station-ui/src/lib/sessions.ts:21`, `export const costOf = (s: Sess) => (s.usd || 0) + (s.agentUsd || 0);`,
-drawn at `station-ui/src/components/Work.tsx:341`, `<div data-fact="usd"><dt>這個任務花了</dt>`),
+drawn at `station-ui/src/components/Work.tsx:484`, `<div data-fact="usd"><dt>這個任務花了</dt>`),
 and the phone page's 回顧 list prints the `usd` that `mobile.json` hands it (`station-ui/src/components/Mobile.tsx:350`, `{' · ' + hhmm(d.at) + ' · ' + (usd(d.usd) ?? '—')}`):
 a stage row's window, and for an ended task the two already added by the server (`lib/mobile.js:221`, `usd: own === null && theirs === null ? null : (own || 0) + (theirs || 0),`).
-The old page's `sessionHeadHtml` became `Head` (`station-ui/src/components/Session.tsx:144`, `function Head({ s, steps, stoppedAt, nonce, onStopped }`),
-which adds the two as well (`station-ui/src/components/Session.tsx:190`, `const cost = (s.usd ?? 0) + (s.agentUsd ?? 0);`), on the old session page, of which 工作 draws only tab bodies (see The session page, below).
+The old page's `sessionHeadHtml` became `Head` (`station-ui/src/components/Session.tsx:149`, `function Head({ s, steps, stoppedAt, nonce, onStopped }`),
+which adds the two as well (`station-ui/src/components/Session.tsx:195`, `const cost = (s.usd ?? 0) + (s.agentUsd ?? 0);`), on the old session page, of which 工作 draws only tab bodies (see The session page, below).
 An unpriced model is not a zero: the task card draws a dash when there is nothing to add
-(`station-ui/src/components/Work.tsx:341`, `{usd(costOf(s)) ?? '—'}`).
+(`station-ui/src/components/Work.tsx:484`, `{usd(costOf(s)) ?? '—'}`).
 
 The old page's `kpiHtml` is now 回顧 › 花費, `SpendTab` (`station-ui/src/components/Spend.tsx:309`, `export function SpendTab({ data: review, range, page }`), in the review bundle.
 It has three views, 組成, 每天 and 用量與額度, and `?view=` opens one (`station-ui/src/components/Spend.tsx:233`, `const VIEWS: [View, string][] = [['comp', '組成'], ['day', '每天'], ['use', '用量與額度']];`).
@@ -268,7 +268,7 @@ that loop is keyed by the raw profiles directory rather than by pkey —
 `write()`'s detail-file loop described below
 (`lib/station.js:1601`, `if (hidden.has(pkeyOf(r, s))) continue;`), and `--json`'s own pass
 outside this file
-(`scripts/station.js:2001`, `r.sessions = r.sessions.filter((s) => !hidden.has(station.pkeyOf(r, s)));`).
+(`scripts/station.js:2028`, `r.sessions = r.sessions.filter((s) => !hidden.has(station.pkeyOf(r, s)));`).
 There is no trace on
 the page that a project was left out: no count, no note on the footer. `station.js`'s own text
 summary — not the served page — does print how many projects it excluded
@@ -300,7 +300,7 @@ A session with no route yet draws 初始化中 on 現在
 Time per stage is drawn where it is a row: 經過 gives each stage-start row its 耗時 up to the next stage or the last request
 (`station-ui/src/lib/detail.ts:129`, `took: num(e.t) && num(end) ? took(end - e.t) : null, usd: stageUsd(e.stage)`),
 and each step on the old session page's rail adds up its `stages` windows into its own 耗時
-(`station-ui/src/components/Session.tsx:52`, `const took = mine.length ? mine.reduce((n, g) => n + g.to - g.from, 0) : null;`). The old third column `等你`, the share of a stage's minutes spent at a gate, has no v2 counterpart.
+(`station-ui/src/components/Session.tsx:57`, `const took = mine.length ? mine.reduce((n, g) => n + g.to - g.from, 0) : null;`). The old third column `等你`, the share of a stage's minutes spent at a gate, has no v2 counterpart.
 
 A stage's dollar figure needs `spend`, which the leave hook writes once, at
 session end (`hooks/leave.js:64`, `const spend = {};`) — a live session does not have it yet, and no session that ended
@@ -319,14 +319,14 @@ A session opens in 工作, `#/work/<id>/<tab>`, and the old `#/s/<id>/<tab>` par
 (`station-ui/src/lib/route.ts:67`, `return rest[0] ? work(rest[0], TO_NEW[rest[1]] ?? rest[1], rest.slice(2)) : to('now', 'now');`).
 The centre tabs are 任務卡, 工作's own card, then the registered ones: diff, only while a file is open, Gate, 派工, 經過 and 對話
 (`station-ui/src/lib/worktabs.ts:8`, `export type WorkTabKey = 'diff' | 'gate' | 'dispatch' | 'trail' | 'chat';`). No tab is 任務卡
-(`station-ui/src/components/Work.tsx:362`, `const asked = p.route.tab ?? 'card';`), and a word no tab registered falls back to it (`station-ui/src/components/Work.tsx:364`, `const tab = asked === 'card' || workTab(asked) ? asked : 'card';`).
+(`station-ui/src/components/Work.tsx:501`, `const asked = p.route.tab ?? 'card';`), and a word no tab registered falls back to it (`station-ui/src/components/Work.tsx:503`, `const tab = asked === 'card' || workTab(asked) ? asked : 'card';`).
 `#/s/<id>/gate` opens the Gate tab, `GateTab`, which draws the gate page's screen
-(`station-ui/src/components/GatePage.tsx:503`, `export function GateTab({ s, p, head = false }`). A held gate is answered there, in the `gate-card`
-(`station-ui/src/components/GatePage.tsx:703`, `<section data-block="gate-card"`): 送出 holds the answer for `HOLD_MS` and
+(`station-ui/src/components/GatePage.tsx:558`, `export function GateTab({ s, p, head = false }`). A held gate is answered there, in the `gate-card`
+(`station-ui/src/components/GatePage.tsx:759`, `<section data-block="gate-card"`): 送出 holds the answer for `HOLD_MS` and
 復原 within it takes it back (`station-ui/src/lib/answer.js:6`, `export const HOLD_MS = 5000;`).
-The old five-tab `Session` page (`station-ui/src/components/Session.tsx:454`, `export function Session({ data, load, now, route, go, reload }: PageProps) {`)
+The old five-tab `Session` page (`station-ui/src/components/Session.tsx:474`, `export function Session({ data, load, now, route, go, reload }: PageProps) {`)
 is only a source of tab bodies now: 工作 draws three of them
-(`station-ui/src/components/Session.tsx:547`, `registerWorkTab({ key: 'dispatch', icon: Bot, label: '派工'`, and the two lines under it),
+(`station-ui/src/components/Session.tsx:567`, `registerWorkTab({ key: 'dispatch', icon: Bot, label: '派工'`, and the two lines under it),
 so what follows of 經過, 派工 and 對話 holds there.
 
 經過 (`SessionTimeline`, `station-ui/src/components/SessionTabs.tsx:37`, `export function SessionTimeline({ detail, now }: { detail: Detail; now: number }) {`)
@@ -336,7 +336,7 @@ each dispatch out and back, each gate with the answer chosen and how long it wai
 a stage's dollars are written once, on the first row of that stage. Past 300 events only the gates, stage moves, commits and
 dispatches are kept and the tab says how many were dropped
 (`station-ui/src/components/SessionTabs.tsx:88`, `超過 300 列，只留關卡、階段、commit 與派工`). Under the rows 經過 carries 攔截, the hook interceptions
-the session met, from `s.intercepts` (`station-ui/src/components/Session.tsx:326`, `function InterceptsBlock({ m }`).
+the session met, from `s.intercepts` (`station-ui/src/components/Session.tsx:331`, `function InterceptsBlock({ m }`).
 
 花費 (`SessionCost`, `station-ui/src/components/SessionTabs.tsx:93`, `export function SessionCost({ detail }: { detail: Detail }) {`) is the old
 stage × model table cut down to what `costByStage` keeps
@@ -354,7 +354,7 @@ and peak-context columns and result-size column, and the filter by state, have n
 
 對話 (`SessionTalk`, `station-ui/src/components/SessionTabs.tsx:349`, `export function SessionTalk({ detail, talk = null, onMore }`) is what was said, read from the transcript when the
 tab is first opened through `GET /station/talk/<id>?from=`
-(`station-ui/src/components/Session.tsx:298`, `void getJson<TalkPage>('/station/talk/' + encodeURIComponent(id) + '?from=' + from)`), not from the detail script.
+(`station-ui/src/components/Session.tsx:303`, `void getJson<TalkPage>('/station/talk/' + encodeURIComponent(id) + '?from=' + from)`), not from the detail script.
 It lists the turns in order and whole, 100 at a time (`PAGE` in `lib/conversation.js:235`, `const PAGE = 100;`), with `已顯示 N / M 輪` and a `再載入 100 輪`
 button under them (`station-ui/src/components/SessionTabs.tsx:326`, `已顯示 ${shown} / ${talk.total} 輪`), which is gone once every turn is in. A turn is a
 user bubble, a Claude block, 中斷 for an interruption, `compact` with the context it compacted (`412k`, `壓縮前 context`), 摘要 for
@@ -364,7 +364,7 @@ left out and the monospace fence have no v2 counterpart. Where the transcript is
 prompts, stage separators and gate answers from the detail instead (`talkOutline`,
 `station-ui/src/lib/detail.ts:205`, `export function talkOutline(d: Detail): TalkItem[] {`); any other failure is told with a button to read again.
 
-任務卡 (`CardTab`, `station-ui/src/components/Session.tsx:351`, `function CardTab({ s }: { s: SessionRow }) {`) draws the session's `taskRecord`, which `taskRecordOf`
+任務卡 (`CardTab`, `station-ui/src/components/Session.tsx:356`, `function CardTab({ s }: { s: SessionRow }) {`) draws the session's `taskRecord`, which `taskRecordOf`
 reads from `task-<stamp>/` under the records bucket: 要求 and 決定, one row a stage with 耗時, the gate's answer, 花費 and a link to that
 stage's report, then the commits. When card.md is not filed it falls back to the stages the registry timed.
 
@@ -377,11 +377,11 @@ the model it is billed under, so the points add up to `ownUsd`, except for a req
 (`station-ui/src/components/SessionTabs.tsx:109`, `<dt className="text-muted-foreground">壓縮 context</dt>`). The agent state in 派工 is read by the server, below.
 
 The page's other source is the detail file. `useDetail` reads `GET /station/detail/<id>.js` once per `updated` value
-(`station-ui/src/components/Session.tsx:269`, `function useDetail(id: string, has: boolean, updated: unknown) {`); a session with no transcript here
+(`station-ui/src/components/Session.tsx:274`, `function useDetail(id: string, has: boolean, updated: unknown) {`); a session with no transcript here
 says so in every tab but 任務卡
-(`station-ui/src/components/Session.tsx:407`, `這台機器上沒有這個 session 的 transcript`). 關卡 is 工作's Gate tab, `#/work/<id>/gate`, where the old `#/s/<id>/gate` lands: a 回答 rail with the
+(`station-ui/src/components/Session.tsx:427`, `這台機器上沒有這個 session 的 transcript`). 關卡 is 工作's Gate tab, `#/work/<id>/gate`, where the old `#/s/<id>/gate` lands: a 回答 rail with the
 question, the options, a free-text box and 用講的, 送出 held for five seconds, and beside it the board and the gate's report
-(`station-ui/src/components/GatePage.tsx:503`, `export function GateTab({ s, p, head = false }`). The report is
+(`station-ui/src/components/GatePage.tsx:558`, `export function GateTab({ s, p, head = false }`). The report is
 the read of the newest handoff report of the session's current stage
 (`lib/gatereport.js:464`, `function read(root, data) {`), delivered in the detail's `gate`.
 
@@ -396,7 +396,7 @@ The context chart and the five largest rises have no v2 counterpart, though the 
 派工 is the 派工 tab above. 過程還原, the events by stage with the kind filter, is 經過.
 The 記成 TODO link beside a rise or a backtrack is gone with them; `POST /todo` is still answered by the server.
 
-Everything in the detail is read out of the session's transcript by `detailOf` (`lib/detail.js:1025`, `function detailOf(configDir, sessionId, data, opts) {`) and cached; a session with no transcript under
+Everything in the detail is read out of the session's transcript by `detailOf` (`lib/detail.js:1123`, `function detailOf(configDir, sessionId, data, opts) {`) and cached; a session with no transcript under
 this machine's config directory and no detail cached here has none. Where one was cached here
 once, `lib/detail.js:1003` keeps it (`lib/detail.js:1003`, `if (!transcript) return kept ? { detail: kept, fresh: false } : null;`) and the pages draw that instead — a
 transcript Claude Code has since deleted leaves the cache as all there is.
@@ -422,7 +422,7 @@ The agent's steps are the ones `stepsOf` keeps
 (`lib/replay.js:218`, `function stepsOf(file, cap) {`), with any not yet answered kept out of the forty the cap counts.
 
 The `data-block` names the pages draw sit literally in their component files, so `tune.js`'s live mode can point at them:
-`station-ui/src/components/Session.tsx:150`, `<section data-block="session-head" className="sd-head" aria-labelledby="sd-title">` is one.
+`station-ui/src/components/Session.tsx:155`, `<section data-block="session-head" className="sd-head" aria-labelledby="sd-title">` is one.
 
 ### Where per-stage spend comes from
 
@@ -480,7 +480,7 @@ under this machine's config directory, `station/detail/<id>.js`, holding that
 session's detail. `station-data.js` carries whether there is one,
 the session's peak context, its count of backward steps, and its `days`,
 `spans` and `pkey` — what the home and project pages sum, so neither page
-loads a detail file. `detailOf` (`lib/detail.js:1025`, `function detailOf(configDir, sessionId, data, opts) {`) reads the detail and caches it at
+loads a detail file. `detailOf` (`lib/detail.js:1123`, `function detailOf(configDir, sessionId, data, opts) {`) reads the detail and caches it at
 `<configDir>/fankeel/station/cache/<session>.json`
 (`lib/detail.js:750`, `return path.join(String(configDir == null ? '' : configDir), 'fankeel', 'station', 'cache', sessionId + '.json');`), keyed on the size and mtime
 of the transcript, its agents' files and its workflow run files: a session is
@@ -492,7 +492,7 @@ request, and a changed session costs about half a second — and a session reach
 stands. `node scripts/station.js` reads every changed session however long it
 takes, and `serve` answers the same file at `GET /station/detail/<id>.js`.
 `GET /station/shot/<id>.png` answers the screenshot beside that session's
-design mockup (`scripts/station.js:1136`, `const shotOf = /^\/station\/shot\/([0-9A-Za-z-]+)\.png$/.exec(url.pathname);`) — the path the gate report put on the gate's
+design mockup (`scripts/station.js:1161`, `const shotOf = /^\/station\/shot\/([0-9A-Za-z-]+)\.png$/.exec(url.pathname);`) — the path the gate report put on the gate's
 `parts.mockup.shot`, refused unless it is a `.png` under that root's
 `.fankeel/build/`. The old 關卡 tab drew it as a thumbnail, which a `file://` image
 cannot be on a served page; the v2 gate page draws none, so nothing in `station-ui/src` asks for it now.
@@ -501,7 +501,7 @@ The focus page is gone. `GET /f/<id>/plan` and `GET /f/<id>/gate` — the URL th
 line, with a `phone:` line under it when a remote is set, both built by `gateLinks` in `lib/render.js`
 (`scripts/await.js:421`, `const links = (up ? gateLinks(record, o.session) : []).filter((l) => /^(gate page|phone): /.test(l));`),
 or, with no station answering, one `station 沒開，啟動：` line naming `station.js serve` instead — are redirects to `#/s/<id>/<tab>` on the v2 page
-(`scripts/station.js:1098`, `if (req.method === 'GET' && focusPage) return redirect('/#/s/' + focusPage[1] + '/' + focusPage[2]);`), so `gate` lands on the gate page above and
+(`scripts/station.js:1123`, `if (req.method === 'GET' && focusPage) return redirect('/#/s/' + focusPage[1] + '/' + focusPage[2]);`), so `gate` lands on the gate page above and
 `plan` on 經過. `GET /station/focus/<id>.js` still answers one session's data, built by `focusOf`
 (`lib/station.js:1455`, `function focusOf(root, id, opts) {`) from the session's registry entry, its handoff directory,
 its claimed plans and their ledgers — no `gather()`, and no transcript read
@@ -509,7 +509,7 @@ except the one `shellsNow` does for an active session's shells — and held in
 memory while the mtimes of those files are unchanged; the shells are read
 again on every request, and are empty for an inactive session. The gate detail carries `history` (`gateHistory` rows, newest first, re-read on every request), and each root's row in the status JSON a `mainRed` field (`mainRedOf`, `{ red, tests, at }` or null). The gate page's own read, `/station/detail/<id>.js`,
 falls back to that same focus data for a session at its first gate that has no transcript yet
-(`scripts/station.js:1126`, `A session at its first gate may have no transcript yet`).
+(`scripts/station.js:1151`, `A session at its first gate may have no transcript yet`).
 The old `FK_FOCUS` and `FK_GATE.frame` layouts, `gate-frame.js` and `focusBoot` went with the old page.
 
 Both the page and the cache sit where git does not look — the registry copy's
@@ -549,7 +549,7 @@ board first, since the editor writes the drawing's own. `checkBoard` takes
 `flip` on a view as a known key.
 
 `GET /station/board/<sessionId>/<name>.json` is what the gate page draws
-inline (`station-ui/src/components/GatePage.tsx:693`, `<Board src={'/station/board/' + encodeURIComponent(s.id) + '/' + encodeURIComponent(board) + '.json'`): `{ svg, check, changes, editable, root, dir, categories }` — the SVG (on a GET, `null`
+inline (`station-ui/src/components/GatePage.tsx:749`, `<Board src={'/station/board/' + encodeURIComponent(s.id) + '/' + encodeURIComponent(board) + '.json'`): `{ svg, check, changes, editable, root, dir, categories }` — the SVG (on a GET, `null`
 when the check has an error; an `edit` answer always carries the freshly rendered
 SVG of the edited board, even when its check still fails, since an edit is
 refused only for problems it adds), `checkBoard`'s result, the board's `<name>.changes.jsonl`,
@@ -608,14 +608,14 @@ The toast after a send, `HeldToast`, says what was sent and to whom and carries 
 (`station-ui/src/components/GateDrawer.tsx:215`, `export function HeldToast({ short, task, seconds, onUndo, onDismiss }: Held) {`).
 
 The Gate tab, the old gate page's screen, keeps the free-text answer and the mic. Its rail's `useMic`
-(`station-ui/src/components/GatePage.tsx:468`, `function useMic(free: string, setFree: Dispatch<SetStateAction<string>>) {`) fills the answer box with what it hears
+(`station-ui/src/components/GatePage.tsx:523`, `function useMic(free: string, setFree: Dispatch<SetStateAction<string>>) {`) fills the answer box with what it hears
 and sends nothing until 送出 is pressed; `answersOf` sends the picked option, or the typed words, or both
 (`station-ui/src/components/GatePage.tsx:41`, `export function answersOf(qs: Question[], picks: Picks, free: string): Record<string, string> | null {`), and
 a board mark rides along as a `標記：` line (`station-ui/src/components/GatePage.tsx:30`, `export function markLine(text: string, marks: BoardChange[]): string {`).
 `held`, in the old page's sense, is now whether the session has a question to answer: with none, the rail says the gate is answered in Claude
 Desktop or that the session is not at a gate, and only the second case makes the board read-only
-(`station-ui/src/components/GatePage.tsx:742`, `function NoAnswer({ waiting, id }: { waiting: boolean; id: string }) {`). The page is a left column, `gp-work`, of head, board and report, with the
-answer rail beside it (`station-ui/src/components/GatePage.tsx:688`, `<div className="gp-grid">`), and the old `.gt-frame`, `.gt-grid` and `gt-one` classes are gone.
+(`station-ui/src/components/GatePage.tsx:799`, `function NoAnswer({ waiting, id }: { waiting: boolean; id: string }) {`). The page is a left column, `gp-work`, of head, board and report, with the
+answer rail beside it (`station-ui/src/components/GatePage.tsx:744`, `<div className="gp-grid">`), and the old `.gt-frame`, `.gt-grid` and `gt-one` classes are gone.
 
 On `/m` there are four tabs in a bottom bar, 等你, Sessions, TODO and 回顧, at `#/`, `#/sessions`, `#/todo` and `#/review`, with the 等你 count on 等你
 (`station-ui/src/components/Mobile.tsx:109`, `{ key: 'inbox', label: '等你', href: '#/', Icon: Inbox }, { key: 'sessions', label: 'Sessions', href: '#/sessions', Icon: SquareTerminal },`;
@@ -660,7 +660,7 @@ with a link to the desktop's whole table (`station-ui/src/components/Mobile.tsx:
 (`station-ui/src/components/Mobile.tsx:380`, `const r = await postForm('/station/remote/pair', { code, name: deviceName(navigator.userAgent) });`); `#/remote` is the same page, and a code in a `#/pair/<code>` hash is sent once,
 only when `mobile.json` answers 401 (`station-ui/src/components/Mobile.tsx:608`, `網址帶的配對碼只在 mobile.json 回 401 時送一次`). Unpairing stays on the desktop's 手機遠端 card, since `/station/remote/revoke` is this machine's only.
 鎖定畫面通知 (Web Push) asks `GET /station/push/key` whether this computer pushes at all, `{ on, key }` with the VAPID public key only while `notify.push` is `on`
-(`scripts/station.js:1377`, `if (req.method === 'GET' && url.pathname === '/station/push/key') {`), and keeps or drops one phone's PushSubscription with `POST /station/push/subscribe` and `POST /station/push/unsubscribe`;
+(`scripts/station.js:1402`, `if (req.method === 'GET' && url.pathname === '/station/push/key') {`), and keeps or drops one phone's PushSubscription with `POST /station/push/subscribe` and `POST /station/push/unsubscribe`;
 a subscribe while `notify.push` is `off` answers 409 with `OFF_TEXT`
 (`scripts/station.js:1273`, `if (req.method === 'POST' && (url.pathname === '/station/push/subscribe' || url.pathname === '/station/push/unsubscribe')) {`). Through the tailnet all three need a paired device.
 機器 lists `mobile.json`'s `machines` with their state (`station-ui/src/components/Mobile.tsx:549`, `<ul className="m-rows" data-block="m-machines">`).
@@ -726,7 +726,7 @@ The old eight pages' hashes still parse, each to its new place: `#/s/<id>` and `
 (`station-ui/src/lib/route.ts:111`, `export function hrefOf(page: PageKey | LegacyKey, ...args: (string | undefined)[]): string {`).
 A page with no component registered draws only a 新版尚未完成 strip
 (`station-ui/src/App.tsx:31`, `function Fallback({ note, detail, ...p }: PageProps & { note?: string; detail?: string }) {`); `legacy` is parsed on the route but no component reads it. 現在, 工作 and 檔案 register theirs
-(`station-ui/src/components/Work.tsx:424`, `registerPage('work', (p) => <Work {...p} />);`, and the same line at the foot of `Now.tsx` and `Files.tsx`) and 回顧 is registered by `App`
+(`station-ui/src/components/Work.tsx:563`, `registerPage('work', (p) => <Work {...p} />);`, and the same line at the foot of `Now.tsx` and `Files.tsx`) and 回顧 is registered by `App`
 (`station-ui/src/App.tsx:51`, `registerPage('review', ReviewPage);`), so the session page described below reaches the screen only as 工作's 經過, 派工 and 對話 tabs, and 文件 only as 回顧's 文件健康 tab and at `#/docs/prose`
 (`station-ui/src/components/Review.tsx:541`, `if (tab === 'health') return <div data-block="rv-health"><Docs`). 偏好 is `Settings`, and `#/prefs/about` is 關於, the old footer
 (`station-ui/src/App.tsx:212`, `{route.tab === 'about' ? <About load={load} host={host} footer={footerOf(data)} /> : <Settings {...props} />}`).
@@ -738,7 +738,7 @@ There is no left nav. The top bar, `Shell`, holds the project switch, the four t
 Since the 2026-10-01 layout (`docs/99-archive/2026-10-01-station-layout-design.md`) each page opens with
 a header block, and the v2 pages keep that where they have one: 現在 is `data-block="now-page"`
 (`station-ui/src/components/Now.tsx:428`, `<div data-block="now-page"`) and 工作 is `data-block="work"`
-(`station-ui/src/components/Work.tsx:395`, `<div className="wk" data-block="work">`).
+(`station-ui/src/components/Work.tsx:534`, `<div className="wk" data-block="work">`).
 
 **現在**, `#/`, is `Now`: the old home page and 進行中 are one page. Its main column opens with 等你決定, the held gates, longest wait first
 (`station-ui/src/components/Now.tsx:52`, `export function gatesOf(sessions: NowSession[], now: number, held: ReadonlySet<string>): GateCard[] {`);
@@ -826,7 +826,7 @@ rather than `flatten()`'s output, so it skips hidden sessions itself
 **專案**, the old `#/projects` page, is gone; `#/projects/<pkey>` and `#/p/<pkey>` open 工作's TODO column for that project
 (`station-ui/src/lib/route.ts:47`, `const todo = () => {`), whose entries open in `TodoPanel`. An open entry whose description
 carries 現在：, 缺什麼： and 不補會怎樣： shows them as three `todo-gap` lines
-(`station-ui/src/components/TodoPanel.tsx:130`, `<dl data-block="todo-gap" className="pp-gap">`; the markers come from `lib/todo.js:450`, `function gapOf(description) {`).
+(`station-ui/src/components/TodoPanel.tsx:130`, `<dl data-block="todo-gap" className="pp-gap">`; the markers come from `lib/todo.js:443`, `function gapOf(description) {`).
 
 **文件** was the `#/docs` page, `Docs`
 (`station-ui/src/components/Docs.tsx:190`, `export function Docs({ data, route, go }: PageProps) {`). `#/docs` opens 檔案 with `mode=doc` (`station-ui/src/lib/route.ts:82`, `case 'docs': {`); `#/docs/prose` parses to 檔案 too, and `App` draws `Docs` there instead, on its 寫作風格 card
@@ -914,7 +914,7 @@ once its `..` is resolved (`scripts/station.js:165`, `const CHARTROOM = /^\/char
 
 Rendering afresh does not mean reading everything afresh. A running `serve` holds every session's detail in memory and answers from it while nothing under it
 moved — an ended session held since after it ended without so much as a stat, any other once `keyOf()`
-(`lib/detail.js:869`, `function keyOf(transcript) {`), the size and mtime of the transcript and of every agent and run file, says what it said when the detail was read —
+(`lib/detail.js:967`, `function keyOf(transcript) {`), the size and mtime of the transcript and of every agent and run file, says what it said when the detail was read —
 so a re-read of an unchanged session reads neither the transcript nor the cache file. A request spends at most a second and a half on transcripts
 (`lib/station.js:1563`, `const DETAIL_BUDGET_MS = 1500;`) and answers past it from what is cached; the detail route serves an ended session from the shared
 model and gathers only a live one, or one missing there, for that request. A `write()` spends the same budget and takes about that long: 1954–2664ms measured
@@ -939,14 +939,14 @@ server sees the second registry on the next load. `--detach` runs the same `heal
 record is deleted first so the poll that waits for the child cannot read the old url as the new one.
 
 `/clear-stale` clears every stale row in one registry at once, calling `clearEntry` once per row so the checks are the same list rather than a second copy of them
-(`scripts/station.js:1624`, `const out = clearEntry(reg.root, s.sessionId, { force });`). The v2 pages post with `Accept: application/json`
+(`scripts/station.js:1649`, `const out = clearEntry(reg.root, s.sessionId, { force });`). The v2 pages post with `Accept: application/json`
 (`scripts/station.js:642`, `const wantsJson = /application\/json/.test(String(req.headers.accept || ''));`) and get `{ cleared, refused }`, `409` when any row was refused, with which rows and why;
 a plain form post redirects to `/?cleared=N` and a refusal is a `409` with the rows listed, since a redirect has nowhere to say it. It takes the same `force` and the
 same nonce as the single-row route. 工作's 清掉 N 個 posts it once per registry (`station-ui/src/components/Work.tsx:122`, `postForm('/clear-stale', { root, nonce: nonceOf(p) })`); 現在 posts `/clear` per row.
 
 `POST /todo` is the third write the served page can make, and one of two outside the registry (`POST /profile`, below, is the other): one entry in the session's project's
 `TODO.md`, or the registry root's when the project has none
-(`scripts/station.js:1637`, `if (req.method === 'POST' && url.pathname === '/todo') {`). It takes `root`, `id`, `text`, `link` and `body` with the run's nonce; in `TODO.md` mode it
+(`scripts/station.js:1662`, `if (req.method === 'POST' && url.pathname === '/todo') {`). It takes `root`, `id`, `text`, `link` and `body` with the run's nonce; in `TODO.md` mode it
 builds the line with `todoEntry` and checks it with todo-check's own `check()` (`scripts/todo-check.js:390`, `function check(target, now) {`) before writing, into a copy of the file beside it so the link resolves from the
 same directory against the same `docs.json`, and a problem the copy has that the file did not is answered `400` with that problem's kind and detail, the file untouched. A clean
 line answers `201`; a wrong nonce is `403`, a session not on the page `404`, and a `TODO.md` with no `## Needs a decision` heading `409`. Where the project keeps entry files — its
@@ -956,7 +956,7 @@ same before-and-after check decides. The v2 pages do not post `/todo`: nothing u
 Both clear routes call the same `clearEntry`, which writes `active: false` and nothing else, so a session cleared by mistake can be adopted back with its notes and its `next` intact.
 
 `POST /station/stop` ends a running session: 停止 session on the session page and 停止 on the phone post it with `session` and the nonce
-(`scripts/station.js:1567`, `if (req.method === 'POST' && url.pathname === '/station/stop') {`). It refuses with `409` and a `reason` when no registry row on the page has that id,
+(`scripts/station.js:1592`, `if (req.method === 'POST' && url.pathname === '/station/stop') {`). It refuses with `409` and a `reason` when no registry row on the page has that id,
 when the row is not `live`, when no process is running at its pid (the config dir's running-session record, else the entry's own `pid`), when that pid is the station itself, and when
 `killTree` (`taskkill /T /F` on Windows, `SIGTERM` elsewhere) could not end it. Otherwise it writes `active: false` and `stopped` into the entry and reports `200` `{ ok: true }`, or `500` when the
 process ended but the entry could not be marked stopped.
@@ -978,7 +978,7 @@ reads as current when it is not. A `reference` page in a bucket whose `audience`
 frontmatter removed; pages sort by how often it occurs, and the answer carries the total `n` and the first 20, each with 60 characters either side of the first hit. A page
 not served by a station has no server to ask, and the search says so.
 
-`GET /station/talk/<id>?from=<n>` is the 對話 tab's one request (`scripts/station.js:1036`, `if (req.method === 'GET' && talk) {`). It finds the session's transcript under the config dir its
+`GET /station/talk/<id>?from=<n>` is the 對話 tab's one request (`scripts/station.js:1061`, `if (req.method === 'GET' && talk) {`). It finds the session's transcript under the config dir its
 registry entry recorded, this server's own when the entry has none, and answers JSON: `{ total, from, counts: { compact, user, claude }, skipped, turns, spend }`, where `spend` is the
 read's spend marks object (`lib/conversation.js:172`, `function spendOf(entries, seen) {`). `total` is every turn of the conversation; `counts` and `skipped` (`meta`, `tool`,
 `notification`, `agent`, `local`, `synthetic`, `sidechain`, `unparsed`) are the whole conversation's; `turns` is 100 of them from index `from` (`lib/conversation.js:236`, `function pageOf(read, from, size) {`; a `from` that is not a whole number above 0 is 0). A turn is `{ kind, at, text }`, `kind` one of `user`, `claude`, `interrupt`, `summary`, `compact` or `act`; a
@@ -1006,7 +1006,7 @@ in memory while `keyOf` says its files have not moved, so only the first request
 of the figure above it. The data file also carries `prices`, `perMillion` in `lib/prices.js:45`, `const perMillion = {`, which `spend-kinds` reads the newest Opus unit prices from
 (`station-ui/src/lib/spend.ts:166`, `export function opusRate(prices: unknown): Five | null {`).
 
-`GET /station/weekly` is the 週報 page's list (`scripts/station.js:1003`, `if (req.method === 'GET' && url.pathname === '/station/weekly') {`; `list` in
+`GET /station/weekly` is the 週報 page's list (`scripts/station.js:1028`, `if (req.method === 'GET' && url.pathname === '/station/weekly') {`; `list` in
 `lib/weekly-store.js:38`, `function list(configDir) {`): `{ reports }`, one row per `<until>.json` archived under `<configDir>/fankeel/weekly/` — `until`, `since`, `done`, `ongoing`, `projects`, `html` — newest end date first,
 and `[]` when nothing is archived. `GET /station/weekly/<YYYY-MM-DD>.html` answers that archived report with a `weekly-nav` bar put right after `<body>`: 「← 回週報列表」 to `/#/weekly`, and 「上一份／下一份」 to the neighbouring end dates.
 The bar exists only in the answer — the archived file, the one that is mailed, never carries it — and a report with a questions block (`data-block="questions"`) also gets the reply editor
@@ -1029,7 +1029,7 @@ scanner loads, and `flows.json`, served as `application/json; charset=utf-8` (`s
 `scripts/station.js:97`, `const STATIC_V2 = /^\/station-v2\/(index\.html|app\.js|app\.css|editor\.js|review\.js|editor\.css|review\.css)$/;`) are the seven files by name (the three main-bundle files plus the editor and review lazy bundles); any other name under `/station-v2/` is a 404, and a missing build is a 404 that says to run
 the build. Through the tailnet `/v2` follows `/`'s rule: it is on `OPEN_GET` (`lib/remote.js:29`, `const OPEN_GET = new Set(`), and every request but a paired phone's `?full=1` is sent to `/m`; the seven files need a
 paired device. v2's strings are zh-TW only for now, and `ui.lang` is not read on `/v2`. `/` answers what `/v2` answers, `/m` is the same page with `app.css` and
-`app.js` inlined, and `/f/<id>/<tab>` is a 303 to `/#/s/<id>/<tab>` (`scripts/station.js:1098`, `if (req.method === 'GET' && focusPage) return redirect('/#/s/' + focusPage[1] + '/' + focusPage[2]);`), which opens 工作 on that session.
+`app.js` inlined, and `/f/<id>/<tab>` is a 303 to `/#/s/<id>/<tab>` (`scripts/station.js:1123`, `if (req.method === 'GET' && focusPage) return redirect('/#/s/' + focusPage[1] + '/' + focusPage[2]);`), which opens 工作 on that session.
 
 `/station/station-data.js`, `/station/search` and an ended session's `/station/detail/<id>.js` share one `gather()` for up to two seconds (`memoMs` in `serve()`,
 `scripts/station.js:581`, `const memoMs = Number.isFinite(opts.memoMs) ? opts.memoMs : 2000;`), dropped sooner when any registry's `.fankeel/sessions/` directory moves — every entry write renames a file into it. An active
@@ -1066,10 +1066,10 @@ The pages poll small JSON answers rather than `station-data.js`. All are GET onl
 - `/station/v3/sessions` — the session list; `state` is `all`, `live`, `stale` or `down`, `limit` is 1 to 100, `cursor` and `q` page and filter it.
 - `/station/v3/spend` — the spend page; `days` is 7, 30 or 90, `by` is `task`, `kind`, `model`, `session`, `stage` or `agent`, with `account` and `row` narrowing it.
 - `/station/v3/s/<id>/card`, `/station/v3/s/<id>/gate` and `/station/v3/s/<id>/tab/<tab>` — one session opened; `tab` is `files`, `diff`, `chat`, `dispatch` or `spend`. An id no session has answers `404`; `/gate` answers `200` and `null` only when the session has no gate report and no gate out; a live session with a gate report (`gateAt`) but no question answers a gate whose `question` is `''` and `options` is `[]`.
-- `/station/v3/tasks` — one row per task; `limit` is a whole number from 1 to 100 (default 100) and `cursor` pages it, anything else answers `400` (`scripts/station.js:980`, `'limit is a whole number from 1 to 100'`). Its body does not depend on the clock (`scripts/station.js:935`, `branches take no`).
-- `/station/v3/threads` — every task's R, commit or evidence rows, newest task first; `kind` is `req` (default), `commit` or `evidence`, `limit` is 1 to 100 (default 100), `cursor` and `project` page and filter it. A `kind` outside the three answers `400` (`scripts/station.js:986`, `'kind is req, commit or evidence'`) and a bad `limit` answers `400` as `/tasks` does. It builds at most 10 threads per request (`THREAD_BUILDS`, `lib/station-v3-tasks.js:31`, `const THREAD_BUILDS = 10;`), so a page can come back short, or empty with `next` set; a client follows `next` until it is null (`lib/station-v3-tasks.js:316`, `until it is null, not until a page`).
-- `/station/v3/s/<id>/thread` — one task's thread: its stages' plain lines, the gate still out and its spend by stage (`scripts/station.js:1001`, `the gate still out and its spend by stage`). An id with no thread answers `404` (`scripts/station.js:1004`, `v3(404, { error: 'no such session' })`); it has no `400` of its own.
-- `/station/v3/s/<id>/report?stage=` — one stage's report, read off the session's own route and never a client path (`lib/station-v3-tasks.js:269`, `for a stage on this session's own route, never a path the`). A `stage` not on that session's route (or missing) answers `400` (`lib/station-v3-tasks.js:276`, `'stage is one of ' + route.join(', ')`); a stage on the route with no report file answers `404` (`lib/station-v3-tasks.js:284`, `'no report for ' + stage`); a file past `FILE_MAX` answers `200` with `{ text: null, tooBig: true }` (`lib/station-v3-tasks.js:285`, `{ text: null, tooBig: true }`), otherwise `200` with `{ text, tooBig: false }`. An id no session has answers `404` (`scripts/station.js:1009`).
+- `/station/v3/tasks` — one row per task; `limit` is a whole number from 1 to 100 (default 100) and `cursor` pages it, anything else answers `400` (`scripts/station.js:980`, `'limit is a whole number from 1 to 100'`). Its body does not depend on the clock (`scripts/station.js:944`, `branches take no`).
+- `/station/v3/threads` — every task's R, commit or evidence rows, newest task first; `kind` is `req` (default), `commit` or `evidence`, `limit` is 1 to 100 (default 100), `cursor` and `project` page and filter it. A `kind` outside the three answers `400` (`scripts/station.js:995`, `'kind is req, commit or evidence'`) and a bad `limit` answers `400` as `/tasks` does. It builds at most 10 threads per request (`THREAD_BUILDS`, `lib/station-v3-tasks.js:31`, `const THREAD_BUILDS = 10;`), so a page can come back short, or empty with `next` set; a client follows `next` until it is null (`lib/station-v3-tasks.js:355`, `until it is null, not until a page`).
+- `/station/v3/s/<id>/thread` — one task's thread: its stages' plain lines, the gate still out and its spend by stage (`scripts/station.js:1010`, `the gate still out and its spend by stage`). An id with no thread answers `404` (`scripts/station.js:1004`, `v3(404, { error: 'no such session' })`); it has no `400` of its own.
+- `/station/v3/s/<id>/report?stage=` — one stage's report, read off the session's own route and never a client path (`lib/station-v3-tasks.js:308`, `for a stage on this session's own route, never a path the`). A `stage` not on that session's route (or missing) answers `400` (`lib/station-v3-tasks.js:315`, `'stage is one of ' + route.join(', ')`); a stage on the route with no report file answers `404` (`lib/station-v3-tasks.js:323`, `'no report for ' + stage`); a file past `FILE_MAX` answers `200` with `{ text: null, tooBig: true }` (`lib/station-v3-tasks.js:324`, `{ text: null, tooBig: true }`), otherwise `200` with `{ text, tooBig: false }`. An id no session has answers `404` (`scripts/station.js:1009`).
 
 ## Answering a gate from the page
 
@@ -1083,7 +1083,7 @@ unanswered, and `GateDrawer` sends one single-choice question's pick the same wa
 
 After the hold, `sendHeld` posts `/answer` with the nonce, the registry root, the session id and the answers as JSON
 (`station-ui/src/lib/answer.js:83`, `r = await fetchImpl('/answer', { method: 'POST', body: answerBody({ nonce, root: gate.root, id: gate.id, answers }) });`). `POST /answer`
-(`scripts/station.js:1656`, `if (req.method === 'POST' && url.pathname === '/answer') {`) checks the nonce, that the session has a gate held (`readPending`, 409 otherwise) and that every answer names a question
+(`scripts/station.js:1681`, `if (req.method === 'POST' && url.pathname === '/answer') {`) checks the nonce, that the session has a gate held (`readPending`, 409 otherwise) and that every answer names a question
 asked, and that every question asked has one (400 otherwise — a partial answer is refused rather than sent on), then writes `{ "answers": { … } }` — the shape the resume hook writes after a gate
 (`hooks/resume.js:70`, `const answers = response && response.answers;`) — to the answer file, and answers `201`. The same route takes `handoff=terminal` instead
 (「交給終端」): it writes `{ "handoff": "terminal" }` to the answer file (400 for any other value, 409 with no gate held), and the hook stops waiting at once (`handedOffSince`,
@@ -1106,12 +1106,12 @@ tailnet name, and a DNS-rebinding page's Host as well. The server listens on `12
 
 Turned on — the 手機遠端 card's switch on 偏好, `#/prefs` (where the old `#/settings` lands), posts `station.remote` to `POST /profile` with `scope=machine`
 (`station-ui/src/lib/settings.ts:22`, `return postForm('/profile', { nonce, scope: 'machine', key: k, value: v }, fetchImpl);`) — the station asks Tailscale at listen and on every write of `station.remote` from the page
-(`refreshRemote`, `scripts/station.js:1848`, `const refreshRemote = () => {`): `tailscale status --json` for this machine's MagicDNS name, then `tailscale serve --bg <port>` only when `tailscale serve status --json` shows no proxy to that port yet
+(`refreshRemote`, `scripts/station.js:1873`, `const refreshRemote = () => {`): `tailscale status --json` for this machine's MagicDNS name, then `tailscale serve --bg <port>` only when `tailscale serve status --json` shows no proxy to that port yet
 (`enable`, `lib/tailscale.js:101`, `function enable(port, run) {`). It never runs `tailscale funnel`. With Funnel on for the machine, with Tailscale missing or not running, with no MagicDNS name, or with another proxy
 already on `/`, remote stays off, the reason goes to stderr as `station: remote stays off — <why>` and onto the card, and loopback keeps serving. `serve.json`'s `url` stays the loopback address — the Pane (`hooks/pane.ts:50`, `// The station's url from serve.json (stationOf), or null when none is up.`)
 accepts nothing else — and the tailnet address sits beside it as `remote.url`. The proxy is made for the port bound first; the fixed-port retry leaves it there, and that listener stays open. Writing `station.remote`
 off refuses the tailnet Host from the next request. A proxy this station made comes down with it: writing `station.remote` off, `close()`, Ctrl+C on `serve`, and the `--idle` exit each run
-`tailscale serve --https=443 --set-path=/ off` (`disable`, `lib/tailscale.js:117`, `function disable(run) {`; `teardownRemote`, `scripts/station.js:1839`, `const teardownRemote = () => {`). A proxy that was already there when the station asked
+`tailscale serve --https=443 --set-path=/ off` (`disable`, `lib/tailscale.js:117`, `function disable(run) {`; `teardownRemote`, `scripts/station.js:1864`, `const teardownRemote = () => {`). A proxy that was already there when the station asked
 (`already` from `ensureServe`, `lib/tailscale.js:83`, `function ensureServe(port, run) {`) is left on. When `station.remote` stays on but a later ask fails (Tailscale stopped, Funnel on), the proxy this station made
 comes down at once instead of waiting for `close()` (station-remote-3). A failed teardown is one stderr line, `station: tailscale serve left on — <why>`, and shutdown goes on. A hard kill runs none of this;
 `tailscale serve --https=443 --set-path=/ off` by hand removes the proxy then. The off is the narrow one, `--set-path=/`: the station only ever owns the `/` mount, and the whole-port `--https=443 off` would take any other
@@ -1127,7 +1127,7 @@ since `/station/talk/<id>` serves whole transcripts and `/station/phone.json` a 
 (`station-ui/src/components/MobileSession.tsx:495`, `answerBody sends undefined as nonce=''`; `station-ui/src/lib/answer.js:28`, `form.set('nonce', nonce || '');`), and its `/phone/say`, `/phone/detach`, `/station/stop` and `/profile` with none,
 so `/m` opened from this machine, which has no device cookie, gets 403 `wrong nonce` for every post (`scripts/station.js:737`, `if (device || form.get('nonce') === nonce) return form;`).
 A paired phone's `POST /profile` may write only the keys in `remote.PHONE_KEYS`, `phone.hold` and `gate.station`, the second so ☰ › 設定 › 從手機答 can turn answering from the phone on; any other key is 403
-(`lib/remote.js:38`, `const PHONE_KEYS = new Set(['phone.hold', 'gate.station']);`; `scripts/station.js:1734`, `if (off !== undefined) return fail(403, 'a paired phone may set only '`).
+(`lib/remote.js:38`, `const PHONE_KEYS = new Set(['phone.hold', 'gate.station']);`; `scripts/station.js:1759`, `if (off !== undefined) return fail(403, 'a paired phone may set only '`).
 
 Pairing. `GET /station/remote` is the card's state: `on` (the profile's `station.remote`), `active` (Tailscale agreed), `url`, `dnsName`, `warning`, the live `code` with its `until`, `pairUrl`
 (`<url>m#/pair/<code>`), `devices` (`id`, `name`, `paired`, `seen`) — `Settings` reads it
@@ -1156,7 +1156,7 @@ gate's report (`{ line, code }` for each mermaid fence, `[]` with no gate; `diag
 `lib/context.js:127`, `function inspect(transcriptPath) {`, `at` the profile's `compact.at`, `window` null: only the pane hears the engine's window) and `limits` (the newest `five`, `fiveResets`, `seven`, `sevenResets` in
 `.fankeel/build/limits/<id>.jsonl`, the resets in epoch ms), from `phoneModel` (`lib/mobile.js:327`, `function phoneModel(model, id, now, hidden, look) {`) over the phone module's files, 404 for a session not on this station. `phone.json` also carries `jussay`: `true` when this computer has JUSSAY (`JUSSAY_HOME` naming a path that exists, or a `jussay` executable in a PATH directory), `false` when it has none, `null` when the check itself threw (`installed`, `lib/jussay.js:33`, `function installed(now = Date.now(), look = detect) {`; an answer is remembered 60 s, a `null` is not); the phone greys its mic on `false` and on `null`.
 Every `tasks[]` and `stopped[]` row of `mobile.json` carries `ask: { questions, plain }`, or null: non-null exactly when the row's gate is true (`askOf`, `lib/mobile.js:93`, `function askOf(root, s, now) {`), so the inbox answers on the row without `phone.json`. `mobile.json` carries the same `jussay`, for the 語音 JUSSAY row under ☰. The held `gate` of `phone.json` carries `report`, the gate report's whole text, or null (`lib/mobile.js:339`, `gate.report = rep ? rep.text : null;`).
-The held `gate` also carries `page`: the gate page route below for the design report's mockup, when that path is an `.html` page under `.fankeel/build/`, and null otherwise (`lib/gatepage.js:114`, `function mockupHref(id, spec) {`).
+The held `gate` also carries `page`: the gate page route below for the design report's mockup, when that path is an `.html` page under `.fankeel/build/`, and null otherwise (`lib/gatepage.js:115`, `function mockupHref(id, spec) {`).
 Every url in a gate question, in an option's description and in a chat line that points at 127.0.0.1 or localhost with `.fankeel/build/` in its path is rewritten to the same route (`rewriteLinks`), so a page `tune.js`
 printed for this machine opens on a phone too; any other url is left as written.
 
@@ -1164,25 +1164,25 @@ printed for this machine opens on a phone too; any other url is left as written.
 `blocked` and `watch` and sorted in that order, done entries left out, read with `lib/todo.js` from the project's TODO folder or, without one, its `TODO.md`, where a bullet's heading is its state and its id is `TODO.md:<line>`
 (`todosOf`, `lib/phonetodos.js:51`, `function todosOf(dir, regRoot, task) {`). `task` is the session an entry belongs to, the one whose registry entry lists it under `todo`, else the one whose `task-<stamp>` build directory
 its text names, or null (`lib/phonetodos.js:36`, `function taskOf(id, text, sessions) {`); with `&task=` only that session's entries come back, read from the dir that session works in. `root` must be a registry's root
-or a project dir one walked, else 404 `no such project on this station`, and a read that throws is 500 (`scripts/station.js:1350`, `if (req.method === 'GET' && url.pathname === '/station/todos.json') {`).
+or a project dir one walked, else 404 `no such project on this station`, and a read that throws is 500 (`scripts/station.js:1375`, `if (req.method === 'GET' && url.pathname === '/station/todos.json') {`).
 Through the tailnet it needs a paired phone's cookie (`remote.policy` default), and it is in `FORWARD`, so another computer's is read through `/station/peer/<name>/`.
 
 `GET /station/page/<session>/<path>` serves the gate's mockup page and the files it loads, so a paired phone on the tailnet can open what `tune.js` serves on 127.0.0.1 only (`scripts/tune.js:170`, `function serve(dir, port, live, upstream) {`)
-(`lib/gatepage.js:46`, `function pageFile(root, rel) {`, docs/90-agent/todo/phone-html-2.md). `<session>` is a session id (`[0-9A-Za-z-]+`) and `<path>` the file's path from that session's project root, each segment
-percent-encoded (`pagePath`, `lib/gatepage.js:74`, `function pagePath(id, rel) {`). The root is the one of the registry that holds the session, never taken from the request. Under `.fankeel/build/` the route serves html, css and
+(`lib/gatepage.js:47`, `function pageFile(root, rel) {`, docs/90-agent/todo/phone-html-2.md). `<session>` is a session id (`[0-9A-Za-z-]+`) and `<path>` the file's path from that session's project root, each segment
+percent-encoded (`pagePath`, `lib/gatepage.js:75`, `function pagePath(id, rel) {`). The root is the one of the registry that holds the session, never taken from the request. Under `.fankeel/build/` the route serves html, css and
 the image and font types in `TYPES`; elsewhere in the project a `.css`, and none in a hidden directory or node_modules, a judgement's `.html` in a `judgements` directory, and a task record's `.md` directly in `task-<stamp>/`
 under the records bucket, as `text/plain`; a path with a backslash or a NUL, or one that leaves the root through `..` or a symlink, is out. Anything refused is 404 `no such page for that session`. The answer carries
-`content-security-policy: script-src 'none'` (`lib/gatepage.js:15`, `const CSP = "script-src 'none'";`), `x-content-type-options: nosniff` and `cache-control: no-store`: the page is view only, so it has no tune overlay and a
+`content-security-policy: script-src 'none'` (`lib/gatepage.js:16`, `const CSP = "script-src 'none'";`), `x-content-type-options: nosniff` and `cache-control: no-store`: the page is view only, so it has no tune overlay and a
 mockup's own script never runs with a paired phone's cookie. `remote.policy` has no row for the route, so through the tailnet it is `device` — 401 without a paired phone's cookie — and from this machine it is answered as it is.
 
 The phone acts on a session with `POST /phone/detach` and `POST /phone/say` (`root`, `id`, and `text` for say): both answer 404 for a root or id not on this station;
 say refuses empty text or text over `SAY_MAX` (4000) characters (400), and a second waiting message (409). An unattached session is attached first, as the paired device's name (`this machine` from this machine): say answers 201 `attached; waiting for the turn to end` when it attached and 201 `waiting for the turn to end` when the session was already attached, and the one 409 for an unattached session is `no live session to send the reply to`, when its row is not `live`
-(`scripts/station.js:1546`, `if (!phone.isAttached(reg.root, id) && row.state !== 'live') return fail(409, 'no live session to send the reply to');`; route at `scripts/station.js:1534`, `if (req.method === 'POST' && PHONE_ACT) {`). `POST /phone/upload?root=&id=&ext=` takes a photo as the raw request body (`content-type: image/*`, at most 10 MB): it is saved under the session's phone directory
+(`scripts/station.js:1571`, `if (!phone.isAttached(reg.root, id) && row.state !== 'live') return fail(409, 'no live session to send the reply to');`; route at `scripts/station.js:1559`, `if (req.method === 'POST' && PHONE_ACT) {`). `POST /phone/upload?root=&id=&ext=` takes a photo as the raw request body (`content-type: image/*`, at most 10 MB): it is saved under the session's phone directory
 as `uploads/<ms>-<random>.<ext>` and answered 201 with that file's absolute path. The composer takes up to four photos a message
 (`station-ui/src/lib/scan.ts:5`, `export const PH_MAX = 4;`), each drawn on a canvas at a 1568 px long edge (`station-ui/src/lib/scan.ts:6`, `export const PH_EDGE = 1568;`) and sent as JPEG quality 0.85
 (`station-ui/src/lib/scan.ts:7`, `export const PH_Q = 0.85;`), one request per photo; the message goes out with one `[圖片] <path>` line per photo after the text, so the session can read them. The 10 MB cap is per request. `ext` is
 png, jpeg (or jpg), webp or gif and the body's first bytes must match it; 401 unpaired, 403 loopback without the nonce, 404 not on this station, 413 too large (answered with `connection: close`), 415 not an image, another type, or
-bytes that do not match the type (`scripts/station.js:1514`, `if (n > 10 * 1024 * 1024) over = true;`). `GET /phone/img?root=&id=&name=` answers a saved photo back to the page that sent it: `name` must be the saved file's own shape
+bytes that do not match the type (`scripts/station.js:1539`, `if (n > 10 * 1024 * 1024) over = true;`). `GET /phone/img?root=&id=&name=` answers a saved photo back to the page that sent it: `name` must be the saved file's own shape
 (`<ms>-<6 hex>.<png|jpeg|gif|webp>`), the directory is the session's `uploads/`, and anything else — another session, a path, an unknown name — is 404 `no such photo on this station`; a paired phone's cookie is needed through the
 tailnet (`remote.policy` default), none on this machine. `mobile.json`'s task rows carry the same `state`, `attached`, `background` and `last`, `look` being the phone module's `snapshot`
 (`lib/phone.js:185`, `function snapshot(root, sid, now, n) {`).
@@ -1237,7 +1237,7 @@ the git log, with `merge` added so `land.js merge` is not refused. A key whose v
 寫入 N 項改動 posts once, with `scope=project`, to `POST /profile` (`station-ui/src/lib/profile-setup.ts:161`, `const res = await fetchImpl('/profile', { method: 'POST', body, headers: { Accept: 'application/json' } });`), and the page
 reloads. The file it names is the project's `.fankeel/profile.json` (`station-ui/src/lib/profile-setup.ts:145`, `return dir.replace(/[\\/]+$/, '') + sep + '.fankeel' + sep + 'profile.json';`).
 
-Both pages write with `fetch` to `POST /profile` (`scripts/station.js:1705`, `if (req.method === 'POST' && url.pathname === '/profile') {`), sending `scope` (`project` or `machine`), `project`, the nonce and a repeated `key`/`value` pair per row
+Both pages write with `fetch` to `POST /profile` (`scripts/station.js:1730`, `if (req.method === 'POST' && url.pathname === '/profile') {`), sending `scope` (`project` or `machine`), `project`, the nonce and a repeated `key`/`value` pair per row
 changed. A wrong nonce is `403`. Every pair is checked — an unknown key, or a value `profile.parseValue` refuses (a `stage.agents` stage list is one it accepts) — before any of them is written; `agent.<name>.model` and
 `agent.<name>.effort` are known keys (`agentKey`, `lib/agentfile.js:20`, `function agentKey(key) {`), and after one is written `syncAgent` (`lib/agentfile.js:64`, `function syncAgent({ pluginRoot, profileFile, agentsDir, name, version }) {`)
 rewrites that agent's file under the scope's agents directory (`<config dir>/agents` for the machine, `<project>/.claude/agents` for a project), as `task.js profile set` does. A bad `scope`, no pair or an unequal count fail the same
@@ -1247,7 +1247,7 @@ way, `400`; an empty value is not refused but clears that key from the scope's f
 Hiding a project (`station.hide: 'true'`) costs two things, both accepted rather than treated as defects. First: the project drops out of `ProfileSetup`'s project picker, the same way its sessions disappear from 清單 —
 `serialize()`'s `profiles.projects` drops it exactly where `flatten()` drops its sessions (see What each row holds)
 (`lib/station.js:1278`, `if (values && values['station.hide'] === true) continue;`) — so there is no control left on the served page to reach it again. This is not because the `POST` above would refuse it: `known` there is built
-from the model the server gathers for the request rather than from the page's filtered one (`scripts/station.js:1716`, `const known = model.registries.some((r) => Object.keys(r.profiles || {}).some((p) => path.resolve(p) === want));`), so a hidden
+from the model the server gathers for the request rather than from the page's filtered one (`scripts/station.js:1741`, `const known = model.registries.some((r) => Object.keys(r.profiles || {}).some((p) => path.resolve(p) === want));`), so a hidden
 project's directory is still in it, and a request naming one that somehow still reached the server would succeed, not `404`. The picker simply never offers it, so unhiding is
 `node <plugin>/scripts/task.js profile set station.hide false --project <path>`, run by hand.
 
