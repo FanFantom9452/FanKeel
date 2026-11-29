@@ -166,3 +166,85 @@ test('apply skips every row that is not 補卡', () => {
     const rows = stalled.scan(dir, { since: '20261110', into: 'main' }).filter((x) => x.kind !== '補卡');
     assert.deepEqual(stalled.apply(dir, rows, null), []);
 });
+
+const NONMERGE = '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const TASKONLY = '22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const SESSONLY = '33333333-cccc-4ccc-8ccc-cccccccccccc';
+const gone = (id) => ({ worktree: { path: '.fankeel/worktrees/' + id.slice(0, 8), branch: 'fk/' + id.slice(0, 8) } });
+const kindsOf = (dir, since) => Object.fromEntries(stalled.scan(dir, { since: since || '20261110', into: 'main' }).map((r) => [r.slug, r.kind]));
+
+function mergeOf(dir, name, trailers) {
+    git(dir, 'checkout', '-q', '-b', name);
+    fs.writeFileSync(path.join(dir, name.replace('/', '-') + '.txt'), name + '\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', name);
+    git(dir, 'checkout', '-q', 'main');
+    git(dir, 'merge', '-q', '--no-ff', '-m', 'merge: ' + name, '-m', trailers, name);
+    git(dir, 'branch', '-D', name);
+}
+
+test('a plain commit on main carrying the trailers does not make a never-merged branch 補卡', () => {
+    const dir = repo();
+    session(dir, NONMERGE, '2026-11-19T01:00:00.000Z', gone(NONMERGE));
+    fs.writeFileSync(path.join(dir, 'plain.txt'), 'x\n');
+    git(dir, 'add', 'plain.txt');
+    git(dir, 'commit', '-q', '-m', 'plain', '-m', 'Fankeel-Task: task-20261119T010000\nFankeel-Session: ' + NONMERGE);
+    assert.equal(kindsOf(dir)['task-20261119T010000'], '判不出');
+});
+
+test('a merge needs both trailers, and the trailers of another task do not count', () => {
+    const dir = repo();
+    session(dir, TASKONLY, '2026-11-19T01:00:00.000Z', gone(TASKONLY));
+    session(dir, SESSONLY, '2026-11-20T01:00:00.000Z', gone(SESSONLY));
+    mergeOf(dir, 'fk/other', 'Fankeel-Task: task-20261125T010000\nFankeel-Session: 99999999-dddd-4ddd-8ddd-dddddddddddd');
+    mergeOf(dir, 'fk/t', 'Fankeel-Task: task-20261119T010000\nFankeel-Session: 99999999-dddd-4ddd-8ddd-dddddddddddd');
+    mergeOf(dir, 'fk/s', 'Fankeel-Task: task-20261125T010000\nFankeel-Session: ' + SESSONLY);
+    const kinds = kindsOf(dir);
+    assert.equal(kinds['task-20261119T010000'], '判不出');
+    assert.equal(kinds['task-20261120T010000'], '判不出');
+    mergeOf(dir, 'fk/both', 'Fankeel-Task: task-20261119T010000\nFankeel-Session: ' + TASKONLY);
+    assert.equal(kindsOf(dir)['task-20261119T010000'], '補卡');
+});
+
+test('a same-second -<ms> build directory is matched to its own session', () => {
+    const dir = repo();
+    session(dir, NONMERGE, '2026-11-21T01:00:00.100Z', {});
+    session(dir, TASKONLY, '2026-11-21T01:00:00.500Z', {});
+    buildDir(dir, 'task-20261121T010000-500', []);
+    const kinds = kindsOf(dir);
+    assert.equal(kinds['task-20261121T010000'], '補卡');
+    assert.equal(kinds['task-20261121T010000-500'], '補卡');
+});
+
+test('a build directory dated exactly --since is a row; the day before is not', () => {
+    const dir = repo();
+    buildDir(dir, 'task-20261130T000000', []);
+    buildDir(dir, 'task-20261129T235959', []);
+    const kinds = kindsOf(dir, '20261130');
+    assert.equal(kinds['task-20261130T000000'], '判不出');
+    assert.equal(kinds['task-20261129T235959'], undefined);
+});
+
+test('--root with no .fankeel/build exits 1 and says so', () => {
+    const r = run(['--root', tmp('fankeel-stalled-empty-'), '--out', path.join(tmp('fankeel-stalled-o-'), 'o.md')]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /^stalled: .*build not found$/m);
+});
+
+test('a build path that cannot be listed is an error, not an empty sweep', () => {
+    const dir = tmp('fankeel-stalled-file-');
+    fs.mkdirSync(path.join(dir, '.fankeel'));
+    fs.writeFileSync(path.join(dir, '.fankeel', 'build'), 'not a directory\n');
+    assert.throws(() => stalled.scan(dir, { since: '20261110', into: 'main' }), /ENOTDIR/);
+});
+
+test('a task whose session file is unreadable says so, unlike one with no record', () => {
+    const dir = repo();
+    session(dir, NONMERGE, '2026-11-19T01:00:00.000Z', {});
+    fs.writeFileSync(path.join(dir, '.fankeel', 'sessions', NONMERGE + '.json'), '{ not json');
+    const text = stalled.rowsText(stalled.scan(dir, { since: '20261110', into: 'main' }));
+    assert.match(text, /^- task-20261119T010000｜判不出（session 檔讀不了）$/m);
+    assert.match(text, /^- task-20261117T010000｜判不出（session 檔讀不了）$/m);
+    assert.match(text, /^- task-20261114T010000｜判不出$/m);
+    assert.doesNotMatch(text, /task-20261112T010000｜補卡（/);
+});

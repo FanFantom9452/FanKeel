@@ -40,7 +40,7 @@ function unlanded(root, since, skip) {
     try {
         names = fs.readdirSync(build, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
     } catch (e) {
-        names = [];
+        if (e.code !== 'ENOENT') throw e;
     }
     return names.filter((n) => {
         const m = SLUG.exec(n);
@@ -53,7 +53,9 @@ function unlanded(root, since, skip) {
 // directory (an adopted task) keeps it.
 function bySlug(root) {
     const out = new Map();
-    for (const e of registry.readAll(root, { shelf: true }).entries) {
+    const { entries, unreadable } = registry.readAll(root, { shelf: true });
+    out.unreadable = unreadable;
+    for (const e of entries) {
         const dir = handoff.dirFor(root, e.data);
         const slug = dir ? path.basename(dir) : null;
         if (slug && !out.has(slug)) out.set(slug, e);
@@ -69,7 +71,7 @@ function bySlug(root) {
 function mergedInto(root, entry, into) {
     const stamp = String(entry.data.started || '').replace(/[-:]/g, '').slice(0, 15);
     const keys = (/^\d{8}T\d{6}$/.test(stamp) ? ['--grep=Fankeel-Task: task-' + stamp] : []).concat('--grep=Fankeel-Session: ' + entry.sessionId);
-    const hit = git(root, ['log', '-1', '--merges', '--format=%H', '--fixed-strings', ...keys, into]);
+    const hit = git(root, ['log', '-1', '--merges', '--format=%H', '--fixed-strings', '--all-match', ...keys, into]);
     return Boolean(hit && hit.length);
 }
 
@@ -91,12 +93,12 @@ function scan(root, { since = '20261110', into = 'main', skip = null } = {}) {
     const mine = skip ? [...sessions.entries()].find(([, e]) => e.sessionId === skip) : null;
     return unlanded(root, since, mine ? mine[0] : null).map((slug) => {
         const entry = sessions.get(slug) || null;
-        return { slug, entry, kind: kindOf(root, entry, into) };
+        return { slug, entry, kind: kindOf(root, entry, into), unreadable: !entry && sessions.unreadable > 0 };
     });
 }
 
 function rowsText(rows) {
-    return rows.map((r) => '- ' + r.slug + '｜' + r.kind + '\n').join('');
+    return rows.map((r) => '- ' + r.slug + '｜' + r.kind + (r.unreadable ? '（session 檔讀不了）' : '') + '\n').join('');
 }
 
 function summary(rows) {
@@ -133,6 +135,8 @@ function main(argv) {
     const since = (values.since || '2026-11-10').replace(/-/g, '');
     if (!values.out || !/^\d{8}$/.test(since)) return { code: 2, text: USAGE };
     const root = registry.resolveRoot(values.root);
+    const build = path.join(root, '.fankeel', 'build');
+    if (!fs.existsSync(build)) return { code: 1, text: 'stalled: ' + build + ' not found' };
     const rows = scan(root, { since, into: values.into || 'main', skip: values.session || null });
     const out = path.resolve(values.out);
     fs.mkdirSync(path.dirname(out), { recursive: true });
