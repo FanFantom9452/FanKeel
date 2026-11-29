@@ -1,0 +1,52 @@
+---
+status: current
+last_verified: 2026-11-30
+---
+
+# 場景卡試跑（design-32）
+
+量法：`.fankeel/build/task-20261129T142248/scratch/scene-trial.js`（不入庫）在 2026-11-29T17:54:09.696Z 跑。取 `.fankeel/build/task-2026112[4-9]*` 裡最後一個 `mockup:` 行不是 `none` 的 design.md，依任務 id 由新到舊取 5 份（要 5 份）。
+「空著」＝沒有流程表、流程表沒有 `scenes` 欄，或某列 `scenes` 空白；「填錯」＝某列有 `lib/designtraits.js` `SCENES` 以外的詞，或步驟字眼命中 `SCENE_WORDS` 卻沒填那個詞（`lib/plantasks.js` `sceneFindings` 的同一套檢查，不含要 users.md 的 `kind:` 推導）。重畫次數＝`lib/redocount.js` `redoCount`（任務卡「設計重來」同一個數）。
+scenes 欄落地 8e1957021（2026-11-26T18:57:48Z），四張卡落地 b3ef33254（2026-11-27T20:20:32Z）。翻盤條件照 docs/90-agent/todo/design-32.md:16 與 docs/90-agent/judgements/2026-11-26-design-extract-census.md:136-137。
+
+## scenes 填對
+
+| design.md | 開工（UTC） | scenes 欄已上線 | 四張卡已上線 | mockup 行 | 判定 | 原因 |
+|---|---|---|---|---|---|---|
+| task-20261129T142248 | 2026-11-29T14:22:48Z | 是 | 是 | sketches 4 layout · phone no — 使用者：「先看四個方向；只畫桌面；只看排版」 | 填對 | 2 列都是詞表詞，步驟字眼沒有漏填 |
+| task-20261127T211413 | 2026-11-27T21:14:13Z | 是 | 是 | sketches 4 layout · phone no — 使用者：「先看四個方向；只畫桌面；只看排版」 | 填對 | 2 列都是詞表詞，步驟字眼沒有漏填 |
+| task-20261127T172551 | 2026-11-27T17:25:51Z | 是 | 否 | sketches 4 layout · phone no — 使用者：「先看四個方向；只畫桌面」（任務卡；Pane 不畫，用真程式出圖） | 填對 | 2 列都是詞表詞，步驟字眼沒有漏填 |
+| task-20261127T011637 | 2026-11-27T01:16:37Z | 是 | 否 | sketches 4 detail · phone no — 四張草圖用同一份 prompt 給四個模型（Fable/Opus/Sonnet/Haiku），和 0.261.2 基準對照 | 空著 | 沒有流程表 |
+| task-20261126T183809 | 2026-11-26T18:38:09Z | 否 | 否 | sketches 4 detail · phone no — 使用者：「靜態草圖；每張畫桌面首屏，加一個主要操作畫面」；四張草圖改成同一份 prompt 給四個模型（Fable/Opus/Sonnet/Haiku），用來比較模型差異 | 空著 | 沒有流程表 |
+
+空著或填錯：2/5 份。只算 scenes 欄上線後開工的：1/4 份。
+
+## 重畫次數
+
+| design.md | session 檔 | 設計重來 | 卡上線前／後 |
+|---|---|---|---|
+| task-20261129T142248 | 75b346b5-ee60-4607-b2d0-6813056b6048.json | 0 次（停留） | 後 |
+| task-20261127T211413 | dcd8776b-55b5-4194-9ffb-5c9a7a807f21.json | 0 次（退回） | 後 |
+| task-20261127T172551 | 35d7b50a-c1fe-43a6-89aa-d06dd6699b12.json | 0 次（退回） | 前 |
+| task-20261127T011637 | 20e8a5f8-8952-46ed-9fc3-d05ac8782b31.json | 0 次（退回） | 前 |
+| task-20261126T183809 | 5ada5eaf-c628-48dc-9718-7624e79bd7ec.json | 0 次（停留） | 前 |
+
+卡上線前平均 0.00 次（3 份，數法 moves、stays），上線後平均 0.00 次（2 份，數法 stays、moves），沒降。task-20261129T142248 是本任務，數到 2026-11-29T17:54:09.696Z 為止。
+
+## 兩個要一併記下的數字
+
+| 卡 | Draw 行 | Review 行 |
+|---|---|---|
+| search-filter | 12 | 7 |
+| edit-save | 12 | 7 |
+| wait-feedback | 10 | 7 |
+| destructive | 10 | 6 |
+
+上限 Draw 12、Review 8（skills/fankeel-design/scenes/README.md `## 卡片規則`）；判決時「4 張卡已超過 12 行上限」（census :134），現在超過的：沒有。
+待決：docs/90-agent/reference/design-sources.md 表上含「待決」的列 3 列（判決時表上 7 列加表外 2 處，合計 9，census :134）。
+
+## 結論
+
+- 翻盤條件一（5 份有 2 份以上 scenes 空著或填錯 → 退回只擴充現有模組）：2/5，觸發
+- 翻盤條件二（重畫次數沒降 → 停在 4 張）：觸發
+- 走哪條：退回只擴充現有模組
