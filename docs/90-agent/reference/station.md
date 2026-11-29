@@ -272,7 +272,7 @@ outside this file
 There is no trace on
 the page that a project was left out: no count, no note on the footer. `station.js`'s own text
 summary — not the served page — does print how many projects it excluded
-(`scripts/station.js:2109`, `hidden by station.hide`), but names none of
+(`scripts/station.js:2136`, `hidden by station.hide`), but names none of
 them; the terminal is the only place the fact surfaces at all.
 
 The last thing a row holds is the completion record `scripts/record.js write`
@@ -882,6 +882,8 @@ walk (`scripts/station.js:204`, `json: Boolean(values.json),`). It carries no se
 `registries[].sessions[]` is the rows, each carrying its `state`, so a session that wants the stale ones filters on that rather than parsing the counts
 line. It takes `--root` and `--scan` as the default form does, and refuses `serve` and `--forget` with exit 2. A flag the CLI does not know exits 2
 before anything is written (`scripts/station.js:192`, `process.stderr.write('station: unknown argument ' + extra[0] + '\n');`).
+
+`node scripts/station.js main-red [--root <dir>]...` prints how many tests are red on main, one line per root (the registry the command runs in when no `--root` is given), and starts and writes nothing. The count is `mainRed` in `lib/mainred.js`: the newest base run any task recorded under `<root>/.fankeel/build/*/suite.json`, passing over a `mine@` base and a base run of only the files red on a branch, since neither speaks for main. The line reads `main-red: <n> at <sha8> (<task>, <at>)`, with ` — main has moved since` when that sha is no longer HEAD, or `main-red: no base run recorded under <dir>`. The page does not draw the count.
 
 `serve` runs a loopback server that stays up until it is stopped and renders afresh on every request
 (`scripts/station.js:11`, `// renders on every request and takes a POST from the page's clear buttons.`). `--idle <minutes>` brings back an idle exit, and there is none
