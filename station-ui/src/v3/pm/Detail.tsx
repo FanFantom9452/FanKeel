@@ -1,6 +1,6 @@
 // station-ui/src/v3/pm/Detail.tsx — 任務右側詳情（design §3 R13；mockup.html 的 detail-head、detail-gate、gate-actions、detail-thread、detail-code、detail-spend）。
 // 選到一列才讀 /station/v3/s/<session id>/thread（R20，D 組的 route 只收 session id）：用這個任務第一個 session；列還沒載到時，網址上的 id 不是 stamp 才拿來用。
-// 一站的報告全文（R22）在它的 <details> 打開時才讀 /station/v3/s/<session id>/report?stage=，共用渲染器落地前照純文字放進 <pre>。
+// 一站的報告全文（R22）在它的 <details> 打開時才讀 /station/v3/s/<session id>/report?stage=，用手機 gate 報告同一份 reportBlocks（@/lib/mreport）拆塊畫出：表格是 table、圍欄是 pre，結尾的 json gate 圍欄不畫（station-ui-32）。
 // 花費（R13）是需求線回的 spend：各站 token 旁邊放同專案已落地任務的中位數，沒有可比的任務時放「—」。
 // 去批准送 gate 的 (Recommended) 選項，走 ../api.ts 的 postForm('/answer')，與 GateAnswer 送的欄位相同。640 寬以下整頁蓋上、批准列釘在底部（pm.css）。
 import { useState } from 'react';
@@ -8,6 +8,8 @@ import { postForm, usePoll } from '../api';
 import { hrefPm, hrefV3 } from '../route';
 import { fetchReport, threadPath, tokText } from './api';
 import type { Plain, Spend, TaskRow, ThreadPayload, ThreadReq } from './api';
+import { reportBlocks } from '@/lib/mreport';
+import type { Block } from '@/lib/mreport';
 import './pm.css';
 
 export const SEVEN = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'];
@@ -27,20 +29,78 @@ const STAMP = /^\d{8}T\d{6}$/;
 const whyOf = (status: number, text: string) =>
   status === 409 ? '這關已經不在等了' : status === 0 ? 'station 沒回應，再按一次' : 'station 回了 ' + status + (text.trim() ? '：' + text.trim().split('\n')[0] : '');
 
+// 報告結尾的 json gate 圍欄是給 hook 讀的（lib/handoff.js readGate），server 的 reportHtml 也不畫它（lib/mdhtml.js bodyLines）。
+const GATE_TAIL = /\n?```json gate\n[\s\S]*?\n```\s*$/;
+// reportBlocks 不認圍欄：先把圍欄切出來放 pre，其餘才拆塊。
+function partsOf(text: string): { code: boolean; text: string }[] {
+  const out: { code: boolean; text: string }[] = [];
+  let buf: string[] = [];
+  let code = false;
+  for (const l of text.replace(/\r\n?/g, '\n').replace(GATE_TAIL, '').split('\n')) {
+    if (/^\s*```/.test(l)) {
+      out.push({ code, text: buf.join('\n') });
+      buf = [];
+      code = !code;
+    } else buf.push(l);
+  }
+  out.push({ code, text: buf.join('\n') });
+  return out.filter((p) => p.code || p.text.trim());
+}
+
+// 行內只認 `code` 與 **粗體**（粗體去掉記號）；其餘照字放，React 會跳脫，不注入 html。
+function Inline({ s }: { s: string }) {
+  return <>{s.split(/(`[^`]+`)/).map((p, i) => (/^`[^`]+`$/.test(p) ? <code key={i}>{p.slice(1, -1)}</code> : p.replace(/\*\*([^*]+)\*\*/g, '$1')))}</>;
+}
+
+function Blocks({ bs }: { bs: Block[] }) {
+  return (
+    <>
+      {bs.map((b, i) => {
+        if (b.kind === 'section') return <section key={i}><h4 dir="auto"><Inline s={b.title} /></h4><Blocks bs={b.body} /></section>;
+        if (b.kind === 'table') {
+          return (
+            <div key={i} className="pm-md-tw" style={{ overflowX: 'auto' }}>
+              <table className="pm-mx">
+                <thead><tr>{b.head.map((h, j) => <th key={j} scope="col" dir="auto"><Inline s={h} /></th>)}</tr></thead>
+                <tbody>{b.rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k} dir="auto"><Inline s={c} /></td>)}</tr>)}</tbody>
+              </table>
+            </div>
+          );
+        }
+        if (b.kind === 'list') {
+          const items = b.items.map((t, j) => <li key={j} dir="auto" style={{ whiteSpace: 'pre-wrap' }}><Inline s={t} /></li>);
+          return b.ordered ? <ol key={i} start={b.start}>{items}</ol> : <ul key={i}>{items}</ul>;
+        }
+        return <p key={i} dir="auto" style={{ whiteSpace: 'pre-wrap' }}><Inline s={b.text} /></p>;
+      })}
+    </>
+  );
+}
+
+function ReportBody({ text, path }: { text: string; path: string }) {
+  return (
+    <div className="pm-md" title={path} style={{ maxHeight: 320, overflow: 'auto', fontSize: 13 }}>
+      {partsOf(text).map((p, i) => (p.code ? <pre key={i} dir="auto"><code>{p.text}</code></pre> : <Blocks key={i} bs={reportBlocks(p.text)} />))}
+    </div>
+  );
+}
+
+type Got = { kind: 'note'; text: string } | { kind: 'md'; text: string } | null;
+
 function Report({ sid, stage, path }: { sid: string; stage: string; path: string }) {
-  const [got, setGot] = useState<string | null>(null);
+  const [got, setGot] = useState<Got>(null);
   const load = (open: boolean) => {
     if (!open || got !== null) return;
-    setGot('讀取中…');
+    setGot({ kind: 'note', text: '讀取中…' });
     fetchReport(sid, stage).then(
-      (f) => setGot(f.tooBig || f.text === null ? '報告超過 2 MB，這裡不顯示' : f.text),
-      (e) => setGot('讀不到報告：' + (e instanceof Error ? e.message : String(e))),
+      (f) => setGot(f.tooBig || f.text === null ? { kind: 'note', text: '報告超過 2 MB，這裡不顯示' } : { kind: 'md', text: f.text }),
+      (e) => setGot({ kind: 'note', text: '讀不到報告：' + (e instanceof Error ? e.message : String(e)) }),
     );
   };
   return (
     <details className="pm-rep" onToggle={(e) => load(e.currentTarget.open)}>
       <summary>看這站的全文</summary>
-      <pre dir="auto" title={path}>{got}</pre>
+      {got && (got.kind === 'note' ? <p className="pm-empty" role="status">{got.text}</p> : <ReportBody text={got.text} path={path} />)}
     </details>
   );
 }
