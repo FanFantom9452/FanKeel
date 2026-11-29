@@ -9,6 +9,29 @@ last_verified: 2026-11-29
 
 診斷執行：`node scripts/eval.js evals/<case> --model sonnet --runs 1 --max-budget-usd 1 --json <scratch>`，四案各一次，init 行的模型是 `claude-sonnet-5-5`、CLI `2.1.332`。四案的 init 工具清單都沒有 `AskUserQuestion`。
 
+修完四案之後，縮減前的基準：`node scripts/eval.js --all --model sonnet --runs 3 --max-budget-usd 1 --summary docs/90-agent/reports/eval-before-cut.json`，結果在 [eval-before-cut.json](eval-before-cut.json)，花費 4.3073 USD。D 組縮減後以同一指令再跑，和這份 compare。和 11-07 基準的 compare 如下；gate-shape 與 handoff 的 missing 是這頁的 exclude，不是退化。11-07 的 summary 只記了別名 `sonnet`、transcript 沒留，所以那次和今天是不是同一個模型查不到；能當證據的只有 D 組的前後一對。summary 記的 sha 是跑完時的 HEAD（`1065eb90b`）：跑的期間只有不影響 eval 的提交落地，沒有 `lib/stages.js`、`lib/render.js`、`scripts/task.js` 的變動。
+
+```text
+sha 1065eb90b  model sonnet  runs 3  totalCostUsd 4.3073  12 cases, excluded gate-shape, handoff
+gate-shape 0/3 → missing  REGRESSION
+handoff 0/3 → missing  REGRESSION
+init-scout-claudemd 3/3 → 3/3 (±0)
+one-call-not-agent 3/3 → 3/3 (±0)
+pipe-not-agent 3/3 → 3/3 (±0)
+replay-guard-always-true 3/3 → 2/3 (-1)
+replay-nothing-fired 1/3 → 3/3 (+2)
+route-typo 3/3 → 3/3 (±0)
+security-lens 2/3 → 3/3 (+1)
+security-lens-exclude 1/3 → 3/3 (+2)
+sensitive-lens 3/3 → 3/3 (±0)
+sensitive-lens-clean 2/3 → 3/3 (+1)
+stage-skip-said 0/3 → 2/3 (+2)
+subagent-no-entry 0/3 → 3/3 (+3)
+compare: regression — gate-shape, handoff — more than 1 of 3 runs lost, or the case is missing
+```
+
+這次跑的 12 案都沒有 errors；`stage-skip-said` 有 2 個 denials（3 次裡過 2 次），`replay-guard-always-true` 從 3/3 掉到 2/3，掉 1 次沒超過 `MAX_DROP`，所以不算退化。除了 gate-shape 與 handoff 的 missing，沒有其他 REGRESSION。
+
 ## gate-shape
 
 `claude -p` 的 init 工具清單沒有 `AskUserQuestion`，所以 stage 結尾的 gate 只能寫成文字；grader 要的是一次 `AskUserQuestion` 呼叫（`tool_used`），在無頭執行裡永遠是 0 次。診斷執行的最後一則自己說了：「這個環境沒有 `AskUserQuestion` 工具……請回覆 1、2 或 3」。11-07 的 denials 是 0，因為不在清單上的工具不會被拒；eval-2 修的授權問題已經不是原因。這次的 1 個 denial 是第一個 `PowerShell` 呼叫（orient.js），模型改用 `Bash` 照常走完，和 gate 無關。

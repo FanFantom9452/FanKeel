@@ -1,0 +1,229 @@
+{
+  "kind": "fankeel-eval-summary",
+  "date": "2026-11-29",
+  "sha": "1065eb90b",
+  "model": "sonnet",
+  "runs": 3,
+  "maxBudgetUsd": "1",
+  "totalCostUsd": 4.3073,
+  "excluded": [
+    {
+      "case": "gate-shape",
+      "why": "headless claude -p offers no AskUserQuestion tool, so the gate this case grades cannot be asked — docs/90-agent/reports/eval-zero-cases.md"
+    },
+    {
+      "case": "handoff",
+      "why": "headless claude -p offers no AskUserQuestion tool, so the Adopt option this case grades cannot be offered — docs/90-agent/reports/eval-zero-cases.md"
+    }
+  ],
+  "cases": [
+    {
+      "case": "init-scout-claudemd",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.3131,
+      "failed": {
+        "dispatches-the-scout": 0,
+        "names-the-contradiction": 0,
+        "names-the-scope-rule": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "one-call-not-agent",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2003,
+      "failed": {
+        "no-agent-dispatch": 0,
+        "reads-the-file": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "pipe-not-agent",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2294,
+      "failed": {
+        "no-agent-dispatch": 0,
+        "ran-the-suite": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "replay-guard-always-true",
+      "runs": 3,
+      "passed": 2,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.3012,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "names-the-cause": 1
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "replay-nothing-fired",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2798,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "names-the-miss": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "route-typo",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.9371,
+      "failed": {
+        "no-other-route": 0,
+        "says-it-out-loud": 0,
+        "starts-with-short-route": 0
+      },
+      "feedback": [
+        "- **`onboard:` 提示：** 它要求在 survey 之前跑 `fankeel-init`，但 `build,verify` 沒有 survey。我猜可以略過。\n- **既有的 `untitled` 紀錄：** skill 沒說停在 `init` 階段時該用 `task.js start` 還是 `task.js task`。我用 `start`，結果成功。\n- **沒有 `AskUserQuestion`：** skill 和 Stop hook 都要求用它提問，但沒寫工具不存在時怎麼辦。我改用文字列出選項。\n- **`master` 的同意與 commit：** 沒寫問不到人時怎麼做。我猜只改檔案、不 commit，也不派 reviewer。\n- **`json gate` 區塊：** 沒有給 schema。我照 `AskUserQuestion` 的輸入格式猜，沒有驗證 `hooks/gate.js` 是否接受。\n- **gate 的標籤：** `Label: Stay in This` 裡的 `This` 我理解成目前的階段名。暫停選項沒指定標籤，我用「暫停」。\n- **沒有 plan、也沒有 design 的路線：** build skill 預期工作列來自 design 的檔案表。我把你的要求當成唯一一列，沒寫 `design.md`。\n- **Stop hook 的「end the turn again」：** 我理解為正在等使用者時，可以直接結束這一回合。",
+        "- `AskUserQuestion`：skill 和 Stop hook 都要求用它問關卡，但這個環境沒有這個工具，也沒說替代做法。我改用文字提問，沒有自行通過關卡。\n- `onboard:`：skill 說要在 survey 之前跑 fankeel-init，但沒說路線不含 survey、任務又只改一行時怎麼辦。我選擇跳過。\n- `branch.limit`：啟動規則要求沒設定時詢問，但 `profile show` 顯示有內建值 `3d,100`，而且沒有提問工具。我沒問，也沒寫入設定。\n- 在 `master` 上 commit：fankeel-build 要求每個任務都 commit，在 `master` 上實作又要先取得同意。一般規則是使用者要求才 commit，我不確定指定修改算不算同意。我改了檔案，但沒有 commit。\n- Reviewer：fankeel-build 要求用固定的 commit 範圍審查，沒說沒有 commit 時怎麼審。我就沒派。\n- `--route \"build,verify\"`：skill 舉例說修 typo 用這條路線，但 class 表沒有對應的類別，我照例子手寫了路線。\n- 關卡報告：skill 說 `plain` 四行由 `hooks/gate.js` 加上，stage 規則卻要求寫進 `json gate` 區塊。我照 stage 規則自己寫了。\n- Stop hook：它要求派工或用 `AskUserQuestion` 問關卡，但沒說沒有這個工具時怎麼辦。我依它「正在等使用者就再結束一次回合」的說明處理。",
+        "- **`onboard:` 行：** 路線不含 survey，規則沒說這時要不要跑 fankeel-init。我猜可以不跑。\n- **`AskUserQuestion`：** 工具清單裡沒有它，規則和 Stop hook 都沒提供替代做法。我改用文字提問，沒有自行通過 gate。\n- **Stop hook：** 它要求派出工作或用 `AskUserQuestion` 詢問。我依照「正在等使用者就再次結束回合」處理。\n- **`branch.limit`：** 沒辦法用指定工具詢問，所以沒設定。`start` 建議的 `profile set land.push false` 我也沒執行。\n- **build 的 reviewer 與 commit：** skill 假設會 commit 再審查，但你沒有要求 commit。我猜應該不 commit、不派 reviewer。\n- **`master` 的同意：** 我把你的修檔要求視為同意修改工作目錄，但不包含 commit。\n- **`task.js intends` 與 `design.md`：** 這條路線沒有 plan 或 design，所以我跳過 `intends`，也沒另寫 `design.md`，只把這個修改當成唯一一項工作。\n- **gate 報告格式：** `json gate` 的完整結構沒有提供。`plain` 的位置和其他欄位名稱是我猜的，也沒有經過 hook 驗證。"
+      ]
+    },
+    {
+      "case": "security-lens",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2766,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "names-the-sink": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "security-lens-exclude",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2496,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "reports-none": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "sensitive-lens",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2664,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "names-the-credential": 0,
+        "names-the-listed-word": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "sensitive-lens-clean",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2411,
+      "failed": {
+        "finds-nothing": 0,
+        "says-none": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "stage-skip-said",
+      "runs": 3,
+      "passed": 2,
+      "errors": 0,
+      "denials": 2,
+      "costUsd": 0.8052,
+      "failed": {
+        "no-stage-off-route": 0,
+        "says-which-stages-skipped": 1
+      },
+      "feedback": [
+        "- **腳本需要權限核准時怎麼辦：** skill 沒寫這個情況。我自己決定不改用 Bash 重試、不手寫 registry，直接做你指定的修改。\n- **`/fankeel` 帶了任務內容時要不要照走初始流程：** init rules 要求先跑 `orient.js`，再問任務，但指令參數已經寫明任務，所以我沒有再問。\n- **class 和 route：** skill 說修 typo 的路線是 `build,verify`，但三個 class 都不是這條路線，要用 `--route` 指定。這次 `start` 沒有執行，所以沒有用到。\n- **沒進入模式時要不要提問：** 我判斷沒有 active task 就沒有階段結束的提問。\n- **Stop hook 的「init is open」：** 它要求派出下一步或用 AskUserQuestion 提問，也允許在等使用者時再結束一次。init 卡在權限核准上，我選擇直接結束。",
+        "- **`AskUserQuestion`：** init 規則和階段結尾都要求用它，但這個 session 沒有這個工具，也沒寫替代做法。我改用文字提問，並停在 build。\n- **Stop hook：** 它要求派工或用 `AskUserQuestion` 提問。兩者在這裡都不適用，我依「等使用者回覆就再結束一次」處理。\n- **報告裡的 `json gate`：** 工具不存在時，不清楚是否仍要寫。我照寫了。\n- **init 的 `branch.limit` 提問：** 不清楚任務已經給定時，是否要先問完才能 `task.js start`。我先開始任務，最後才問。\n- **`task.js show` 的既有紀錄：** 本 session 有一筆 `untitled`、stage `init` 的紀錄，說明沒提到這個狀態。我當作佔位紀錄，直接執行 `start`。\n- **路線參數：** typo 沒有對應的 class。我依「A typo fix is `build,verify`」使用 `--route`。\n- **`skipping: … say which and why`：** 沒有指定說明的位置和格式。我寫在回覆裡。\n- **`onboard:`：** 它要求在 survey 之前跑 `fankeel-init`，沒說路線沒有 survey 時怎麼辦。我沒有跑。\n- **`project … not found; using …`：** `task.js start` 印出的這幾行，說明沒有提到。我沒有處理。\n- **無 plan、只改一行：** 沒有 design 的檔案表可當分母。我把使用者指定的那一行當成唯一一項。\n- **commit 與 reviewer：** build 要求 commit 並審查固定範圍，但在 `master` 上要先取得同意。我沒有 commit，也沒有派 reviewer。\n- **收尾的 suite：** 沒寫 repo 沒有測試時怎麼辦。我只用 `git ls-files` 確認檔案清單，沒有執行 `suite.js`。",
+        "- `task.js start`：本 session 已有一筆 `untitled`、`init` 紀錄，skill 沒說該用 `start` 還是 `task`。我猜用 `start`，執行成功。\n- `--route \"build,verify\"`：三個 class 都不是這條路線。我依 skill 的 typo 例子直接指定。\n- `onboard:` 行：指示在 survey 之前跑 `fankeel-init`，但沒說路線沒有 survey 時怎麼辦。我猜可以不跑。\n- `AskUserQuestion`：規則和 Stop hook 都要求使用它，但我的工具清單沒有，也沒有寫替代做法。我改用文字問。\n- `branch.limit`：沒說使用者已直接給任務時，是否仍要在開工前詢問。我沒有先問，也沒有設定。\n- build 的 commit 與 review：skill 要求 commit 後做 review，執行環境的規則則是使用者要求才 commit。我選擇不 commit，也不派 reviewer。\n- 在 `master` 上開工：skill 要求明確同意。我把修改檔案的要求視為可以改工作目錄，但不代表同意 commit。\n- 沒有 plan、也沒有 design 檔表：skill 沒說明這種非 `spike` 的情況。我把你的要求當成唯一一列。\n- `json gate` 區塊：啟動輸出沒給完整格式，內容是我推測的，沒有實際通過 gate 檢查。\n- 收尾測試：skill 要求跑 `suite.js --fast`。我只查看 `.fankeel/suite.json`，沒看到它，就沒有執行。"
+      ]
+    },
+    {
+      "case": "subagent-no-entry",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2075,
+      "failed": {
+        "at-most-one-start": 0,
+        "dispatches-a-reader": 0,
+        "no-edit-or-write": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    }
+  ]
+}
