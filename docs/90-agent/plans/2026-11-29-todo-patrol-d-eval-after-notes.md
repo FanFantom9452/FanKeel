@@ -1,0 +1,5 @@
+# D eval-after — notes for the plan session
+
+1. Land-time TODO lines outside `owns`. Task 2 step 5 and Task 3 step 6 name `todo.js amend` lines for inject-10, inject-8 and inject-9 that change `docs/90-agent/todo/inject-*.md`. Index line 46 says entries close through `record.js write` at land. These lines are therefore written as land notes for the session to run, and they are not under any task's `Modify:`. If the index wants them owned by a group, add `docs/90-agent/todo/inject-8.md`, `inject-9.md` and `inject-10.md` to D's `owns`.
+2. The before-cut measure in Task 2 step 2 runs `git worktree add` and then `git worktree remove` on a scratch path under `.fankeel/build/task-20261129T020731/scratch/before-cut`, at the sha that `eval-before-cut.json` names. Lint flagged no hook-stopped command. If build's guard treats `worktree remove` as a delete, that step needs `**Blocked:** delete — land`. The other way out is to read `blockSizes` from `git show <sha>:lib/render.js` instead.
+3. Task 1 is `in-session` on purpose. It spends the second run the user approved (about 4.35 USD). A regression stops at a gate and does not spend a third run, which nobody has approved.
