@@ -21,6 +21,7 @@ import type { Lang, Word } from './pane-lang.ts'
 import type { PlanGroup, GroupTotal } from './pane.ts'
 // design-2 §2: the survey report and a TODO file as hooks/pane-survey.ts parses them (group A1). A type import only.
 import type { Survey, SurveyTodo, TodoEntry as TodoFile } from './pane-survey.ts'
+import type { Step } from './pane-steps.ts'
 
 // Kept as exports of this file: hooks/pane.ts imports them from here.
 export { str, list, width, cut, WIDE }
@@ -165,9 +166,7 @@ const PICK_ZH = {
   find1: '在監控站找這條',
   find2: '在監控站找這兩條',
   findN: '在監控站找這 {n} 條',
-  empty: '還沒有本輪 TODO，也還沒有計畫。survey 選定 TODO 後列在這裡；plan 寫好後換成每一步和誰在做。',
-  // pane-36: the TODO tab's head and its one row once the picks have gone to the tasks tab.
-  others: '其餘 TODO',
+  // pane-36: the TODO tab's one row once the picks have gone to the tasks tab.
   moved: '本輪 {n} 條在 Tasks 分頁，帶完成記號',
 }
 export type PickWord = keyof typeof PICK_ZH
@@ -183,8 +182,6 @@ const PICK_EN: Record<PickWord, string> = {
   find1: 'find it in the station',
   find2: 'find both in the station',
   findN: 'find these {n} in the station',
-  empty: 'No TODO picked this round and no plan yet. The survey lists its picks here; once the plan is written, each step and who works on it takes their place.',
-  others: 'other TODO',
   moved: "this round's {n} are on the Tasks tab, with done marks",
 }
 export function pickSay(lang: Lang | null | undefined, key: PickWord, vars: Record<string, string | number> = {}): string {
@@ -300,6 +297,9 @@ export type StatusInput = {
   entry: Entry | null
   others: Other[]
   plan: PlanInfo | null
+  // The session's own step list (hooks/pane.ts stepsFor), drawn on the tasks tab while there is no plan: null when it
+  // listed none, 'unread' when its messages could not be read; absent draws none.
+  steps?: Step[] | null | 'unread'
   // pane-31: the groups of the index this task builds from (hooks/pane.ts groupsOf) and their total (groupTotals);
   // two or more draw the tasks block as a bar, a row a group and a total row in place of the plan's tasks.
   groups?: PlanGroup[] | null
@@ -500,7 +500,7 @@ function taskBlock(entry: Entry, inner: number, open: Partial<Record<Fold, boole
   const route = list(entry.route)
   const at = route.indexOf(str(entry.stage))
   // The route opens with its head row, `▾ route 2/6`; folded, the head alone, with the stage after it.
-  if (at >= 0) rows.push(row('task', head('route', folded, `${say(lang, 'fold.route')} ${at + 1}/${route.length}${folded ? ` ${route[at]}` : ''}`)))
+  if (at >= 0) rows.push(row('task', head('route', folded, `${say(lang, 'route.count', { k: at + 1, n: route.length })}${folded ? ` ${route[at]}` : ''}`)))
   if (at >= 0 && !folded) {
     let cur: Seg[] = []
     let used = 0
@@ -679,6 +679,7 @@ const SHOW = 8
 // in this order. `now` rows are the picks; `other`, a verdict A1 could not name, goes last. The press's arg is the key.
 const GROUP_ORDER = ['ask', 'wait', 'keep', 'other'] as const
 const GROUP_WORD: Record<(typeof GROUP_ORDER)[number], Word> = { ask: 'survey.g.ask', wait: 'survey.g.wait', keep: 'survey.g.keep', other: 'survey.g.other' }
+const GROUP_NOTE: Record<(typeof GROUP_ORDER)[number], Word> = { ask: 'survey.gw.ask', wait: 'survey.gw.wait', keep: 'survey.gw.keep', other: 'survey.gw.other' }
 // One TODO of the survey list: `○ id title` and the reason under it, both the press that opens it when it has an
 // id. scripts/mockup-match.js reads the press off these rows (mockup-2), so the tab and the check build a row one way.
 export function todoRows(t: SurveyTodo, mark: string, inner: number, cur: string | null): Row[] {
@@ -712,7 +713,7 @@ function surveyBlock(survey: Survey | null, inner: number, readsOpen: boolean, g
   const indent: Seg = { text: '   ' }
   const rest = survey.groups.flatMap((g) => g.rows).filter((t) => t.verdict !== 'now')
   const rows: Row[] = moved
-    ? [row('survey', title('survey', pickSay(lang, 'others')), dim(` ${say(lang, 'survey.n', { n: rest.length })}`))]
+    ? [row('survey', title('survey', say(lang, 'survey.restHead', { n: rest.length })))]
     : [row('survey', title('survey', say(lang, 'survey.head')), dim(` ${say(lang, 'survey.n', { n: survey.picks.length })}`))]
   const item = (t: SurveyTodo, mark: string): void => {
     rows.push(...todoRows(t, mark, inner, cur))
@@ -723,11 +724,13 @@ function surveyBlock(survey: Survey | null, inner: number, readsOpen: boolean, g
     for (const t of survey.picks.slice(0, SHOW)) item(t, '○')
     if (survey.picks.length > SHOW) rows.push(row('survey', indent, dim(say(lang, 'survey.rest', { n: survey.picks.length - SHOW }))))
   }
+  if (!moved && rest.length) rows.push(row('survey', pad, { text: cut(say(lang, 'survey.restHead', { n: rest.length }), inner - 1), color: WHERE, bold: true }))
   for (const key of GROUP_ORDER) {
     const list = rest.filter((t) => t.verdict === key)
     if (!list.length) continue
     const on = key === group
     rows.push(row('survey', pad, { text: cut(`${on ? '▾' : '▸'} ${say(lang, GROUP_WORD[key])} ${list.length}`, inner - 5), color: WHERE, press: 'open-group', arg: key }))
+    rows.push(row('survey', indent, dim(cut(say(lang, GROUP_NOTE[key]), inner - 3))))
     if (!on) continue
     for (const t of list.slice(0, SHOW)) item(t, '·')
     if (list.length > SHOW) rows.push(row('survey', indent, dim(say(lang, 'survey.rest', { n: list.length - SHOW }))))
@@ -751,7 +754,7 @@ const STATE_WORD: Record<string, Word> = { ready: 'todo.ready', decision: 'todo.
 // design-2 §2: one TODO whole, in the list's place. The back row comes first (back-todo, and Esc on Desktop), then
 // `id · state · label · group`, the title bold and wrapped whole, why survey picked it, the description, every body
 // line wrapped, and the done items last (the `## 驗收` items, or the 完成條件 line on an older entry). A file that is gone says so under the back row; one not read yet is `…`.
-function detailBlock(open: { id: string; entry: TodoFile | null | undefined }, why: string, inner: number, lang?: Lang): Row[] {
+function detailBlock(open: { id: string; entry: TodoFile | null | undefined }, why: string, picked: boolean, inner: number, lang?: Lang): Row[] {
   const pad: Seg = { text: ' ' }
   const rows: Row[] = [row('survey', { ...title('survey', say(lang, 'survey.back')), press: 'back-todo' })]
   const e = open.entry
@@ -762,9 +765,9 @@ function detailBlock(open: { id: string; entry: TodoFile | null | undefined }, w
   }
   const stateWord = Object.hasOwn(STATE_WORD, e.state) ? STATE_WORD[e.state] : undefined
   const state = stateWord ? say(lang, stateWord) : e.state
-  rows.push(row('survey', pad, dim(cut([e.id, state, e.label, e.group].filter(Boolean).join(' · '), inner - 1))))
+  rows.push(row('survey', pad, dim(cut([say(lang, 'survey.meta', { id: e.id, state, label: e.label || '—' }), e.group].filter(Boolean).join(' · '), inner - 1))))
   para(e.title, { bold: true })
-  if (why) para(`${say(lang, 'survey.pick')}${why}`, { color: WHERE })
+  if (why) para(`${say(lang, picked ? 'survey.pick' : 'survey.skip')}${why}`, { color: WHERE })
   if (e.description) para(e.description)
   for (const l of e.body) if (l.trim() && !/^完成條件[：:]/.test(l.trim())) para(l.trim())
   if (e.done) para(`${say(lang, 'survey.done')}${e.done}`, { bold: true })
@@ -772,6 +775,10 @@ function detailBlock(open: { id: string; entry: TodoFile | null | undefined }, w
 }
 
 // Why the survey picked or filed the TODO `id`: its row's reason in the report, '' where no row names it.
+function pickedOf(survey: Survey | null | undefined, id: string): boolean {
+  return !!survey && survey.picks.some((t) => t.id === id)
+}
+
 function whyOf(survey: Survey | null | undefined, id: string): string {
   if (!survey) return ''
   return [...survey.picks, ...survey.groups.flatMap((g) => g.rows)].find((t) => t.id === id)?.why ?? ''
@@ -823,6 +830,29 @@ function tasksBlock(entry: Entry, plan: PlanInfo | null, agents: AgentNode[], in
     const yours = rest.filter((t) => t.user).length
     rows.push(row('tasks', { text: '○', color: TODO }, dim(say(lang, 'status.rest', { n: rest.length }) + (yours ? say(lang, 'status.restYours', { n: yours }) : ''))))
   }
+  return rows
+}
+
+// The session's own steps before a plan: the head `▾ 本站步驟 做完 d/n 步`, where they come from, then a row a step —
+// ● done, ◉ doing, ○ not yet — unnumbered. Past WHOLE steps they fold as the plan's tasks do: the count done, the next
+// three open, the rest as one row.
+function stepsBlock(steps: Step[], inner: number, folded: boolean, lang?: Lang): Row[] {
+  const d = steps.filter((s) => s.status === 'completed').length
+  const top = row('tasks', head('tasks', folded, say(lang, 'fold.steps', { d, n: steps.length })))
+  if (folded) return [top]
+  const one = (s: Step): Row => {
+    const text = ` ${cut(s.content, inner - 2)}`
+    if (s.status === 'completed') return row('tasks', { text: '●', color: DONE }, dim(text))
+    if (s.status === 'in_progress') return row('tasks', { text: '◉', color: OUT }, { text, bold: true })
+    return row('tasks', { text: '○', color: TODO }, { text })
+  }
+  const from = row('tasks', dim(cut(say(lang, 'steps.from'), inner - 1)))
+  if (steps.length <= WHOLE) return [top, from, ...steps.map(one)]
+  const open = steps.filter((s) => s.status !== 'completed')
+  const rows = [top, from]
+  if (d) rows.push(row('tasks', { text: '✓', color: DONE }, dim(say(lang, 'status.done', { n: d }))))
+  rows.push(...open.slice(0, 3).map(one))
+  if (open.length > 3) rows.push(row('tasks', { text: '○', color: TODO }, dim(say(lang, 'status.rest', { n: open.length - 3 }))))
   return rows
 }
 
@@ -1164,6 +1194,10 @@ export function statusRows(input: StatusInput): Row[] {
   // terminal, with no tab, draws them at every stage. The overview has them as its task block's row instead.
   const moved = handed(entry, input.picks) ? ids.length : 0
   if (!tasks.length && ids.length && (moved || !tab) && tab !== 'overview') blocks.push(picksBlock(input.picks ?? null, ids, input.pkey ?? '', inner, !!folded.picks, lang))
+  // The session's own steps fill the tasks tab where neither a plan nor picks do; a plan always wins.
+  const steps = input.steps
+  const stepped = tab === 'tasks' && !input.plan?.tasks.length && Array.isArray(steps) && steps.length > 0 && !blocks.some((block) => nameOf(block) === 'tasks')
+  if (stepped) blocks.push(stepsBlock(steps as Step[], inner, !!folded.tasks, lang))
   const agents = agentsBlock(input.agents ?? [], inner, now, !!folded.agents, lang, input.tab === 'agents', input.collapsed ?? [], folded)
   if (agents.length) blocks.push(agents)
   const shells = shellsBlock(input.shells ?? [], inner, now, !!folded.shells, lang)
@@ -1181,7 +1215,7 @@ export function statusRows(input: StatusInput): Row[] {
   // open: the fold starts closed, and a press sets it.
   if (tab === 'todo' && input.survey !== undefined) {
     const open = input.todoOpen ?? null
-    blocks.push(open ? detailBlock(open, whyOf(input.survey, open.id), inner, lang) : surveyBlock(input.survey, inner, !!folded.survey, input.todoGroup ?? null, input.todoCur ?? null, moved, lang))
+    blocks.push(open ? detailBlock(open, whyOf(input.survey, open.id), pickedOf(input.survey, open.id), inner, lang) : surveyBlock(input.survey, inner, !!folded.survey, input.todoGroup ?? null, input.todoCur ?? null, moved, lang))
   }
 
   if (tab) {
@@ -1202,8 +1236,9 @@ export function statusRows(input: StatusInput): Row[] {
     // A tab with nothing of its own says what fills it, so a press on it shows it changed.
     if (tab !== 'overview' && !blocks.some((block) => OWN[tab].includes(nameOf(block)))) {
       // F4: the tasks tab with no picks and no plan says both fill it (mockup-F4.html, 0 條).
-      const words = tab === 'tasks' ? pickSay(lang, 'empty') : say(lang, `view.${tab}` as Word)
+      const words = tab === 'tasks' ? say(lang, 'steps.none') : say(lang, `view.${tab}` as Word)
       blocks.push(wrap(words, inner).map((t) => row('view', dim(t))))
+      if (tab === 'tasks' && input.steps === 'unread') blocks.push(wrap(say(lang, 'steps.unread'), inner).map((t) => row('view', dim(t))))
     }
     // design §1: the question the tab answers is its first row.
     // design-2 §2: a TODO opened whole has its back row first instead.

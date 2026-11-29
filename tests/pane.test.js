@@ -138,7 +138,7 @@ test('the Pane draws the task block on top, then what is looked up, each block u
     assert.deepEqual(sansBand(paneLines(tree)), [
         '▌▾ 任務',
         ' demo task',
-        ' ▾ 路線 2/3',
+        ' ▾ 路線 第 2/3 站',
         ' survey › design › build',
         ' ',
         '▌筆記',
@@ -150,7 +150,7 @@ test('the Pane draws the task block on top, then what is looked up, each block u
         ' 換語言：中→EN',
     ]);
     assert.doesNotMatch(paneLines(tree).join('\n'), /touched|▸|本站|2 of 3|bounded|400k|450k/);
-    assert.deepEqual(buttons(tree).map((b) => b.props.label), ['▾ 任務', '▾ 路線 2/3', '換語言：中→EN']);
+    assert.deepEqual(buttons(tree).map((b) => b.props.label), ['▾ 任務', '▾ 路線 第 2/3 站', '換語言：中→EN']);
 });
 
 test('the Pane speaks the machine profile ui.lang, and a switch shows on the next tick', async () => {
@@ -1384,24 +1384,24 @@ test('a fold head\'s onPress folds its block to that one row and opens it again,
     await log.ticks[0].fn();
     const draw = async (surface) => hooks['ui.render']($, { surface, viewport: { columns: 44, rows: 40 } });
     const press = async (fold) => buttons(await draw()).find((b) => b.props.key === 'fold-' + fold).props.onPress({ surface: 'terminal' });
-    const open = ['▌▾ 任務', ' demo task', ' ▾ 路線 2/3', ' survey › design › build', ' ', '▌▾ 計畫步驟 1/2', ' ● 1 one · sonnet', ' ○ 2 two · sonnet', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN'];
+    const open = ['▌▾ 任務', ' demo task', ' ▾ 路線 第 2/3 站', ' survey › design › build', ' ', '▌▾ 計畫步驟 1/2', ' ● 1 one · sonnet', ' ○ 2 two · sonnet', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN'];
     assert.deepEqual(sansBand(paneLines(await draw())), open);
     const before = log.invalidated;
     await press('tasks');
     assert.equal(log.invalidated, before + 1);
-    assert.deepEqual(sansBand(paneLines(await draw())), ['▌▾ 任務', ' demo task', ' ▾ 路線 2/3', ' survey › design › build', ' ', '▌▸ 計畫步驟 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN']);
+    assert.deepEqual(sansBand(paneLines(await draw())), ['▌▾ 任務', ' demo task', ' ▾ 路線 第 2/3 站', ' survey › design › build', ' ', '▌▸ 計畫步驟 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN']);
     await press('route');
     assert.equal(log.invalidated, before + 2);
-    assert.deepEqual(sansBand(paneLines(await draw())), ['▌▾ 任務', ' demo task', ' ▸ 路線 2/3 design', ' ', '▌▸ 計畫步驟 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN']);
+    assert.deepEqual(sansBand(paneLines(await draw())), ['▌▾ 任務', ' demo task', ' ▸ 路線 第 2/3 站 design', ' ', '▌▸ 計畫步驟 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN']);
     // Claude Desktop: folded, a block draws no Svg, and its head is the same Button.
     $.ui.resolve = () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg' });
     const svgs = async () => (await draw('desktop')).children.filter((n) => n.tag === 'Svg' && !String(n.props.alt).startsWith('ctx')).length;
     assert.equal(await svgs(), 0);
-    assert.deepEqual(buttons(await draw('desktop')).map((b) => b.props.label), ['▾ 任務', '▸ 路線 2/3 design', '▸ 計畫步驟 1/2', '換語言：中→EN']);
+    assert.deepEqual(buttons(await draw('desktop')).map((b) => b.props.label), ['▾ 任務', '▸ 路線 第 2/3 站 design', '▸ 計畫步驟 1/2', '換語言：中→EN']);
     await press('route');
     await press('tasks');
     assert.equal(await svgs(), 1);
-    assert.deepEqual(buttons(await draw('desktop')).map((b) => b.props.label), ['▾ 任務', '▾ 路線 2/3', '▾ 計畫步驟 1/2', '換語言：中→EN']);
+    assert.deepEqual(buttons(await draw('desktop')).map((b) => b.props.label), ['▾ 任務', '▾ 路線 第 2/3 站', '▾ 計畫步驟 1/2', '換語言：中→EN']);
     $.ui.resolve = () => ({ Box: 'Box', Text: 'Text', Button: 'Button' });
     assert.deepEqual(sansBand(paneLines(await draw())), open);
 });
@@ -1413,11 +1413,11 @@ test('the fold flags live in the module\'s memory: a fresh register starts with 
     await log.ticks[0].fn();
     const draw = async (hooks) => hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } });
     await buttons(await draw(first)).find((b) => b.props.key === 'fold-route').props.onPress({ surface: 'terminal' });
-    assert.deepEqual(buttons(await draw(first)).map((b) => b.props.label), ['▾ 任務', '▸ 路線 2/3 design', '換語言：中→EN']);
+    assert.deepEqual(buttons(await draw(first)).map((b) => b.props.label), ['▾ 任務', '▸ 路線 第 2/3 站 design', '換語言：中→EN']);
     const second = await wired();
     await second['session.start']($, {}, async () => ({}));
     await log.ticks[1].fn();
-    assert.deepEqual(buttons(await draw(second)).map((b) => b.props.label), ['▾ 任務', '▾ 路線 2/3', '換語言：中→EN']);
+    assert.deepEqual(buttons(await draw(second)).map((b) => b.props.label), ['▾ 任務', '▾ 路線 第 2/3 站', '換語言：中→EN']);
 });
 
 // A project's docs.json with its todo bucket, and one entry file a TODO.
@@ -1443,9 +1443,9 @@ test('the TODO block is a Button a state with its count; pressing one opens the 
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const draw = async () => buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } }));
-    const from = (bs) => { const labels = bs.map((b) => b.props.label); return labels.slice(labels.findIndex((l) => /^[▾▸] 待辦 /.test(l))); };
+    const from = (bs) => { const labels = bs.map((b) => b.props.label); return labels.slice(labels.findIndex((l) => /^[▾▸] 全部 TODO /.test(l))); };
     const press = async (label) => (await draw()).find((b) => b.props.label === label).props.onPress({ surface: 'terminal' });
-    const counts = ['▾ 待辦 8 條', '可做 3 條', '待決定 1 條', '卡住 2 條', '觀察 2 條', '開啟 station', '換語言：中→EN'];
+    const counts = ['▾ 全部 TODO 8 條', '可做 3 條', '待決定 1 條', '卡住 2 條', '觀察 2 條', '開啟 station', '換語言：中→EN'];
     // Eight open: the done one is not counted; only the counts are drawn.
     assert.deepEqual(from(await draw()), counts);
     const before = log.invalidated;
@@ -1458,7 +1458,7 @@ test('the TODO block is a Button a state with its count; pressing one opens the 
     assert.deepEqual(from(await draw()), counts);
     // The fold head folds the block to itself.
     await (await draw()).find((b) => b.props.key === 'fold-todo').props.onPress({ surface: 'terminal' });
-    assert.deepEqual(from(await draw()), ['▸ 待辦 8 條', '開啟 station', '換語言：中→EN']);
+    assert.deepEqual(from(await draw()), ['▸ 全部 TODO 8 條', '開啟 station', '換語言：中→EN']);
 });
 
 test('a press on a TODO count says 開啟中… on the station Button like the station Button itself', async () => {
@@ -1556,7 +1556,7 @@ test('the TODO head counts what lib/todo.js counts open in this repository, and 
     await log.ticks[0].fn();
     const labels = buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 80 } })).map((b) => b.props.label);
     assert.ok(open > 6, 'the repository has ' + open + ' open entries');
-    const head = '▾ 待辦 ' + open.toLocaleString('en-US') + ' 條';
+    const head = '▾ 全部 TODO ' + open.toLocaleString('en-US') + ' 條';
     assert.ok(labels.includes(head), labels.join(' | '));
     const want = [['ready', '可做'], ['decision', '待決定'], ['blocked', '卡住'], ['watch', '觀察']]
         .map(([s, l]) => [l, all.filter((e) => e.state === s).length]).filter(([, n]) => n > 0).map(([l, n]) => l + ' ' + n.toLocaleString('en-US') + ' 條');
@@ -2036,4 +2036,41 @@ test('a press on the Desktop foot\'s station button draws 開啟中… in the fo
     answers.shift()();
     assert.equal(await going, 'next');
     assert.ok(!(await foot()).alt.includes('開啟中…'));
+});
+
+const PLAN_FILES = (PLAN) => Object.assign(entryFile(Object.assign({}, live, { claims: ['a.js', PLAN] })), {
+    [ROOT + '/' + PLAN]: ['# Demo', '', '## Task 1: one', '', '**Dispatch:** implementer, sonnet — code.', '', '## Coverage', ''].join('\n'),
+});
+const todoWrite = (...contents) => ({ toolUses: [{ tool: 'TodoWrite', input: { todos: contents.map((content, i) => ({ content, status: i ? 'pending' : 'in_progress' })) } }] });
+
+test('stepsFor reads messages() and parses them only when the message count moved; a throw, a deny or a non-list is unread', async () => {
+    const { stepsFor } = await load();
+    let msgs = [todoWrite('a', 'b')];
+    const cache = new Map();
+    const logged = { steps: '' };
+    const $ = { session: { messages: async () => msgs }, ui: { log() {} } };
+    const first = await stepsFor($, ID, cache, logged);
+    assert.deepEqual(first.map((s) => s.content), ['a', 'b']);
+    // Same count: the cached list comes back as the same object, so stepsOf did not run again.
+    msgs = [todoWrite('changed')];
+    assert.equal(await stepsFor($, ID, cache, logged), first);
+    msgs = [todoWrite('a'), todoWrite('c')];
+    assert.deepEqual((await stepsFor($, ID, cache, logged)).map((s) => s.content), ['c']);
+    assert.equal(await stepsFor({ session: { messages: async () => [] }, ui: { log() {} } }, 'other', new Map(), logged), null);
+    for (const bad of [async () => { throw new Error('no'); }, async () => ({ deny: 'x' }), async () => 'text']) {
+        assert.equal(await stepsFor({ session: { messages: bad }, ui: { log() {} } }, ID, new Map(), { steps: '' }), 'unread');
+    }
+});
+
+test('a tick reads messages() only while the session has no plan', async () => {
+    const hooks = await wired();
+    const PLAN = 'docs/plans/2026-10-17-demo.md';
+    for (const [files, reads] of [[PLAN_FILES(PLAN), 0], [entryFile(live), 1]]) {
+        let n = 0;
+        const { $, log } = fake({ files });
+        $.session.messages = async () => { n += 1; return []; };
+        await hooks['session.start']($, {}, async () => ({}));
+        await log.ticks[0].fn();
+        assert.equal(n > 0 ? 1 : 0, reads);
+    }
 });

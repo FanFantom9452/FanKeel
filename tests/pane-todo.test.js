@@ -45,13 +45,13 @@ test('the TODO tab lists the picks first with id, title and reason, then the gro
     const rows = status(m);
     assert.deepEqual(words(rows, 'ask'), ['▌這輪要做哪幾條 TODO？']);
     const got = words(rows, 'survey');
-    assert.equal(got[0], '▌survey 挑的這輪任務 3 條');
+    assert.equal(got[0], '▌本輪 TODO 3 條');
     assert.equal(got[1], '○ todo-12 盤點｜已做完未關');
     assert.equal(got[2], '12 條 done 未關');
     assert.equal(got[3], '○ docs-23 合併 docs-23 與 ask-5');
     assert.equal(got[5], '○ ask-5 關掉 ask-5');
     const heads = got.filter((t) => t.startsWith('▸ ') && !t.startsWith('▸ 讀了'));
-    assert.deepEqual(heads, ['▸ 要你決定 2', '▸ 等 1', '▸ 保留 1'], 'grouped by verdict, ask → wait → keep; the now row is not a group');
+    assert.deepEqual(heads, ['▸ 要你決定 2', '▸ 在等別的 1', '▸ 先不做 1'], 'grouped by verdict, ask → wait → keep; the now row is not a group');
     assert.ok(!got.some((t) => t.includes('Needs a decision') || t.includes('Watch') || t.includes('todo-9')), 'no raw heading, no now row');
     assert.ok(got.includes('分類 bounded → design'), got.join(' | '));
     assert.deepEqual(got.slice(-2), ['▸ 讀了 2 個檔', '讀不到 1 · 不確定 2 · 略過 0']);
@@ -62,7 +62,7 @@ test('the TODO tab lists the picks first with id, title and reason, then the gro
     assert.deepEqual(head.segs.filter((g) => g.press).map((g) => [g.press, g.arg]), [['open-group', 'ask']]);
     const odd = Object.assign({}, SURVEY, { groups: [{ name: '別的段', rows: [T('x-1', 'x', '', 'other'), T('k-1', 'k', '', 'keep')] }] });
     const oddHeads = words(status(m, { survey: odd }), 'survey').filter((t) => t.startsWith('▸ ') && !t.startsWith('▸ 讀了'));
-    assert.deepEqual(oddHeads, ['▸ 保留 1', '▸ 其他 1'], 'a verdict A1 could not name draws last, as 其他');
+    assert.deepEqual(oddHeads, ['▸ 先不做 1', '▸ 沒歸類 1'], 'a verdict A1 could not name draws last, as 沒歸類');
 });
 
 test('survey still reading draws one row and nothing of a last round', async () => {
@@ -77,7 +77,7 @@ test('twelve picks show eight and 還有 4 條; none says so; all read says 都�
     assert.equal(got.filter((t) => t.startsWith('○ pick-')).length, 8);
     assert.ok(got.includes('還有 4 條'), got.join(' | '));
     const none = words(status(m, { survey: Object.assign({}, SURVEY, { picks: [] }) }), 'survey');
-    assert.ok(none.some((t) => t.startsWith('這輪沒挑 TODO')), none.join(' | '));
+    assert.ok(none.some((t) => t.startsWith('本輪 TODO 0 條')), none.join(' | '));
     const clean = Object.assign({}, SURVEY, { counts: { notFound: 0, unknown: 0, skipped: 0 } });
     assert.deepEqual(words(status(m, { survey: clean }), 'survey').slice(-2), ['▸ 讀了 2 個檔', '都讀到了']);
     const unfolded = words(status(m, { folded: { survey: true } }), 'survey');
@@ -90,7 +90,8 @@ test('a listed group opens under its row, each of its rows a press', async () =>
     const got = words(status(m, { todoGroup: 'ask' }), 'survey');
     const at = got.indexOf('▾ 要你決定 2');
     assert.ok(at > 0, got.join(' | '));
-    assert.equal(got[at + 1], '· pane-30 chip 修好還是拿掉');
+    assert.equal(got[at + 1], '得你拍板才能做，survey 不替你選');
+    assert.equal(got[at + 2], '· pane-30 chip 修好還是拿掉');
 });
 
 test('an opened TODO replaces the list: the back row, its title, why survey picked it, its body and 完成條件', async () => {
@@ -98,14 +99,14 @@ test('an opened TODO replaces the list: the back row, its title, why survey pick
     const rows = status(m, { todoOpen: { id: 'todo-12', entry: FILE } });
     assert.deepEqual(words(rows, 'ask'), []);
     const got = words(rows, 'survey');
-    assert.equal(got[0], '▌‹ 回到 TODO 清單');
-    assert.equal(got[1], 'todo-12 · 可做 · todo');
+    assert.equal(got[0], '▌‹ 回到 TODO 分頁');
+    assert.equal(got[1], 'todo-12.md · 狀態 可做 · 標籤 todo');
     assert.equal(got[2], '盤點｜已做完未關');
-    assert.ok(got.includes('survey 挑它：12 條 done 未關'), got.join(' | '));
+    assert.ok(got.includes('為什麼本輪做：12 條 done 未關'), got.join(' | '));
     assert.ok(got.includes('逐條找做完它的 commit。'), got.join(' | '));
     assert.equal(got.filter((t) => t.startsWith('完成條件：')).length, 1);
     assert.equal(got[got.length - 1], '完成條件：12 條都關掉');
-    assert.deepEqual(words(status(m, { todoOpen: { id: 'gone-1', entry: null } }), 'survey').slice(1), ['? gone-1.md 不在 TODO 資料夾裡']);
+    assert.deepEqual(words(status(m, { todoOpen: { id: 'gone-1', entry: null } }), 'survey').slice(1), ['? 找不到 gone-1.md：可能已改名或刪除']);
     assert.deepEqual(words(status(m, { todoOpen: { id: 'todo-12', entry: undefined } }), 'survey').slice(1), ['…']);
 });
 
@@ -161,7 +162,7 @@ test('pane-34: gate.station off, stage survey, no pending file — a report with
     assert.deepEqual(got.picks.map((x) => x.id), ['todo-12']);
     assert.equal(got.next, 'design', 'route: unchanged takes the station after survey');
     const rows = words(status(m, { entry: surveying, survey: got }), 'survey');
-    assert.equal(rows[0], '▌survey 挑的這輪任務 1 條');
+    assert.equal(rows[0], '▌本輪 TODO 1 條');
     assert.equal(rows[1], '○ todo-12 盤點｜已做完未關');
 });
 
@@ -195,4 +196,29 @@ test('pane-36: the TODO pill counts the picks while survey holds them; handed on
     assert.deepEqual(svg.tabCounts(Object.assign({}, base, { entry: at('build'), plan })), { tasks: '1/2' });
     assert.deepEqual(svg.tabCounts(Object.assign({}, base, { entry: at('plan'), picks: undefined })), { todo: '3' }, 'bucket unread: the TODO tab keeps them');
     assert.deepEqual(svg.tabCounts(Object.assign({}, base, { entry: at('plan'), picks: null })), { tasks: '…' }, 'bucket not read yet (null): the tasks tab draws grey bars under a … head, so its pill says …, not nothing');
+});
+
+test('survey.restHead heads the groups with the not-picked count, and survey.gw.* explains each group under its row, in both languages', async () => {
+    const m = await hook('pane-status.ts');
+    const sv = Object.assign({}, SURVEY, { groups: [...SURVEY.groups, { name: 'x', rows: [T('odd-1', '沒說的', '沒寫類別', 'other')] }] });
+    const zh = words(status(m, { survey: sv }), 'survey');
+    assert.ok(zh.includes('其餘 TODO 5 條：為什麼沒挑'), zh.join(' | '));
+    for (const [head, note] of [['▸ 要你決定 2', '得你拍板才能做，survey 不替你選'], ['▸ 在等別的 1', '要先等另一條 TODO 或外部的事'], ['▸ 先不做 1', '不急或只觀察，留在全部 TODO'], ['▸ 沒歸類 1', 'survey 沒寫出它屬哪一類']]) {
+        assert.equal(zh[zh.indexOf(head) + 1], note, head);
+    }
+    const en = words(status(m, { survey: sv, lang: 'en', cols: 100 }), 'survey');
+    assert.ok(en.includes('other TODO 5: why not picked'), en.join(' | '));
+    assert.equal(en[en.indexOf('▸ needs you 2') + 1], "needs your call; the survey won't pick");
+    assert.equal(en[en.indexOf('▸ unsorted 1') + 1], 'the survey gave it no verdict');
+});
+
+test('survey.skip labels the reason of a TODO that was not picked; survey.pick stays on a picked one; survey.meta is {id}.md · 狀態 · 標籤', async () => {
+    const m = await hook('pane-status.ts');
+    const skipped = words(status(m, { todoOpen: { id: 'pane-30', entry: Object.assign({}, FILE, { id: 'pane-30', title: 'chip 修好還是拿掉', state: 'decision', label: '' }) } }), 'survey');
+    assert.ok(skipped.includes('為什麼沒挑：要你選'), skipped.join(' | '));
+    assert.ok(!skipped.some((t) => t.startsWith('為什麼本輪做：')));
+    assert.equal(skipped[1], 'pane-30.md · 狀態 待決定 · 標籤 —');
+    const en = words(status(m, { lang: 'en', cols: 100, todoOpen: { id: 'pane-30', entry: Object.assign({}, FILE, { id: 'pane-30', state: 'decision', label: 'x' }) } }), 'survey');
+    assert.ok(en.includes('why not picked: 要你選'), en.join(' | '));
+    assert.equal(en[1], 'pane-30.md · state Needs a decision · label x');
 });

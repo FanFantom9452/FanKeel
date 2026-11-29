@@ -108,7 +108,7 @@ test('the route row names the stations in order: those behind green, the current
     assert.equal(rowsOf({ route, stage: 'build' }, 41), 5);
     assert.equal(rowsOf({ route: [], stage: 'build' }, 41), 3);
     assert.equal(rowsOf({ route, stage: 'plan' }, 41), 3);
-    assert.deepEqual(text(status(m, { entry: Object.assign({}, entry, { next: '', task: 't', route, stage: 'build' }), cols: 22 }), 'task'), ['▌▾ 任務', ' t', ' ▾ 路線 3/5', ' survey › design', ' build › verify › land']);
+    assert.deepEqual(text(status(m, { entry: Object.assign({}, entry, { next: '', task: 't', route, stage: 'build' }), cols: 22 }), 'task'), ['▌▾ 任務', ' t', ' ▾ 路線 第 3/5 站', ' survey › design', ' build › verify › land']);
 });
 
 test('the clash block is each file a neighbour holds too, then that neighbour\'s task, stage and how long since it moved', async () => {
@@ -317,7 +317,7 @@ test('under ui.lang en the empty block, the foot and the folded tasks are Englis
     ]);
     assert.deepEqual(text(status(m, { lang: 'en' }), 'foot'), ['▌f0a58f35 · /fankeel-panel to close', ' station not running', ' Lang: EN→雙語']);
     assert.deepEqual(text(status(m, { entry: busy, plan: planOf(13, [1, 2, 3, 4], [13]), lang: 'en' }), 'tasks'), [
-        '▌▾ tasks 4/13',
+        '▌▾ plan steps 4/13',
         ' ✓ 4 done',
         ' ◉  5 task 5 · out 12 min',
         ' ○  6 task 6',
@@ -544,14 +544,14 @@ test('under zh the Pane draws none of the English the string table now owns: tas
     const m = await load();
     const all = { plan: planOf(5, [1]), agents: [tabAgent(1)], shells: [tabShell(1)], todos: [{ id: 'a', title: 'a', state: 'ready' }, { id: 'b', title: 'b', state: 'blocked' }, { id: 'c', title: 'c', state: 'watch' }, { id: 'd', title: 'd', state: 'decision' }], pkey: 'F:/ws', station: 'http://127.0.0.1:28888/', cols: 60, main: { model: 'opus 5.5', effort: null, spend: null } };
     const seen = status(m, all).map(line).join('\n');
-    assert.doesNotMatch(seen, /next:|main|tasks|shells|Ready|Blocked|Watch|decision|notes|route|agents|todo/i);
-    for (const word of ['計畫步驟', '背景終端', '可做', '卡住', '觀察', '待決定', '筆記', '路線', '代理', '待辦', '任務', '下一步', '主對話']) assert.ok(seen.includes(word), word);
+    assert.doesNotMatch(seen.replaceAll('全部 TODO', ''), /next:|main|tasks|shells|Ready|Blocked|Watch|decision|notes|route|agents|todo/i);
+    for (const word of ['計畫步驟', '背景終端', '可做', '卡住', '觀察', '待決定', '筆記', '路線', '代理', '全部 TODO', '任務', '下一步', '主對話']) assert.ok(seen.includes(word), word);
     // The overview's count row too.
     const overview = status(m, { ...all, tab: 'overview' });
-    assert.doesNotMatch(overview.map(line).join('\n'), /tasks|shells|notes|route|agents|todo/i);
+    assert.doesNotMatch(overview.map(line).join('\n').replaceAll('全部 TODO', ''), /tasks|shells|notes|route|agents|todo/i);
     assert.deepEqual(text(overview, 'summary'), ['▌計畫步驟 1/5', ' 代理 1', ' 背景終端 1', ' 筆記 2']);
     // And in English they are the table's English.
-    assert.match(status(m, { plan: planOf(5, [1]), lang: 'en' }).map(line).join('\n'), /tasks 1\/5/);
+    assert.match(status(m, { plan: planOf(5, [1]), lang: 'en' }).map(line).join('\n'), /plan steps 1\/5/);
 });
 
 test('route and tasks open under a ▾ head and fold to it under ▸, the route head naming the stage', async () => {
@@ -559,15 +559,15 @@ test('route and tasks open under a ▾ head and fold to it under ▸, the route 
     const plan = planOf(5, [1, 2], [4]);
     const heads = (rows) => rows.flatMap((r) => r.segs.filter((s) => s.press === 'fold')).map((s) => [s.fold, s.text]);
     const open = status(m, { plan });
-    assert.deepEqual(heads(open), [['task', '▾ 任務'], ['route', '▾ 路線 2/7'], ['tasks', '▾ 計畫步驟 2/5']]);
-    assert.deepEqual(open.flatMap((r) => r.segs).find((s) => s.fold === 'route'), { text: '▾ 路線 2/7', color: SECOND, bold: true, press: 'fold', fold: 'route' });
+    assert.deepEqual(heads(open), [['task', '▾ 任務'], ['route', '▾ 路線 第 2/7 站'], ['tasks', '▾ 計畫步驟 2/5']]);
+    assert.deepEqual(open.flatMap((r) => r.segs).find((s) => s.fold === 'route'), { text: '▾ 路線 第 2/7 站', color: SECOND, bold: true, press: 'fold', fold: 'route' });
     const folded = status(m, { plan, folded: { route: true, tasks: true } });
-    assert.deepEqual(heads(folded), [['task', '▾ 任務'], ['route', '▸ 路線 2/7 design'], ['tasks', '▸ 計畫步驟 2/5']]);
+    assert.deepEqual(heads(folded), [['task', '▾ 任務'], ['route', '▸ 路線 第 2/7 站 design'], ['tasks', '▸ 計畫步驟 2/5']]);
     // Folded, each block is its head row: the two route rows and the task rows go, the title and next: stay.
     assert.deepEqual(text(folded, 'tasks'), ['▌▸ 計畫步驟 2/5']);
     assert.equal(drawn(folded, 'task').length, drawn(open, 'task').length - 2);
     assert.ok(!text(folded, 'task').some((t) => t.includes(' › ')));
-    assert.deepEqual(heads(status(m, { plan, folded: { tasks: true } })), [['task', '▾ 任務'], ['route', '▾ 路線 2/7'], ['tasks', '▸ 計畫步驟 2/5']]);
+    assert.deepEqual(heads(status(m, { plan, folded: { tasks: true } })), [['task', '▾ 任務'], ['route', '▾ 路線 第 2/7 站'], ['tasks', '▸ 計畫步驟 2/5']]);
     // A stage that is not on the route draws no route and no head.
     assert.deepEqual(heads(status(m, { entry: Object.assign({}, entry, { stage: 'nowhere' }) })), [['task', '▾ 任務']]);
 });
@@ -585,7 +585,7 @@ test('the TODO block is a fold head counting the open entries in 條, then each 
         { text: '卡住 1 條', press: 'todo', to: at + 'state%3Ablocked' },
         { text: '觀察 1 條', press: 'todo', to: at + 'state%3Awatch' },
     ];
-    const head = { text: '▾ 待辦 10 條', color: SECOND, bold: true, press: 'fold', fold: 'todo' };
+    const head = { text: '▾ 全部 TODO 10 條', color: SECOND, bold: true, press: 'fold', fold: 'todo' };
     // Wide: the three counts share one row, and `Needs a decision 0` is not drawn. Narrow: rows of two.
     assert.deepEqual(body(status(m, { station: url, todos, pkey, cols: 100 }), 'todo'), [[head], [keys[0], sp, keys[1], sp, keys[2]]]);
     assert.deepEqual(body(status(m, { station: url, todos, pkey, cols: 30 }), 'todo'), [[head], [keys[0], sp, keys[1]], [keys[2]]]);
@@ -597,9 +597,9 @@ test('the TODO block is a fold head counting the open entries in 條, then each 
         assert.ok(!rows.flatMap((r) => r.segs).some((s) => s.press === 'todoState'));
     }
     // Folded: the head alone. No station: grey counts and one hint row, no count pressed. No entries: no block.
-    assert.deepEqual(text(status(m, { station: url, todos, pkey, folded: { todo: true } }), 'todo'), ['▌▸ 待辦 10 條']);
+    assert.deepEqual(text(status(m, { station: url, todos, pkey, folded: { todo: true } }), 'todo'), ['▌▸ 全部 TODO 10 條']);
     const off = status(m, { station: null, todos, pkey });
-    assert.deepEqual(text(off, 'todo'), ['▌▾ 待辦 10 條', ' 可做 8 條 卡住 1 條 觀察 1 條', ' 開監控站後，點一類看清單']);
+    assert.deepEqual(text(off, 'todo'), ['▌▾ 全部 TODO 10 條', ' 可做 8 條 卡住 1 條 觀察 1 條', ' 開監控站後，點一類看清單']);
     assert.ok(!off.flatMap((r) => r.segs).some((s) => s.press === 'todo'));
     assert.deepEqual(drawn(status(m, { station: url, todos: [], pkey }), 'todo'), []);
     assert.deepEqual(m.TODO_STATES.map((s) => s[0]), ['ready', 'decision', 'blocked', 'watch']);
@@ -612,7 +612,7 @@ test('with no room the TODO block goes first, down to its head row', async () =>
     const full = rows(60).length;
     // Only `ready` has entries, so the block is its head and one row of counts.
     assert.equal(drawn(rows(full), 'todo').length, 2);
-    assert.deepEqual(text(rows(full - 1), 'todo'), ['▌▾ 待辦 3 條 · 列數不夠']);
+    assert.deepEqual(text(rows(full - 1), 'todo'), ['▌▾ 全部 TODO 3 條 · 列數不夠']);
     assert.deepEqual(blocksOf(rows(full - 1)), ['task', 'notes', 'todo', 'foot']);
     assert.deepEqual(blocksOf(rows(-9)), ['task', 'todo', 'foot']);
 });
@@ -641,7 +641,7 @@ test('a head cut down by the room says 列數不夠; a head folded by hand does 
     assert.deepEqual(body(tight, 'todo')[0].slice(-1), [{ text: ' · 列數不夠', color: SECOND }]);
     const folded = rows({ room: -9, folded: { agents: true, todo: true } });
     assert.deepEqual(text(folded, 'agents'), ['▌▸ 代理  1 在跑 · 0 完成']);
-    assert.deepEqual(text(folded, 'todo'), ['▌▸ 待辦 1 條']);
+    assert.deepEqual(text(folded, 'todo'), ['▌▸ 全部 TODO 1 條']);
 });
 
 test('agentOf prefers the implementer: a newer reviewer whose title names the task does not cover its row', async () => {
@@ -755,7 +755,7 @@ test('the overview swaps agents, shells and notes for a count row each, nothing 
     const summary = (over) => text(status(m, { tab: 'overview', ...over }), 'summary');
     const rows = status(m, { tab: 'overview', agents: [tabAgent(1)], shells: [tabShell(1)] });
     for (const gone of ['agents', 'shells', 'notes']) assert.ok(!rows.some((r) => r.block === gone), gone);
-    assert.deepEqual(text(rows, 'todo'), ['▌▾ 待辦 0 條']);
+    assert.deepEqual(text(rows, 'todo'), ['▌▾ 全部 TODO 0 條']);
     assert.deepEqual(summary({ entry: { ...entry, notes: [] } }), []);
     assert.deepEqual(summary({ entry: { ...entry, notes: [] }, agents: [tabAgent(1)] }), ['▌代理 1']);
     const todos = [{ id: 'a', title: 'a', state: 'ready' }, { id: 'b', title: 'b', state: 'ready' }];
@@ -1034,7 +1034,7 @@ test('a stalled agent is counted apart from running: ○ in GUARD, 停住 on its
 
 test('design §1: each tab but the overview opens with the one question it answers, grey, above the gate', async () => {
     const m = await load();
-    const asks = { agents: '誰在跑、跑多久、誰派了誰？', shell: '哪些背景指令還在跑、結果如何？', tasks: '走到哪、還剩什麼？', todo: '這輪要做哪幾條 TODO？', spend: '錢和額度花在哪？' };
+    const asks = { agents: '誰在跑、跑多久、誰派了誰？', shell: '哪些背景指令還在跑、結果如何？', tasks: '任務走到哪、這一站還剩幾步？', todo: '這輪要做哪幾條 TODO？', spend: '錢和額度花在哪？' };
     for (const [tab, q] of Object.entries(asks)) {
         const rows = status(m, { tab, gateAt: NOW - 1000 });
         assert.equal(rows[0].block, 'ask', tab);
@@ -1062,4 +1062,48 @@ test('design §2: on the overview each block jumps to its tab — task and away 
     assert.deepEqual(drawn(rows, 'summary').map((r) => [line(r).slice(1), r.jump]), [['計畫步驟 1/5', 'tasks'], ['代理 1', 'agents'], ['背景終端 1', 'shell'], ['筆記 2', 'tasks']]);
     // Off the overview nothing jumps.
     assert.ok(status(m, { tab: 'tasks', entry: away, gateAt: NOW - 1000 }).every((r) => r.jump === undefined));
+});
+
+test('route.count draws 第 k/n 站 in zh and route stage k/n in en', async () => {
+    const m = await load();
+    const route = ['survey', 'design', 'build', 'verify', 'land'];
+    const e = Object.assign({}, entry, { next: '', route, stage: 'build' });
+    assert.ok(text(status(m, { entry: e }), 'task').includes(' ▾ 路線 第 3/5 站'));
+    assert.ok(text(status(m, { entry: e, lang: 'en' }), 'task').includes(' ▾ route stage 3/5'));
+});
+
+const stepList = (...marks) => marks.map((m, i) => ({ content: 'step ' + (i + 1), status: m === 'x' ? 'completed' : m === '>' ? 'in_progress' : 'pending' }));
+
+test('steps reach the tasks tab: the 本站步驟 head, where they come from, then ● ◉ ○ rows unnumbered', async () => {
+    const m = await load();
+    const rows = status(m, { tab: 'tasks', steps: stepList('x', '>', '.') });
+    assert.deepEqual(text(rows, 'tasks'), ['▌▾ 本站步驟 做完 1/3 步', ' session 自己列的；有計畫時改列計畫步驟', ' ● step 1', ' ◉ step 2', ' ○ step 3']);
+    assert.ok(!text(rows, 'view').some((l) => l.includes('還沒列步驟')));
+    assert.deepEqual(text(status(m, { tab: 'tasks', lang: 'en', cols: 60, steps: stepList('x') }), 'tasks').slice(0, 2), ['▌▾ stage steps 1/1 done', " the session's own list; a plan replaces it"]);
+});
+
+test('more than six steps fold like the plan\'s: ✓ done count, the next three open, the rest as one row', async () => {
+    const m = await load();
+    const rows = status(m, { tab: 'tasks', steps: stepList('x', 'x', '>', '.', '.', '.', '.', '.', '.') });
+    assert.deepEqual(text(rows, 'tasks').slice(2), [' ✓ 完成 2', ' ◉ step 3', ' ○ step 4', ' ○ step 5', ' ○ 還有 4 個']);
+    assert.equal(text(status(m, { tab: 'tasks', steps: stepList('.', '.', '.', '.', '.', '.') }), 'tasks').length, 8);
+});
+
+test('a plan with tasks wins over steps', async () => {
+    const m = await load();
+    const rows = status(m, { tab: 'tasks', plan: planOf(2, []), steps: stepList('x', '>') });
+    assert.ok(!text(rows, 'tasks').some((l) => l.includes('本站步驟')));
+    assert.ok(text(rows, 'tasks').some((l) => l.includes('計畫步驟 0/2')));
+});
+
+test('steps null keeps the 還沒列步驟 sentence; unread adds the 讀不到 line, and only unread does', async () => {
+    const m = await load();
+    const bare = { ...entry, notes: [] };
+    const none = text(status(m, { tab: 'tasks', entry: bare, steps: null }), 'view').join('');
+    assert.match(none, /這一站還沒列步驟/);
+    assert.ok(!none.includes('讀不到步驟清單'));
+    const bad = text(status(m, { tab: 'tasks', entry: bare, steps: 'unread' }), 'view').join('');
+    assert.match(bad, /這一站還沒列步驟/);
+    assert.match(bad, /這個 session 讀不到步驟清單/);
+    assert.match(text(status(m, { tab: 'tasks', entry: bare, steps: 'unread', lang: 'en' }), 'view').join(''), /step list cannot be read/);
 });

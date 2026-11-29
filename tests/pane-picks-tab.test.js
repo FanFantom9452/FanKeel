@@ -53,9 +53,9 @@ test('while survey holds its gate the picks are listed on the TODO tab alone', a
     const m = await hook('pane-status.ts');
     const tasks = status(m, { tab: 'tasks' });
     assert.deepEqual(words(tasks, 'tasks'), [], 'no 本輪 TODO block on the tasks tab');
-    assert.match(words(tasks, 'view').join(''), /還沒有本輪 TODO，也還沒有計畫/);
+    assert.match(words(tasks, 'view').join(''), /這一站還沒列步驟/);
     const todo = words(status(m, { tab: 'todo' }), 'survey');
-    assert.equal(todo[0], '▌survey 挑的這輪任務 3 條');
+    assert.equal(todo[0], '▌本輪 TODO 3 條');
     assert.equal(todo[1], '○ todo-12 盤點｜已做完未關');
 });
 
@@ -66,11 +66,11 @@ test('after the gate the tasks tab lists the picks with done marks and the TODO 
     assert.equal(tasks[1], '● 盤點｜已做完未關 (todo-12)');
     assert.equal(tasks[2], '○ 合併 docs-23 與 ask-5 (docs-23)');
     const todo = words(status(m, { tab: 'todo', entry: at('plan') }), 'survey');
-    assert.equal(todo[0], '▌其餘 TODO 4 條');
+    assert.equal(todo[0], '▌其餘 TODO 4 條：為什麼沒挑');
     assert.equal(todo[1], '本輪 3 條在 Tasks 分頁，帶完成記號');
     assert.ok(!todo.some((t) => t.startsWith('○ ')), todo.join(' | '));
     const heads = todo.filter((t) => t.startsWith('▸ ') && !t.startsWith('▸ 讀了'));
-    assert.deepEqual(heads, ['▸ 要你決定 2', '▸ 等 1', '▸ 保留 1']);
+    assert.deepEqual(heads, ['▸ 要你決定 2', '▸ 在等別的 1', '▸ 先不做 1']);
     assert.ok(todo.includes('47 條 TODO 裡 12 條已做完未關'), todo.join(' | '));
     const en = words(status(m, { tab: 'todo', entry: at('plan'), lang: 'en' }), 'survey');
     assert.equal(en.slice(1, 3).join(' '), "this round's 3 are on the Tasks tab, with done marks");
@@ -82,14 +82,14 @@ test('once the plan has tasks the tasks tab is the plan and the TODO tab still l
     assert.match(tasks[0], / 0\/2$/);
     assert.ok(!tasks.some((t) => t.includes('本輪 TODO')), tasks.join(' | '));
     const todo = words(status(m, { tab: 'todo', entry: at('build'), plan: PLAN }), 'survey');
-    assert.equal(todo[0], '▌其餘 TODO 4 條');
+    assert.equal(todo[0], '▌其餘 TODO 4 條：為什麼沒挑');
 });
 
 test('with no ids to hand over, or the bucket unread, the TODO tab keeps the picks', async () => {
     const m = await hook('pane-status.ts');
     for (const over of [{ entry: at('plan', { todo: [] }) }, { entry: at('plan'), picks: undefined }]) {
         const todo = words(status(m, Object.assign({ tab: 'todo' }, over)), 'survey');
-        assert.equal(todo[0], '▌survey 挑的這輪任務 3 條', JSON.stringify(over));
+        assert.equal(todo[0], '▌本輪 TODO 3 條', JSON.stringify(over));
     }
 });
 
@@ -106,4 +106,11 @@ test('the overview TODO block opens the TODO tab where a survey is there, and ke
     assert.ok(todo.every((r) => r.jump === 'todo'), todo.map((r) => r.jump).join(' | '));
     const none = status(m, { tab: 'overview', entry: at('plan'), survey: null }).filter((r) => r.block === 'todo' && r.segs.length);
     assert.ok(none.every((r) => r.jump === undefined), none.map((r) => r.jump).join(' | '));
+});
+
+test('steps.none is the empty tasks tab line, in zh and en', async () => {
+    const m = await hook('pane-status.ts');
+    const none = (lang) => words(status(m, { tab: 'tasks', lang, cols: 200 }), 'view').join('');
+    assert.equal(none('zh'), '▌這一站還沒列步驟。session 列出後顯示在這裡；有計畫時改列計畫步驟。');
+    assert.equal(none('en'), '▌No steps in this stage yet. They show here once the session lists them; with a plan, its steps instead.');
 });

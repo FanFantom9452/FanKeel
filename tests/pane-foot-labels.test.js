@@ -51,7 +51,7 @@ test('the overview keeps the TODO block, 0 條 when empty, after the summary; em
     const { statusRows } = await load('pane-status');
     const rows = statusRows(Object.assign({}, base, { tab: 'overview', todos: [], station: null, agents: [node(1, null)] }));
     const at = (b) => rows.findIndex((r) => r.block === b);
-    assert.deepEqual(rows.filter((r) => r.block === 'todo' && r.segs.length).map((r) => r.segs.map((s) => s.text).join('')), ['▌▾ 待辦 0 條']);
+    assert.deepEqual(rows.filter((r) => r.block === 'todo' && r.segs.length).map((r) => r.segs.map((s) => s.text).join('')), ['▌▾ 全部 TODO 0 條']);
     assert.ok(at('summary') < at('todo') && at('todo') < at('foot'));
     const todo = (await parts({ tab: 'overview', todos: [], station: null })).find((p) => 'source' in p && p.source.includes('沒有待處理的項目'));
     assert.ok(todo && !todo.source.includes('class="dn-arc"') && todo.hits === undefined);

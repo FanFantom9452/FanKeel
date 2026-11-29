@@ -97,7 +97,7 @@ test('picks not read yet draw a grey bar a pick; folded, the head alone; none an
     assert.ok(ov.includes(' 本輪 TODO ▒▒ 條（完成 ▒）'), ov.join(' | '));
     assert.deepEqual(block(status(m, { tab: 'tasks', folded: { picks: true } }), 'tasks').map(line), ['▌▸ 本輪 TODO 1/15']);
     const none = block(status(m, { tab: 'tasks', picks: [], entry: { ...entry, todo: [] } }), 'view').map(line).join('');
-    assert.match(none, /還沒有本輪 TODO，也還沒有計畫/);
+    assert.match(none, /這一站還沒列步驟/);
     assert.ok(!status(m, { tab: 'overview', picks: [], entry: { ...entry, todo: [] } }).some((r) => line(r).includes('本輪 TODO')));
 });
 

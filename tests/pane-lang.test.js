@@ -128,3 +128,14 @@ test('the six tab names, and 不明 for a Remote Control that could not be read'
     assert.equal(say('zh', 'band.remoteUnknown'), '不明');
     assert.equal(say('en', 'band.remoteUnknown'), 'unknown');
 });
+
+test('fold.steps, steps.from and route.count carry the approved words in zh and en', async () => {
+    const { say } = await load();
+    assert.equal(say('zh', 'fold.steps', { d: 2, n: 5 }), '本站步驟 做完 2/5 步');
+    assert.equal(say('en', 'fold.steps', { d: 2, n: 5 }), 'stage steps 2/5 done');
+    assert.equal(say('zh', 'steps.from'), 'session 自己列的；有計畫時改列計畫步驟');
+    assert.equal(say('en', 'steps.from'), "the session's own list; a plan replaces it");
+    assert.equal(say('both', 'fold.steps', { d: 2, n: 5 }), '本站步驟 做完 2/5 步');
+    assert.equal(say('zh', 'route.count', { k: 2, n: 5 }), '路線 第 2/5 站');
+    assert.equal(say('en', 'route.count', { k: 2, n: 5 }), 'route stage 2/5');
+});
