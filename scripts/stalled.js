@@ -18,6 +18,7 @@ const { parseArgs } = require('node:util');
 const { execFileSync } = require('node:child_process');
 const registry = require('../lib/registry.js');
 const handoff = require('../lib/handoff.js');
+const docs = require('../lib/docs.js');
 
 const SLUG = /^task-(\d{8})T\d{6}(-\d{1,3})?$/;
 const USAGE = 'stalled.js --out <file> [--root <dir>] [--project <dir>] [--since YYYY-MM-DD] [--into <branch>] [--session <id>] [--apply]';
@@ -103,6 +104,22 @@ function summary(rows) {
     return 'stalled: ' + rows.length + ' — 補卡 ' + n(/^補卡$/) + '、有未併 commit ' + n(/^有未併/) + '、判不出 ' + n(/^判不出$/);
 }
 
+// The card of every 補卡 row, filed by record.js fileClosing — the call
+// task.js down makes on every stand-down (共用介面 `record.js` 寫卡時機).
+// `project` overrides where the records are committed; the card itself is
+// written beside the handoffs under `root` as fileClosing always does.
+function apply(root, rows, project) {
+    const record = require('./record.js');
+    const lines = [];
+    for (const r of rows) {
+        if (r.kind !== '補卡' || !r.entry) continue;
+        const { sessionId, data } = r.entry;
+        const projectRoot = project || docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
+        for (const l of record.fileClosing({ root, projectRoot, sessionId, data })) lines.push(r.slug + ' ' + l);
+    }
+    return lines;
+}
+
 const OPTIONS = { out: { type: 'string' }, root: { type: 'string' }, project: { type: 'string' }, since: { type: 'string' },
     into: { type: 'string' }, session: { type: 'string' }, apply: { type: 'boolean' } };
 
@@ -120,7 +137,8 @@ function main(argv) {
     const out = path.resolve(values.out);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, rowsText(rows));
-    return { code: 0, text: rowsText(rows) + summary(rows) + '\nstalled: wrote ' + out };
+    const filed = values.apply ? apply(root, rows, values.project ? path.resolve(values.project) : null) : [];
+    return { code: 0, text: rowsText(rows) + summary(rows) + '\nstalled: wrote ' + out + filed.map((l) => '\n' + l).join('') };
 }
 
 if (require.main === module) {
@@ -129,4 +147,4 @@ if (require.main === module) {
     process.exit(r.code);
 }
 
-module.exports = { scan, rowsText };
+module.exports = { scan, rowsText, apply };

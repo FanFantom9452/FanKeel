@@ -127,3 +127,42 @@ test('no --out is exit 2 with the usage line', () => {
     assert.equal(r.status, 2);
     assert.match(r.stderr, /^stalled\.js --out <file>/);
 });
+
+test('--apply files the card of each 補卡 row and of no other, and clears nothing', () => {
+    const dir = repo();
+    const r = run(['--root', dir, '--out', path.join(dir, 'stalled.md'), '--apply']);
+    assert.equal(r.status, 0, r.stderr);
+    for (const slug of ['task-20261112T010000', 'task-20261115T010000', 'task-20261118T010000']) {
+        const filed = path.join(dir, 'docs', 'records', slug, 'card.md');
+        assert.ok(fs.existsSync(filed), slug + ' has its card');
+        assert.match(fs.readFileSync(filed, 'utf8'), /^狀態：/m);
+        assert.match(r.stdout, new RegExp('^' + slug + ' record: docs/records/' + slug + '/card\\.md committed$', 'm'));
+    }
+    for (const slug of ['task-20261113T010000', 'task-20261114T010000', 'task-20261117T010000']) {
+        assert.ok(!fs.existsSync(path.join(dir, 'docs', 'records', slug)), slug + ' gets no card');
+    }
+    assert.match(git(dir, 'log', '--format=%s'), /^docs: task-20261112T010000 task card$/m);
+    assert.deepEqual(actives(dir), [true, true, true, true, true, true]);
+});
+
+test('--project files the cards in that repository instead', () => {
+    const dir = repo();
+    const other = tmp('fankeel-stalled-project-');
+    git(other, 'init', '-q', '-b', 'main');
+    git(other, 'config', 'user.email', 't@example.com');
+    git(other, 'config', 'user.name', 't');
+    git(other, 'config', 'commit.gpgsign', 'false');
+    fs.writeFileSync(path.join(other, 'README.md'), '# o\n');
+    git(other, 'add', 'README.md');
+    git(other, 'commit', '-q', '-m', 'init');
+    const r = run(['--root', dir, '--out', path.join(dir, 'stalled.md'), '--apply', '--project', other]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(fs.existsSync(path.join(other, 'docs', 'records', 'task-20261112T010000', 'card.md')));
+    assert.ok(!fs.existsSync(path.join(dir, 'docs', 'records', 'task-20261112T010000')));
+});
+
+test('apply skips every row that is not 補卡', () => {
+    const dir = repo();
+    const rows = stalled.scan(dir, { since: '20261110', into: 'main' }).filter((x) => x.kind !== '補卡');
+    assert.deepEqual(stalled.apply(dir, rows, null), []);
+});
