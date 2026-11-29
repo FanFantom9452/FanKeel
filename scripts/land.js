@@ -232,6 +232,62 @@ function lockedLine(h, sessionId) {
         + SCRIPTS + '/wait.js --for ' + id8 + ' --session ' + sessionId + ', then run the same land.js merge again';
 }
 
+// R16 (land-24; docs/90-agent/plans/2026-11-29-handoff-sweep-design.md §4): a path
+// the branch adds that the main checkout holds untracked stops `git merge` cold
+// ("untracked working tree files would be overwritten"), and a handed-over land
+// waited 142 minutes on it (docs/90-agent/judgements/2026-11-29-neighbour-task-slow.md).
+// Each such file is moved — never deleted, never compared — to
+// .fankeel/build/<task>/moved-untracked/<its path>, and named. Ignored files are
+// left alone: git overwrites those itself. -z, so a path git would quote reads as written.
+const zlist = (r) => (r.status === 0 ? r.stdout.split('\0').filter(Boolean) : null);
+
+function clashingUntracked(main, branch) {
+    const added = zlist(run(main, ['diff', '--name-only', '-z', '--diff-filter=A', 'HEAD...' + branch]));
+    if (!added || !added.length) return [];
+    const untracked = new Set(zlist(run(main, ['ls-files', '--others', '--exclude-standard', '-z'])) || []);
+    return added.filter((p) => untracked.has(p));
+}
+
+// Copied, and the original unlinked only once the copy reads back the same size:
+// .fankeel/suite.json allows no rename in this file. A name already taken under
+// moved-untracked/ gets .2, .3… so an earlier move is never overwritten.
+function moveAside(main, rel, into) {
+    const from = path.join(main, rel);
+    const want = path.join(into, rel);
+    let to = want;
+    for (let i = 2; fs.existsSync(to); i++) to = want + '.' + i;
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(from, to);
+    if (fs.statSync(to).size !== fs.statSync(from).size) throw new Error('the copy at ' + to + ' is not the size of ' + rel);
+    fs.unlinkSync(from);
+    return to;
+}
+
+const movedLines = (moved) => moved.map((m) => 'moved untracked ' + m.path + ' -> ' + m.to.replace(/\\/g, '/'));
+
+// { moved: [{ path, to }] }, or { refused } when a file could not be moved — the
+// ones already moved are named in it, and nothing is merged.
+function moveClashing(root, at) {
+    const clash = clashingUntracked(at.main, at.branch);
+    if (!clash.length) return { moved: [] };
+    const build = dirFor(root, at.data);
+    if (!build) {
+        return { refused: 'land.js: untracked in ' + at.main + ' and added by ' + at.branch + ': ' + clash.join(' ')
+            + ' — the task has no build directory to move them into; nothing merged' };
+    }
+    const into = path.join(build, 'moved-untracked');
+    const moved = [];
+    for (const rel of clash) {
+        try {
+            moved.push({ path: rel, to: moveAside(at.main, rel, into) });
+        } catch (e) {
+            const done = moved.length ? '\n' + movedLines(moved).join('\n') : '';
+            return { refused: 'land.js: could not move ' + rel + ' out of ' + at.main + ': ' + oneLine(e.message) + ' — nothing merged' + done };
+        }
+    }
+    return { moved };
+}
+
 function merge(root, sessionId) {
     const at = locate(root, sessionId);
     if (at.done) return at.done;
@@ -261,20 +317,26 @@ function merge(root, sessionId) {
     if (miss) return { text: 'land.js: ' + miss, code: 1 };
     const cls = at.data.class || classForRoute(at.data.route || []) || 'unknown';
     const trailers = taskTrailers(at.data, sessionId) + '\nFankeel-Class: ' + cls;
+    // R16: after every refusal above, so a refused merge has moved nothing; before
+    // git merge, so git never meets them — and the suite runs only after, in release.
+    const aside = moveClashing(root, at);
+    if (aside.refused) return { text: aside.refused, code: 1 };
+    const said = aside.moved.length ? '\n' + movedLines(aside.moved).join('\n') : '';
+    const moved = aside.moved.length ? { moved: aside.moved.map((m) => m.path) } : {};
     const base = run(at.main, ['rev-parse', 'HEAD']).stdout.trim();
-    landlog.begin(log, 'merge', { base });
+    landlog.begin(log, 'merge', { base, ...moved });
     // One `-m` per paragraph: git merge reads no message from stdin.
     const made = run(at.main, ['merge', '--no-ff', '--no-edit', '-m', subject, '-m', trailers, at.branch]);
     if (made.status !== 0) {
         const unmerged = run(at.main, ['diff', '--name-only', '--diff-filter=U']);
         const clashed = unmerged.status === 0 ? unmerged.stdout.split(/\r?\n/).filter(Boolean) : [];
         run(at.main, ['merge', '--abort']);
-        if (clashed.length) return { text: 'conflict ' + clashed.join(' '), code: 1 };
-        return { text: 'land.js: git merge failed: ' + oneLine(made.stderr || made.stdout), code: 1 };
+        if (clashed.length) return { text: 'conflict ' + clashed.join(' ') + said, code: 1 };
+        return { text: 'land.js: git merge failed: ' + oneLine(made.stderr || made.stdout) + said, code: 1 };
     }
     const sha = run(at.main, ['rev-parse', 'HEAD']).stdout.trim();
-    landlog.done(log, 'merge', { base, sha });
-    return { text: base + '..' + sha, code: 0 };
+    landlog.done(log, 'merge', { base, sha, ...moved });
+    return { text: base + '..' + sha + said, code: 0 };
 }
 
 // docs/99-archive/2026-11-16-branch-gap-design.md §3: a task with no
