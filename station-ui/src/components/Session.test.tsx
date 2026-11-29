@@ -428,6 +428,23 @@ describe('Session tabs, the mockup states', () => {
     expect(panel().textContent).toContain('commit 1 · 改了的檔 1');
     expect(panel().querySelector('ol li')!.textContent).toBe('c8cd8ed feat: tray');
   });
+  it('任務卡 lists each promise with its state and what is still owed, and an old card draws neither', () => {
+    const card = { ask: '任務卡改版', decide: '照 A 畫', stops: [], commits: [], files: [],
+      promises: [{ r: 'R1', state: 'run' as const, text: '卡頭寫狀態', evidence: 'verify.md' }, { r: 'R2', state: 'none' as const, text: '還欠一節', evidence: '沒有 commit' }],
+      owed: [{ who: 'you' as const, text: '到 verify 關卡決定 R2', link: 'gate' }] };
+    const rec = { dir: '.fankeel/build/t', files: [], error: null, answers: {}, card };
+    const { unmount } = render(<Session {...props([{ ...ROW, taskRecord: rec }], '#/s/' + ID + '/card')} />);
+    expect([...panel().querySelectorAll('[data-block="card-promises"] li')].map((li) => li.textContent)).toEqual(['有實跑 R1 卡頭寫狀態 verify.md', '沒做 R2 還欠一節 沒有 commit']);
+    expect(panel().querySelector('[data-block="card-owed"] li')!.textContent).toBe('你 到 verify 關卡決定 R2 gate');
+    unmount();
+    const none = render(<Session {...props([{ ...ROW, taskRecord: { ...rec, card: { ...card, promises: [], owed: [] } } }], '#/s/' + ID + '/card')} />);
+    expect(panel().querySelector('[data-block="card-promises"]')!.textContent).toContain('這個任務沒有列出承諾');
+    expect(panel().querySelector('[data-block="card-owed"]')!.textContent).toContain('沒有還欠');
+    none.unmount();
+    render(<Session {...props([{ ...ROW, taskRecord: { ...rec, card: { ...card, promises: undefined, owed: undefined } } }], '#/s/' + ID + '/card')} />);
+    expect(panel().querySelector('[data-block="card-promises"]')).toBeNull();
+    expect(panel().querySelector('[data-block="card-owed"]')).toBeNull();
+  });
   it('攔截 with hits counts them by hook and rule and lists the latest', () => {
     const m = { total: 3, byRule: [{ hook: 'guard', rule: 'no-stash', n: 3 }], recent: [{ at: '2026-11-17T01:20:00', hook: 'guard', rule: 'no-stash', digest: 'git stash', decision: 'deny' }] };
     render(<Session {...props([{ ...ROW, intercepts: m }], '#/s/' + ID + '/timeline')} />);
