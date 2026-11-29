@@ -4,7 +4,7 @@
 // them: one 「缺標題」 line for each of ## 要做的, ## 驗收 and ## 不算完成 that is
 // missing. A body with all three is written. The form that prefills the three
 // headings has no surface in station-ui today (a76361f4f removed the old pages);
-// see docs/90-agent/plans/2026-11-29-todo-patrol-h2-shell-notes.md.
+// see docs/99-archive/2026-11-29-todo-patrol-h2-shell-notes.md.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

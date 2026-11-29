@@ -1159,7 +1159,7 @@ function upstreamRefusal(root, data, next) {
         .join(NL);
 }
 
-// todo-patrol §2 (docs/90-agent/plans/2026-11-29-todo-patrol-design.md): the
+// todo-patrol §2 (docs/99-archive/2026-11-29-todo-patrol-design.md): the
 // commands a stage's rules only told the session to run are run here, on
 // `task.js stage <name>`, and each prints `ran: <command>` with the first
 // line it printed under it, so the rule keeps only how to use the result.

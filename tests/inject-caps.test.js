@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-29-todo-patrol-design.md §3 and
+// docs/99-archive/2026-11-29-todo-patrol-design.md §3 and
 // docs/90-agent/judgements/2026-11-29-inject-cap.md: the per-prompt block is
 // capped in three parts, each with an owner — the header (lib/render.js),
 // ALWAYS (lib/stages.js, every stage pays it) and a stage's own rules and
