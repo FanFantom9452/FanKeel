@@ -1,7 +1,7 @@
 ---
 status: current
-last_verified: 2026-11-14
-source_of_truth: package.json, .claude-plugin/plugin.json, knip.json, scripts/todo-check.js, scripts/version.js, scripts/skills-check.js, scripts/stage-registry.js
+last_verified: 2026-11-29
+source_of_truth: package.json, .claude-plugin/plugin.json, knip.json, scripts/todo-check.js, scripts/version.js, scripts/skills-check.js, scripts/stage-registry.js, lib/onboard.js
 ---
 
 # Development
@@ -125,6 +125,15 @@ last three start red, so for them the rule is "no more than before" rather than
 "green". Trovara's backend also needs `UV_PROJECT_ENVIRONMENT=.venv-uv` in the
 shell that runs `run`; how that is written on Windows is settled in that
 project's own file, not here.
+
+**Drafted at init.** You need not write the list by hand. `node <plugin>/scripts/onboard.js` prints one line,
+`suite task <dir> — npm run <name> — <path:line>`, for each `lint`, `typecheck` or `check:*` script. It looks
+in the project's `package.json` and in each first-level `*/package.json` (`lib/onboard.js`, `taskCandidates`).
+A script whose name holds `format` or `fix` is left out, and so are test and build. Nothing is printed when
+`.fankeel/suite.json` already holds a non-empty `task`. Init shows these lines as a draft. Once you approve it,
+`node <plugin>/scripts/onboard.js --write-task` writes them as the `task` key. Every other key in the file keeps
+its bytes, and a file that does not parse is left alone. Python checks such as ruff and mypy are not drafted,
+because their command cannot be read from the project's settings; add those entries by hand.
 
 Put no tests in this tier. It runs after every task, takes no machine-wide
 lock, and gives each entry 180 seconds — `TASK_TIMEOUT_MS` in `lib/suite.js`,
