@@ -31,17 +31,15 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | survey.1 | Map: quote node {{MAP}}'s ran: | `scripts/task.js` | none | `task.js stage survey` runs `scripts/map.js` and prints its first line under `ran:` (2026-11-29 patrol §2); `start` and a controlled stage's brain get none, so the rule keeps the command for them. Nothing checks it was quoted, or the planned-not-built pages read. |
 | survey.2 | fankeel itself: run its scripts, | none — prose only | none | — |
 | survey.3 | Read whatever documents this area; | none — prose only | none | — |
-| survey.4 | Get the one-line ask confirmed. | none — prose only | none | The confirmation is a gate answer like any other. |
-| survey.5 | Scope from the tree before | none — prose only | none | `hooks/dispatch-gate.js` asks the user before Agent calls past `dispatch.inflight`; one reader per lens and the path:line check are not checked. |
-| survey.6 | Read the fankeel-survey skill on | `scripts/task.js`, `hooks/gate.js`, `hooks/gate-write.js` | none | The route verb refuses a route that drops a stage the class said at start holds, and ruleProblem in `lib/handoff.js` refuses a stage agent's gate option naming a lighter class. Raising the class is not checked. |
-| survey.7 | Output: one line per finding, | `hooks/gate.js`, `hooks/gate-write.js` | `scripts/gate-check.js` | A patrol survey only: the patrol checks in `lib/handoff.js` hold the gate until every open TODO entry has its line with a disposition, in session (reportProblem) and on a stage agent's gate alike. The line shape and the 120 words are not checked. |
+| survey.4 | Scope from the tree before | none — prose only | none | `hooks/dispatch-gate.js` asks the user before Agent calls past `dispatch.inflight`; one reader per lens and the path:line check are not checked. |
+| survey.5 | Read the fankeel-survey skill on | `scripts/task.js`, `hooks/gate.js`, `hooks/gate-write.js` | none | The route verb refuses a route that drops a stage the class said at start holds, and ruleProblem in `lib/handoff.js` refuses a stage agent's gate option naming a lighter class. Raising the class is not checked. |
+| survey.6 | Output: one line per finding, | `hooks/gate.js`, `hooks/gate-write.js` | `scripts/gate-check.js` | A patrol survey only: the patrol checks in `lib/handoff.js` hold the gate until every open TODO entry has its line with a disposition, in session (reportProblem) and on a stage agent's gate alike. The line shape and the 120 words are not checked. |
 | design.0 | ## Situation confirmed, then the | `hooks/guard.js`, `lib/situation.js` | none | guard.js refuses a fankeel-mockup dispatch until situationProblem in `lib/situation.js` finds the task's design.md `## Situation` with its `confirmed:` line. A design without a mockup is not held to it at the dispatch, but front-end edits are held by `hooks/guard.js` whatever `design.mockup` says: every Write/Edit of a `station-ui/**` file or a `.fankeel/render.json` page's `src` (less `untraced` globs; frontendFile in `lib/situation.js`) is refused unless design.md has a confirmed `## Situation` and a block table, or — when the edit adds no `data-block` the file lacked — a `fix: <page>#<block> · Q<n> — <what>` line (frontendProblem). The gate itself is always.0's; nothing checks the yes came before the next stage. |
-| design.1 | Cut whatever the stated ask | none — prose only | none | — |
-| design.2 | Name what would prove it | none — prose only | none | — |
-| design.3 | Check the approach against .fankeel/map.md | none — prose only | none | — |
-| design.4 | Two or more rows sharing | none — prose only | none | `scripts/task.js` route adds `plan` when asked; nothing asks. |
-| design.5 | Read the fankeel-design skill on | `hooks/gate.js`, `hooks/gate-write.js` | `scripts/gate-check.js` | the design report has no `- design-review: ...` line |
-| design.6 | Output: the approach in one | none — prose only | none | — |
+| design.1 | Name what would prove it | none — prose only | none | — |
+| design.2 | Check the approach against .fankeel/map.md | none — prose only | none | — |
+| design.3 | Two or more rows sharing | none — prose only | none | `scripts/task.js` route adds `plan` when asked; nothing asks. |
+| design.4 | Read the fankeel-design skill on | `hooks/gate.js`, `hooks/gate-write.js` | `scripts/gate-check.js` | the design report has no `- design-review: ...` line |
+| design.5 | Output: the approach in one | none — prose only | none | — |
 | design.when.design.mockup | Mockup first: one page at | none — prose only | none | Not held: nothing makes the mockup come before the approach. What `hooks/guard.js` does refuse is the opposite order — a fankeel-mockup dispatch before `## Situation` is confirmed (hooks/guard.js:401-404) — and, through entryProblem in `lib/situation.js`, a dispatch whose last `## Situation` has no `mockup:` line, says `none`, says `sketches` without a `direction sketch:` prompt or `direction:` line, or says `phone no` for a phone frame. rulesFor drops it on a stage agent's design, which has no agent that can write a page. |
 | plan.0 | Write {{PLAN_DIR}}/<date>-<topic>.md, headed by the | none — prose only | `scripts/ledger.js` | lint refuses a plan with no `**Spec:**` line and reports a header with no `## Risks`. Global Constraints are not checked. |
 | plan.1 | A task is the smallest | none — prose only | `scripts/ledger.js` | lint in `lib/plantasks.js` reports more than FILE_CAP (3) Modify files, more than READ_CAP (1500) lines, and a file three or more tasks write. Whether a task carries its own test cycle is not checked. |
@@ -53,18 +51,16 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | build.0 | Do not stop where the | none — prose only | none | — |
 | build.1 | From a plan: node {{LEDGER}} | `scripts/ledger.js` | `scripts/review-check.js` | complete refuses a call with no note, a `--range` that would not read back, and — where `.fankeel/render.json` names, or `kindOf` detects as UI (any .css/.html/.tsx, or a .js with DOM evidence), the files a range touched — a page range without a render review whose first line is `disposition: ship`. Where `.fankeel/suite.json` declares a non-empty `task` tier, it also refuses a call with no `--range`, and one whose range's last sha has no passing run in `task-check.json` (see 任務交件聯鎖 below). Outside render.json and a task tier, a completion with no range is accepted, and that a reviewer ran first is not checked; review-check prints the mechanical half of the review when the reviewer runs it. |
 | build.2 | Decide, record Ruling:. Stop where | none — prose only | none | `scripts/ledger.js` ruling records one; nothing requires it, and nothing stops an irreversible step. |
-| build.3 | Every changed line traces to | none — prose only | none | — |
-| build.4 | A new document is the | none — prose only | none | — |
-| build.5 | Read the fankeel-build skill on | none — prose only | none | — |
-| build.6 | Output: one line per file, | none — prose only | none | — |
-| verify.0 | Run node {{SUITE}} --session <id> | none — prose only | none | Not at verify: land.9's refusal is what a skipped or red suite meets later. |
-| verify.1 | Check that what you claimed | none — prose only | none | — |
-| verify.2 | Half-built or needing a test: | none — prose only | none | — |
-| verify.3 | Run node {{DOCS_CHECK}} and name | none — prose only | `scripts/docs-check.js` | Reports dead references when run; naming the page this change made false is judgement. |
-| verify.4 | A coverage claim states its | none — prose only | none | — |
-| verify.5 | Before the question, one read-only | none — prose only | `scripts/gate-check.js` | Exits 1 when the first `adversary:` line says it has not returned; a keyword match on that one line, so an adversary that was never dispatched is not caught. |
-| verify.6 | Read the fankeel-verify skill on | none — prose only | none | — |
-| verify.7 | Output: the command and the | none — prose only | none | — |
+| build.3 | A new document is the | none — prose only | none | — |
+| build.4 | Read the fankeel-build skill on | none — prose only | none | — |
+| build.5 | Output: one line per file, | none — prose only | none | — |
+| verify.0 | Run node {{SUITE}} --session <id> | none — prose only | none | Not at verify: land.8's refusal is what a skipped or red suite meets later. |
+| verify.1 | Half-built or needing a test: | none — prose only | none | — |
+| verify.2 | Run node {{DOCS_CHECK}} and name | none — prose only | `scripts/docs-check.js` | Reports dead references when run; naming the page this change made false is judgement. |
+| verify.3 | A coverage claim states its | none — prose only | none | — |
+| verify.4 | Before the question, one read-only | none — prose only | `scripts/gate-check.js` | Exits 1 when the first `adversary:` line says it has not returned; a keyword match on that one line, so an adversary that was never dispatched is not caught. |
+| verify.5 | Read the fankeel-verify skill on | none — prose only | none | — |
+| verify.6 | Output: the command and the | none — prose only | none | — |
 | verify.when.security.local | security.local: run node {{SECURITY_LOCAL}} before | none — prose only | `scripts/security-local.js` | The security lens's first pass on a local model, when run. |
 | audit.0 | Quote the ran: lines for | `scripts/task.js` | `scripts/docs-check.js`, `scripts/residue.js` | `task.js stage audit` runs both and prints each first line under `ran:` (2026-11-29 patrol §2); quoting them, and running them when none is in view, is prose. |
 | audit.1 | Fortnightly, node {{DOCS_AUDIT}} runs the | none — prose only | `scripts/docs-audit.js` | `scripts/orient.js` prints an `audit:` line when the last run is over the window; nothing makes the deep pass run. |
@@ -75,13 +71,12 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | land.0 | Commit: type: what changed under | `scripts/commit.js`, `scripts/land.js` | none | Only where the profile sets `commit.format`: every block of a commit file commit.js lands, and land.js's merge subject, are refused when the subject misses it (formatMiss). An in-session `git commit` passes through neither, and the bullets are not checked. |
 | land.1 | Close the TODO entries only | none — prose only | `scripts/todo-check.js` | `scripts/record.js` write prints, after `filed:`, the `todo.js done` line for each entry the task named; nothing checks they ran. todo-check reports a TODO that is no longer an index. |
 | land.2 | Set last_verified on checked pages; | none — prose only | none | `scripts/map.js` rewrites the map when run; nothing checks that `last_verified` moved. |
-| land.3 | 做了什麼: one line per thing | none — prose only | none | — |
-| land.4 | 還剩什麼: 收工清單, verbatim. | none — prose only | none | `scripts/task.js` writes the 收工清單 to `queued.sh` when there is anything on it and prints each line when `task.js stage land` runs; nothing checks that the report copies it. |
-| land.5 | Option one stands the task | none — prose only | none | `hooks/carry.js` offers an entry a `/clear` left active back on the next session's first prompt — a repair after the fact, not a refusal. |
-| land.6 | Integration — {{PROFILE_LAND}}. | none — prose only | none | — |
-| land.7 | Read the fankeel-land skill on | none — prose only | none | — |
-| land.8 | Gate: 收工, open, record.js session | none — prose only | none | — |
-| land.9 | Output: node {{SUITE}} --session <id> | `scripts/task.js` | none | The land verb refuses through blocker in `lib/suite.js` (scripts/task.js:2264-2265): no record, a red one, a fast one, or code changed since its sha. Not held: a project with no test command and no declared tier (blocker returns null with no command and no daily tier, lib/suite.js:692), a red run whose failures were red at base too (:695-701), and a land that never runs the land verb. The output shape is not checked. |
+| land.3 | 還剩什麼: 收工清單, verbatim. | none — prose only | none | `scripts/task.js` writes the 收工清單 to `queued.sh` when there is anything on it and prints each line when `task.js stage land` runs; nothing checks that the report copies it. |
+| land.4 | Option one stands the task | none — prose only | none | `hooks/carry.js` offers an entry a `/clear` left active back on the next session's first prompt — a repair after the fact, not a refusal. |
+| land.5 | Integration — {{PROFILE_LAND}}. | none — prose only | none | — |
+| land.6 | Read the fankeel-land skill on | none — prose only | none | — |
+| land.7 | Gate: 收工, open, record.js session | none — prose only | none | — |
+| land.8 | Output: node {{SUITE}} --session <id> | `scripts/task.js` | none | The land verb refuses through blocker in `lib/suite.js` (scripts/task.js:2264-2265): no record, a red one, a fast one, or code changed since its sha. Not held: a project with no test command and no declared tier (blocker returns null with no command and no daily tier, lib/suite.js:692), a red run whose failures were red at base too (:695-701), and a land that never runs the land verb. The output shape is not checked. |
 | land.when.land.archivePlan=true | A plan that chose an | none — prose only | none | — |
 | land.when.!land.archivePlan | A plan that chose an | none — prose only | none | — |
 | land.when.land.archivePlan=cited | A plan that chose an | `scripts/archive.js` | none | — |
@@ -92,14 +87,14 @@ The 2026-11-29 reader table classed eight rules 已由腳本擋 — a hook alrea
 
 | row | rule | the half a hook blocks | the half nothing blocks | verdict |
 |---|---|---|---|---|
-| C11 | AWAY_RULE (lib/stages.js:706) | Once `task.js away` set `leavingAt`, hooks/away-deny.js:83-89 denies the permission prompt and queues it; :43-52 returns null, and nothing is denied, while away is unset. | Running `task.js away` when the user says they are leaving; never writing that a gate passed, never answering one. | half — text stays |
-| C12 | PREANSWER_HOLD (lib/stages.js:702) | hooks/gate.js:202-207 preanswerFor answers a single-question gate the pre-answer names, and refuses the rest after a handover. | Writing the report and gate as always with exactly one `(Recommended)`; a means the spec and plan do not name is asked about, and its refusal noted with `task.js note "later: …"`. | half — text stays |
-| C13 | GATE_REPORT_RULE (lib/stages.js:659) | hooks/gate.js:775-779 refuses a stage gate while the report file is missing; a controlled stage gets no copy (lib/stages.js:665). | That the report's `json gate` block holds the questions actually asked. | half — text stays |
-| C14 | FOUND_RULE (lib/stages.js:634) | scripts/task.js:1277 refuses a forward `task.js stage` while a `found:` item names no TODO id (foundRefusal, :1047). | A problem met on the way that never reaches a `found:` line. | half — text stays |
+| C11 | AWAY_RULE (lib/stages.js:702) | Once `task.js away` set `leavingAt`, hooks/away-deny.js:83-89 denies the permission prompt and queues it; :43-52 returns null, and nothing is denied, while away is unset. | Running `task.js away` when the user says they are leaving; never writing that a gate passed, never answering one. | half — text stays |
+| C12 | PREANSWER_HOLD (lib/stages.js:698) | hooks/gate.js:202-207 preanswerFor answers a single-question gate the pre-answer names, and refuses the rest after a handover. | Writing the report and gate as always with exactly one `(Recommended)`; a means the spec and plan do not name is asked about, and its refusal noted with `task.js note "later: …"`. | half — text stays |
+| C13 | GATE_REPORT_RULE (lib/stages.js:655) | hooks/gate.js:775-779 refuses a stage gate while the report file is missing; a controlled stage gets no copy (lib/stages.js:661). | That the report's `json gate` block holds the questions actually asked. | half — text stays |
+| C14 | FOUND_RULE (lib/stages.js:630) | scripts/task.js:1277 refuses a forward `task.js stage` while a `found:` item names no TODO id (foundRefusal, :1047). | A problem met on the way that never reaches a `found:` line. | half — text stays |
 | design 1 | design.0 | hooks/guard.js:401-404 refuses a fankeel-mockup dispatch, and hooks/guard.js:518 a front-end edit, until `## Situation` is confirmed. | A design with no mockup and no front-end edit: confirming the Situation first and waiting for a yes. | half — text stays |
 | design M | design.when.design.mockup | Nothing: hooks/guard.js:401-404 holds the opposite order, Situation before mockup. | Drawing the mockup before the approach. | not blocked — necessary |
 | plan 5 | plan.4 | Nothing for the three blocks: lib/plantasks.js:1200-1202 reports only a fence naming no Files path; scripts/ledger.js:387-388 serialises a task with no Files block and says so; a missing Dispatch line is not reported. | Every task carrying Files, Interfaces and Dispatch. | not blocked — necessary |
-| land 10 | land.9 | scripts/task.js:2264-2265 refuses the land verb through `suite.blocker`. | No test command and no daily tier (lib/suite.js:692 returns null), a base already red (:695-701), and a land that skips the verb. | half — text stays |
+| land 10 | land.8 | scripts/task.js:2264-2265 refuses the land verb through `suite.blocker`. | No test command and no daily tier (lib/suite.js:692 returns null), a base already red (:695-701), and a land that skips the verb. | half — text stays |
 
 ## 換站順序
 

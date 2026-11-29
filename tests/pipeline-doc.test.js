@@ -20,7 +20,7 @@ const ANCHOR = {
   survey: 'every path:line checked before it returns',
   design: 'the test that fails now and passes after',
   plan: 'the smallest unit carrying its own test cycle',
-  build: 'do not improve adjacent code',
+  build: 'A new document is the last resort',
   verify: 'the chain is one workflow',
   audit: 'dead references, never opinions',
   land: 'Option one stands the task down',

@@ -908,6 +908,8 @@ stage skill，沒有一條追溯到「為什麼」。已有的統管規則是校
 > 補記 2026-09-10：上段在 `e2a31ca` 之後不再成立——`lib/stages.js` 的 `ALWAYS[2]`
 > 句尾帶了那句，`skills/fankeel/SKILL.md` 的 `## Calibration` 給四條 ALWAYS 各配了
 > 成因、Bad／Good 與豁免。其餘 59 條仍無成因，那是 TODO 已答掉的「先改哪幾條」。
+>
+> 補記 2026-11-29：`ALWAYS[2]` 句尾那句 `If rule and shape clash, the constraint wins and the shape stays.` 已刪（judgements/2026-11-29-inject-vague-always2-clash.md）；`skills/fankeel/SKILL.md` 的 Calibration 段仍保留這條原則，只是不再每輪注入。
 
 ### 5.8 兩條 fankeel 沒有的 CI（第四部 4.1、4.2）
 

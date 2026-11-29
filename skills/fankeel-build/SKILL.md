@@ -25,9 +25,9 @@ say so, then ask.
 
 | Looks like a finding | Why it is not |
 |---|---|
-| Dead code left in the diff, not deleted | Only dead code this change created gets removed — `lib/stages.js:323` (`Remove what your own change orphaned`); an orphan predating this task stays, named. |
-| A new ask from mid-build routed to a TODO entry instead of built | That is the routing rule working, not the ask dropped — `lib/stages.js:320` (`one TODO entry at the detail`), not silence. |
-| A ruling recorded instead of a fifth stopper firing | `lib/stages.js:322` names deciding as the normal outcome (`Decide`) — only irreversible, security-sensitive, out-of-workspace or every-path-a-guess stop the loop. |
+| Dead code left in the diff, not deleted | Only dead code this change created gets removed — this skill's dispatch text (`remove what your own change orphaned`); an orphan predating this task stays, named. |
+| A new ask from mid-build routed to a TODO entry instead of built | That is the routing rule working, not the ask dropped — `lib/stages.js:315` (`one TODO entry at the detail`), not silence. |
+| A ruling recorded instead of a fifth stopper firing | `lib/stages.js:317` names deciding as the normal outcome (`Decide`) — only irreversible, security-sensitive, out-of-workspace or every-path-a-guess stop the loop. |
 
 Why each rule is what it is, under the same headings: [rationale-build.md](../../docs/90-agent/reference/rationale-build.md).
 
@@ -114,7 +114,7 @@ verdict:**
 Write the table into the ledger, rule on anything it surfaces, and record each
 ruling.
 
-Then run it rather than remembering it:
+Then run it:
 
 ```
 node <plugin>/scripts/ledger.js --plan <plan bucket>/<file>.md groups

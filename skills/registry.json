@@ -5,35 +5,35 @@
       "name": "survey",
       "entry_condition": "ratchet the class with task.js route; user map; --neighbours.",
       "stop_condition": "Done when the map has been read, the scanner has been run and quoted, its `skipped:` line has been answered rather than left as a number, and the class is said out loud.",
-      "prompt_bytes": 2876,
+      "prompt_bytes": 2774,
       "prompt_byte_budget": 2990,
       "prompt_parts": {
         "header": 358,
-        "always": 818,
-        "own": 1700
+        "always": 752,
+        "own": 1664
       }
     },
     {
       "name": "design",
       "entry_condition": "user map, spec file, design review.",
-      "stop_condition": "Done when one approach, its file table, the criterion that fails now and passes after, the check against the map, the `costliest:` line and the one unverified thing are all on screen. - `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。 ## Not a defect | Looks like a finding | Why it is not | |---|---| | Only one approach presented, no rejected alternative shown | `lib/stages.js:271` asks for `one approach`, so a second is a catalogue — trade-offs on the one chosen are the design, not a comparison table; gate A's four sketches are a question put to the user, not a second approach. | | The map check returning `no conflict` with nothing else said | `lib/stages.js:268` allows exactly that (`say none found`) — a stated absence is a complete answer, not a check cut short. | | Config, error handling or abstraction the ask never requested, left out | `lib/stages.js:266` requires it (`Cut whatever the stated ask does not require`) — the smaller design is the correct one, not an unfinished one. | | A design with no mockup | `lib/stages.js:275` puts the step behind a condition (`when: 'design.mockup'`) — a project with no front end never reaches it; on one that does, whether this task touches a screen comes before step 2. | ## The gate never scales down The artefact scales with the task.",
-      "prompt_bytes": 2709,
+      "stop_condition": "Done when one approach, its file table, the criterion that fails now and passes after, the check against the map, the `costliest:` line and the one unverified thing are all on screen. - `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。 ## Not a defect | Looks like a finding | Why it is not | |---|---| | Only one approach presented, no rejected alternative shown | `lib/stages.js:267` asks for `one approach`, so a second is a catalogue — trade-offs on the one chosen are the design, not a comparison table; gate A's four sketches are a question put to the user, not a second approach. | | The map check returning `no conflict` with nothing else said | `lib/stages.js:264` allows exactly that (`say none found`) — a stated absence is a complete answer, not a check cut short. | | A design with no mockup | `lib/stages.js:270` puts the step behind a condition (`when: 'design.mockup'`) — a project with no front end never reaches it; on one that does, whether this task touches a screen comes before step 2. | ## The gate never scales down The artefact scales with the task.",
+      "prompt_bytes": 2618,
       "prompt_byte_budget": 2990,
       "prompt_parts": {
         "header": 287,
-        "always": 816,
-        "own": 1606
+        "always": 750,
+        "own": 1581
       }
     },
     {
       "name": "plan",
       "entry_condition": "Read:, a fence names its file, ## Coverage.",
       "stop_condition": "Done when every task carries its own test cycle, its `**Files:**` block and its `Dispatch:` line, `## Global Constraints` has been generated from the project rather than remembered, and the plan file is written.",
-      "prompt_bytes": 2806,
+      "prompt_bytes": 2740,
       "prompt_byte_budget": 2990,
       "prompt_parts": {
         "header": 353,
-        "always": 872,
+        "always": 806,
         "own": 1581
       }
     },
@@ -41,35 +41,35 @@
       "name": "build",
       "entry_condition": "worktree consent, brief file, reviewer template, fix rows, five rounds, commit shape. At close: suite, then docs-check.",
       "stop_condition": "Done when the denominator lists nothing open, each piece has had its review as it landed, and the whole-branch review has run.",
-      "prompt_bytes": 2721,
+      "prompt_bytes": 2522,
       "prompt_byte_budget": 2990,
       "prompt_parts": {
         "header": 354,
-        "always": 818,
-        "own": 1549
+        "always": 752,
+        "own": 1416
       }
     },
     {
       "name": "verify",
       "entry_condition": "ledger ranges, red-green, line by line.",
       "stop_condition": "Done when every claim has a row with the evidence beside it, the adversary has read that table, and `docs-check` has been run.",
-      "prompt_bytes": 2621,
+      "prompt_bytes": 2501,
       "prompt_byte_budget": 2990,
       "prompt_parts": {
         "header": 355,
-        "always": 817,
-        "own": 1449
+        "always": 751,
+        "own": 1395
       }
     },
     {
       "name": "audit",
       "entry_condition": "todo-check after a move; survey.js --miss.",
       "stop_condition": "Done when the five scanners have been run and quoted, the adversary has read the findings, and everything not being fixed here carries a `routed:` line naming its TODO state — the entry's `state`, or its `TODO.md` heading.",
-      "prompt_bytes": 2760,
+      "prompt_bytes": 2694,
       "prompt_byte_budget": 2990,
       "prompt_parts": {
         "header": 357,
-        "always": 816,
+        "always": 750,
         "own": 1587
       }
     },
@@ -77,12 +77,12 @@
       "name": "land",
       "entry_condition": "worktree.",
       "stop_condition": "Done when the suite is green, the documents are closed, the map is rewritten and `todo-check` passes.",
-      "prompt_bytes": 2899,
+      "prompt_bytes": 2776,
       "prompt_byte_budget": 2990,
       "prompt_parts": {
         "header": 356,
-        "always": 800,
-        "own": 1743
+        "always": 734,
+        "own": 1686
       }
     }
   ]

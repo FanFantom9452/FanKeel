@@ -23,9 +23,9 @@ around this one.
 
 | Looks like a finding | Why it is not |
 |---|---|
-| A defeated row sent to `build` instead of fixed here | `lib/stages.js:341` requires it (`Half-built or needing a test`) — only a page false in docs/ or README is fixed here. |
-| An adversary returning only the rows it defeated | Its charter is that scope alone — `lib/stages.js:344` (`keep only what it defeats`) — a clean pass elsewhere is not it skipping anything. |
-| A coverage line reading `9 of 21`, not every page | `lib/stages.js:343` requires the denominator stated, not every page read (`nine of twenty-one pages`) — that is the complete claim, not a shortfall. |
+| A defeated row sent to `build` instead of fixed here | `lib/stages.js:338` requires it (`Half-built or needing a test`) — only a page false in docs/ or README is fixed here. |
+| An adversary returning only the rows it defeated | Its charter is that scope alone — `lib/stages.js:341` (`keep only what it defeats`) — a clean pass elsewhere is not it skipping anything. |
+| A coverage line reading `9 of 21`, not every page | `lib/stages.js:340` requires the denominator stated, not every page read (`nine of twenty-one pages`) — that is the complete claim, not a shortfall. |
 
 ## The iron law
 

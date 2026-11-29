@@ -118,3 +118,5 @@ checklist: 1 external repo rules — answered; 2 sources.md + prior mention grep
 2. `sources.md` 不收外部 repo（整份無 GitHub 條目），不必為它開一列。
 
 **沒查到的**：對方 `EXAMPLES.md`、`CURSOR.md`、`README.zh.md`、`.mdc` 正文只掃標題；`.fankeel/map.md` 未讀；judgements 目錄裡 10-22 到 10-25 之間六個未被點名的檔未開；brief 沒給 session id，故未寫 context.md。
+
+補記 2026-11-29：:57 的翻轉條件已觸發——`lib/stages.js` 的 build 規則「Every changed line traces to the ask…orphaned.」在 task-20261129T081904 刪除。孤兒子句的承載移到 `skills/fankeel-build/SKILL.md` 的 implementer brief 規則與 reviewer `Extra:`，覆蓋仍在，未改走 B；判決見 [2026-11-29-inject-vague-build-traces.md](2026-11-29-inject-vague-build-traces.md)。

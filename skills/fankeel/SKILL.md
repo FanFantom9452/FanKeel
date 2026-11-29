@@ -485,7 +485,7 @@ turn that hits the conflict, rather than quietly following one and dropping
 the other with nothing on screen to say it happened.
 
 **Where a rule and the shape conflict, the constraint wins and the shape
-stays.** `ALWAYS[2]` carries this for every stage. The output template is the
+stays.** The output template is the
 cheaper place to spend room — it is read once by the model and never by the
 user — so it is never rewritten to dodge a rule, and a rule is never cut to
 keep a template line intact.
