@@ -566,11 +566,14 @@ test('profile set prompt.all names every stage it pushes over the cap, and still
     const d = dir();
     const cfg = path.join(d, 'cfg');
     const TASK = path.join(__dirname, '..', 'scripts', 'task.js');
-    const out = execFileSync(process.execPath, [TASK, 'profile', 'set', 'prompt.all', 'x'.repeat(200), '--root', d, '--claude-dir', cfg],
-        { encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg }) });
+    // One sentence is capped at 200 characters and every stage now keeps more than
+    // that under the cap, so the stage is first given its own 200-character sentence.
+    const env = Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg });
+    execFileSync(process.execPath, [TASK, 'profile', 'set', 'prompt.survey', 'y'.repeat(200), '--root', d, '--claude-dir', cfg], { encoding: 'utf8', env });
+    const out = execFileSync(process.execPath, [TASK, 'profile', 'set', 'prompt.all', 'x'.repeat(200), '--root', d, '--claude-dir', cfg], { encoding: 'utf8', env });
     const room = /^room under 2990: (.*)$/m.exec(out)[1].split(' · ').map((p) => p.split(' '));
     const over = room.filter(([, r]) => Number(r) <= 0).map(([s]) => s);
-    assert.ok(over.length > 0, 'a 200-character sentence on blocks within a few hundred characters of the cap: ' + out);
+    assert.ok(over.length > 0, 'two 200-character sentences on the stage with the least room: ' + out);
     assert.match(out, new RegExp('^over the cap: ' + over.join(', ') + ' — set anyway', 'm'));
     assert.equal(JSON.parse(fs.readFileSync(profile.projectFile(d), 'utf8'))['prompt.all'], 'x'.repeat(200));
 });

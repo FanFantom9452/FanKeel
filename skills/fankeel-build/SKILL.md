@@ -114,7 +114,7 @@ verdict:**
 Write the table into the ledger, rule on anything it surfaces, and record each
 ruling.
 
-Then run it rather than remembering it:
+Then run it:
 
 ```
 node <plugin>/scripts/ledger.js --plan <plan bucket>/<file>.md groups
