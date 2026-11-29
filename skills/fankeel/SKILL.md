@@ -276,7 +276,7 @@ where one can check or refuse it; an anchor — a template slot, else words on t
 stage's `Read the fankeel-<stage> skill on entry:` line — where skipping it is
 silent and a later stage pays; the skill for the rest; and the registry —
 `skills/registry.json`, generated — for what a tool checks as data: each
-stage's entry and stop condition and its byte budget. Nothing load-bearing
+stage's entry, stop condition and bytes per cap (360/880/1750, sum 2990). Nothing load-bearing
 lives only in a skill, this one included. `docs/02-architecture/pipeline.md` has the table.
 
 ## Where documents live
