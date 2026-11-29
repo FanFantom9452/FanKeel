@@ -3,11 +3,13 @@
 
 // PreToolUse on `Agent|Task`: opens the description with the model, its
 // version and its effort, computed by lib/title.js. Measured 2026-09-29 on
-// Claude Code 2.1.284: `updatedInput` with no `permissionDecision` is applied
-// — the task list, the tool result and `agent-*.meta.json` carry the rewrite,
-// the model's own tool_use keeps its original — so this never allows or
-// denies; hooks/guard.js on the same matcher still can. Where a generated
-// agent override file exists, it also swaps `subagent_type` from
+// Claude Code 2.1.284 and re-measured on CLI 2.1.332 (2026-11-30): `updatedInput`
+// with no `permissionDecision` is applied — `agent-*.meta.json` carries the
+// rewrite and the model's own tool_use keeps its original, but the tool result
+// (`toolUseResult`) no longer carries the description at all; the task list
+// is not reachable from `claude -p` and was not re-measured. So this never
+// allows or denies; hooks/guard.js on the same matcher still can. Where a
+// generated agent override file exists, it also swaps `subagent_type` from
 // `fankeel:<name>` to `<name>` (station-6).
 
 const os = require('node:os');
