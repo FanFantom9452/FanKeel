@@ -38,11 +38,13 @@ test('brief writes a task\'s start once, complete its end after the completion l
     ledger(dir, 'brief', '1');
     assert.equal(fs.existsSync(progressFile(dir)), false, 'no ledger before init');
     ledger(dir, 'init');
+    ledger(dir, 'scan');
     ledger(dir, 'brief', '1');
     ledger(dir, 'brief', '1');
     ledger(dir, 'brief', '2');
     ledger(dir, 'complete', '1', 'one landed');
     ledger(dir, 'brief', '1');
+    ledger(dir, 'scan'); // a re-scan replaces the groups block and must stop at the Time: lines
     const text = fs.readFileSync(progressFile(dir), 'utf8');
     assert.deepEqual(times(text), [[1, 'start'], [2, 'start'], [1, 'end']]);
     const all = text.split(/\r?\n/);
@@ -52,4 +54,10 @@ test('brief writes a task\'s start once, complete its end after the completion l
     const at = (n, edge) => Date.parse(TIME.exec(all.find((l) => l.startsWith('Time: Task ' + n + ' ' + edge)))[3]);
     assert.ok(at(1, 'start') <= at(1, 'end'));
     assert.match(ledger(dir, 'show'), /done 1 of 3/);
+});
+
+test('a brief into a ledger path that cannot be read fails instead of passing as no ledger', () => {
+    const dir = project();
+    fs.mkdirSync(progressFile(dir), { recursive: true });
+    assert.throws(() => ledger(dir, 'brief', '1'));
 });

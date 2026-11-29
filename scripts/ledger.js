@@ -845,9 +845,6 @@ function coveredBy(root, planOpt, n) {
     return task ? plantasks.coversOf(task.body) : [];
 }
 
-// One task's brief file, written beside the ledger, and its path. `brief <n>`
-// and `workflow --group <N>` both write through here, so the brief a Workflow
-// implementer reads is the one `brief <n>` would have written.
 // pane-38: when each task went out and came back, for the Pane's per-task
 // minutes (hooks/pane-status.ts ledgerTimes reads the same shape). A task's
 // first brief is its start — a second brief is a re-dispatch of the same task,
@@ -865,7 +862,8 @@ function markStart(root, planOpt, n) {
     try {
         text = fs.readFileSync(ledger.ledgerPath(root, planOpt), 'utf8');
     } catch (e) {
-        return;
+        if (e.code === 'ENOENT') return;
+        throw e;
     }
     if (!ledger.owns(text, planOpt) || ledger.completed(text).includes(n)) return;
     const started = text.split(/\r?\n/).some((line) => {
@@ -875,6 +873,9 @@ function markStart(root, planOpt, n) {
     if (!started) ledger.append(root, planOpt, timeLine(n, 'start'));
 }
 
+// One task's brief file, written beside the ledger, and its path. `brief <n>`
+// and `workflow --group <N>` both write through here, so the brief a Workflow
+// implementer reads is the one `brief <n>` would have written.
 function writeBrief(root, planOpt, n) {
     const { file, text: planText } = readPlan(root, planOpt);
     const { header, tasks } = plantasks.parsePlan(planText);
