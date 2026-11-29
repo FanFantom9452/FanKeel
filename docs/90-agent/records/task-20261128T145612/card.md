@@ -4,7 +4,7 @@
 
 ## 要求
 
-TODO 寫成像 plan 任務：要做的、驗收、不算完成三段，todo.js new/done 用 script 擋文字遊戲與繞過（含 --from 拿掉、完成條件空話、done 不跑驗收）
+TODO 要像 plan 任務一樣寫明要做什麼、怎樣算驗收，並用 script 擋文字遊戲與繞過。
 
 ## 決定
 
@@ -26,20 +26,20 @@ TODO 寫成像 plan 任務：要做的、驗收、不算完成三段，todo.js n
 | build | 2026-11-29 | 37m | — | [build-2.md](build-2.md) |
 | verify | 2026-11-29 | 19m | — | [verify-2.md](verify-2.md) |
 | audit | 2026-11-29 | 12m | 40k tok | [audit.md](audit.md) |
-| land | 2026-11-29 | 2h48m | 65k tok | land.md（還沒寫） |
+| land | 2026-11-29 | 2h48m | — | [land.md](land.md) |
 
 收尾距離：領先 0、落後 0、沒推 3799
 
 ## 攔截
 
-- 共 116 次
+- 共 119 次
 - budget other：42 次
 - guard read-only-agent：23 次
-- guard delete：18 次
+- guard delete：19 次
 - guard other：10 次
-- gate preanswer：6 次
+- gate preanswer：7 次
+- gate gate19-format：3 次
 - wake-gate other：3 次
-- gate gate19-format：2 次
 - guard merge：2 次
 - away-deny permission：1 次
 - dispatch-gate dispatch-inflight：1 次
