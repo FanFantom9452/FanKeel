@@ -52,19 +52,27 @@ export function PmShell({ tab, children }: { tab: PmTab; children: ReactNode }) 
   const keep = project ? { project } : null;
   useEffect(() => {
     // 「更多」是蓋在畫面上的選單：Escape 或按在選單外要收起來，不然只能再按一次「更多」。
-    const shut = (e: Event) => {
-      if (more.current?.open && !(e.type === 'pointerdown' && more.current.contains(e.target as Node))) more.current.open = false;
+    const down = (e: PointerEvent) => {
+      if (more.current?.open && !more.current.contains(e.target as Node)) more.current.open = false;
     };
-    const down = (e: PointerEvent) => shut(e);
+    // station-ui-30：Escape 只關最上層。選單開著時在 capture 階段收起它、preventDefault 並停下事件，
+    // 底下任務詳情的監聽（Tasks.tsx 看 defaultPrevented）就不動，與誰先註冊無關；選單沒開時不攔。
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !more.current?.open) return;
+      more.current.open = false;
+      e.preventDefault();
+      e.stopPropagation();
+    };
     const on = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return shut(e);
       if (e.key !== '/' || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
       e.preventDefault();
       box.current?.focus();
     };
+    window.addEventListener('keydown', esc, true);
     window.addEventListener('keydown', on);
     document.addEventListener('pointerdown', down);
     return () => {
+      window.removeEventListener('keydown', esc, true);
       window.removeEventListener('keydown', on);
       document.removeEventListener('pointerdown', down);
     };
