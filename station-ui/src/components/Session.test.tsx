@@ -445,6 +445,13 @@ describe('Session tabs, the mockup states', () => {
     expect(panel().querySelector('[data-block="card-promises"]')).toBeNull();
     expect(panel().querySelector('[data-block="card-owed"]')).toBeNull();
   });
+  it('任務卡 shows why the promise evidence could not be read, not "no promises"', () => {
+    const card = { ask: 'x', decide: '', stops: [], commits: [], files: [], promises: [], promisesError: 'ENOENT verify.md', owed: [] };
+    render(<Session {...props([{ ...ROW, taskRecord: { dir: 'd', files: [], error: null, answers: {}, card } }], '#/s/' + ID + '/card')} />);
+    const t = panel().querySelector('[data-block="card-promises"]')!.textContent!;
+    expect(t).toContain('讀不到承諾的證據：ENOENT verify.md');
+    expect(t).not.toContain('這個任務沒有列出承諾');
+  });
   it('攔截 with hits counts them by hook and rule and lists the latest', () => {
     const m = { total: 3, byRule: [{ hook: 'guard', rule: 'no-stash', n: 3 }], recent: [{ at: '2026-11-17T01:20:00', hook: 'guard', rule: 'no-stash', digest: 'git stash', decision: 'deny' }] };
     render(<Session {...props([{ ...ROW, intercepts: m }], '#/s/' + ID + '/timeline')} />);

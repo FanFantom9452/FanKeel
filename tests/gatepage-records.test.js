@@ -135,9 +135,28 @@ test('parseCardMd: the station-card fixture card is in the 共用介面 shape', 
     assert.equal(c.status.kind, 'stopped');
     assert.deepEqual(c.promises.map((x) => x.state), ['run', 'commit', 'none', 'cut']);
     assert.deepEqual(c.owed.map((x) => x.link), ['gate', 'inject-12', 'docs/90-agent/records/task-20261030T090000/verify.md', null]);
+    assert.deepEqual(c.promises.map((x) => x.evidence), ['docs/90-agent/records/task-20261030T090000/verify.md', '733c1999f (Covers)', '沒有 commit', '縮寫要另外教']);
     assert.deepEqual(c.redo, { n: 2, by: 'stays' });
     assert.equal(c.stops.length, 2);
     assert.equal(c.commits.length, 1);
+});
+
+test('parseCardMd: a promise-evidence read failure keeps its message, an ordinary card has none', () => {
+    const c = gp.parseCardMd('# 任務卡：x\n狀態：已收尾\n## 做到了沒\n\n- 讀不到承諾的證據：ENOENT verify.md\n\n## 還欠\n沒有還欠\n');
+    assert.deepEqual(c.promises, []);
+    assert.equal(c.promisesError, 'ENOENT verify.md');
+    assert.equal(gp.parseCardMd(fs.readFileSync(path.join(__dirname, 'fixtures', 'station-card', 'card.md'), 'utf8')).promisesError, null);
+});
+
+test('parseCardMd: reads promises and owed out of a real lib/taskcard.js cardMd', () => {
+    const text = cardMd({ task: 't', ask: 'a', tasks: 0, decisions: [], rows: [], intercepts: { total: 0, byRule: [] }, commits: [], files: [], session: 'abcdef123456',
+        status: { state: 'stopped', stage: 'verify', reason: '暫停', last: null },
+        promises: [{ id: 'R1', state: '有實跑', text: '卡頭', proof: 'docs/90-agent/records/task-1/verify.md' }, { id: 'R2', state: '沒做', text: '還欠', proof: '無' }] });
+    const c = gp.parseCardMd(text);
+    assert.deepEqual(c.promises.map((x) => [x.r, x.state, x.evidence]), [['R1', 'run', 'docs/90-agent/records/task-1/verify.md'], ['R2', 'none', '無']]);
+    assert.equal(c.promisesError, null);
+    assert.deepEqual(c.owed.map((o) => o.who), ['you', 'you']);
+    assert.ok(c.owed.some((o) => /R2/.test(o.text)));
 });
 
 test('taskRecordOf: an answer file holding several gates reads its last one (lib/handoff.js readAnswer)', () => {
@@ -159,7 +178,7 @@ test('parseCardMd: a card written before the new sections reads them as null', (
 
 test('parseCardMd: a card with no sections reads as empty, never throws', () => {
     const c = gp.parseCardMd('');
-    assert.deepEqual(c, { title: '', ask: '', decide: '', split: null, intercepts: null, stops: [], commits: [], files: [], status: null, promises: null, owed: null, redo: null });
+    assert.deepEqual(c, { title: '', ask: '', decide: '', split: null, intercepts: null, stops: [], commits: [], files: [], status: null, promises: null, promisesError: null, owed: null, redo: null });
 });
 
 test('taskRecordOf: the files, each answer, and the card', () => {

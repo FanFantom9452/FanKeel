@@ -18,8 +18,8 @@
 
 ## 做到了沒
 
-- R1｜有實跑｜卡頭寫狀態｜verify.md
-- R2｜只有 commit｜做到了沒逐列｜733c1999f
+- R1｜有實跑｜卡頭寫狀態｜docs/90-agent/records/task-20261030T090000/verify.md
+- R2｜只有 commit｜做到了沒逐列｜733c1999f (Covers)
 - R3｜沒做｜手機也看得到｜沒有 commit
 - R4｜劃掉｜英文表頭｜縮寫要另外教
 

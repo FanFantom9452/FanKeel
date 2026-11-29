@@ -23,7 +23,7 @@ type CardPromise = { r: string; state: 'run' | 'commit' | 'none' | 'cut'; text: 
 type CardOwe = { who: 'you' | 'agent'; text: string; link: string | null };
 type TaskRecord = { dir: string; files: string[]; error: string | null; answers: Record<string, { head: string; answer: string; more: number }>;
   card: { ask: string; decide: string; stops: { stage: string; mins: number | null; usd: number | null; report: string | null }[]; commits: { sha: string; subject: string }[]; files: string[];
-    promises?: CardPromise[] | null; owed?: CardOwe[] | null } | null };
+    promises?: CardPromise[] | null; promisesError?: string | null; owed?: CardOwe[] | null } | null };
 const PROMISE_WORD: Record<CardPromise['state'], string> = { run: '有實跑', commit: '只有 commit', none: '沒做', cut: '劃掉' };
 type Intercepts = { total?: number; error?: string; byRule?: { hook: string; rule: string; n: number }[]; recent?: { at: string; hook: string; rule: string; digest: string; decision: string }[] };
 type SessionRow = Row & {
@@ -369,10 +369,11 @@ function CardTab({ s }: { s: SessionRow }) {
         <div><dt>要求</dt><dd dir="auto">{(c && c.ask) || s.task || '（未命名）'}</dd></div>
         <div><dt>決定</dt><dd>{c && c.decide ? <span dir="auto">{c.decide}</span> : <><Missing /> <span className="sd-muted">design 關卡回答後寫在這裡</span></>}</dd></div>
       </dl>
-      {c && c.promises && (
+      {c && (c.promises || c.promisesError) && (
         <section data-block="card-promises" aria-label="做到了沒">
           <h3 className="text-sm font-semibold">做到了沒</h3>
-          {c.promises.length ? <ol className="sd-list">{c.promises.map((x) => <li key={x.r}><span className="sd-stage">{PROMISE_WORD[x.state]}</span> <code className="sd-code">{x.r}</code> <span dir="auto">{x.text}</span> <span className="sd-muted">{x.evidence}</span></li>)}</ol>
+          {c.promisesError ? <p className="sd-muted" dir="auto">讀不到承諾的證據：{c.promisesError}</p>
+            : c.promises && c.promises.length ? <ol className="sd-list">{c.promises.map((x) => <li key={x.r}><span className="sd-stage">{PROMISE_WORD[x.state]}</span> <code className="sd-code">{x.r}</code> <span dir="auto">{x.text}</span> <span className="sd-muted">{x.evidence}</span></li>)}</ol>
             : <p className="sd-muted">這個任務沒有列出承諾</p>}
         </section>
       )}
