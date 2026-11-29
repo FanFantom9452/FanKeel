@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+'use strict';
+// One session whose records directory holds tests/fixtures/station-card/card.md (the handoff-sweep
+// 共用介面 card shape), so the work page draws the new task card. .fankeel/render.json page work-card:
+//   node tests/fixtures/station-card/station.js [--port 28901] [--idle 10]
+// Prints the session id and the url. Ctrl+C stops it and removes the scratch dir.
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const registry = require('../../../lib/registry.js');
+const { serve } = require('../../../scripts/station.js');
+
+const argPort = process.argv.indexOf('--port');
+const PORT = argPort > 0 ? Number(process.argv[argPort + 1]) : 28901;
+const IDLE_MIN = require('../idle-arg.js').idleMinutes(process.argv);
+const ID = 'ca4d0000-0000-4000-8000-000000000001';
+// lib/gatepage.js taskRecordOf reads <records>/task-<recordStamp(started)>.
+const STARTED = '2026-10-30T09:00:00.000Z';
+
+function seed(base) {
+    const cfg = path.join(base, 'cfg');
+    const root = path.join(base, 'ws');
+    fs.mkdirSync(path.join(cfg, 'sessions'), { recursive: true });
+    fs.mkdirSync(path.join(cfg, 'fankeel'), { recursive: true });
+    registry.ensureLayout(root);
+    fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), JSON.stringify({ [path.resolve(root)]: new Date().toISOString() }) + '\n');
+    // Declared, so the records path does not hang on tree detection (lib/docs.js bucketFor).
+    fs.writeFileSync(path.join(root, '.fankeel', 'docs.json'), JSON.stringify({ buckets: [{ path: 'docs/90-agent/records', role: 'report' }] }) + '\n');
+    const rec = path.join(root, 'docs', '90-agent', 'records', 'task-20261030T090000');
+    fs.mkdirSync(rec, { recursive: true });
+    fs.copyFileSync(path.join(__dirname, 'card.md'), path.join(rec, 'card.md'));
+    fs.writeFileSync(path.join(rec, 'verify.md'), '# VERIFY 報告\n\n- 卡頭寫狀態 — held\n');
+    registry.writeSession(root, ID, { active: true, task: '畫面驗證用：任務卡方向 A', project: 'fixture-card', stage: 'verify',
+        route: ['survey', 'design', 'plan', 'build', 'verify', 'land'], claims: [], started: STARTED, updated: new Date().toISOString(),
+        moves: [['design', 1], ['verify', 1]], configDir: cfg });
+    // A live claude process for the session, as tests/fixtures/focus-station.js writes them.
+    fs.writeFileSync(path.join(cfg, 'sessions', process.pid + '.json'), JSON.stringify({ pid: process.pid, sessionId: ID, cwd: root, entrypoint: 'cli', status: 'busy', startedAt: Date.now() - 10 * 60e3 }));
+    return { cfg, root };
+}
+
+function tailscaleRun() {
+    const status = { BackendState: 'Running', Self: { DNSName: 'office.fake.ts.net.' }, Peer: {} };
+    return (args) => (args.join(' ') === 'status --json' ? { status: 0, stdout: JSON.stringify(status), stderr: '' } : { status: 0, stdout: '{}', stderr: '' });
+}
+
+async function main() {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-card-fixture-'));
+    const { cfg, root } = seed(base);
+    process.chdir(base);
+    const s = await serve({ configDir: cfg, roots: [root], port: PORT, portWasExplicit: true, idleMs: IDLE_MIN * 60e3, exitOnIdle: true, open: false, tailscaleRun: tailscaleRun(), probeGet: async () => ({ status: 401 }) });
+    // exit, not stop: the idle timer calls process.exit itself.
+    process.on('exit', () => { try { fs.rmSync(base, { recursive: true, force: true }); } catch (e) { /* tmp-clean gets it */ } });
+    const stop = () => { s.close(); process.exit(0); };
+    process.on('SIGINT', stop);
+    process.on('SIGTERM', stop);
+    process.stdout.write(ID + '\n' + s.url + '\n');
+}
+
+main().catch((e) => { process.stderr.write(String(e && e.stack || e) + '\n'); process.exit(1); });
