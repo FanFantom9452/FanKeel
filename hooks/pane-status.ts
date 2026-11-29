@@ -767,7 +767,7 @@ function detailBlock(open: { id: string; entry: TodoFile | null | undefined }, w
   if (why) para(`${say(lang, 'survey.pick')}${why}`, { color: WHERE })
   if (e.description) para(e.description)
   for (const l of e.body) if (l.trim() && !/^完成條件[：:]/.test(l.trim())) para(l.trim())
-  if (e.done) para(`${say(lang, 'survey.done')}${e.done}`, { bold: true })
+  if (e.done) para(`${say(lang, e.body.some((l) => /^\s*完成條件[：:]/.test(l)) ? 'survey.done' : 'survey.accept')}${e.done}`, { bold: true })
   return rows
 }
 

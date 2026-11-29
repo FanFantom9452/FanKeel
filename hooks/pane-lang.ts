@@ -103,7 +103,10 @@ const ZH = {
   'survey.back': '‹ 回到 TODO 清單',
   'survey.gone': '? {id}.md 不在 TODO 資料夾裡',
   'survey.pick': 'survey 挑它：',
+  // pane-39: an entry in three sections shows its ## 驗收 items under 驗收; 完成條件 is for an older entry's line,
+  // which hooks/pane-status.ts tells by a 完成條件 line left in the body.
   'survey.done': '完成條件：',
+  'survey.accept': '驗收：',
   // The rows outside the picks, grouped by verdict as the mockup's T_GROUP; other is a verdict A1 could not name.
   'survey.g.ask': '要你決定',
   'survey.g.wait': '等',
@@ -272,6 +275,7 @@ const EN: Record<Word, string> = {
     'survey.gone': '? {id}.md is not in the TODO folder',
     'survey.pick': 'picked because: ',
     'survey.done': 'done when: ',
+    'survey.accept': 'acceptance: ',
     'survey.g.ask': 'needs you',
     'survey.g.wait': 'waiting',
     'survey.g.keep': 'kept',
