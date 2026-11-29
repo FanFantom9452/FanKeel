@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-26
+last_verified: 2026-11-29
 source_of_truth: lib/stages.js, hooks/gate.js, hooks/gate-write.js, hooks/resume.js, hooks/guard.js, lib/handoff.js, lib/plain.js, lib/registry.js, lib/queued.js, lib/guard.js, scripts/gate-check.js, scripts/task.js, scripts/ledger.js, lib/plantasks.js, scripts/commit.js, scripts/land.js, lib/suite.js, lib/lenses.js, .claude-plugin/plugin.json
 ---
 
@@ -28,7 +28,7 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | always.2 | Say what you actually did | none — prose only | none | `hooks/title.js` writes the model, version and effort into every fankeel or bare-named dispatch's description, and `hooks/dispatch-gate.js` asks the user past `dispatch.inflight`; neither checks that the count and the model were said. |
 | always.3 | Write CJK characters directly in | `hooks/gate.js`, `lib/cjk.js` | none | On every AskUserQuestion, gate.js calls `askSlip` in `lib/cjk.js` and refuses the question once, naming the character, when a rare CJK character slipped in; the same text asked again goes out. It catches the slipped character, not a `\uXXXX` escape as such, and reads no other tool input. |
 | survey.0 | Before creating anything, run and | none — prose only | none | `scripts/survey.js` is the scanner the rule names; nothing records that it ran. |
-| survey.1 | Run node {{MAP}}; read what | none — prose only | none | `scripts/map.js` writes the map; nothing checks it was read. |
+| survey.1 | Map: quote node {{MAP}}'s ran: | `scripts/task.js` | none | `task.js stage survey` runs `scripts/map.js` and prints its first line under `ran:` (2026-11-29 patrol §2); `start` and a controlled stage's brain get none, so the rule keeps the command for them. Nothing checks it was quoted, or the planned-not-built pages read. |
 | survey.2 | fankeel itself: run its scripts, | none — prose only | none | — |
 | survey.3 | Read whatever documents this area; | none — prose only | none | — |
 | survey.4 | Get the one-line ask confirmed. | none — prose only | none | The confirmation is a gate answer like any other. |
@@ -42,11 +42,11 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | design.4 | Two or more rows sharing | none — prose only | none | `scripts/task.js` route adds `plan` when asked; nothing asks. |
 | design.5 | Read the fankeel-design skill on | `hooks/gate.js`, `hooks/gate-write.js` | `scripts/gate-check.js` | the design report has no `- design-review: ...` line |
 | design.6 | Output: the approach in one | none — prose only | none | — |
-| design.when.design.mockup | Mockup first: one page at | `hooks/guard.js`, `lib/situation.js` | none | guard.js refuses a fankeel-mockup dispatch through entryProblem in `lib/situation.js` in four cases: the last `## Situation` has no `mockup:` line; it says `none`; it says `sketches` and the prompt is neither a `direction sketch:` nor backed by a `direction:` line; it says `phone no` and the prompt asks for a phone frame. Nothing checks that the user was really asked gate A or gate B. rulesFor drops it on a stage agent's design, which has no agent that can write a page. |
+| design.when.design.mockup | Mockup first: one page at | none — prose only | none | Not held: nothing makes the mockup come before the approach. What `hooks/guard.js` does refuse is the opposite order — a fankeel-mockup dispatch before `## Situation` is confirmed (hooks/guard.js:401-404) — and, through entryProblem in `lib/situation.js`, a dispatch whose last `## Situation` has no `mockup:` line, says `none`, says `sketches` without a `direction sketch:` prompt or `direction:` line, or says `phone no` for a phone frame. rulesFor drops it on a stage agent's design, which has no agent that can write a page. |
 | plan.0 | Write {{PLAN_DIR}}/<date>-<topic>.md, headed by the | none — prose only | `scripts/ledger.js` | lint refuses a plan with no `**Spec:**` line and reports a header with no `## Risks`. Global Constraints are not checked. |
 | plan.1 | A task is the smallest | none — prose only | `scripts/ledger.js` | lint in `lib/plantasks.js` reports more than FILE_CAP (3) Modify files, more than READ_CAP (1500) lines, and a file three or more tasks write. Whether a task carries its own test cycle is not checked. |
 | plan.2 | Every step holds the actual | none — prose only | `scripts/ledger.js` | lint reports a language fence naming no file from its task's Files block. TBD, "add appropriate error handling" and "similar to Task N" are not scanned. |
-| plan.3 | Before the gate: task.js intends | none — prose only | none | `scripts/task.js` intends and `scripts/ledger.js` lint are the tools it names; nothing records that either ran, or that the reviewer went out. |
+| plan.3 | Before the gate: re-run task.js | `scripts/task.js` | `scripts/ledger.js` | `task.js stage plan`, with a plan newer than `started` on disk, runs `task.js intends` and `ledger.js lint` on it and prints each first line under `ran:` (2026-11-29 patrol §2). Nothing makes the re-run happen before the gate, nothing holds a lint that is not clean, and nothing records that the reviewer went out. |
 | plan.4 | Every ## Task N: carries | none — prose only | `scripts/ledger.js` | groups and ready fail closed on a task with no Files block and keep a group with an undeclared Interfaces block off workflow; lint reports an implementer effort other than high or xhigh. A missing Dispatch line is not reported. |
 | plan.5 | Read the fankeel-plan skill on | none — prose only | none | — |
 | plan.6 | Output: one line per task | none — prose only | none | — |
@@ -66,13 +66,12 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | verify.6 | Read the fankeel-verify skill on | none — prose only | none | — |
 | verify.7 | Output: the command and the | none — prose only | none | — |
 | verify.when.security.local | security.local: run node {{SECURITY_LOCAL}} before | none — prose only | `scripts/security-local.js` | The security lens's first pass on a local model, when run. |
-| audit.0 | Run node {{DOCS_CHECK}} — dead | none — prose only | `scripts/docs-check.js` | — |
-| audit.1 | Run node {{RESIDUE}}, non-git too. | none — prose only | `scripts/residue.js` | — |
-| audit.2 | Fortnightly, node {{DOCS_AUDIT}} runs the | none — prose only | `scripts/docs-audit.js` | `scripts/orient.js` prints an `audit:` line when the last run is over the window; nothing makes the deep pass run. |
-| audit.3 | package.json: fankeel? Its scripts, not | none — prose only | none | — |
-| audit.4 | One read-only adversary, one workflow | none — prose only | none | — |
-| audit.5 | Read the fankeel-audit skill on | none — prose only | `scripts/todo-check.js` | todo-check reports a TODO link a move left dead, when run. |
-| audit.6 | Output: worst-first, one line per | none — prose only | none | — |
+| audit.0 | Quote the ran: lines for | `scripts/task.js` | `scripts/docs-check.js`, `scripts/residue.js` | `task.js stage audit` runs both and prints each first line under `ran:` (2026-11-29 patrol §2); quoting them, and running them when none is in view, is prose. |
+| audit.1 | Fortnightly, node {{DOCS_AUDIT}} runs the | none — prose only | `scripts/docs-audit.js` | `scripts/orient.js` prints an `audit:` line when the last run is over the window; nothing makes the deep pass run. |
+| audit.2 | package.json: fankeel? Its scripts, not | none — prose only | none | — |
+| audit.3 | One read-only adversary, one workflow | none — prose only | none | — |
+| audit.4 | Read the fankeel-audit skill on | none — prose only | `scripts/todo-check.js` | todo-check reports a TODO link a move left dead, when run. |
+| audit.5 | Output: worst-first, one line per | none — prose only | none | — |
 | land.0 | Commit: type: what changed under | `scripts/commit.js`, `scripts/land.js` | none | Only where the profile sets `commit.format`: every block of a commit file commit.js lands, and land.js's merge subject, are refused when the subject misses it (formatMiss). An in-session `git commit` passes through neither, and the bullets are not checked. |
 | land.1 | Close the TODO entries only | none — prose only | `scripts/todo-check.js` | `scripts/record.js` write prints, after `filed:`, the `todo.js done` line for each entry the task named; nothing checks they ran. todo-check reports a TODO that is no longer an index. |
 | land.2 | Set last_verified on checked pages; | none — prose only | none | `scripts/map.js` rewrites the map when run; nothing checks that `last_verified` moved. |
@@ -82,10 +81,25 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | land.6 | Integration — {{PROFILE_LAND}}. | none — prose only | none | — |
 | land.7 | Read the fankeel-land skill on | none — prose only | none | — |
 | land.8 | Gate: 收工, open, record.js session | none — prose only | none | — |
-| land.9 | Output: node {{SUITE}} --session <id> | `scripts/task.js` | none | The land verb refuses through blocker in `lib/suite.js`: no record, a red one, a fast one, or code changed since its sha. The output shape is not checked. |
+| land.9 | Output: node {{SUITE}} --session <id> | `scripts/task.js` | none | The land verb refuses through blocker in `lib/suite.js` (scripts/task.js:2165-2166): no record, a red one, a fast one, or code changed since its sha. Not held: a project with no test command and no declared tier (blocker returns null, lib/suite.js:692), a red run whose failures were red at base too (:695-701), and a land that never runs the land verb. The output shape is not checked. |
 | land.when.land.archivePlan=true | A plan that chose an | none — prose only | none | — |
 | land.when.!land.archivePlan | A plan that chose an | none — prose only | none | — |
 | land.when.land.archivePlan=cited | A plan that chose an | `scripts/archive.js` | none | — |
+
+## 已由腳本擋，逐列重判（2026-11-29）
+
+The 2026-11-29 reader table classed eight rules 已由腳本擋 — a hook already blocks it, the text only repeats it. Re-judged row by row against this page ([inject-verdicts](../judgements/2026-11-29-inject-verdicts.md)): none is blocked whole, so no rule text shrank for it, and each keeps the half no hook reaches. C11–C14 are printed once at stage entry (scripts/task.js:913, :920-922), not per prompt, so they are not in the table above (its `Not in this table` line).
+
+| row | rule | the half a hook blocks | the half nothing blocks | verdict |
+|---|---|---|---|---|
+| C11 | AWAY_RULE (lib/stages.js:715) | Once `task.js away` set `leavingAt`, hooks/away-deny.js:83-89 denies the permission prompt and queues it; :43-52 returns null, and nothing is denied, while away is unset. | Running `task.js away` when the user says they are leaving; never writing that a gate passed, never answering one. | half — text stays |
+| C12 | PREANSWER_HOLD (lib/stages.js:711) | hooks/gate.js:202-207 preanswerFor answers a single-question gate the pre-answer names, and refuses the rest after a handover. | Writing the report and gate as always with exactly one `(Recommended)`; a means the spec and plan do not name is asked about, and its refusal noted with `task.js note "later: …"`. | half — text stays |
+| C13 | GATE_REPORT_RULE (lib/stages.js:668) | hooks/gate.js:775-779 refuses a stage gate while the report file is missing; a controlled stage gets no copy (lib/stages.js:674). | That the report's `json gate` block holds the questions actually asked. | half — text stays |
+| C14 | FOUND_RULE (lib/stages.js:643) | scripts/task.js:1179-1182 refuses a forward `task.js stage` while a `found:` item names no TODO id (foundRefusal, :1047). | A problem met on the way that never reaches a `found:` line. | half — text stays |
+| design 1 | design.0 | hooks/guard.js:401-404 refuses a fankeel-mockup dispatch, and hooks/guard.js:518 a front-end edit, until `## Situation` is confirmed. | A design with no mockup and no front-end edit: confirming the Situation first and waiting for a yes. | half — text stays |
+| design M | design.when.design.mockup | Nothing: hooks/guard.js:401-404 holds the opposite order, Situation before mockup. | Drawing the mockup before the approach. | not blocked — necessary |
+| plan 5 | plan.4 | Nothing for the three blocks: lib/plantasks.js:1200-1202 reports only a fence naming no Files path; scripts/ledger.js:387-388 serialises a task with no Files block and says so; a missing Dispatch line is not reported. | Every task carrying Files, Interfaces and Dispatch. | not blocked — necessary |
+| land 10 | land.9 | scripts/task.js:2165-2166 refuses the land verb through `suite.blocker`. | No test command (lib/suite.js:692 returns null), a base already red (:695-701), and a land that skips the verb. | half — text stays |
 
 ## 換站順序
 

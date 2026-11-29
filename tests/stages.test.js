@@ -386,6 +386,39 @@ test('survey generates the map and reads what it says about intent', () => {
   assert.match(text, /planned but not built/);
 });
 
+// 2026-11-29 patrol §2 and §4: `task.js stage` runs map.js at survey and plan,
+// intends and lint at plan once a plan is written, and docs-check.js and
+// residue.js at audit, each under `ran: <command>` (group B). The rules say how
+// to use those lines and keep the command for whoever has none in view: a
+// survey entered by `start`, and a stage agent reading its brief.
+test('survey, plan and audit read the ran: lines task.js stage printed, and keep the command for whoever has none', () => {
+  const survey = byName('survey').rules;
+  assert.equal(survey[1], 'Map: quote `node {{MAP}}`\'s `ran:` line; entered by `start`, or none in view: run it. Read what is planned but not built.');
+  assert.equal(survey.some((r) => r.startsWith('Run `node {{MAP}}`')), false);
+  const plan = byName('plan').rules;
+  assert.equal(plan[3], 'Before the gate: re-run `task.js stage plan`; its `ran:` lint line must read clean (none in view: `task.js intends <f>`, `ledger.js --plan <f> lint`). Then one fankeel-reviewer over design and plan, returning only promises with no task and Files blocks that disagree with their task.');
+  const audit = byName('audit').rules;
+  assert.equal(audit.length, 6);
+  assert.equal(audit[0], 'Quote the `ran:` lines for `node {{DOCS_CHECK}}` and `node {{RESIDUE}}`, non-git too (none in view: run them) — dead references, never opinions.');
+  assert.equal(audit.some((r) => /^Run `node \{\{(DOCS_CHECK|RESIDUE)\}\}`/.test(r)), false);
+});
+
+// inject-verdicts.md:65: none of the eight rows classed 已由腳本擋 is blocked
+// whole, so no rule shrank for it; the plan rule that names three blocks stays.
+test('the rules the re-judge kept are still there, word for word', () => {
+  assert.equal(byName('design').rules[0], '`## Situation` confirmed, then the approach; wait for a yes.');
+  assert.match(byName('plan').rules.join('\n'), /^Every `## Task N:` carries `\*\*Files:\*\*`, `\*\*Interfaces:\*\*` and a `\*\*Dispatch:\*\*` line/m);
+  assert.ok(byName('design').when.some((w) => w.text.startsWith('Mockup first: one page at')));
+  const land = byName('land').rules;
+  assert.equal(land[land.length - 1], 'Output: `node {{SUITE}} --session <id> --check` first; red stops.');
+});
+
+// 2026-11-29 patrol §3: the seven hand-written budgets are gone; the three caps
+// in lib/render.js are the only numbers a stage answers to.
+test('no stage carries a hand-written budget', () => {
+  for (const name of NAMES) assert.equal(byName(name).budget, undefined, name + ' still carries a hand-written budget');
+});
+
 test('design is checked against the map rather than only against itself', () => {
   assert.match(byName('design').rules.join(' '), /map\.md/);
 });
