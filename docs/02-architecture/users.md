@@ -71,6 +71,10 @@ In this order, every time:
 2. Read what the gate rests on — the report, the plan or the mockup the link opens — enough to pick.
 3. Answer — pick an option or type my own, and see that it was sent.
 
+Once a task has ended, a fourth, not every time:
+
+- Confirm — open the task's card and see, on its first screen, whether it landed or where it stopped and why, each promise as 有實跑, 只有 commit, 沒做 or 劃掉, and what is still owed and by whom (`docs/90-agent/reference/task-card.md`).
+
 ## Not shown
 
 - The same session list drawn in full on more than one page: each set of data has one page that holds its full version (11-18 decision).
@@ -87,6 +91,7 @@ Targets, from the 11-18 decision's 30-second glance between tasks:
 | 1 find | the waiting session and its question are on the first screen 2 s after the page opens, with 0 scrolls at 1440×900 and at 390 wide |
 | 2 read | from the chat link, the gate page shows the question and the report's first section 2 s after the click: 1 click |
 | 3 answer | 1 click on the gate float or 1 tap on the `/m` row; 3 clicks at most from any other page (the `## Roles` row) |
+| 4 confirm | the card's first screen holds 狀態, every `R` promise with its state and the 還欠 list, at 0 scrolls at 1440×900 for a task of up to 6 promises; a task with no `R` says 這個任務沒有列出承諾 |
 
 Today the first screen loads the whole 11,503,049 B pack of `## Scale`, far more than a 2 s first screen needs; the load times were not measured on this run, so whether job 1 and job 2 meet their 2 s is not known; a screen task over the design stage's threshold (200 rows or 500 KB) carries a `## Loading` section and a budget test.
 
