@@ -1,0 +1,6 @@
+- registry root 是最近一個含 .fankeel/sessions 的祖先目錄：F:\ymlab、fankeel、claude-kit、KilnPC 各有自己的 registry，F:\ymlab 本身不是 git repo — lib/registry.js:114 @ 52b029c6d [survey]
+- 使用者層、F:\ymlab、fankeel 三處都沒有 CLAUDE.md；任務的 profile 與 docs 依紀錄的 project 欄解析，不看被改檔案的路徑 — lib/profile.js:564 @ 52b029c6d [survey]
+- guard 取鄰座只讀自己那一本 registry（registry.readActive(root)），不跨 registry；上層資料夾開的 session 與子專案自己登記簿裡的 session 互相看不到 — hooks/guard.js:336 @ e4579d5ca [survey]
+- projectRootsFor：registry root 以外的絕對路徑印 outside 後丟掉，找不到的名字印 not found 後退回 registry root；F:/ymlab/SBIR/ProjectWorkspace 那本有 project=Shrink 5 筆、F:/ymlab/launch-video 3 筆 — lib/docs.js:329 @ e4579d5ca [survey]
+- 一本 registry 放在共用的上層資料夾即可涵蓋多個專案是既有設計；F:/ymlab/SBIR/ProjectWorkspace 有自己的 .fankeel/sessions（250 筆）、不是 git repo、沒有 docs.json，子 repo 都沒有自己的 sessions — lib/registry.js:77 @ e4579d5ca [survey]
+- station 已能經 tailnet 與別台電腦配對並讀其 session（peers.json 存 device token，不進 repo）；沒有讀別台檔案或 registry 的功能 — lib/peers.js:2 @ e4579d5ca [survey]
