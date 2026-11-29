@@ -111,3 +111,19 @@ test('a path cited from a package root above the file resolves when it exists', 
   });
   assert.deepEqual(found(dir), []);
 });
+
+test('docs-check prints comment pointers and keeps its own exit code', () => {
+  const { spawnSync } = require('node:child_process');
+  const dir = tree({ 'lib/a.js': lines('// lib/gone.js', 'const x = 1;') });
+  const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'docs-check.js'), '--root', dir], { encoding: 'utf8' });
+  assert.match(r.stdout, /comment-refs \(advisory, does not fail this run\)/);
+  assert.match(r.stdout, /^ {2}gone: lib\/a\.js:1 {2}names lib\/gone\.js$/m);
+  assert.equal(r.status, 0, 'a comment pointer never fails docs-check');
+});
+
+test('the implementer is told the same marker the script reads', () => {
+  const impl = fs.readFileSync(path.join(__dirname, '..', 'agents', 'fankeel-implementer.md'), 'utf8');
+  const comments = impl.split(/\r?\n## Comments\r?\n/)[1].split(/\r?\n## /)[0];
+  assert.ok(comments.includes(refs.MARKER), '## Comments names ' + refs.MARKER);
+  assert.match(comments, /comment-refs\.js/);
+});

@@ -600,7 +600,13 @@ function main(argv) {
     const result = scan(root, roles);
     // suite-8: a --role run asks about those documents only, so it runs no tests.
     const tier = result && !roles.length ? docsTier(root) : null;
-    const text = report(result) + (tier ? '\n\n' + tier.line : '');
+    // audit-16 / R24: pointers in source comments. On Trovara the scan stayed
+    // within the 2 s that a check run before every land may add (the figure is
+    // on TODO audit-16). Printed and never counted in `bad`, because the fix
+    // is the next edit to that code, not this land.
+    const commentRefs = result && !roles.length ? require('./comment-refs.js') : null;
+    const comments = commentRefs ? commentRefs.advisory(commentRefs.scan(root)) : '';
+    const text = report(result) + comments + (tier ? '\n\n' + tier.line : '');
     // Non-zero when something does not resolve or the docs tier is red, so a
     // stage rule that runs this cannot pass by not reading the output.
     const bad = !result || result.findings.length > 0 || (tier !== null && !tier.ok);
