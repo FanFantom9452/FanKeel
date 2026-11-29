@@ -1166,11 +1166,55 @@ function upstreamRefusal(root, data, next) {
 // survey.js is not here: its terms are the session's judgement
 // (docs/90-agent/judgements/2026-11-29-inject-verdicts.md:65). `start` runs
 // none of these: only a `stage` move does (the index's 共用介面, `ran:` lines).
+// The design a plan's `**Spec:**` line names — a bare path or a markdown
+// link, relative to the plan's own directory, as ledger.js lint reads it.
+function specOf(file, text) {
+    const m = /^\*\*Spec:\*\*\s*(?:\[[^\]]*\]\(([^)\s]+)\)|`?([^\s`]+)`?)/m.exec(String(text || ''));
+    const rel = m ? (m[1] || m[2]) : null;
+    return rel ? path.resolve(path.dirname(file), rel) : null;
+}
+
+// What plan's intends and lint run on, or null before any plan is written.
+// A split plan is linted as its index and records intends from the design
+// (skills/fankeel-plan/SKILL.md, `task.js intends` once, on the design);
+// newestPlan returns its newest group plan, so the index is the one in the
+// same directory whose group table links that file.
+function planFileFor(projectRoot, started) {
+    const { isIndex, parseIndex } = require('../lib/planindex.js');
+    const plan = newestPlan(projectRoot, started);
+    if (!plan || plan.endsWith('-design.md')) return null;
+    const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return null; } };
+    const text = read(plan);
+    if (text !== null && isIndex(text)) return { lint: plan, intends: specOf(plan, text) || plan };
+    const dir = path.dirname(plan);
+    let names = [];
+    try { names = fs.readdirSync(dir).filter((n) => n.endsWith('-index.md')); } catch (e) { /* no directory, no index */ }
+    for (const n of names) {
+        const file = path.join(dir, n);
+        const t = read(file);
+        if (t === null || !isIndex(t)) continue;
+        if (parseIndex(t).groups.some((g) => g.plan && path.resolve(dir, g.plan) === path.resolve(plan))) {
+            return { lint: file, intends: specOf(file, t) || file };
+        }
+    }
+    return { lint: plan, intends: plan };
+}
+
 const RUN_TIMEOUT = 120000;
 const mapRun = (ctx) => ({ script: 'map.js', args: ['--root', ctx.projectRoot], shown: '' });
 const STAGE_RUNS = {
     survey: (ctx) => [mapRun(ctx)],
-    plan: (ctx) => [mapRun(ctx)],
+    // map.js on entry; intends and lint once a plan is on disk, so running
+    // `stage plan` again before the gate records intends and lints it.
+    plan: (ctx) => {
+        const runs = [mapRun(ctx)];
+        const f = planFileFor(ctx.projectRoot, ctx.data.started);
+        if (!f) return runs;
+        const rel = (p) => posix(path.relative(ctx.projectRoot, p));
+        runs.push({ script: 'task.js', args: ['intends', f.intends, '--session', ctx.id, '--root', ctx.root], shown: 'intends ' + rel(f.intends) + ' --session ' + ctx.id });
+        runs.push({ script: 'ledger.js', args: ['--plan', rel(f.lint), 'lint', '--root', ctx.projectRoot, '--session', ctx.id], shown: '--plan ' + rel(f.lint) + ' lint' });
+        return runs;
+    },
     audit: (ctx) => [
         { script: 'docs-check.js', args: ['--root', ctx.projectRoot], shown: '' },
         { script: 'residue.js', args: ['--root', ctx.projectRoot], shown: '' },
