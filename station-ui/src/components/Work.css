@@ -120,7 +120,7 @@
 .ca-strip i[data-s="commit"] { background: var(--sd-warn); }
 .ca-strip i[data-s="none"] { background: var(--destructive); }
 .ca-rows { margin: 0; padding: 0; list-style: none; }
-.ca-rows > li + li { border-block-start: 1px solid var(--border); }
+.ca-rows > li + li { margin-block-start: 8px; border-block-start: 1px solid var(--border); }
 .ca-rows summary { display: grid; grid-template-columns: 7.5rem 2.5rem minmax(0, 1fr) minmax(0, 14rem) 1rem; gap: 12px; align-items: baseline; min-block-size: 44px; padding: 8px 16px; cursor: pointer; list-style: none; font-size: .875rem; line-height: 1.7; }
 .ca-rows summary::-webkit-details-marker { display: none; }
 .ca-rows summary::after { content: "›"; color: var(--sd-muted-ink); justify-self: end; }
@@ -144,6 +144,7 @@
 .ca-more { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; padding-block: 0 16px; padding-inline: calc(7.5rem + 2.5rem + 40px) 16px; font-size: .875rem; line-height: 1.7; }
 .ca-more dt { color: var(--sd-muted-ink); }
 .ca-more dd { margin: 0; min-inline-size: 0; overflow-wrap: anywhere; }
+.ca-meta a, .ca-more a { display: inline-flex; align-items: center; min-block-size: 44px; }
 .ca-who { display: inline-flex; align-items: center; flex-shrink: 0; min-block-size: 24px; padding: 0 8px; border-radius: 6px; background: var(--muted); font-size: .75rem; font-weight: 600; }
 .ca-who[data-who="you"] { background: color-mix(in oklab, var(--primary) 22%, transparent); outline: 1px solid color-mix(in oklab, var(--primary) 45%, transparent); }
 .ca-empty { display: grid; gap: 8px; padding: 16px; font-size: .875rem; line-height: 1.7; }
@@ -152,7 +153,7 @@
 .ca-box-solo + .ca-owed { margin-block-start: 0; border-block-start: 1px solid var(--border); border-radius: 10px; }
 .ca-owed h3 { margin-block-end: 8px; font-size: 1rem; font-weight: 600; }
 .ca-owed p { margin: 0; font-size: .875rem; line-height: 1.7; }
-.ca-owe { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: .875rem; line-height: 1.7; }
+.ca-owe { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: .875rem; line-height: 1.7; }
 .ca-owe-a { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 7rem; gap: 12px; align-items: baseline; min-block-size: 44px; padding: 8px; border-radius: 6px; color: inherit; text-decoration: none; }
 a.ca-owe-a:hover { background: var(--muted); }
 .ca-owe-a .ca-who { justify-self: start; }
