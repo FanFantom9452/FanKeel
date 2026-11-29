@@ -426,7 +426,7 @@ test('a brain\'s stage rules are rendered with the profile: a land brain carries
 // of the switch — a handoff nothing reads. docs/subagents.md's own opening
 // sentence says otherwise.
 // `stage.agents` can now hand the brain any stage, not only `survey`, and a
-// stage's own rules can name a reviewer by name (`lib/stages.js:281,304`).
+// stage's own rules can name a reviewer by name (`lib/stages.js:295`).
 // The brief's Workflow override used to name only the reader as what
 // replaces "one workflow" below, so a brain running `build` was handed a
 // rule it had no legal way to follow. lib/render.js:550 is the fix.
