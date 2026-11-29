@@ -505,7 +505,7 @@ function scratchLine(root, data) {
 // docs/99-archive/2026-11-12-todo-batch-design.md §4: land's report and answer may be written after
 // `task.js land` filed the card, so they are filed again here, while the worktree holding them still exists.
 // Only what changed is said. land-23: a session `task.js land` never recorded still gets its card, marked
-// `land: not recorded` (lib/taskcard.js cardMd), and says so first. Never blocking.
+// `狀態：收尾沒記錄` (lib/taskcard.js cardMd), and says so first. Never blocking.
 function closingLines(root, sessionId, data) {
     if (!data) return [];
     if (!data.land) return ['record: land not recorded — card written without it'].concat(fileLines(root, sessionId, data));

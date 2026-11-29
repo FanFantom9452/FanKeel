@@ -1907,7 +1907,7 @@ function cmdDown(root, opts) {
             + ' check git status and git log before you leave');
     }
     // R13: every stand-down writes the card, wherever the task stopped, and files the land.md there is now
-    // beside it (record.js fileClosing). land-23's `land: not recorded` mark stays (lib/taskcard.js cardMd). Said, never blocking.
+    // beside it (record.js fileClosing). land-23's `狀態：收尾沒記錄` mark stays (lib/taskcard.js cardMd). Said, never blocking.
     try {
         const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
         for (const l of require('./record.js').fileClosing({ root, projectRoot, sessionId: id, data })) lines.push(l);
