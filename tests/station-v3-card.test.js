@@ -576,3 +576,25 @@ test('cardOf carries the change map of the commits the task made, and [] before 
     assert.deepEqual(got, [{ name: 'lib/', kind: '+', files: ['lib/x.js'], add: 2, del: 0, evidence: 'none', why: 'feat: x' }]);
     assert.deepEqual(card.cardOf(f.root, SID, { model: null }).blocks, got, 'the held answer and a fresh read agree');
 });
+
+// station-120: a commit made only on the task's fk/ branch, from its worktree, moves neither the main
+// .git/logs/HEAD nor the entry nor the suite record; the held change map is read again because the
+// branch tip moved.
+test('a commit made only on the fk/ branch refreshes the held change map', () => {
+    const f = fixture();
+    const memo = new Map();
+    const g = gitIn(f.root);
+    const wt = path.join(tmp('fankeel-v3card-wt-'), 'wt');
+    g('worktree', 'add', '-q', '-b', 'fk/' + SID.slice(0, 8), wt);
+    assert.deepEqual(card.cardOf(f.root, SID, { model: null, memo }).blocks, [], 'the branch is HEAD: nothing ahead');
+    const reflog = fs.readFileSync(path.join(f.root, '.git', 'logs', 'HEAD'), 'utf8');
+    const w = gitIn(wt);
+    fs.mkdirSync(path.join(wt, 'lib'), { recursive: true });
+    fs.writeFileSync(path.join(wt, 'lib', 'y.js'), 'y\n');
+    w('add', 'lib/y.js');
+    w('commit', '-q', '-m', 'feat: y');
+    assert.equal(fs.readFileSync(path.join(f.root, '.git', 'logs', 'HEAD'), 'utf8'), reflog, 'the main reflog did not move');
+    const got = card.cardOf(f.root, SID, { model: null, memo }).blocks;
+    assert.deepEqual(got, [{ name: 'lib/', kind: '+', files: ['lib/y.js'], add: 1, del: 0, evidence: 'none', why: 'feat: y' }]);
+    assert.deepEqual(card.cardOf(f.root, SID, { model: null }).blocks, got, 'the held answer and a fresh read agree');
+});
