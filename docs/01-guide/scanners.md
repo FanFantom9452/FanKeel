@@ -67,7 +67,7 @@ node <plugin>/scripts/input-check.js
 
 列出每個 session 都會讀進的檔（全域與專案的 `CLAUDE.md`、各專案的 `MEMORY.md`），由大到小，附位元組與估計 token，再列可以修剪的地方。只列，不失敗，不改檔。
 
-也會印出 hook 每輪注入的區塊大小（各階段的字元數，對照 2,400 字元的上限），以及 `orient.js` 實際輸出的大小；量不到時印「not measured」。另在暫存目錄實跑 `task.js start`，印出每個任務開頭一次的輸出大小（`task.js start output, once per task`），量不到時印「task.js start: not measured」。
+也會印出 hook 每輪注入的區塊大小（各階段的 bytes 數，對照 2,990 bytes 的上限：header 360、常駐規則 880、該階段自己的規則 1750 三段相加），以及 `orient.js` 實際輸出的大小；量不到時印「not measured」。另在暫存目錄實跑 `task.js start`，印出每個任務開頭一次的輸出大小（`task.js start output, once per task`），量不到時印「task.js start: not measured」。
 
 ## 其他 `*-check`
 
