@@ -13,6 +13,7 @@
 //   node todo.js amend   <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>] | amend <id> --state ready|decision
 //   node todo.js rewrite <id> --body <file> --why <一句話> [--from <judgement>]... [--state ready|decision|watch|blocked --group --timing]
 //   node todo.js lint    --all | lint <id>
+//   node todo.js reopen  <id> --why "<失敗行>" --test <tests/x.test.js|station-ui/src/x.test.tsx>   done → ready, locked on that test (R7)
 //   node todo.js migrate [--root <dir>]
 
 const { parseArgs } = require('node:util');
@@ -213,15 +214,76 @@ function attachEvidence(root, id, { at, ranFile, ranText, user } = {}) {
     return true;
 }
 
+// R7 (handoff-sweep §2): a done entry whose named test fails on a re-run goes
+// back to ready, locked on that test — the failing line in its body, the
+// three sections built from the test file, accept: from them; a description
+// or title the open-entry rules refuse is replaced, the test backticked so
+// no bare path lands in frontmatter. The entry lint (run: red now) and
+// docs-check run as for new; a refusal leaves the file as it was.
+const REOPEN_TEST = /^(?:tests\/[A-Za-z0-9_./-]+\.test\.js|station-ui\/src\/[A-Za-z0-9_./-]+\.test\.tsx?)$/;
+const HAS_SECTIONS = /^## (?:要做的|驗收|不算完成)[ \t]*$/m;
+const columns = (s) => Array.from(String(s)).reduce((n, ch) => n + (/[ᄀ-￿]/.test(ch) ? 2 : 1), 0);
+function clip(s, max) {
+    let out = '';
+    for (const ch of Array.from(String(s))) {
+        if (columns(out + ch) > max) break;
+        out += ch;
+    }
+    return out;
+}
+function reopen(root, id, { why, test, at } = {}) {
+    const no = (t) => ({ ok: false, text: 'todo reopen: ' + id + ' ' + t });
+    if (!todo.ID.test(String(id || ''))) return no('不是 kebab id');
+    const said = String(why || '').replace(/\s+/g, ' ').replace(/^#+\s*/, '').trim();
+    if (!said) return no('要 --why "<失敗行>"');
+    if (!REOPEN_TEST.test(String(test || '')) || !fs.existsSync(path.join(root, test))) {
+        return no('要 --test tests/<檔>.test.js 或 station-ui/src/<檔>.test.tsx，且檔案在');
+    }
+    const folder = todo.folderOf(root);
+    const file = folder ? folder + '/' + id + '.md' : '';
+    const full = file ? path.join(root, file) : '';
+    if (!full || !fs.existsSync(full)) return no('沒有這條');
+    const before = fs.readFileSync(full, 'utf8');
+    const e = todo.parse(before);
+    if (e.state !== 'done') return no('不是 done，不用重開');
+    if (HAS_SECTIONS.test(e.body)) return no('已有 ## 要做的／## 驗收／## 不算完成，不自動重開');
+    const was = e.done || {};
+    const day = at || todo.isoDay(Date.now());
+    const cmd = test.startsWith('tests/') ? 'node --test ' + test : 'npx vitest run ' + test;
+    const body = e.body + '\n\n' + day + ' 重開：' + test + ' 重跑不過——' + said
+        + '（原本 ' + (was.at || '?') + ' 以 ' + (was.sha || '?') + ' 關閉，沒有附實跑輸出）\n\n'
+        + ['## 要做的', '', '- ' + test + ' 重跑不過，修到過', '', '## 驗收', '', '- run: ' + cmd, '',
+            '## 不算完成', '', '- skip: ' + test].join('\n');
+    const next = Object.assign({}, e, { state: 'ready', done: null, group: '', timing: '', stamp: '', body, accept: acceptHash(body) });
+    if (!todo.gapOf(next.description)) {
+        next.description = '現在：這條在 ' + (was.at || '之前') + ' 標了完成，但 `' + test + '` 這次重跑不過。'
+            + '缺什麼：關閉時沒有附實跑輸出，壞掉沒人看到。不補會怎樣：條目寫著做完，功能其實是壞的，後來的人照錯的狀態往下做。';
+    }
+    if (!todo.barTitle(next.title)) {
+        const tail = '｜重跑不過';
+        next.title = clip(String(next.title || id).replace(/｜/g, ' ').trim(), todo.MAX_TITLE_WIDTH - columns(tail)) + tail;
+    }
+    const lintSaid = lint(body, { state: 'ready', froms: judgementPaths(root, body), root, plugin: PLUGIN });
+    if (lintSaid.length) return { ok: false, text: refusal('not reopened ' + id + ' — as a ready entry the body fails the entry lint (lib/todolint.js):', lintSaid) };
+    fs.writeFileSync(full, todo.serialize(next));
+    const found = checkFile(root, file, 'todo');
+    if (found.length) {
+        fs.writeFileSync(full, before);
+        return { ok: false, text: ['todo reopen: ' + id + ' not reopened — the entry names what the tree does not have:']
+            .concat(found.map((f) => '  ' + f.tag + ': ' + f.what)).join('\n') };
+    }
+    return { ok: true, file };
+}
+
 const USAGE = [
     'usage: todo.js list | new --label --title --description --state --body [--root <absolute dir>] [--link --group --timing --stamp --id --from <judgement>...]',
     '       | done <id> --sha <sha> --session <id> [--ran <file>] [--user "<原話>"] [--disposition done|measured-no-change|abandoned] [--reason <text>] [--record <text> --commits <sha,sha>] | migrate    [--root <dir>]',
     '       | amend <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>] | amend <id> --state ready|decision',
-    '       | rewrite <id> --body <file> --why <一句話> [--from <judgement>]... [--state ready|decision|watch|blocked --group --timing] | lint --all | lint <id>',
+    '       | rewrite <id> --body <file> --why <一句話> [--from <judgement>]... [--state ready|decision|watch|blocked --group --timing] | lint --all | lint <id> | reopen <id> --why <失敗行> --test <file>',
 ].join('\n');
 
 const FLAGS = ['root', 'label', 'title', 'description', 'state', 'body', 'link', 'group', 'timing', 'stamp', 'id',
-    'sha', 'session', 'disposition', 'at', 'record', 'commits', 'append', 'reason', 'why', 'ran', 'user'];
+    'sha', 'session', 'disposition', 'at', 'record', 'commits', 'append', 'reason', 'why', 'ran', 'user', 'test'];
 
 function main(argv, now) {
     const at = now === undefined ? Date.now() : now;
@@ -350,6 +412,11 @@ function main(argv, now) {
             }
             if (shut.done) attachEvidence(root, arg, { at: str('at') || todo.isoDay(at), ranFile: str('ran'), user: str('user') });
             return { text: 'fankeel todo: closed ' + shut.file, ok: true };
+        }
+        if (cmd === 'reopen') {
+            if (!arg) return { text: USAGE, ok: false };
+            const back = reopen(root, arg, { why: str('why'), test: str('test'), at: str('at') || todo.isoDay(at) });
+            return back.ok ? { text: 'fankeel todo: reopened ' + back.file, ok: true } : { text: back.text, ok: false };
         }
         if (cmd === 'amend') {
             if (!arg) return { text: USAGE, ok: false };
@@ -497,4 +564,4 @@ if (require.main === module) {
     process.exit(ok ? 0 : 1);
 }
 
-module.exports = { main, attachEvidence, EVIDENCE_HEADING };
+module.exports = { main, attachEvidence, EVIDENCE_HEADING, reopen };
