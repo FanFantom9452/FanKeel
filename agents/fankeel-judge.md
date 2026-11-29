@@ -57,7 +57,10 @@ most expensive in this plugin. So aim for three rounds.
    `{ "label", "prompt", "agentType", "model" }`, one item per reader, in a
    heredoc to the command that brief line names (`node <plugin>/scripts/fanout.js
    write … --items -`), and return the one line it prints, `workflow: <path>`,
-   and nothing else. The controller runs the script and messages you once,
+   and nothing else. Past 6000 characters of items, a Bash command is cut
+   before fanout.js reads it: send them in parts, `fanout.js add --session <id>
+   --stage <stage> --items -` once per part, then the same `write` with
+   `--pending` in place of `--items -`. The controller runs the script and messages you once,
    `Workflow returned:` and `[{ label, result }]` in your order; a `null`
    result is a reader that never answered, so name it under `unread:`. That
    message is your readers' results, not a second question: go on with step 2.

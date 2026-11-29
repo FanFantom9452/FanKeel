@@ -220,7 +220,10 @@ context into the cache again. Pipe its items, a JSON array of
 `{ label, prompt, agentType, model }`, to
 `node <plugin>/scripts/fanout.js write --agents --session <id> --stage <stage> --items -`,
 put the `fanout: <path>` line it prints last in your report, write the report
-and return its path. The controller sends every item at once, each agent
+and return its path. Past 6000 characters of items, a Bash command is cut
+before fanout.js reads it: send them in parts, `fanout.js add --session <id>
+--stage <stage> --items -` once per part, then the same `write` with
+`--pending` in place of `--items -`. The controller sends every item at once, each agent
 writing its result to a file, and brings the paths back in one message —
 `Fanout returned:` and one path per line — or dispatches a fresh you whose
 prompt ends `Fanout returned: <paths>.` Read those files: they are the

@@ -53,8 +53,11 @@ background on the first one's directory and write each other screen as
 `{ "label": "F<n>", "prompt", "agentType": "fankeel:fankeel-mockup", "model":
 "opus" }` (the `design.mockup` value if not opus), its prompt has
 `served: <url> (<dir>)`. Pipe the array to `node <plugin>/scripts/fanout.js
-write --session <id> --stage design --inflight <dispatch.inflight> --items -`, then `Workflow({ scriptPath })`. Otherwise
-the Agent dispatch stands.
+write --session <id> --stage design --inflight <dispatch.inflight> --items -`, then `Workflow({ scriptPath })`.
+Past 6000 characters of items, a Bash command is cut before fanout.js reads
+it: send them in parts, `fanout.js add --session <id> --stage <stage>
+--items -` once per part, then the same `write` with `--pending` in place of
+`--items -`. Otherwise the Agent dispatch stands.
 
 **The mockup is built from the project's own parts** — its stylesheets
 linked, never copied, and the real page's rendered DOM; the agent file says
