@@ -39,15 +39,23 @@ source_of_truth: .fankeel/build/task-20261129T142248/design.md
 ## 4. land 與測試
 
 - R16 `scripts/land.js` merge 在 worktree 檢查之後、全套測試之前，把「分支新增路徑 ∩ 主 checkout 未追蹤檔」移到 `.fankeel/build/<task>/moved-untracked/`，不刪，輸出列路徑；`scripts/task.js` foundRefusal 在任務有 worktree 時讀 worktree 的 TODO 編號。驗收：`node --test tests/land-untracked-clash.test.js`（新檔，兩案）。
-- R17 land 測試落差，照 docs/90-agent/records/2026-11-28-land-test-gaps.md 的四個目標：(1) release 只跑 `git ls-files` 列出的測試，`scripts/residue.js` 把沒進 git 的測試檔列為缺陷；(2) verify 跑這次改動碰到的 `@slow` 測試；(3) verify 遇到不是本分支造成的紅，用 todo.js 開 TODO 指名弄紅的 commit，station 顯示 main 目前幾個紅；(4) audit 定期跑 test-audit.js 並抽樣 mutation。驗收：該紀錄 :41-44「落地了沒」欄沒有「沒有：」「一半：」，加條目上的 measure: 各行。
+- R17 land 測試落差，照 docs/90-agent/records/2026-11-28-land-test-gaps.md 的四個目標：(1) release 只跑 `git ls-files` 列出的測試，`scripts/residue.js` 把沒進 git 的測試檔列為缺陷；(2) verify 跑這次改動碰到的 `@slow` 測試；(3) verify 遇到不是本分支造成的紅，用 todo.js 開 TODO 指名弄紅的 commit，`station.js main-red` 與 station 狀態 JSON 給出 main 目前幾個紅（畫進 station 頁面併入 land 後另開的 station 任務，使用者 2026-11-29 選「另開任務」）；(4) audit 定期跑 test-audit.js 並抽樣 mutation。驗收：該紀錄 :41-44「落地了沒」欄沒有「沒有：」「一半：」，加條目上的 measure: 各行。
 
 ## 5. 其餘可交棒條目
 
 - R18 PM 頁：先「全文沒渲染表格」（抽出 renderer），再「舊首頁閘門頁到不了」；其餘「詳情頭行多分隔點」「任務表列沒有時間」「缺數和詳情不同」「程式跳轉捲整頁」「Escape 連關更多選單」照各條目的驗收；「四個分頁沒有數量」已有 1065eb90b 與 shell-counts.test.tsx，跑過測試後關。
-- R19 Pane 總覽顯示 build 計畫任務完成數 done/total 與每個任務的耗時：scripts/ledger.js 記每個任務開始與結束時間，hooks/pane-status.ts 總覽畫出來，hooks/pane.ts 沒有 ledger 時也畫 0/N。驗收：`node --test tests/pane-build-progress.test.js`（新檔）。
+- R19 Pane 顯示 build 計畫任務完成數 done/total 與每個任務的耗時：done/total 與沒有 ledger 時的 0/N 已在 main（hooks/pane-svg.ts:1055-1077、hooks/pane.ts:342-374）；這次 scripts/ledger.js 記每個任務開始與結束時間，hooks/pane-status.ts 在 tasks 分頁每列畫出分鐘數。總覽畫面不改（改版要先給使用者看，列進給使用者的清單）。驗收：`node --test tests/pane-build-progress.test.js`（新檔）。
 - R20 `.fankeel/render.json` 的 `pane-todo` 與 `pane-todo-412` 加一個豁免欄，寫明 328 寬的 terminal-pane SVG 是終端畫面、固定寬，reflow 305、tap-target 328x16、stress overflow 三項不算；tests/pane-todo-press.test.js 的頁上註明。驗收：render reviewer 對這兩頁回 ship。
 - R21 其餘釘版本的句子：hooks/agent-end.js:45、hooks/title.js:6、hooks/pane-agents.ts:7、docs/90-agent/reference/registry.md:942、docs/90-agent/reference/subagents.md:379、:691、:710、:719、:729、:1009。版本取 `claude --version`（先清掉 CLAUDE_CODE_CHILD_SESSION），逐句重量，寫上版本與日期；被推翻的改寫成新行為。
 - R22 場景卡試跑（R12 之後）：條件照 docs/90-agent/todo/design-32.md 與 docs/90-agent/judgements/2026-11-26-design-extract-census.md:128 起。取 2026-11-24 以後有畫面的最近 5 份 design.md；5 份裡 2 份以上 `scenes` 空著或填錯 → 退回只擴充現有模組；重畫次數沒降 → 停在 4 張；兩條都沒觸發 → 繼續寫其餘 10 張。結果寫 docs/90-agent/reports/design-scene-trial.md。
+
+## 6. 關卡留存
+
+- R23 每一題關卡都留著給使用者看：`lib/handoff.js` 的 `writeAnswer`（:961）改成同一站每答一題就追加一段（題目、選項、選了什麼、答題時間、誰答的），不再覆寫；land 時 records 收到的 `<stage>-answer.md` 因此有該站每一題。gate 頁（`/f/<id>/gate` 導到的 `station-ui/src/components/GatePage.tsx`）在目前這題下方列出本任務過去所有關卡，依時間由新到舊，每列：站、題目、你選的選項（交棒代答標明）、該站報告連結。驗收：新測試同一站答兩題後答案檔有兩段；元件測試有三筆過去關卡時列出三列且最新在上。
+
+## 7. 原始碼註解斷鏈
+
+- R24 照 docs/90-agent/todo/audit-16.md 新增 `scripts/comment-refs.js`：從 .py、.ts、.tsx、.js 的註解抽出 repo 內路徑、ADR 編號、`path:line` 指標，回報目標不存在與行號超出檔尾的；外部 URL 不查；行內豁免標記放過刻意的歷史引用；只回報，不改檔。重述型註解不列（使用者 2026-11-29：「不列，只掃指標」）。跑的時機照耗時定（使用者：「照耗時定」）：拿 Trovara（F:/ymlab/SBIR/ProjectWorkspace）量，2 秒內併進 `scripts/docs-check.js` 每次 land 前跑，超過就只在 `scripts/docs-audit.js` 的定期 sweep 跑，量到的秒數寫進 `.fankeel/build/task-20261129T142248/comment-refs-timing.md`，land 時 `todo.js amend` 寫回條目。`agents/fankeel-implementer.md` 第 88 行旁補「改到含指標的註解時順手修斷鏈」。驗收：`node --test tests/comment-refs.test.js`（不存在的 ADR 被回報、存在的檔不報、豁免標記不報）；對 Trovara 跑出 `backend/src/modules/auth/service.py:213` 的 ADR-0021，總數與 127 行同量級；使用者原話「同意，範圍我定」當 `--user`。
 
 ## 給使用者的清單
 
