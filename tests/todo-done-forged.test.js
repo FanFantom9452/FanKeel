@@ -160,3 +160,17 @@ test('a forked session, which opens with its parent\'s lines and ends in its own
   assert.equal(harnessTranscriptOf(cfg, 'stub-1'), null, 'the last sessionId is what names the file');
   assert.equal(harnessTranscriptOf(cfg, ''), null);
 });
+
+test('a caller the environment names that has no transcript of its own is refused: the writer check cannot run, so it fails closed', (t) => {
+  const r = repo();
+  const cfg = config(t, 'ghost-caller');
+  write(cfg, 'projects/p/fake.jsonl', jsonl([typed(SAID, 'fake')]));
+  refused(r, 'fake');
+  assert.equal(harnessTranscriptOf(cfg, 'fake', { caller: 'ghost-caller' }), null);
+});
+
+test('no caller at all (todo.js done from a plain terminal) stays permissive: the id\'s own transcript is read', (t) => {
+  const cfg = config(t, '');
+  write(cfg, 'projects/p/real-2.jsonl', jsonl([typed(SAID, 'real-2')]));
+  assert.equal(harnessTranscriptOf(cfg, 'real-2', { caller: '' }), path.join(cfg, 'projects', 'p', 'real-2.jsonl'));
+});
