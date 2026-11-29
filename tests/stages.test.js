@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const { ALWAYS, STAGES, NAMES, FULL_ROUTE, CLASSES, byName, nextStage, rulesFor, templateFor } = require('../lib/stages.js');
 const { KEYS } = require('../lib/profile.js');
@@ -92,10 +94,14 @@ test('design says what would prove the work done, not only what it touches', () 
 // test files behind, and each was found in a separate round rather than with the
 // change that orphaned it.
 test('build says to clean up after itself, and only after itself', () => {
-  const text = byName('build').rules.join(' ');
-  assert.match(text, /Every changed line traces to the ask/);
-  assert.match(text, /do not improve adjacent code/);
-  assert.match(text, /Remove what your own change orphaned/);
+  // The sentence left build's station rules (judgement inject-vague-build-traces);
+  // the build skill's dispatch text and reviewer template carry it.
+  const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel-build', 'SKILL.md'), 'utf8');
+  assert.match(skill, /every\s+changed line traces to the plan's task/);
+  assert.match(skill, /do not improve adjacent code/);
+  assert.match(skill, /remove what your own change orphaned/);
+  assert.match(skill, /Extra: a change no line of the task asks for/);
+  assert.equal(/Every changed line traces/.test(byName('build').rules.join(' ')), false);
   // `; dead code you did not create gets mentioned, not deleted` was cut for
   // the render cap (Task 4's cap ruling); "remove what your own change
   // orphaned" is what remains injected, and the distinction from dead code
@@ -443,7 +449,7 @@ test('land closes the documents and rewrites the map', () => {
 // active with no session reading it, because a cleared session gets a new id.
 test('land names what shipped, and the order a clear comes in', () => {
   const text = byName('land').rules.join(' ');
-  assert.match(text, /做了什麼: one line per thing someone can now do/);
+  assert.equal(/one line per thing someone can now do/.test(text), false);
   assert.match(text, /`\/clear` after, never before/);
   assert.match(templateFor('land'), /\n做了什麼:\n/);
 });
@@ -796,8 +802,18 @@ test('the design template gained no slot', () => {
 // Where a rule and the shape it is filed under disagree, the rule stays and
 // the shape gives way — the Calibration meta-rule this same sentence carries
 // into skills/fankeel/SKILL.md.
-test('the always-on block says the constraint wins over the shape', () => {
-  assert.match(ALWAYS[2], /the constraint wins and the shape stays/);
+test('the always-on block no longer carries the clash sentence', () => {
+  assert.equal(/shape stays/.test(ALWAYS[2]), false);
+});
+
+test('the vague-principle sentences are gone from their stations, and design asks for costliest:', () => {
+  const rules = (n) => byName(n).rules.join(' ');
+  assert.equal(/Cut whatever the stated ask/.test(rules('design')), false);
+  assert.equal(/what you claimed to change did change/.test(rules('verify')), false);
+  assert.equal(/one-line ask confirmed/.test(rules('survey')), false);
+  const t = templateFor('design');
+  assert.match(t, /^costliest: <part> — without it the user <sees or does what instead>$/m);
+  assert.ok(t.indexOf('costliest:') < t.indexOf('proves it done:'));
 });
 
 // build's third rule used to name four things that stop the loop with no

@@ -19,7 +19,7 @@ last_verified: 2026-11-29
 | bytes | 步驟 | 來源 | 開頭 |
 |---|---|---|---|
 | 60 | situation | rules | `## Situation` confirmed, then the approach; wai… |
-| 92 | approach | rules | Cut whatever the stated ask does not require. Re… |
+| 92 | approach | rules | Cut whatever the stated ask does not require. Re…（2026-11-29 已刪，改由模板的 `costliest:` 行承接，此表是刪前的量測） |
 | 110 | approach+gate | rules | Name what would prove it done — the test that fa… |
 | 98 | approach | rules | Check the approach against .fankeel/map.md befor… |
 | 134 | approach+gate | rules | Two or more rows sharing no file and feeding not… |

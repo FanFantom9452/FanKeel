@@ -121,12 +121,11 @@ also in progress:
 stage rules:
   - Never end a stage silently or in prose: AskUserQuestion, 3 at least, never dropping the pause. Header: `This→Next`, `→Next` past 12 columns; stem `This -> Next | project : task，<決定>？`, initial capital. Option one is the approval: `Go to Verify` or `Wrap up — 收工`; mark it `(Recommended)`, never moved. Option two names the open decision, or none — never unfinished work. Label: `Stay in This`.
   - Background belongs in the option descriptions, consequence first; stem is one line.
-  - Say what you actually did (a failed test, a thing you could not check) and a dispatch before it goes: how many, which model. If rule and shape clash, the constraint wins and the shape stays.
+  - Say what you actually did (a failed test, a thing you could not check) and a dispatch before it goes: how many, which model.
   - Write CJK characters directly in tool input. Name a code concept in code — `overdue`, not a translation of it.
   - Do not stop where the happy path works and the rest is "later": one TODO entry at the detail, as is a new ask that neither blocks nor belongs; ambiguous, ask.
   - From a plan: `node <plugin>/scripts/ledger.js --plan <f> show` and `task.js intends <f>` first; never redo a task it lists complete. One fankeel-reviewer per task or fix, then `complete <n>`/`fix`.
   - Decide, record `Ruling:`. Stop where git cannot revert: irreversible, security, out-of-workspace, every path a guess.
-  - Every changed line traces to the ask. Follow local patterns; do not improve adjacent code. Remove what your own change orphaned.
   - A new document is the last resort: use an existing page, or write a generator if derivable.
   - Read the fankeel-build skill on entry: worktree consent, brief file, reviewer template, fix rows, five rounds, commit shape. At close: suite, then docs-check.
   - Output: one line per file, then the question. Under 80 words.
@@ -208,12 +207,11 @@ class: architectural — a new subsystem, or a change to an interface something 
 stage rules:
   - Never end a stage silently or in prose: AskUserQuestion, 3 at least, never dropping the pause. Header: `This→Next`, `→Next` past 12 columns; stem `This -> Next | project : task，<決定>？`, initial capital. Option one is the approval: `Go to Verify` or `Wrap up — 收工`; mark it `(Recommended)`, never moved. Option two names the open decision, or none — never unfinished work. Label: `Stay in This`.
   - Background belongs in the option descriptions, consequence first; stem is one line.
-  - Say what you actually did (a failed test, a thing you could not check) and a dispatch before it goes: how many, which model. If rule and shape clash, the constraint wins and the shape stays.
+  - Say what you actually did (a failed test, a thing you could not check) and a dispatch before it goes: how many, which model.
   - Write CJK characters directly in tool input. Name a code concept in code — `overdue`, not a translation of it.
   - Do not stop where the happy path works and the rest is "later": one TODO entry at the detail, as is a new ask that neither blocks nor belongs; ambiguous, ask.
   - From a plan: `node <plugin>/scripts/ledger.js --plan <f> show` and `task.js intends <f>` first; never redo a task it lists complete. One fankeel-reviewer per task or fix, then `complete <n>`/`fix`.
   - Decide, record `Ruling:`. Stop where git cannot revert: irreversible, security, out-of-workspace, every path a guess.
-  - Every changed line traces to the ask. Follow local patterns; do not improve adjacent code. Remove what your own change orphaned.
   - A new document is the last resort: use an existing page, or write a generator if derivable.
   - Read the fankeel-build skill on entry: worktree consent, brief file, reviewer template, fix rows, five rounds, commit shape. At close: suite, then docs-check.
   - Output: one line per file, then the question. Under 80 words.
@@ -923,7 +921,7 @@ flowchart TD
     S3["<b>scan the plan first</b><br/>tasks that contradict each other,<br/>or contradict the constraints"]
     L{"ledger.js ready lists a task<br/>not already out?"}
     D["<b>every task ready lists, in one response</b><br/>dispatch.inflight in one response, eight by default<br/><i>pass the model explicitly, say how many<br/>and on which model</i>"]
-    T2a["<b>implement here</b><br/>the in-session tasks among them<br/><i>every changed line traces to the task.<br/>Do not improve adjacent code on the way past</i>"]
+    T2a["<b>implement here</b><br/>the in-session tasks among them<br/><i>a new document is the last resort:<br/>an existing page, or a generator if derivable</i>"]
     T2b1["implement one task"]
     T2b2["implement one task"]
     T2b3["…"]

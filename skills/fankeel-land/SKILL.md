@@ -21,9 +21,9 @@ what the gate asks — never something to settle first and report afterwards.
 
 | Looks like a finding | Why it is not |
 |---|---|
-| A commit with only one short paragraph of prose | `lib/stages.js:219` caps it there (`one paragraph.`) — the bullets are the record; more prose is not owed. |
-| A `做了什麼:` list that skips files the diff touched | It is one line per new capability, not one per file — `lib/stages.js:414` (`做了什麼: one line per thing someone can now do`) — a file with no capability of its own has nothing to add there. |
-| A landed plan still sitting on disk, not yet archived | `lib/stages.js:426` archives it only `then is archived, after asking` — a plan waiting on that answer is not forgotten, it is mid-step. |
+| A commit with only one short paragraph of prose | `lib/stages.js:218` caps it there (`one paragraph.`) — the bullets are the record; more prose is not owed. |
+| A `做了什麼:` list that skips files the diff touched | It is one line per new capability, not one per file — `做了什麼:` in the land template and this skill's report text below; a file with no capability of its own has nothing to add there. |
+| A landed plan still sitting on disk, not yet archived | `lib/stages.js:413` archives it only `then is archived, after asking` — a plan waiting on that answer is not forgotten, it is mid-step. |
 
 ## 1. The full suite, on the tree you are about to integrate
 

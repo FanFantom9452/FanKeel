@@ -21,10 +21,9 @@ unverified thing are all on screen.
 
 | Looks like a finding | Why it is not |
 |---|---|
-| Only one approach presented, no rejected alternative shown | `lib/stages.js:271` asks for `one approach`, so a second is a catalogue — trade-offs on the one chosen are the design, not a comparison table; gate A's four sketches are a question put to the user, not a second approach. |
-| The map check returning `no conflict` with nothing else said | `lib/stages.js:268` allows exactly that (`say none found`) — a stated absence is a complete answer, not a check cut short. |
-| Config, error handling or abstraction the ask never requested, left out | `lib/stages.js:266` requires it (`Cut whatever the stated ask does not require`) — the smaller design is the correct one, not an unfinished one. |
-| A design with no mockup | `lib/stages.js:275` puts the step behind a condition (`when: 'design.mockup'`) — a project with no front end never reaches it; on one that does, whether this task touches a screen comes before step 2. |
+| Only one approach presented, no rejected alternative shown | `lib/stages.js:267` asks for `one approach`, so a second is a catalogue — trade-offs on the one chosen are the design, not a comparison table; gate A's four sketches are a question put to the user, not a second approach. |
+| The map check returning `no conflict` with nothing else said | `lib/stages.js:264` allows exactly that (`say none found`) — a stated absence is a complete answer, not a check cut short. |
+| A design with no mockup | `lib/stages.js:270` puts the step behind a condition (`when: 'design.mockup'`) — a project with no front end never reaches it; on one that does, whether this task touches a screen comes before step 2. |
 
 ## The gate never scales down
 
@@ -205,6 +204,7 @@ count: a file the user brought in was never the survey's to find.
 |---|---|---|
 | path | what happens to it | implementer, sonnet — or in-session, with why |
 
+costliest: <part> — without it the user <sees or does what instead>
 proves it done: <the test that fails now and passes after>
 against the map: <the page it touches, or "no conflict">
 unverified: <the one thing you have not checked>
