@@ -1,0 +1,6 @@
+- Stage-block cap is BLOCK_CAP = 2640 in lib/render.js (not 2400 in lib/stages.js); BRIEF_MAX = 9500 at :840 caps the SubagentStart brief, the shared place for a scratch line — lib/render.js:777 @ fdbfa80b9
+- scratchPath(w, roots) is the reusable scratch test: PLAIN chars, no .., roots .fankeel/build/ .fankeel/tmp/ /tmp/ (SCRATCH at :509) — lib/guard.js:539 @ fdbfa80b9
+- The only model-addressed scratch-file rule is the implementer's Scratch files section: task .fankeel/build/<task>/ dir or system temp, never the repo root — agents/fankeel-implementer.md:36 @ fdbfa80b9
+- A controller Write in a controlled stage is denied unless under ASK_DIR .fankeel/build/ask/ (asksBrief, :72), so non-brief files pile up there — hooks/guard.js:248 @ fdbfa80b9
+- ask human: option labels/pro/con go unchecked for plain language; only askhuman.problem checks shape (2-4 options, one assumed, pro/con present) — lib/askhuman.js:89 @ 8b124631a
+- judgepage renders 有哪些選擇 from option label/pro/con directly; flowchart labels come from q and option labels (chartOf) — lib/judgepage.js:217 @ 8b124631a
