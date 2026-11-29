@@ -182,7 +182,10 @@ const NOTES = Object.assign({}, entry, { notes: ['先關做完的', '盤點結�
 const CSS = 'body{margin:0;padding:16px;background:#1f1e1d;color:#e4e4e4;font:12px ui-monospace,Consolas,monospace;display:flex;gap:24px;flex-wrap:wrap}' +
     '.pane{width:100%;max-width:328px}pre{margin:0;white-space:pre;color:#8a8a8a}figure{margin:0}figcaption{color:#8a8a8a;margin-bottom:8px}div>svg{display:block;max-width:100%;height:auto}' +
     '.hit{position:relative}.hit button{position:absolute;background:transparent;border:0;padding:0;cursor:pointer}' +
-    '[data-state="list"] .open,[data-state="open"] .list{display:none}';
+    '[data-state="list"] .open,[data-state="open"] .list{display:none}' +
+    '.exempt{flex-basis:100%;max-width:328px;margin:0;color:#8a8a8a;line-height:1.5}';
+// pane-33 (R20): the note both pane-todo pages print above their frames, saying what render.json's `exempt` records.
+const EXEMPT_NOTE = '<p class="exempt">這幾格是 328 寬的終端畫面（terminal-pane SVG，固定寬）：305 寬側捲、終端列按鈕 328x16、stress 的 overflow 三項記在 .fankeel/render.json 的 exempt，不算 finding。</p>';
 // The press frame: its list answers a click on a pick's button, the document answers Escape.
 const SCRIPT = '<script>(function(){var f=document.querySelector(\'[data-block="pane-todo-press"]\');' +
     'f.addEventListener("click",function(e){if(e.target.closest(\'[data-action="open-todo"]\'))f.dataset.state="open";});' +
@@ -212,8 +215,8 @@ async function pageParts() {
     const opened = { todoOpen: { id: 'todo-12', entry: sv.parseTodoEntry('todo-12', T12) }, todoCur: 'todo-12' };
     const press = '<figure data-block="pane-todo-press" data-state="list"><figcaption>pane-todo-press</figcaption>' +
         '<div class="list">' + pane({}, true) + '</div><div class="open">' + pane(opened) + '</div></figure>';
-    const doc = (title, frames) => '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>' + title + '</title><style>' + CSS + '</style></head>' +
-        '<body><main data-block="pane-todo">' + frames + '</main>' + (frames.includes('pane-todo-press') ? SCRIPT : '') + '</body></html>';
+    const doc = (title, frames, note = '') => '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>' + title + '</title><style>' + CSS + '</style></head>' +
+        '<body>' + note + '<main data-block="pane-todo">' + frames + '</main>' + (frames.includes('pane-todo-press') ? SCRIPT : '') + '</body></html>';
     const html = doc('Pane TODO 分頁',
         frame('pane-todo-loading', { survey: null }) +
         frame('pane-todo-list', { survey: p.surveyNext(sv.parseSurvey(THREE), entry.route) }) +
@@ -222,8 +225,8 @@ async function pageParts() {
         frame('pane-todo-empty', { survey: EMPTY }) +
         frame('pane-todo-notes', { tab: 'tasks', entry: NOTES }) +
         press +
-        frame('pane-todo-extreme', { survey: EXTREME }));
-    const empty = doc('Pane TODO 分頁 — 空', frame('pane-todo-empty', { survey: EMPTY }));
+        frame('pane-todo-extreme', { survey: EXTREME }), EXEMPT_NOTE);
+    const empty = doc('Pane TODO 分頁 — 空', frame('pane-todo-empty', { survey: EMPTY }), EXEMPT_NOTE);
     // The tasks tab with no plan (render-verdict F1 Q3): the session's own steps under 本站步驟, and the unread state.
     const STEPS = [{ content: '讀 pane-status.ts 的任務分頁', status: 'completed' }, { content: '改用詞表', status: 'completed' },
         { content: '接上本站步驟', status: 'in_progress' }, { content: '補測試', status: 'pending' }, { content: '跑 pane 測試', status: 'pending' }];
@@ -301,6 +304,27 @@ test('pane-33: render.json shoots pane-todo at 412, its empty state, and one pre
     const { parseTargets, cells } = require('../lib/shots.js');
     const got = cells(parseTargets(JSON.stringify(conf)), path.join(root, '.fankeel')).map((c) => c.page);
     for (const name of ['pane-todo', 'pane-todo__empty', 'pane-todo-412']) assert.ok(got.includes(name), name + ' is a cell');
+});
+
+// pane-33, the user's pick 記成豁免 (handoff-sweep design R20): the 328-wide terminal-pane SVG is a terminal screen of a
+// fixed width, so reflow at 305, the 328x16 terminal-row button and the stress overflow are recorded as exempt on both
+// pages, and the page itself says so above its frames.
+const EXEMPT_FINDINGS = ['reflow page: scrolls sideways at width 305', 'tap-target button 328x16', 'overflow pane-todo x'];
+test('pane-33: pane-todo and pane-todo-412 carry the terminal-pane exemption, and the page says so', async () => {
+    const root = path.join(__dirname, '..');
+    const conf = JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'render.json'), 'utf8'));
+    for (const name of ['pane-todo', 'pane-todo-412']) {
+        const p = conf.pages.find((x) => x.name === name);
+        assert.ok(p.exempt && typeof p.exempt.why === 'string', name + ' has an exempt with a why');
+        assert.match(p.exempt.why, /328/);
+        assert.match(p.exempt.why, /終端畫面/);
+        for (const f of EXEMPT_FINDINGS) assert.ok(p.exempt.findings.includes(f), name + ' exempts ' + f);
+    }
+    assert.ok(conf.pages.find((x) => x.name === 'pane-todo-412').exempt.findings.includes('overflow page'), 'the 412 twin also exempts its stress page overflow');
+    assert.equal(conf.pages.find((x) => x.name === 'pane-tasks-steps').exempt, undefined, 'the steps page is not exempt');
+    const { html, empty, tasks } = await pageParts();
+    for (const doc of [html, empty]) assert.match(doc, /<p class="exempt">[^<]*328 寬的終端畫面/);
+    assert.ok(!tasks.includes('class="exempt"'), 'the steps page carries no note');
 });
 
 // ---- the runtime path: pane.ts pressed / surveyOf / todoFileOf / tick, driven through the real handlers ----
