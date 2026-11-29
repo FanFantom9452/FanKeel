@@ -87,3 +87,49 @@ test('main-red takes only --root, and station.js still refuses another bare word
     assert.equal(r.status, 2);
     assert.match(r.stderr, /station: unknown argument main-reds/);
 });
+
+const flat = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8').replace(/\s+/g, ' ');
+
+test('verify runs the @slow tests the change reaches, station-ui changes included', () => {
+    const v = flat('skills', 'fankeel-verify', 'SKILL.md');
+    assert.match(v, /Then the `@slow` tests this change reaches, which `--fast` skipped/);
+    assert.match(v, /`git diff --name-only <base>\.\.HEAD`/);
+    assert.match(v, /`npm --prefix station-ui test`/);
+    assert.match(v, /`@slow: none reached`/);
+    assert.ok((v.match(/@slow/g) || []).length >= 2);
+});
+
+test('verify files a TODO naming the commit for a red main already had, and names station.js main-red', () => {
+    const v = flat('skills', 'fankeel-verify', 'SKILL.md');
+    assert.match(v, /A red the run marks ` — red as at base <sha8>` is main's, not this branch's/);
+    assert.match(v, /`git log -1 --format=%h <base> -- <its file>`/);
+    assert.match(v, /`node <plugin>\/scripts\/todo\.js new --label suite`/);
+    assert.match(v, /`<test>｜main 紅`/);
+    assert.match(v, /`node <plugin>\/scripts\/station\.js main-red`/);
+});
+
+test('the marker verify keys on is the one suite.js prints for a red at base', () => {
+    assert.match(fs.readFileSync(path.join(ROOT, 'scripts', 'suite.js'), 'utf8'), /' — red as at base ' \+ cmp\.base\.slice\(0, 8\)/);
+});
+
+test('audit samples mutation beside test-audit.js and leaves a survivor to the user', () => {
+    const a = flat('skills', 'fankeel-audit', 'SKILL.md');
+    assert.match(a, /lists stale and duplicate tests, deleting none\. Then sample mutation:/);
+    assert.match(a, /one `fankeel:fankeel-mutator` each \(`isolation: "worktree"`\)/);
+    assert.match(a, /keep, fix or drop/);
+});
+
+test('the record has no 沒有： or 一半： left, and every goal row cites a test on disk', () => {
+    const rec = fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'records', '2026-11-28-land-test-gaps.md'), 'utf8');
+    assert.doesNotMatch(rec, /沒有：|一半：/);
+    const head = rec.indexOf('## suite-12 的目標 1 到 4 接得住哪一類');
+    const rows = rec.slice(head).split(/\r?\n/).filter((l) => /^\| [1-4]\. /.test(l));
+    assert.equal(rows.length, 4);
+    for (const r of rows) {
+        const cells = r.split('|').slice(1, -1).map((c) => c.trim());
+        assert.match(cells[3], /^有：/, cells[0]);
+        const tests = [...cells[2].matchAll(/tests\/[\w./-]+\.test\.js/g)].map((m) => m[0]);
+        assert.ok(tests.length, cells[0] + ': no test in 證明');
+        for (const t of tests) assert.ok(fs.existsSync(path.join(ROOT, t)), t);
+    }
+});

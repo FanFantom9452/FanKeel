@@ -4,8 +4,8 @@
 // is a claim about the code, so this holds it to the code. A 有 or 一半 cell
 // proves itself with a test file on disk; a 沒有 or 一半 cell names every file
 // its fix still needs, each on disk, and suite-12 as the entry kept open; and
-// the gaps it names are pinned, so the fix that closes one turns this red
-// until the row is rewritten.
+// since 2026-11-29 (task-20261129T142248, every goal 有) the fixes are pinned,
+// so undoing one turns this red until its row is rewritten.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -49,7 +49,6 @@ test('a 有 or 一半 row proves itself with a test file that is on disk', () =>
 
 test('a 沒有 or 一半 row names the files its fix still needs, each on disk, and suite-12 as the entry kept open', () => {
   const open = rows().filter((r) => /^(?:沒有|一半)：/.test(r.state));
-  assert.ok(open.length >= 1);
   for (const r of open) {
     const need = paths(r.state);
     assert.ok(need.length, r.goal + ': names no file');
@@ -58,13 +57,16 @@ test('a 沒有 or 一半 row names the files its fix still needs, each on disk, 
   }
 });
 
-test('the gaps the record names are still the code — a fix that closes one rewrites its row', () => {
-  assert.match(read('scripts', 'land.js'), /const tree = \(wt && mainCheckout\(/, 'goal 1: release no longer runs in the main checkout');
-  assert.doesNotMatch(read('lib', 'suite.js'), /ls-files/, 'goal 1: lib/suite.js reads ls-files now');
+test('the fixes the record names are the code — undoing one rewrites its row', () => {
+  const land = read('scripts', 'land.js');
+  assert.match(land, /function inCleanCheckout\(tree, fn\)/, 'goal 1: release no longer runs in a clean checkout');
+  assert.match(land, /const tree = \(wt && mainCheckout\(/, 'goal 1: the land-log no longer names the main checkout');
+  assert.match(read('scripts', 'residue.js'), /untrackedTests/, 'goal 1: residue.js no longer lists untracked test files');
   const verify = read('skills', 'fankeel-verify', 'SKILL.md');
-  assert.doesNotMatch(verify, /todo\.js/, 'goal 3: verify opens a TODO for a red not of this branch now');
-  assert.match(verify, /mutations applied N \/ killed K \/ survived S/, 'goal 4: the mutation half lives in verify');
+  assert.match(verify, /todo\.js new --label suite/, 'goal 3: verify no longer opens a TODO for a red not of this branch');
+  assert.match(read('lib', 'mainred.js'), /function mainRed\(root\)/, 'goal 3: nothing counts main\'s reds');
+  assert.match(verify, /mutations applied N \/ killed K \/ survived S/, 'goal 4: the mutation half left verify');
   const audit = read('skills', 'fankeel-audit', 'SKILL.md');
   assert.match(audit, /fortnightly pass[\s\S]{0,1200}scripts\/test-audit\.js/, 'goal 4: audit runs test-audit.js in its fortnightly pass');
-  assert.doesNotMatch(audit, /mutation/, 'goal 4: audit samples mutations now');
+  assert.match(audit, /Then sample mutation:/, 'goal 4: audit no longer samples mutation');
 });
