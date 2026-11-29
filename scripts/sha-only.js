@@ -150,4 +150,4 @@ if (require.main === module) {
     process.exit(ok ? 0 : 1);
 }
 
-module.exports = { select, run, commandFor, failLine, main };
+module.exports = { select, run, commandFor, failLine };

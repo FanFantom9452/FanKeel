@@ -139,6 +139,12 @@ test('failLine names the first not ok, else the last line', () => {
   assert.equal(failLine('\nboom\n\n'), 'boom');
 });
 
+test('started as a process, sha-only without an absolute --root says so and exits 1', () => {
+  const r = require('node:child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'sha-only.js')], { encoding: 'utf8' });
+  assert.match(r.stdout, /--root <absolute dir> is required/);
+  assert.equal(r.status, 1);
+});
+
 // A fake station-ui vitest that passes only when it runs from station-ui/ and
 // gets the file without the station-ui/ prefix, as the real one needs.
 test('a run: npx vitest run station-ui/<file> line runs from station-ui/ with the prefix stripped', () => {

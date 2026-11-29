@@ -311,4 +311,4 @@ if (require.main === module) {
     process.exit(code);
 }
 
-module.exports = { scan, report, advisory, main, parseArgs, commentsOf, pointersIn, adrNumbers, MARKER };
+module.exports = { scan, advisory, main, commentsOf, MARKER };

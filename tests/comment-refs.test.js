@@ -121,6 +121,14 @@ test('docs-check prints comment pointers and keeps its own exit code', () => {
   assert.equal(r.status, 0, 'a comment pointer never fails docs-check');
 });
 
+test('started as a process, comment-refs prints the finding and exits 1', () => {
+  const { spawnSync } = require('node:child_process');
+  const dir = tree({ 'lib/a.js': lines('// lib/gone.js', 'const x = 1;') });
+  const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'comment-refs.js'), '--root', dir], { encoding: 'utf8' });
+  assert.match(r.stdout, /^ {2}gone: lib\/a\.js:1 {2}names lib\/gone\.js$/m);
+  assert.equal(r.status, 1);
+});
+
 test('the implementer is told the same marker the script reads', () => {
   const impl = fs.readFileSync(path.join(__dirname, '..', 'agents', 'fankeel-implementer.md'), 'utf8');
   const comments = impl.split(/\r?\n## Comments\r?\n/)[1].split(/\r?\n## /)[0];

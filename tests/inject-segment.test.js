@@ -15,8 +15,8 @@ const assert = require('node:assert/strict');
 const { rulesFor, byName, designSegment, DESIGN_SEGMENTS, DESIGN_SEGMENT_RULES, FULL_ROUTE } = require('../lib/stages.js');
 const { render, blockParts, STAGE_CAP } = require('../lib/render.js');
 const profileLib = require('../lib/profile.js');
+const tmp = require('./tmp.js');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { handoffPath } = require('../lib/handoff.js');
 
@@ -126,7 +126,7 @@ test('every segment\'s own part fits STAGE_CAP and is smaller than today\'s, by 
 // The per-turn injection: render with a root reads the task's design.md and
 // the mockup-review.md beside it, and the block carries that segment's rules.
 test('render with a root injects the segment design.md has reached', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-segment-'));
+    const root = tmp('fankeel-segment-');
     try {
         const data = Object.assign({}, MINE.data, { moves: [['survey', 1], ['design', 2]] });
         const file = handoffPath(root, data, 'design');
