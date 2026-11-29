@@ -1159,6 +1159,58 @@ function upstreamRefusal(root, data, next) {
         .join(NL);
 }
 
+// todo-patrol §2 (docs/90-agent/plans/2026-11-29-todo-patrol-design.md): the
+// commands a stage's rules only told the session to run are run here, on
+// `task.js stage <name>`, and each prints `ran: <command>` with the first
+// line it printed under it, so the rule keeps only how to use the result.
+// survey.js is not here: its terms are the session's judgement
+// (docs/90-agent/judgements/2026-11-29-inject-verdicts.md:65). `start` runs
+// none of these: only a `stage` move does (the index's 共用介面, `ran:` lines).
+const RUN_TIMEOUT = 120000;
+const mapRun = (ctx) => ({ script: 'map.js', args: ['--root', ctx.projectRoot], shown: '' });
+const STAGE_RUNS = {
+    survey: (ctx) => [mapRun(ctx)],
+    plan: (ctx) => [mapRun(ctx)],
+    audit: (ctx) => [
+        { script: 'docs-check.js', args: ['--root', ctx.projectRoot], shown: '' },
+        { script: 'residue.js', args: ['--root', ctx.projectRoot], shown: '' },
+    ],
+};
+
+function firstLine(text) {
+    const line = String(text || '').split(/\r?\n/).find((l) => l.trim());
+    return line ? line.trim() : null;
+}
+
+// The first non-blank line the command printed: stdout, else stderr. A
+// non-zero exit is still a result to show (docs-check and residue exit 1 on
+// a finding), so it is read, never thrown.
+function runFixed(script, args, cwd) {
+    let out = '';
+    let err = '';
+    try {
+        out = execFileSync(process.execPath, [path.join(PLUGIN, 'scripts', script), ...args],
+            { cwd, encoding: 'utf8', timeout: RUN_TIMEOUT, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    } catch (e) {
+        if (e.code === 'ETIMEDOUT' || e.signal === 'SIGTERM') return 'timed out after ' + (RUN_TIMEOUT / 1000) + 's — run it yourself';
+        out = String(e.stdout || '');
+        err = String(e.stderr || e.message || '');
+    }
+    return firstLine(out) || firstLine(err) || '(no output)';
+}
+
+function ranLines(root, id, data) {
+    const runs = STAGE_RUNS[data && data.stage];
+    if (!runs) return [];
+    const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
+    const lines = [];
+    for (const r of runs({ root, id, data, projectRoot })) {
+        lines.push('ran: node ' + PLUGIN_MARK + '/scripts/' + r.script + (r.shown ? ' ' + r.shown : ''));
+        lines.push('  ' + runFixed(r.script, r.args, projectRoot));
+    }
+    return lines;
+}
+
 function cmdStage(root, opts) {
     const id = requireSession(opts);
     const name = String(opts.positional[0] || '').toLowerCase();
@@ -1320,6 +1372,9 @@ function cmdStage(root, opts) {
         }
     }
     line += NL + effortHint(data.class || classForRoute(route), name);
+    // todo-patrol §2: the stage's fixed commands, run now, before its rules.
+    const ran = ranLines(root, id, Object.assign({}, data, { stage: name }));
+    if (ran.length) line += NL + ran.join(NL);
     // The answer that sent the session here fired `resume.js` while the old stage
     // was still current, so nothing has injected the new stage's rules yet. Print
     // them now — the controller's block where `stage.agents` names the stage just
