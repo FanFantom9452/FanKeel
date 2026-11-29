@@ -1,0 +1,8 @@
+- Pane 的 px 尺寸（一格 8px、一列 16px）從沒在真的 Desktop 上量過 — docs/99-archive/2026-10-14-pane-svg.md:44 @ 955fc6372 [survey]
+- Client 的 pointer 事件 x/y 是格數；fine（格內小數）只有回報像素的終端才有，Desktop 是否有未知 — F:/ymlab/fankeel/.claude-plugin/types/claude-code/index.d.ts:1456 @ 955fc6372 [survey]
+- Svg 沒給 width/height 時，寬取 markup 自己的寬但不超過 slot，高按畫出的寬等比算：slot 窄於 328 就會縮放 — F:/ymlab/fankeel/.claude-plugin/types/claude-code/index.d.ts:12290 @ 955fc6372 [survey]
+- remote surface 的 viewport 格數 = pane 寬高除以 code font 的 advance 與 line height；mod API 不直接給每格 px — F:/ymlab/fankeel/.claude-plugin/types/claude-code/index.d.ts:10393 @ 955fc6372 [survey]
+- FANKEEL_PANE_PROBE 已有：設了就在 Pane 底部畫 surfaces 一行，可擴充成量測行 — hooks/pane.ts:324 @ 955fc6372 [survey]
+- Desktop 每個 hit layer：Box 高 rows 格，裡面 Svg 不帶 width/height，上面疊同樣 rows 格的透明 Client — hooks/pane.ts:1547 @ 955fc6372 [survey]
+- pane-tabs.ts 的 Client 用 pointer 的格座標找 target，hover 只送 target index — hooks/pane-tabs.ts:21 @ 955fc6372 [survey]
+- Desktop 量到 body 41x32 格（bodyColumns/bodyRows） — hooks/pane.ts:1472 @ 955fc6372 [survey]
