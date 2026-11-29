@@ -85,3 +85,63 @@ test('an untracked file the branch does not add stays put, and the merge says on
     assert.equal(fs.existsSync(movedDir(dir)), false);
     assert.equal(mergeRow(dir).data.moved, undefined);
 });
+
+test('a file the branch gets by rename is moved aside too @slow', () => {
+    const { dir, wt } = started();
+    fs.mkdirSync(path.join(wt, 'docs'), { recursive: true });
+    git(wt, 'mv', 'a.txt', 'docs/y.md');
+    git(wt, 'commit', '-qm', 'docs: rename a.txt to docs/y.md');
+    fs.mkdirSync(path.join(dir, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'docs', 'y.md'), 'main copy\n');
+
+    const res = merge(dir);
+    assert.equal(res.code, 0, res.text);
+    assert.equal(fs.readFileSync(path.join(movedDir(dir), 'docs', 'y.md'), 'utf8'), 'main copy\n');
+    assert.deepEqual(mergeRow(dir).data.moved, ['docs/y.md']);
+});
+
+function clashing() {
+    const s = started();
+    fs.writeFileSync(path.join(s.wt, 'new.md'), 'branch copy\n');
+    git(s.wt, 'add', '-A');
+    git(s.wt, 'commit', '-qm', 'docs: new');
+    fs.writeFileSync(path.join(s.dir, 'new.md'), 'main copy\n');
+    return s;
+}
+
+test('a copy that fails refuses, keeps the file, and merges nothing @slow', () => {
+    const { dir } = clashing();
+    const base = git(dir, 'rev-parse', 'HEAD');
+    fs.mkdirSync(path.dirname(movedDir(dir)), { recursive: true });
+    fs.writeFileSync(movedDir(dir), 'a file where the directory should be');
+
+    const res = merge(dir);
+    assert.equal(res.code, 1);
+    assert.match(res.text, /^land\.js: could not move new\.md out of .* — nothing merged$/);
+    assert.equal(fs.readFileSync(path.join(dir, 'new.md'), 'utf8'), 'main copy\n');
+    assert.equal(git(dir, 'rev-parse', 'HEAD'), base);
+});
+
+test('a name already under moved-untracked/ gets .2, the earlier one kept @slow', () => {
+    const { dir } = clashing();
+    fs.mkdirSync(movedDir(dir), { recursive: true });
+    fs.writeFileSync(path.join(movedDir(dir), 'new.md'), 'earlier move\n');
+
+    const res = merge(dir);
+    assert.equal(res.code, 0, res.text);
+    assert.equal(fs.readFileSync(path.join(movedDir(dir), 'new.md'), 'utf8'), 'earlier move\n');
+    assert.equal(fs.readFileSync(path.join(movedDir(dir), 'new.md.2'), 'utf8'), 'main copy\n');
+});
+
+test('a task with no build directory refuses and merges nothing @slow', () => {
+    const { dir } = clashing();
+    const base = git(dir, 'rev-parse', 'HEAD');
+    const data = registry.readSession(dir, A);
+    data.started = 'not a time';
+    registry.writeSession(dir, A, data);
+
+    const res = merge(dir);
+    assert.equal(res.code, 1, res.text);
+    assert.match(res.text, /has no build directory to move them into; nothing merged$/);
+    assert.equal(git(dir, 'rev-parse', 'HEAD'), base);
+});

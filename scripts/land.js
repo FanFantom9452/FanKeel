@@ -243,7 +243,7 @@ function lockedLine(h, sessionId) {
 const zlist = (r) => (r.status === 0 ? r.stdout.split('\0').filter(Boolean) : null);
 
 function clashingUntracked(main, branch) {
-    const added = zlist(run(main, ['diff', '--name-only', '-z', '--diff-filter=A', 'HEAD...' + branch]));
+    const added = zlist(run(main, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD...' + branch]));
     if (!added || !added.length) return [];
     const untracked = new Set(zlist(run(main, ['ls-files', '--others', '--exclude-standard', '-z'])) || []);
     return added.filter((p) => untracked.has(p));
