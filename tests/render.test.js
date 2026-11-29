@@ -593,8 +593,9 @@ test('the whole injection stays a readable size with everything populated', (t) 
   fs.unlinkSync(heavy);
   assert.match(drawn(heavy) || '', /^FANKEEL/, 'the fixture transcript is gone, and a missing one still renders');
   t.diagnostic('compacted: ' + compacted.name + ' at ' + compacted.worst + '; busy with no window: ' + uncompacted.name + ' at ' + uncompacted.worst);
+  // 2026-11-29 patrol: 3500 — survey's rule 1 now also tells the session to use the ran: lines, about 60 bytes longer; the rules themselves are capped by BLOCK_CAP in tests/inject-caps.test.js.
   for (const [what, got] of [['compacted', compacted], ['busy with no window set', uncompacted]]) {
-    assert.ok(got.worst < 3400, 'worst ' + what + ' injection is ' + got.name + ' at ' + got.worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
+    assert.ok(got.worst < 3500, 'worst ' + what + ' injection is ' + got.name + ' at ' + got.worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
   }
 });
 
