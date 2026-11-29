@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-28
+last_verified: 2026-11-29
 ---
 
 # land 測試落差盤點（suite-12）
@@ -38,10 +38,14 @@ last_verified: 2026-11-28
 
 | 目標 | 接住的類別 | 證明 | 落地了沒 |
 |---|---|---|---|
-| 1. release 在乾淨 checkout 跑或只跑 git ls-files 的測試；residue.js 把沒進 git 的測試檔列為缺陷 | C | — | 沒有：要改 scripts/land.js 的 release 與 scripts/residue.js，不在本組（task-20261127T172551 H 組）的檔案內 |
-| 2. verify 跑這次改動碰到的 @slow 測試 | A | tests/suite-baseline.test.js 的 suite-11 兩條：乾淨副本與對照組現在接上 node_modules，land 的完整跑與對照組都跑得到 vitest | 一半：land 這端已補；verify 依改動挑 @slow 要改 verify 的 skill 或 agent，不在本組 |
-| 3. verify 看到不是這條分支造成的紅時開 TODO 指名 commit，station 顯示 main 的紅數 | B | — | 沒有：要改 verify 與 station，不在本組 |
-| 4. audit 定期跑 test-audit.js 並抽樣突變 | 不對應任何一次被擋 | — | 沒有：這條是預防，盤點裡沒有一次 land 紅是它能接住的 |
+| 1. release 在乾淨 checkout 跑或只跑 git ls-files 的測試；residue.js 把沒進 git 的測試檔列為缺陷 | C | tests/land-gaps.test.js 釘住現況：release 的 tree 是 mainCheckout（scripts/land.js:350），lib/suite.js 不讀 git ls-files | 沒有：要改 scripts/land.js 的 release 與 scripts/residue.js，不在 task-20261129T020731 J 組的檔案內，suite-12 留著開 |
+| 2. verify 跑這次改動碰到的 @slow 測試 | A | tests/suite-baseline.test.js 的 suite-11 兩條：乾淨副本與對照組現在接上 node_modules，land 的完整跑與對照組都跑得到 vitest | 一半：land 這端已補（tests/suite-baseline.test.js）；verify 依改動挑 @slow 要改 skills/fankeel-verify/SKILL.md（:88-95 只跑 --fast），不在 J 組的檔案內，suite-12 留著開 |
+| 3. verify 看到不是這條分支造成的紅時開 TODO 指名 commit，station 顯示 main 的紅數 | B | tests/land-gaps.test.js 釘住現況：skills/fankeel-verify/SKILL.md 沒有 todo.js | 沒有：要改 skills/fankeel-verify/SKILL.md（開 TODO 指名弄紅的 commit）與 scripts/station.js（main 的紅數），不在 J 組的檔案內，suite-12 留著開 |
+| 4. audit 定期跑 test-audit.js 並抽樣突變 | 不對應任何一次被擋 | tests/land-gaps.test.js 釘住 skills/fankeel-audit/SKILL.md:253 與 skills/fankeel-verify/SKILL.md:58 | 一半：test-audit.js 已在 audit 的雙週檢查（skills/fankeel-audit/SKILL.md:253）；抽樣突變只在 verify（skills/fankeel-verify/SKILL.md:58），audit 沒有，suite-12 留著開 |
 | suite-11（對照組接上 node_modules，接不上時列 not run at base） | D | tests/suite-baseline.test.js、tests/suite-not-run-base.test.js | 有 |
 
 E（機器負載）不在 1 到 4 任何一條裡：第 2、3、4、5 次紅都有它。flaky-8 的 machine stall 行（scripts/suite.js:144-224）只在 ETIMEDOUT 過半時出現，計時與連接埠測試的紅不是 ETIMEDOUT，所以沒被標出來。
+
+## 2026-11-29 複查（task-20261129T020731）
+
+上表四格改成程式現在的樣子：目標 4 的 test-audit.js 一半已在 audit 裡，其餘三格的修正都在 scripts/land.js、scripts/residue.js、skills/fankeel-verify/SKILL.md、scripts/station.js，這次任務的 J 組不擁有這些檔，所以 suite-12 留著開。tests/land-gaps.test.js 讀這張表：「有」與「一半」要有測試檔作證明，「沒有」與「一半」要列出還要改的檔，表裡說的缺口也被釘住——補上其中一個的那次改動會讓它變紅，直到改寫那一列。
