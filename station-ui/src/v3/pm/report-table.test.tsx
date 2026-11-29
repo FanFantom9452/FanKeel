@@ -63,7 +63,7 @@ describe('看這站的全文', () => {
   });
 });
 
-// station-ui-31 要刪 v3/task/GatePage.tsx 與它的 gp3- 規則：PM 詳情的全文 renderer 必須不經過它們。
+// station-ui-31 已刪 v3/task/GatePage.tsx 與它的 gp3- 規則：PM 詳情的全文 renderer 必須不經過它們。
 describe('the report renderer does not live in GatePage', () => {
   it('Detail.tsx imports reportBlocks from @/lib/mreport and nothing from GatePage or gate.css', () => {
     const imports = detailSource

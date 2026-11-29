@@ -26,3 +26,5 @@ accept: bca288fc71f7d375b317a2798fb9a925fe14caab51097679514599b7393ef9f7
 - skip: station-ui/src/v3/task/GateAnswer.test.tsx
 
 驗收改過：2026-11-29 main 合進來的舊寫法，改成三段
+
+2026-11-30 GatePage.tsx 已刪（station-ui-31），上面「要做的」第一行說的 renderer 現在是 PM 詳情用的 reportBlocks（`@/lib/mreport`，station-ui/src/v3/pm/Detail.tsx），不再有第二份可共用。
