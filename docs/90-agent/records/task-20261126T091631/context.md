@@ -1,0 +1,3 @@
+- render.js emulates only viewport size and prefers-color-scheme: mobile false, deviceScaleFactor 1, reduced-motion always forced; no locale, prefers-contrast, forced-colors, vision-deficiency or touch emulation — scripts/render.js:596 @ eb7009bb5 [ask]
+- lib/probes/a11y.js runs six checks (reflow 320, focus indicator, contrast, target size 44 and spacing 8, reduced-motion); it has no accessible-name check for controls — lib/probes/a11y.js:2 @ eb7009bb5 [ask]
+- scripts/drive.js runs one claude -p per task stage, it does not drive UI flows; the UI driver is render.js --act with click, type, key, wait, shot and expect steps — scripts/drive.js:3 @ eb7009bb5 [ask]
