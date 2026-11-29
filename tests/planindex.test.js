@@ -159,7 +159,7 @@ test('a name the consumer group makes itself is not looked up, and a constant wr
 
 test('the plan and build skills and the planner state what the index lint enforces', () => {
     const repo = path.join(__dirname, '..');
-    const skill = fs.readFileSync(path.join(repo, 'skills', 'fankeel-plan', 'SKILL.md'), 'utf8');
+    const skill = fs.readFileSync(path.join(repo, 'skills', 'fankeel-plan', 'SKILL.md'), 'utf8') + '\n' + fs.readFileSync(path.join(repo, 'skills', 'fankeel-plan', 'split.md'), 'utf8');
     const build = fs.readFileSync(path.join(repo, 'skills', 'fankeel-build', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
     const planner = fs.readFileSync(path.join(repo, 'agents', 'fankeel-planner.md'), 'utf8');
     for (const line of [

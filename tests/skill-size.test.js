@@ -21,7 +21,7 @@ const CAPS = {
     'fankeel-survey': 27100,// raised by the ## Screens kind: bullet in the user map (11-09 screen-jobs), then the do-now title line paragraph (11-10 todo-patrol-3), then the nature: bullet (11-10 design-rules-by-nature), then the why.js line in the history lens (11-10 why-and-followup), then the ## Scale bullet, the scale: report line and the touched exports sentence (11-24 todo-patrol-5 C)
     'fankeel-land': 34900,// raised by the base-red paragraph (land-14), then the background full suite (neighbour-wait, 2026-11-10), then the land.archivePlan cited sentence (11-10), then the **Processes.** paragraph for land.js clean (11-11 land-close-residue) and its printed lines (audit), then the worktree land order (11-13 todo-patrol-three), then the TODO title format line (11-13 todo-gap), then the tune.js serve kind and the plugin-only left line in **Processes.** (11-15 stall-watch), then the rejected.js list/filter/add steps in the retro paragraph (11-15 todo-sweep C retro-2), then the off-base, push-by-distance and snapshot-tag paragraphs in step 6 (11-16 branch-gap E), then the load-rerun and version.js-copy lines (11-16 retro-all), then the notify: lines at stand down (11-16 neighbour-notify), then the **Handed over.** paragraph and land.js release in the worktree order (11-16 handover-land), then the stage agent's land gate waiting on task.js land (11-17 station-react), then raised by the process-tree close and the cite-check --retro step (land-21, retro-3, 11-25 todo-patrol G)
     'fankeel-audit': 24600,// 2026-11-10: + `## Moving one bucket` (docs-move.js --bucket); 11-12: + the stale flow regions row (todo-batch I flows); 11-14: + the --reject step and the rejected brief line (todo-sweep B); 11-24: + the --sweep/--dry-run sentence in the residue section (todo-patrol-5 C), then raised by the last-findings paragraph and the rule-pair report (audit-15, dedup-1, 11-25 todo-patrol J)
-    'fankeel-plan': 25500,// raised by the group caps, owns and ## 共用介面 rules in the split section (11-12 todo-batch C), then the **Planned at:** and **Flows:** rules (11-14 todo-sweep：plan 版本章), then the `## Commands a hook stops` section, then the index-owner, unknown-dependency and build-order batch rules (11-27 gate-diagram-fix A), then the R-id Covers line and Coverage table rules (11-28 pm-station R ids)
+    'fankeel-plan': 21200,// raised by the group caps, owns and ## 共用介面 rules in the split section (11-12 todo-batch C), then the **Planned at:** and **Flows:** rules (11-14 todo-sweep：plan 版本章), then the `## Commands a hook stops` section, then the index-owner, unknown-dependency and build-order batch rules (11-27 gate-diagram-fix A), then the R-id Covers line and Coverage table rules (11-28 pm-station R ids); lowered when the split section moved to split.md (11-29 handoff-sweep B, design R3)
     'fankeel-verify': 21000, // raised by one evidence row per design flow (11-14 todo-sweep：設計走查), then the upstream cold-read rule (11-24 handoff-upstream D), then raised by the mockup-match paragraph (render-12, 11-25 todo-patrol K), then the R | 主張 | 證據 evidence table and the Covers line in the verifier brief (11-28 pm-station R ids)
     'fankeel-design': 12900, // raised by the screen kinds and phone-home sentences (11-09 screen-jobs), then the `## Use` block rules (11-12 design-use), then the numbered flow table and first-screen-first rule (11-14 todo-sweep：設計走查), then the three-step Widths order with design.phone and the read-at-design paragraph (11-19 patrol-2 G); lowered when gate A moved to direction.md and the Widths steps became one phone sentence (11-19 design-entry-gate D), then the upstream cold-read rule (11-24 handoff-upstream D), then the flow entry-screen sentence (11-25 pane-todo-flow-entry B), then the costliest: trade-off line (judgement 2026-11-26-threads-useeffect-taste); lowered when step 3, the mockup, moved to mockup.md (11-27 station-v3 J, judgement 2026-11-24-workflow-users-first:171), then the R<n> promise-id paragraph (11-28 pm-station R ids)
     'fankeel-init': 14500, // raised by the TODO title format line (11-13 todo-gap), then the rejected.js list/filter/add steps for the slimmer in step 7 (11-15 todo-sweep C retro-2)
@@ -72,6 +72,25 @@ test('design step 3 lives in mockup.md, and SKILL.md points at it once', () => {
         '**One way through the gate.**',
     ]) {
         assert.ok(step.includes(head), 'mockup.md lacks ' + head);
+        assert.ok(!skill.includes(head), 'SKILL.md still holds ' + head);
+    }
+});
+
+test('the plan split section lives in split.md, and SKILL.md points at it once', () => {
+    const dir = path.join(__dirname, '..', 'skills', 'fankeel-plan');
+    const skill = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
+    assert.ok(fs.existsSync(path.join(dir, 'split.md')), 'no skills/fankeel-plan/split.md');
+    const step = fs.readFileSync(path.join(dir, 'split.md'), 'utf8');
+    assert.match(step, /^---\r?\nstatus: current\r?\n/);
+    assert.match(skill, /## Splitting a plan that will not fit/);
+    assert.equal(skill.split('[split.md](split.md)').length - 1, 1, 'one pointer to split.md');
+    for (const head of [
+        '**Each group has its own writer.**',
+        "A row's `owns` cell is the only place",
+        '`<stem>-2-index.md`',
+        'Then one reviewer per group plan',
+    ]) {
+        assert.ok(step.includes(head), 'split.md lacks ' + head);
         assert.ok(!skill.includes(head), 'SKILL.md still holds ' + head);
     }
 });

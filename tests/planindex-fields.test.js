@@ -129,7 +129,7 @@ test('the older fixtures depend only on groups they have', () => {
 
 test('the plan skill and the planner state the index rule and both lint lines', () => {
     const flat = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8').replace(/\s+/g, ' ');
-    const skill = flat('skills/fankeel-plan/SKILL.md');
+    const skill = flat('skills/fankeel-plan/SKILL.md') + ' ' + flat('skills/fankeel-plan/split.md');
     const planner = flat('agents/fankeel-planner.md');
     for (const s of ['`<stem>-2-index.md`', '`lint: index <path> belongs to <task>, use <next>`', '`group <X> depends on unknown <Y>`', '`--session <id>`']) {
         assert.ok(skill.includes(s), s);

@@ -14,11 +14,10 @@ test('the planner writes its notes to a -notes.md file, not into its return', ()
 });
 
 test('the plan skill reads a planner notes file and batches dispatch by dispatch.inflight', () => {
-    const skill = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-plan', 'SKILL.md'), 'utf8');
-    const start = skill.indexOf('**Each group has its own writer.**');
-    const end = skill.indexOf('## The header');
-    const section = skill.slice(start, end);
-    assert.ok(start > 0 && end > start);
+    const step = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-plan', 'split.md'), 'utf8');
+    const start = step.indexOf('**Each group has its own writer.**');
+    const section = step.slice(start);
+    assert.ok(start > 0);
     assert.match(section, / notes: /);
     assert.doesNotMatch(section, /in one response/);
     assert.match(section, /dispatch\.inflight/);
