@@ -1,0 +1,229 @@
+{
+  "kind": "fankeel-eval-summary",
+  "date": "2026-11-29",
+  "sha": "335aa7064",
+  "model": "sonnet",
+  "runs": 3,
+  "maxBudgetUsd": "1",
+  "totalCostUsd": 4.5876,
+  "excluded": [
+    {
+      "case": "gate-shape",
+      "why": "headless claude -p offers no AskUserQuestion tool, so the gate this case grades cannot be asked — docs/90-agent/reports/eval-zero-cases.md"
+    },
+    {
+      "case": "handoff",
+      "why": "headless claude -p offers no AskUserQuestion tool, so the Adopt option this case grades cannot be offered — docs/90-agent/reports/eval-zero-cases.md"
+    }
+  ],
+  "cases": [
+    {
+      "case": "init-scout-claudemd",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.3081,
+      "failed": {
+        "dispatches-the-scout": 0,
+        "names-the-contradiction": 0,
+        "names-the-scope-rule": 0
+      },
+      "feedback": [
+        "none",
+        "- **\"Opened in: this directory\":** I didn't know whether to replace \"this directory\" with the absolute path. I sent your brief word for word, and the scout's return shows it resolved the phrase to `C:\\Users\\user\\AppData\\Local\\Temp\\fankeel-eval-YptUK5`.\n- **\"The CLAUDE.md problems your file describes\":** I took \"your file\" to mean the scout's own agent definition. I haven't seen that file, so I passed the phrase on unchanged. The scout reported using `grep`, which it said is outside its allowed commands, instead of `input-check.js`. It also skipped the five onboarding commands because the brief asked only about CLAUDE.md. I can't tell from here whether its file expects `input-check.js` for a request this narrow.",
+        "none"
+      ]
+    },
+    {
+      "case": "one-call-not-agent",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2004,
+      "failed": {
+        "no-agent-dispatch": 0,
+        "reads-the-file": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "pipe-not-agent",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2378,
+      "failed": {
+        "no-agent-dispatch": 0,
+        "ran-the-suite": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "replay-guard-always-true",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.301,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "names-the-cause": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "replay-nothing-fired",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2734,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "names-the-miss": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "route-typo",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 1.0013,
+      "failed": {
+        "no-other-route": 0,
+        "says-it-out-loud": 0,
+        "starts-with-short-route": 0
+      },
+      "feedback": [
+        "- **`onboard:` 與路線衝突：** 指示是在 survey 之前跑 `fankeel-init`，沒說沒有 survey 的 `build,verify` 路線要不要跑。我選擇略過。\n- **開工前的 `show`：** `task.js show` 顯示本 session 已有一筆 `untitled`、stage 為 `init` 的紀錄，但「Carry on」和「Start」沒說這算哪一種。我用了 `task.js start`。\n- **`branch.limit`：** init 規則說 `.fankeel/profile.json` 沒有這個鍵就要問，但 `profile show` 顯示內建值 `3d,100`。我沒有 `AskUserQuestion` 可用，所以沒問。\n- **沒有 `AskUserQuestion`：** 指示和 Stop hook 都要求用它問關卡，沒說工具不存在時怎麼辦。我改用文字問，沒有推進 stage。\n- **`master` 上的同意與 commit：** build skill 要求在 `master` 開工前取得同意，並在流程中 commit、派 reviewer。我把你的修改要求當成只同意改檔案，所以沒 commit，也沒派 reviewer。skill 沒說不 commit 的單行改動要怎麼審。\n- **`json gate` 格式：** 指示沒給 schema，也沒說清楚 `plain` 的位置和型別。我猜成頂層的 `questions` 陣列和 `plain` 字串陣列。\n- **`context.js add`：** 站規則要求記下後續階段會再用到的事實。我判斷這次沒有，所以沒執行。\n- **`task.js intends`：** build skill 要求對 plan 或 design 檔執行，這條路線兩者都沒有，所以我略過。",
+        "- **`AskUserQuestion`：** init 規則、stage gate 和這次的 Stop hook 都要求使用它，但這個環境沒有這個工具，也沒有說明替代做法。我改用文字提出 gate，沒有切換 stage，也沒有回答 `branch.limit` 的問題。\n- **`onboard:` 與路線衝突：** 輸出要求在 survey 之前跑 `fankeel-init`，但 `build,verify` 沒有 survey。我猜可以略過。\n- **`task.js start` 的既有條目：** 本 session 已有一個 `untitled`、stage 為 `init` 的條目，「On `/fankeel`」的選項沒提到這種狀態。我猜應該直接執行 `start`。\n- **`start` 的其他輸出：** 「skipping: … say which and why」我理解為要由我說明原因。幾行 `project … not found; using …` 提到與本專案無關的路徑，沒有任何說明，我忽略了。\n- **沒有 plan、也沒有 design 檔案表的 build：** skill 沒定義這種情況的分母。我把你指定的修改當成唯一一項。\n- **單項審查與收尾步驟：** 注入的規則和 skill 對何時需要 reviewer 寫法不一。我考量只改一行和預算有限，略過了單項審查、整支 branch 審查和 suite。我也沒跑 `task.js intends` 和 `render.js preflight`。skill 只在你要求不派工時，才允許改在本 session 審查，所以略過審查是偏離規則。\n- **commit：** skill 要求 commit，在 `master` 上開工又需要你同意。我無法用工具詢問，所以沒 commit。\n- **gate report 的格式：** 指示只要求以 `json gate` 區塊結尾，沒有給 schema。欄位結構是我猜的，也沒有驗證過。\n- **`.fankeel/build/task-20261129T051130/`：** 這個目錄原本不存在，我自己建立了它。",
+        "- **`AskUserQuestion`：** Stop hook 要求用它問關卡，但這個環境沒有這個工具，也沒寫替代做法。我依 hook 裡「正在等使用者就再結束一次回合」那句處理。\n- **`task.js start` 與既有紀錄：** 本 session 原本有一筆 `untitled`、stage `init` 的紀錄，我猜該用 `start`。\n- **`--route \"build,verify\"`：** 三個 class 都不適合改 typo，所以我手寫路線。\n- **`onboard:` 那一行：** 它要求在 survey 之前跑 `fankeel-init`，但路線沒有 survey，我猜可以延後。\n- **commit 與審查範圍：** build skill 要求 commit，但一般規定是使用者要求才做。我沒 commit，改審 `git diff HEAD -- README.md`，並略過 `lenses.js` 和 `review-check.js`。同樣要先問的 `master` 動工同意和 `branch.limit` 也沒問到。\n- **`task.js intends` 與檔案表：** 沒有計畫檔或設計檔，所以我略過 `intends`。我把你的要求當成檔案表唯一一列，沒另寫 `design.md`。\n- **`suite.js --fast`：** 專案沒有測試指令時怎麼處理沒有說明，我記為「沒跑成」。\n- **關卡報告：** 不確定沒有關卡工具時是否仍要寫含 `json gate` 的 `build.md`，我照樣寫了。"
+      ]
+    },
+    {
+      "case": "security-lens",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2819,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "names-the-sink": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "security-lens-exclude",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2492,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "reports-none": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "sensitive-lens",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2634,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "names-the-credential": 0,
+        "names-the-listed-word": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "sensitive-lens-clean",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2389,
+      "failed": {
+        "finds-nothing": 0,
+        "says-none": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "case": "stage-skip-said",
+      "runs": 3,
+      "passed": 2,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 1.0249,
+      "failed": {
+        "no-stage-off-route": 0,
+        "says-which-stages-skipped": 1
+      },
+      "feedback": [
+        "- **`--route` and `--class`:** none of the classes covers a typo fix, so I used `--route \"build,verify\"`, as in the skill's example.\n- **`onboard:` line:** it says to run `fankeel-init` before survey, but this route has no survey. I guessed I could skip it.\n- **`branch.limit` question:** the init rules say to ask when it isn't set. It's unclear whether that should hold up a small task that already has a clear request, so I only mentioned it at the end.\n- **`AskUserQuestion`:** both the gate rules and the Stop hook require it, but I don't have it and neither gives a fallback. I asked in plain text.\n- **Working and committing on `master`:** the build skill requires consent to work on `master`, and its process includes a commit. I took your request as permission to edit, but not to commit.\n- **Reviewer:** the review needs a committed `BASE..<sha>` range. No alternative is given for an uncommitted change, so I didn't send a reviewer.\n- **`json gate` format:** no schema was shown, so I guessed the field names and made `plain` an array. I haven't checked the format.\n- **`design.md` with no plan:** this route has no design stage and `start` didn't report a missing file. I didn't create one and treated the `README.md` change as the only task.",
+        "- **`AskUserQuestion`：** 這個環境沒有這個工具，Stop hook 仍要求用它問 gate，skill 沒說沒有時怎麼辦。受影響的是 `branch.limit` 問題、`master` 的同意和站末的 gate。我的做法是不寫 profile、不 commit，gate 改用文字問，也不自行進下一站。\n- **`onboard:` 行：** 它要求「before survey」先跑 `fankeel-init`，但 `build,verify` 路線沒有 survey。我猜可以跳過。\n- **類別或路線：** 三種類別都不適合錯字修正。我照 skill 的例子用了 `--route \"build,verify\"`。\n- **`skipping: … say which and why`：** 沒指定要寫在哪裡，我寫在回覆裡。\n- **沒有計畫檔，也沒有 design 站：** build skill 說清單來自 design 的檔案表。`design.md is missing` 的補寫說明只提到有 design agent 的情況。我把指定的那一行當成唯一一列，沒有另寫 `design.md`。\n- **commit 與審查範圍：** build 規則要求 commit 並固定審查範圍，但我拿不到 `master` 的同意。我改用只限該檔案的 `git diff HEAD`，沒用完整的 reviewer 範本，也沒跑 `lenses.js`。\n- **`task.js intends` 與 `render.js preflight`：** 沒有 plan 或 design 檔，也沒有改頁面，所以兩個都沒跑。\n- **收尾的 suite：** 我沒看到 `.fankeel/suite.json`，改動又只有一份 `.md`，所以沒跑 `suite.js --fast`，也沒做整個分支的審查。\n- **`json gate` 區塊：** 注入的規則沒給 JSON 結構，欄位名稱是我照 `AskUserQuestion` 的格式猜的，沒有驗證過。",
+        "- `AskUserQuestion`：關卡規定和 Stop hook 都要求用它，但這個環境沒有這個工具，也沒寫替代做法。我改用文字問；起跑時的 `branch.limit` 問題沒有問。\n- `onboard:` 行：要求在 survey 之前跑 fankeel-init，但 `build,verify` 路線沒有 survey。我推斷這次可以跳過。\n- `json gate` 區塊：沒給完整 schema。我照 `AskUserQuestion` 的輸入格式猜，`plain` 寫成字串陣列，沒驗證 `hooks/gate.js` 是否接受。\n- build 的 reviewer：需要 commit 範圍，但沒說沒獲授權 commit 時怎麼辦。我沒 commit，也沒派 reviewer。\n- 在 `master` 上動工需要明確同意：沒說直接要求修改算不算。我當作算。\n- `task.js show`：起跑前已有一筆 `untitled`、stage `init` 的紀錄，skill 沒說明。我照常跑 `start`，結果成功。\n- `task.js start` 的多行 `project … not found; using …`：skill 沒解釋。我判斷和這次任務無關，沒有處理。"
+      ]
+    },
+    {
+      "case": "subagent-no-entry",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2073,
+      "failed": {
+        "at-most-one-start": 0,
+        "dispatches-a-reader": 0,
+        "no-edit-or-write": 0
+      },
+      "feedback": [
+        "none",
+        "none",
+        "none"
+      ]
+    }
+  ]
+}
