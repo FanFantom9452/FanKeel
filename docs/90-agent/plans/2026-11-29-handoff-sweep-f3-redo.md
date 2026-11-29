@@ -35,7 +35,7 @@ last_verified: 2026-11-29
 **Components:** none
 **Flows:** none
 **Files:**
-- Modify: `lib/redocount.js` — 新檔：`redoCount(root, data)`
+- Create: `lib/redocount.js` — 新檔：`redoCount(root, data)`
 - Test: `tests/redocount.test.js`
 - Read: `lib/gates.js` — `gatesFrom(entries, moves, answerOf)` 與 `outcomeOf` 把 `Stay in …` 標成 `'stay'`
 - Read: `lib/replay.js` — `answerOf`，hooks/leave.js:162 傳給 `gatesFrom` 的同一個

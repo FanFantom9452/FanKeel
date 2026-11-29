@@ -23,7 +23,7 @@ last_verified: 2026-11-29
 - 舊卡不回寫；`lib/gatepage.js` `parseCardMd` 略過第一個 `##` 之前的行（docs/90-agent/reference/task-card.md:42；共用介面 `parseCardMd` 列，I 不改這點），所以卡頭可以改，但 `# 任務卡：<task>` 與 `總耗時：<span>　拆出任務：<n> 個` 兩行字不動（lib/gatepage.js:176、:184 與 tests/card-md.test.js:66、:73 靠它們）。
 - 介面形狀照索引 `## 共用介面`，字一個不改：
   - 卡頭：標題下第一行 `狀態：已收尾` | `狀態：停在 <stage>` | `狀態：收尾沒記錄`；不是已收尾時下一行 `停下原因：<downReason 或 沒寫原因>`，再下一行 `最後一題：<header>→<picked>`。
-  - `## 做到了沒`：每列 `- R<n>｜<有實跑|只有 commit|沒做|劃掉>｜<承諾原文>｜<證據路徑或 sha 或劃掉原因>`；沒有 R 時整節一行 `這個任務沒有列出承諾`。
+  - `## 做到了沒`：每列 `- R<n>｜<有實跑|只有 commit|沒做|劃掉>｜<承諾原文>｜<證據路徑或 sha 或劃掉原因>`；證據路徑一律 repo 相對（例 `docs/90-agent/records/task-<stamp>/verify.md`），sha 是 9 碼，從 `Covers:` 推得的加 ` (Covers)`；沒有 R 時整節一行 `這個任務沒有列出承諾`。
   - `## 還欠`：每列 `- <你|agent>｜<內容>｜<連結>`，連結只用四種——TODO id、`gate`（或以「關卡」結尾的字）、`[字](#/…)`、repo 相對檔案路徑——沒有就寫 `無`；沒有時一行 `沒有還欠`。
   - 設計重來：各站表下、收尾距離旁一行 `設計重來：<n> 次（<停留|退回>）`；`redoCount` 回 null 時不印。
 - 取用他組，全部是共用介面表上的列：`downReason`、`downAt`、`record.js` 寫卡時機（F1）；`lib/redocount.js` `redoCount`（F3）；`dirFor`、`answeredOf`、`handoffPath`（N）；`reqsOf`（B）；`threadOf`（J2）；`parseCardMd`（I）；`tests/down-card.test.js 卡頭斷言`（F1，兩種卡頭都收）。F1、F3 還沒落地時本組照樣能跑：`downReason` 沒有就印「沒寫原因」，`require('./redocount.js')` 失敗就當 null。
@@ -37,6 +37,7 @@ last_verified: 2026-11-29
 - build 目錄的 design.md 可能是第 2 圈以後的 `design-2.md` — Task 2 — `newestReport` 照 lib/thread.js:33-49 `handoffOf` 的規則取最大 lap。
 - 對話紀錄檔可能已被刪（F3 計畫 Risks 第 2 條：task-20261129T022603 的 transcript 已不在）— Task 1 — `askedOf` 在 `usage.entriesOf` 回 null 時回 `[]`，決定節退回現有的 answer 檔＋`d.gates`。
 - `handoffPath(root, d, 'land')` 對沒有 `started` 的 entry 回 null — Task 1 — `statusOf` 包 try，讀不到就當 land.md 不存在。
+- 有實跑的證據路徑指向 records 目錄（`docs.bucketFor(gitDir, 'records').rel` + `/task-<stamp>/`，與 scripts/record.js:172-174 `recordsRel`、:776 `slug` 同一套），但 `fileClosing` 現在只把 land.md、land 的回答、context.md、card.md 複製進去（scripts/record.js:774），verify 報告不在那裡 — Task 2 — 本組照共用介面寫 records 的 repo 相對路徑，不改 scripts/record.js（不在本組 owns）；verify 報告要不要一起歸檔留給 land 時決定，在那之前這個路徑可能點不開。
 
 ## Task 1: 卡頭狀態、design 的回答、設計重來
 
@@ -48,6 +49,7 @@ R9 的卡頭、R14 的「決定節補進 design 站的回答」、以及 F3 數�
 **Files:**
 - Modify: `lib/taskcard.js` — 新增 `askedOf`、`statusOf`、`redoOf`；`decisionsOf` 多收 `asked`；`cardInputs` 用 `status`／`redo`／`session` 取代 `landed`，各站表終點沒有 land 時取 `downAt`；`cardMd` 卡頭與設計重來行
 - Test: `tests/task-card-schema.test.js` — 換掉 `landed` 兩案，加卡頭、design 回答、設計重來各案
+- Test: `tests/card-route-e2e.test.js` — :119 的 `/land: not recorded/` 改成兩種卡頭都收（同共用介面 `tests/down-card.test.js 卡頭斷言` 的寫法）
 - Read: `lib/gates.js` — `gatesFrom(entries, moves, answerOf)` 每列 `{ at, stage, header, question, labels, descriptions, picked, outcome }`（:63-118）
 - Read: `lib/usage.js` — `entriesOf(file)` 讀不到回 null（:449-466）
 - Read: `lib/replay.js` — `answerOf(a)`（:68-71）
@@ -165,6 +167,12 @@ test('設計重來 prints under the 各站 table only when redo is set', () => {
     assert.doesNotMatch(cardMd(INPUT), /設計重來/);
     assert.doesNotMatch(cardMd(Object.assign({}, INPUT, { redo: null })), /設計重來/);
 });
+```
+
+在 `tests/card-route-e2e.test.js`，把 :119 換成——第 6 步拿掉 `land: not recorded` 行，沒 land 的卡改印 `狀態：收尾沒記錄`：
+
+```js
+    assert.match(fs.readFileSync(path.join(dir, 'docs', 'records', stamp, 'card.md'), 'utf8'), /^(land: not recorded|狀態：收尾沒記錄)$/m);
 ```
 
 3. 跑它，看它紅。
@@ -300,12 +308,12 @@ function redoOf(root, d) {
 7. 跑它，看它綠；tests/down-card.test.js 由 F1 改成兩種卡頭都收（共用介面 `tests/down-card.test.js 卡頭斷言`），一起跑。
 
 ```sh
-node --test tests/task-card-schema.test.js tests/card-md.test.js tests/taskcard-gap.test.js tests/taskcard-worktree.test.js tests/down-card.test.js
+node --test tests/task-card-schema.test.js tests/card-md.test.js tests/taskcard-gap.test.js tests/taskcard-worktree.test.js tests/down-card.test.js tests/card-route-e2e.test.js
 ```
 
-Expected: 五檔全綠。down-card 的 :54、:84 若還是只收 `land: not recorded`，是 F1 還沒落地：停下回報，不改那個檔。
+Expected: 六檔全綠。down-card 的 :54、:84 若還是只收 `land: not recorded`，是 F1 還沒落地：停下回報，不改那個檔。
 
-8. Commit。
+8. Commit（含 `lib/taskcard.js`、`tests/task-card-schema.test.js`、`tests/card-route-e2e.test.js`）。
 
 ```sh
 node scripts/commit.js --req R9,R14 -m "feat: card head says 狀態, 停下原因 and 最後一題; design answers and 設計重來 on the card"
@@ -319,16 +327,19 @@ R10、R11，以及 R14 的 SECTIONS／schema 頁／users.md 三處，與 tests/c
 **Components:** none
 **Flows:** none
 **Files:**
-- Modify: `lib/taskcard.js` — 新增 `newestReport`、`trailedOf`、`promiseRows`、`promisesOf`、`owedLink`、`owedOf`；`SECTIONS` 加兩列、Commit 改 folded、`WHEN` 改；`cardInputs` 加 `promises`；`cardMd` 印兩節；`module.exports` 加 `promiseRows`、`owedOf`、`owedLink`
+- Modify: `lib/taskcard.js` — 新增 `newestReport`、`trailedOf`、`promiseRows`、`evidencePath`、`promisesOf`、`owedLink`、`owedOf`；`SECTIONS` 加兩列、Commit 改 folded、`WHEN` 改；`cardInputs` 加 `promises`、`todos`；`cardMd` 印兩節；`module.exports` 加 `promiseRows`、`evidencePath`、`owedOf`、`owedLink`
 - Modify: `docs/90-agent/reference/task-card.md` — 表加兩列、Commit 改 folded、when 欄、卡頭段、刪「在等 land-23」
 - Modify: `docs/02-architecture/users.md` — `## Jobs` 加第四件「事後確認」，`## Success` 加一列
 - Test: `tests/task-card-promises.test.js`
 - Test: `tests/card-md.test.js` — :68 的標題列加兩節
 - Read: `tests/users-doc-scale.test.js` — :25-26 要 `## Jobs` 恰好三個 `^\d+\. ` 列，所以第四件寫成清單項，不編號
+- Read: `lib/docs.js` — `bucketFor(projectRoot, 'records') → { rel, declared, row }`（:274-280），scripts/record.js:172-174 `recordsRel` 用它定 records 目錄
+- Read: `scripts/record.js` — `fileClosing` 以 `handoff.dirFor` 的目錄名 `task-<stamp>` 當 records 下的 slug（:769、:776），`cardInputs` 的 `gitDir` 就是它的 `projectRoot`（:773）
+- Read: `lib/registry.js` — `todosOf(data)` 回 entry `todo` 裡的字串陣列，沒有回 `[]`（:1462-1464、:1069-1072）；`todo` 是 `task.js start --todo` 記下這個任務要關的 TODO id（scripts/task.js:227-235、:706）
 
 **Interfaces:**
 - Consumes: Task 1 的 `c.status: { state, stage, reason, last }`、`c.session: string`；共用介面 `dirFor(root, data)`（N；回 `<base>/.fankeel/build/task-<stamp>`，lib/handoff.js:85-91）；`reqsOf(specText) → [{ id, text, section, struck }]`（B；lib/plantasks.js:715-740，只讀 `## N.` 段落下的 `- R<n>`／`- ~~R<n> …~~`）；`threadOf(root, stamp) → { state, reqs: [{ id, text, commits: [{ sha, subject }], evidence: [{ claim, proof }] }] }`（J2，形狀不變；lib/thread.js:246-308，劃掉的 R 不在裡面，commit 依 trailer、否則依 Covers 歸屬 :276，trailer 格式 `FORMAT` :179，git 跑不起來時丟 :210）；`record.js` 寫卡時機（F1，schema 頁的 `## When a card is written` 照它寫）
-- Produces: `promiseRows(reqs, why, byId, verify, trailed) → [{ id: string, state: '有實跑' | '只有 commit' | '沒做' | '劃掉', text: string, proof: string }]`（`trailed`：有 `Fankeel-Req` trailer 的 sha 的 Set）；`owedLink(s) → s | '無'`；`owedOf(c) → [{ who: '你' | 'agent', what: string, link: string }]`；`cardInputs(...)` 回傳多了 `promises: Array<上面那列> | { error: string }`；card.md 多 `## 做到了沒`、`## 還欠` 兩節，形狀見共用介面 `card.md ## 做到了沒`、`card.md ## 還欠`。
+- Produces: `promiseRows(reqs, why, byId, verify, trailed) → [{ id: string, state: '有實跑' | '只有 commit' | '沒做' | '劃掉', text: string, proof: string }]`（`verify`：verify 報告的 repo 相對路徑或 null；`trailed`：有 `Fankeel-Req` trailer 的 sha 的 Set）；`evidencePath(gitDir, data, report) → '<records>/task-<stamp>/<report>' | null`；`owedLink(s) → s | '無'`；`owedOf(c) → [{ who: '你' | 'agent', what: string, link: string }]`（`c.todos` 第一個 owedLink 收的 TODO id 當沒有關卡連結的列的連結）；`cardInputs(...)` 回傳多了 `promises: Array<上面那列> | { error: string }`、`todos: string[]`；card.md 多 `## 做到了沒`、`## 還欠` 兩節，形狀見共用介面 `card.md ## 做到了沒`、`card.md ## 還欠`。
 
 **Dispatch:** implementer, sonnet — 計畫帶了全部程式碼，照抄加測試。
 
@@ -344,7 +355,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const tmp = require('./tmp.js');
 const { dirFor } = require('../lib/handoff.js');
-const { SECTIONS, cardMd, cardInputs, promiseRows, owedOf, owedLink } = require('../lib/taskcard.js');
+const { SECTIONS, cardMd, cardInputs, promiseRows, evidencePath, owedOf, owedLink } = require('../lib/taskcard.js');
 
 const REQS = [
     { id: 'R1', text: '推播失敗要重試三次', struck: false },
@@ -359,16 +370,26 @@ const BY_ID = new Map([
 const WHY = new Map([['R3', '使用者在 design 關卡選了保留中文']]);
 const TRAILED = new Set(['fed9876abc5432']);
 const BASE = { task: '對帳', ask: '照做', tasks: 1, decisions: [], rows: [], intercepts: { total: 0, byRule: [] }, commits: [], files: [] };
+// 共用介面 `card.md ## 做到了沒`: the proof of 有實跑 is repo-relative, under the records directory of the task.
+const VERIFY = 'docs/90-agent/records/task-20261129T010000/verify-2.md';
 
 test('promiseRows: 有實跑 links the verify report, 只有 commit gives the sha, 劃掉 its reason, the rest 沒做', () => {
-    assert.deepEqual(promiseRows(REQS, WHY, BY_ID, 'verify-2.md', TRAILED), [
-        { id: 'R1', state: '有實跑', text: '推播失敗要重試三次', proof: 'verify-2.md' },
+    assert.deepEqual(promiseRows(REQS, WHY, BY_ID, VERIFY, TRAILED), [
+        { id: 'R1', state: '有實跑', text: '推播失敗要重試三次', proof: VERIFY },
         { id: 'R2', state: '只有 commit', text: '失敗寫進紀錄', proof: 'fed9876ab' },
         { id: 'R3', state: '劃掉', text: '改用英文表頭', proof: '使用者在 design 關卡選了保留中文' },
         { id: 'R4', state: '沒做', text: '手機也看得到', proof: '無' },
     ]);
     assert.equal(promiseRows(REQS, WHY, BY_ID, null, TRAILED)[0].proof, 'tests/push.test.js 3 pass', 'no verify report: the evidence row itself');
     assert.equal(promiseRows([{ id: 'R9', text: 'x', struck: true }], new Map(), new Map(), null, new Set())[0].proof, '沒寫原因');
+});
+
+test('R10: evidencePath names the verify report under the records bucket\'s task-<stamp>, repo-relative', () => {
+    const dir = tmp('fankeel-card-promises-');
+    const data = { started: '2026-11-29T01:00:00.000Z' };
+    assert.match(evidencePath(dir, data, 'verify-2.md'), /^docs\/(?:90-agent\/)?records\/task-20261129T010000\/verify-2\.md$/);
+    assert.equal(evidencePath(dir, data, null), null, 'no verify report filed');
+    assert.equal(evidencePath(dir, {}, 'verify.md'), null, 'no started: no stamp');
 });
 
 test('R10: a commit that reached the promise only by its task\'s Covers line says so', () => {
@@ -379,13 +400,13 @@ test('R10: a commit that reached the promise only by its task\'s Covers line say
 
 test('cardMd: 做到了沒 rows in the 共用介面 shape, then 還欠 by who', () => {
     const c = Object.assign({}, BASE, {
-        promises: promiseRows(REQS, WHY, BY_ID, 'verify-2.md', TRAILED),
+        promises: promiseRows(REQS, WHY, BY_ID, VERIFY, TRAILED),
         status: { state: 'stopped', stage: 'verify', reason: '等實機驗收', last: { header: 'verify', picked: 'Stay in Verify' } },
         session: 'aaaaaaaa-1111-2222',
         rows: [{ stage: 'verify', date: '2026-11-29', minutes: 3, cost: '—', report: 'verify.md', filed: false }],
     });
     const text = cardMd(c);
-    assert.match(text, /^## 做到了沒\n\n- R1｜有實跑｜推播失敗要重試三次｜verify-2\.md\n- R2｜只有 commit｜失敗寫進紀錄｜fed9876ab\n- R3｜劃掉｜改用英文表頭｜使用者在 design 關卡選了保留中文\n- R4｜沒做｜手機也看得到｜無\n\n## 還欠\n/m);
+    assert.match(text, /^## 做到了沒\n\n- R1｜有實跑｜推播失敗要重試三次｜docs\/90-agent\/records\/task-20261129T010000\/verify-2\.md\n- R2｜只有 commit｜失敗寫進紀錄｜fed9876ab\n- R3｜劃掉｜改用英文表頭｜使用者在 design 關卡選了保留中文\n- R4｜沒做｜手機也看得到｜無\n\n## 還欠\n/m);
     const owed = text.split('\n## 還欠\n\n')[1].split('\n\n')[0].split('\n');
     assert.deepEqual(owed, [
         '- agent｜R2 只有 commit，補一次實跑：失敗寫進紀錄｜無',
@@ -415,6 +436,20 @@ test('R11: every link owedOf gives is one of the four forms or 無', () => {
     assert.ok(links.length >= 3);
     for (const l of links) assert.ok(l === '無' || owedLink(l) === l, l);
     assert.equal(owedOf(Object.assign({}, c, { session: '' })).filter((o) => o.who === '你').every((o) => o.link === '無'), true, 'no session: no gate link');
+});
+
+test('R11: a task that closes a TODO links it on every row no gate link covers', () => {
+    const c = Object.assign({}, BASE, {
+        promises: promiseRows(REQS, WHY, BY_ID, null, TRAILED),
+        status: { state: 'landed', stage: 'land', reason: null, last: null }, session: 'aaaaaaaa-1111',
+        todos: ['not an id', 'inject-8', 'pane-38'],
+        rows: [{ stage: 'verify', date: '2026-11-29', minutes: 3, cost: '—', report: 'verify.md', filed: false }],
+    });
+    assert.deepEqual(owedOf(c).map((o) => o.who + '｜' + o.link), ['agent｜inject-8', '你｜inject-8', 'agent｜inject-8'], 'landed: no gate, the first TODO id');
+    const open = Object.assign({}, c, { status: { state: 'stopped', stage: 'verify', reason: null, last: null } });
+    assert.deepEqual(owedOf(open).map((o) => o.link), ['inject-8', '[關卡](#/work/aaaaaaaa/gate)', 'inject-8', '[關卡](#/work/aaaaaaaa/gate)'], 'open: 你 goes to the gate, agent to the TODO');
+    assert.ok(cardMd(open).includes('- agent｜R2 只有 commit，補一次實跑：失敗寫進紀錄｜inject-8'));
+    assert.equal(owedOf(Object.assign({}, c, { todos: ['not an id'] })).every((o) => o.link === '無'), true, 'no id that owedLink keeps: 無');
 });
 
 test('owedOf: a landed task owes nothing for its stop, and gives no gate link', () => {
@@ -453,6 +488,8 @@ test('cardInputs: design.md in the build directory gives the rows; a struck one 
         { id: 'R3', state: '劃掉', text: '改用英文表頭', proof: '使用者說不做' },
     ], 'the newest lap, design-2.md');
     assert.deepEqual(cardInputs(tmp('fankeel-card-promises-'), dir, 'aaaaaaaa-1111', data, () => '').promises, [], 'no design.md: no rows');
+    assert.deepEqual(got.todos, [], 'no todo on the entry');
+    assert.deepEqual(cardInputs(dir, dir, 'aaaaaaaa-1111', Object.assign({}, data, { todo: ['inject-8', ' '] }), () => '').todos, ['inject-8'], 'registry.todosOf');
 });
 
 test('R14: SECTIONS puts 做到了沒 and 還欠 after 要求, both default; Commit is folded', () => {
@@ -567,10 +604,21 @@ function promiseRows(reqs, why, byId, verify, trailed) {
 // `- ~~R3 改用英文表頭~~ — 使用者說不做`: the id and what follows the dash.
 const STRUCK_WHY = /^-\s+~~(R\d+)\s.*?~~\s*[—-]+\s*(\S.*)$/;
 
+// R10 (共用介面 `card.md ## 做到了沒`): the verify report as a repo-relative path, where the card files it —
+// the records bucket (scripts/record.js recordsRel: docs.bucketFor(projectRoot, 'records').rel) and the
+// task-<stamp> slug fileClosing gives it. gitDir is fileClosing's projectRoot. null with no report or no stamp.
+function evidencePath(gitDir, d, report) {
+    const stamp = stampOf(d);
+    if (!stamp || !report) return null;
+    let rel;
+    try { rel = docs.bucketFor(gitDir, 'records').rel; } catch (e) { return null; }
+    return String(rel).replace(/\\/g, '/').replace(/\/+$/, '') + '/task-' + stamp + '/' + report;
+}
+
 // R10's input: design.md's R bullets from the task's build directory, joined to lib/thread.js. [] when there is
 // no design.md or it has no R bullet; { error } when the thread cannot be read (git did not run), so a promise is
 // never printed 沒做 for want of a git call.
-function promisesOf(root, d, rows) {
+function promisesOf(root, gitDir, d, rows) {
     let dir = null;
     try { dir = handoff.dirFor(root, d); } catch (e) { dir = null; }
     const text = dir ? newestReport(dir, 'design') : null;
@@ -591,8 +639,8 @@ function promisesOf(root, d, rows) {
         const shas = [...new Set([...byId.values()].flatMap((r) => (r.commits || []).map((c) => c.sha)).filter(Boolean))];
         trailed = trailedOf(base, shas);
     } catch (e) { return { error: flat(e && e.message) || 'thread unreadable' }; }
-    const verify = rows.filter((r) => r.stage === 'verify' && r.filed === true).map((r) => r.report).pop() || null;
-    return promiseRows(reqs, why, byId, verify, trailed);
+    const report = rows.filter((r) => r.stage === 'verify' && r.filed === true).map((r) => r.report).pop() || null;
+    return promiseRows(reqs, why, byId, evidencePath(gitDir, d, report), trailed);
 }
 
 // R11: a 還欠 link is one of four forms (索引 共用介面): a TODO id, `gate` or words ending 關卡,
@@ -609,19 +657,23 @@ function owedLink(s) {
 
 // R11: what is still owed, and who moves next. A promise only committed: agent runs it. One not done: you
 // decide to do it or strike it. A report not written: agent. A task that did not land: you, at its gate.
+// R11's TODO link: c.todos is the registry's `todo` (task.js start --todo), the entries this task closes, so what
+// it still owes is theirs; the first id owedLink keeps goes on every row with no gate link, else 無.
 const OWED_TEXT = 40;
 const clipped = (s) => (s.length > OWED_TEXT ? s.slice(0, OWED_TEXT) + '…' : s);
 function owedOf(c) {
     const s = c.status || null;
     const open = Boolean(s && s.state !== 'landed');
     const gate = owedLink(open && typeof c.session === 'string' && c.session ? '[關卡](#/work/' + c.session.slice(0, 8) + '/gate)' : null);
+    const todo = owedLink((Array.isArray(c.todos) ? c.todos : []).find((t) => owedLink(t) === t) || null);
+    const mine = gate !== '無' ? gate : todo;
     const out = [];
     for (const p of Array.isArray(c.promises) ? c.promises : []) {
-        if (p.state === '只有 commit') out.push({ who: 'agent', what: p.id + ' 只有 commit，補一次實跑：' + clipped(flat(p.text)), link: '無' });
-        else if (p.state === '沒做') out.push({ who: '你', what: p.id + ' 沒做，決定要做還是劃掉：' + clipped(flat(p.text)), link: gate });
+        if (p.state === '只有 commit') out.push({ who: 'agent', what: p.id + ' 只有 commit，補一次實跑：' + clipped(flat(p.text)), link: todo });
+        else if (p.state === '沒做') out.push({ who: '你', what: p.id + ' 沒做，決定要做還是劃掉：' + clipped(flat(p.text)), link: mine });
     }
     for (const r of Array.isArray(c.rows) ? c.rows : []) {
-        if (r.filed === false && !r.pathError) out.push({ who: 'agent', what: r.report + ' 還沒寫', link: '無' });
+        if (r.filed === false && !r.pathError) out.push({ who: 'agent', what: r.report + ' 還沒寫', link: todo });
     }
     if (open) {
         const where = s.state === 'unrecorded' ? '收尾沒記錄' : '停在 ' + (flat(s.stage) || '無');
@@ -637,10 +689,12 @@ function owedOf(c) {
     const rows = filedRows(root, d, stageRows(d, end));
 ```
 
-並把 `lib/taskcard.js` 回傳物件裡那一列換成 `rows,`，再在 `rows,` 下一行加：
+並把 `lib/taskcard.js` 回傳物件裡那一列換成 `rows,`，再在 `rows,` 下一行加（`registry` 已在檔頭 require，lib/taskcard.js:8）：
 
 ```js
-        promises: promisesOf(root, d, rows),
+        promises: promisesOf(root, gitDir, d, rows),
+        // R11: the TODO ids the task closes, for 還欠's links.
+        todos: registry.todosOf(d),
 ```
 
 7. 在 `lib/taskcard.js` `cardMd`：把 `out.push('## 要求', '', flat(c.ask) || none, '', '## 決定', '');` 換成：
@@ -662,7 +716,7 @@ function owedOf(c) {
 並把 `lib/taskcard.js` 最末的 `module.exports` 換成：
 
 ```js
-module.exports = { cardOf, linesOf, find, cardFor, settled, persist, stageRows, cardInputs, cardMd, blocksFor, SECTIONS, promiseRows, owedOf, owedLink };
+module.exports = { cardOf, linesOf, find, cardFor, settled, persist, stageRows, cardInputs, cardMd, blocksFor, SECTIONS, promiseRows, evidencePath, owedOf, owedLink };
 ```
 
 8. 改 schema 頁。在 `docs/90-agent/reference/task-card.md`，把 `## When a card is written` 到檔尾（:15-46）整段換成：
@@ -699,9 +753,9 @@ Under the `## 各站` table, beside `收尾距離`, `設計重來：<n> 次（�
 | `## Commit` | git log by the Fankeel-Task trailer | task.js land; land.js clean; task.js down | yes | folded |
 | `## 檔案` | git log --name-only by the same trailer | task.js land; land.js clean; task.js down | yes | folded |
 
-`## 做到了沒` has one row per `- R<n>` of the task's design.md, `- R<n>｜<state>｜<promise>｜<proof>`. The state is 有實跑 when a verify evidence table (`| R | 主張 | 證據 |`) names the id, and the proof is that verify report; 只有 commit when only a commit reaches it, and the proof is its sha — `<sha9>` when the commit's `Fankeel-Req` trailer names the id, `<sha9> (Covers)` when the commit has no trailer and reached the id through its task's `**Covers:**` line; 劃掉 for `- ~~R<n> …~~ — <why>`, with the why; else 沒做. A design with no `R` bullet prints `這個任務沒有列出承諾`. Commit moved behind the fold: a commit shows the code changed, not that the promise was met.
+`## 做到了沒` has one row per `- R<n>` of the task's design.md, `- R<n>｜<state>｜<promise>｜<proof>`. The state is 有實跑 when a verify evidence table (`| R | 主張 | 證據 |`) names the id, and the proof is that verify report's repo-relative path in the records directory, `<records>/task-<stamp>/verify-<n>.md`; 只有 commit when only a commit reaches it, and the proof is its sha — `<sha9>` when the commit's `Fankeel-Req` trailer names the id, `<sha9> (Covers)` when the commit has no trailer and reached the id through its task's `**Covers:**` line; 劃掉 for `- ~~R<n> …~~ — <why>`, with the why; else 沒做. A design with no `R` bullet prints `這個任務沒有列出承諾`. Commit moved behind the fold: a commit shows the code changed, not that the promise was met.
 
-`## 還欠` has one row per thing still owed, `- <你|agent>｜<what>｜<link>`: a promise only committed (agent), one not done (你, to do or strike), a stage report not written (agent), and the stop of a task that did not land (你, linked to `[關卡](#/work/<id8>/gate)`). A link is one of four forms — a TODO id, `gate` or words ending in 關卡, `[text](#/…)`, a repo-relative file path — else `無`. With none it prints `沒有還欠`.
+`## 還欠` has one row per thing still owed, `- <你|agent>｜<what>｜<link>`: a promise only committed (agent), one not done (你, to do or strike), a stage report not written (agent), and the stop of a task that did not land (你, linked to `[關卡](#/work/<id8>/gate)`). A row with no gate link takes the first TODO id the task closes (the registry's `todo`, from `task.js start --todo`). A link is one of four forms — a TODO id, `gate` or words ending in 關卡, `[text](#/…)`, a repo-relative file path — else `無`. With none it prints `沒有還欠`.
 
 ## Old cards
 

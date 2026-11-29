@@ -39,7 +39,7 @@ task: task-20261129T142248
 **Components:** none
 **Files:**
 - Modify: `scripts/todo.js` — `FLAGS` gets `ran`, `user`; `evidenceRefusal()` before `todo.close`; `attachEvidence()` after it; `EVIDENCE_HEADING`; usage comment and `USAGE` text; exports
-- Modify: `docs/90-agent/reference/todo.md` — the `done` bullet under `## Opening, listing and closing one`
+- Modify: `docs/90-agent/reference/todo.md` — the `record.js write` bullet (todo.md:171), after the sentence ending "land stops there and shows the user those lines." (:181)
 - Read: `lib/todolint.js` — `sections(text).accept[].kind`, `acceptHash`
 - Read: `lib/todo.js` — `parse`, `serialize`, `folderOf`, `isoDay`, `close`
 - Test: `tests/todo-done-evidence.test.js`

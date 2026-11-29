@@ -19,7 +19,7 @@ last_verified: 2026-11-29
 - `skills/fankeel-design/mockup.md:1-9`: a step file opens with `status: current`, `last_verified:`, `source_of_truth:` frontmatter, a `# ` title and one scope line naming [SKILL.md](SKILL.md). A `#` after a space in a YAML value starts a comment, so `source_of_truth:` names the section in words, not as `## …`.
 - `docs/90-agent/reports/2026-11-04-skill-slim-eval-before.md:8`: the measure is `node scripts/eval.js evals/<case> --model sonnet --runs 1 --max-budget-usd 1`, 14 cases. `--all --runs 1 --max-budget-usd 1` (`scripts/eval.js:308-326`) runs exactly that per case and writes one `--summary` JSON; `--all` exits 1 whenever any grader fails (7 of 14 failed on 11-04), so counts come from the summary, never the exit code.
 - `lib/eval.js:194-196`: a run passes when it has no `error` and no grader `pass === false`; `lib/eval.js:206-227`: each summary row has `case`, `runs`, `passed`, `costUsd`, `failed`. A case counts as passed when `passed === runs`.
-- Index `## 共用介面`: `docs/90-agent/reports/design-split-eval.md` opens with `before: <sha> pass <n> fail <m>`, `after: <sha> pass <n> fail <m>`, then `verdict: split-ok` or `verdict: stop`. This group writes them as the first three lines after the frontmatter (every page under `docs/` carries `status:`); see the notes file.
+- Index `## 共用介面`: `docs/90-agent/reports/design-split-eval.md` opens with `before: <sha> pass <n> fail <m>`, `after: <sha> pass <n> fail <m>`, then `verdict: split-ok` or `verdict: stop`. This group writes them as the first three lines after the frontmatter (every page under `docs/` carries `status:`), so G2 finds them after the closing `---`, not at byte 0.
 - Design R3: `split-ok` exactly when after's pass count ≥ before's. A step file that measures fewer passes than **before** is reverted.
 - The user approved about 4.35 USD on 2026-11-29 (`.fankeel/build/task-20261129T142248/design.md:123`) — three 14-case runs at the 11-04/11-05 cost ($1.4994, $1.4001). No rerun beyond the three without asking.
 - Memory, child-session marker: every `claude -p` runs under `env -u CLAUDE_CODE_CHILD_SESSION`, or the run leaves no transcript.
@@ -30,7 +30,7 @@ last_verified: 2026-11-29
 ## Risks
 
 - Group A has not landed when Task 1 starts, so there is no "after" commit — Task 1 — step 1 finds A's commit by `tests/mockup-read-guard.test.js` (A's new file) and checks 8c5cc0390 is its ancestor; empty or not an ancestor stops the task.
-- Four tests read the split section's sentences out of `SKILL.md` (`tests/plan-skill-caps.test.js:23-39`, `tests/planindex-fields.test.js:130-140`, `tests/plan-planner-notes.test.js:16-25`, `tests/plan-planner.test.js:10-13`); the cut turns them red — Task 2 — they are edited first to read `split.md`, and none of the four is in this row's `owns` cell (notes file).
+- Five tests read the split section's sentences out of `SKILL.md` (`tests/plan-skill-caps.test.js:23-39`, `tests/planindex-fields.test.js:130-140`, `tests/plan-planner-notes.test.js:16-25`, `tests/plan-planner.test.js:10-13`, `tests/planindex.test.js:160-174`); the cut turns them red — Task 2 — step 2 edits each to read `split.md` (with `SKILL.md` where the test still checks it) before the cut; all five are in this row's `owns` cell.
 - `lib/plantasks.js:644` and old judgements cite `skills/fankeel-plan/SKILL.md:<n>` lines below line 42, which shift up 70 lines — Task 2 — step 6 runs `tests/cite-check.test.js` and the tests naming `skills/`; a red cite outside this row's files is reported, not fixed here.
 - None of the 14 eval cases drives the plan stage, so the plan-split run measures mostly sampling noise; one run per case flipped two cases on 11-05 — Task 3 — it keeps the rule the design fixed (fewer than before → revert) and writes the per-case flips beside it rather than rerunning past the approved budget.
 - The three runs cost more than the 4.35 USD approved — Task 3 — step 2 sums Task 1's `totalCostUsd` and asks the user before running when less than 1.50 USD of the approval is left.
@@ -67,7 +67,9 @@ last_verified: 2026-11-29
 2. Rebuild both trees in scratch and check they are the right side of the split:
 
    ```sh
-   S=../../build/task-20261129T142248/scratch/b-eval && mkdir -p "$S/before" "$S/after"
+   cd F:/ymlab/fankeel/.fankeel/worktrees/75b346b5 && S=../../build/task-20261129T142248/scratch/b-eval && mkdir -p "$S/before" "$S/after"
+   BEFORE=$(git rev-parse --short ba1f1fc92~1)
+   AFTER=$(git log -1 --format=%h -- tests/mockup-read-guard.test.js)
    git archive -o "$S/before.tar" "$BEFORE" && tar --force-local -xf "$S/before.tar" -C "$S/before"
    git archive -o "$S/after.tar" "$AFTER" && tar --force-local -xf "$S/after.tar" -C "$S/after"
    test ! -e "$S/before/skills/fankeel-design/mockup.md" && test -e "$S/after/skills/fankeel-design/mockup.md" && echo trees-ok
@@ -96,6 +98,8 @@ last_verified: 2026-11-29
 
    ```sh
    cd F:/ymlab/fankeel/.fankeel/worktrees/75b346b5 && S=../../build/task-20261129T142248/scratch/b-eval
+   BEFORE=$(git rev-parse --short ba1f1fc92~1)
+   AFTER=$(git log -1 --format=%h -- tests/mockup-read-guard.test.js)
    node - "$S/before.json" "$S/after.json" "$BEFORE" "$AFTER" docs/90-agent/reports/design-split-eval.md <<'EOF'
    const fs = require('fs');
    const [bf, af, bs, as, out] = process.argv.slice(2);
@@ -153,6 +157,9 @@ last_verified: 2026-11-29
 8. Commit:
 
    ```sh
+   cd F:/ymlab/fankeel/.fankeel/worktrees/75b346b5
+   BEFORE=$(git rev-parse --short ba1f1fc92~1)
+   AFTER=$(git log -1 --format=%h -- tests/mockup-read-guard.test.js)
    printf 'into F:/ymlab/fankeel/.fankeel/worktrees/75b346b5\ndocs/90-agent/reports/design-split-eval.md\ndocs/90-agent/todo/inject-8.md\n\ndocs: design split eval, before %s vs after %s\n' "$BEFORE" "$AFTER" > ../../build/task-20261129T142248/scratch/b-eval/commit-1.md
    node scripts/commit.js ../../build/task-20261129T142248/scratch/b-eval/commit-1.md --req R2
    ```
@@ -171,6 +178,7 @@ last_verified: 2026-11-29
 - Test: `tests/planindex-fields.test.js`
 - Test: `tests/plan-planner-notes.test.js`
 - Test: `tests/plan-planner.test.js`
+- Test: `tests/planindex.test.js` — `the plan and build skills and the planner state what the index lint enforces` (`:160-178`) reads the lint lines and both table headers out of `SKILL.md`
 
 **Covers:** R3
 
@@ -265,10 +273,16 @@ last_verified: 2026-11-29
        assert.match(skill, /dispatches one `fankeel:fankeel-planner` per group/);
    ```
 
+   In `tests/planindex.test.js`, in `the plan and build skills and the planner state what the index lint enforces`, replace `const skill = fs.readFileSync(path.join(repo, 'skills', 'fankeel-plan', 'SKILL.md'), 'utf8');` with:
+
+   ```js
+       const skill = fs.readFileSync(path.join(repo, 'skills', 'fankeel-plan', 'SKILL.md'), 'utf8') + '\n' + fs.readFileSync(path.join(repo, 'skills', 'fankeel-plan', 'split.md'), 'utf8');
+   ```
+
 3. Run them and watch them fail on the missing file:
 
    ```sh
-   node --test tests/skill-size.test.js tests/plan-skill-caps.test.js tests/planindex-fields.test.js tests/plan-planner-notes.test.js tests/plan-planner.test.js
+   node --test tests/skill-size.test.js tests/plan-skill-caps.test.js tests/planindex-fields.test.js tests/plan-planner-notes.test.js tests/plan-planner.test.js tests/planindex.test.js
    ```
 
    Expected: fails with `no skills/fankeel-plan/split.md` and `ENOENT … split.md`.
@@ -327,19 +341,19 @@ last_verified: 2026-11-29
 
    Use the number step 4's size gives when it differs from 21161.
 
-6. Run the five files, then every test that names `skills/`, and the cite check:
+6. Run the six files, then every test that names `skills/`, and the cite check:
 
    ```sh
-   node --test tests/skill-size.test.js tests/plan-skill-caps.test.js tests/planindex-fields.test.js tests/plan-planner-notes.test.js tests/plan-planner.test.js
+   node --test tests/skill-size.test.js tests/plan-skill-caps.test.js tests/planindex-fields.test.js tests/plan-planner-notes.test.js tests/plan-planner.test.js tests/planindex.test.js
    node --test $(git grep -l "skills" -- 'tests/*.test.js') tests/cite-check.test.js tests/stage-registry.test.js
    ```
 
-   Expected: both pass. A red in the second command that names a file outside this task's Files is reported with the test name, not fixed here.
+   Expected: both pass. A red in the second command that names a file outside this task's Files is reported with the test name, not fixed here. `tests/stage-registry.test.js` runs here because this task edits `skills/fankeel-plan/SKILL.md`; `registry.json` holds no bytes derived from SKILL.md, so nothing is regenerated — if that test is red, stop and report it.
 
 7. Commit:
 
    ```sh
-   printf 'into F:/ymlab/fankeel/.fankeel/worktrees/75b346b5\nskills/fankeel-plan/SKILL.md\nskills/fankeel-plan/split.md\ntests/skill-size.test.js\ntests/plan-skill-caps.test.js\ntests/planindex-fields.test.js\ntests/plan-planner-notes.test.js\ntests/plan-planner.test.js\n\nfeat: plan split section moves into split.md, fankeel-plan cap 21200\n' > ../../build/task-20261129T142248/scratch/b-eval/commit-2.md
+   printf 'into F:/ymlab/fankeel/.fankeel/worktrees/75b346b5\nskills/fankeel-plan/SKILL.md\nskills/fankeel-plan/split.md\ntests/skill-size.test.js\ntests/plan-skill-caps.test.js\ntests/planindex-fields.test.js\ntests/plan-planner-notes.test.js\ntests/plan-planner.test.js\ntests/planindex.test.js\n\nfeat: plan split section moves into split.md, fankeel-plan cap 21200\n' > ../../build/task-20261129T142248/scratch/b-eval/commit-2.md
    node scripts/commit.js ../../build/task-20261129T142248/scratch/b-eval/commit-2.md --req R3
    ```
 
@@ -355,6 +369,7 @@ last_verified: 2026-11-29
 - Test: `tests/planindex-fields.test.js` — same
 - Test: `tests/plan-planner-notes.test.js` — same
 - Test: `tests/plan-planner.test.js` — same
+- Test: `tests/planindex.test.js` — same
 - Read: `scripts/eval.js` — `--all`, `--plugin-dir`, `--summary`
 
 **Covers:** R3
@@ -376,7 +391,7 @@ last_verified: 2026-11-29
 2. Check the budget left from Task 1's two runs:
 
    ```sh
-   S=../../build/task-20261129T142248/scratch/b-eval
+   cd F:/ymlab/fankeel/.fankeel/worktrees/75b346b5 && S=../../build/task-20261129T142248/scratch/b-eval
    node -e "const r=(f)=>require(require('path').resolve(f)).totalCostUsd;const s=r(process.argv[1])+r(process.argv[2]);console.log('spent $'+s.toFixed(4)+', left $'+(4.35-s).toFixed(4))" "$S/before.json" "$S/after.json"
    ```
 
@@ -394,18 +409,24 @@ last_verified: 2026-11-29
 4. Count against before and decide:
 
    ```sh
+   cd F:/ymlab/fankeel/.fankeel/worktrees/75b346b5 && S=../../build/task-20261129T142248/scratch/b-eval
+   SPLIT=$(git log -1 --format=%h --invert-grep --grep="^Revert" -- skills/fankeel-plan/split.md)
    node -e "const d=require(require('path').resolve(process.argv[1]));const ok=(c)=>c.runs>0&&c.passed===c.runs;const p=d.cases.filter(ok).length;const b=+require('fs').readFileSync('docs/90-agent/reports/design-split-eval.md','utf8').match(/^before: \S+ pass (\d+)/m)[1];console.log('plan pass '+p+' fail '+(d.cases.length-p)+', before pass '+b+' -> '+(p>=b?'keep':'revert'))" "$S/plan.json"
    ```
 
-   On `revert`, undo Task 2 in its own commit (it restores SKILL.md, the five tests and the 25500 cap, and removes split.md):
+   On `revert`, undo Task 2 in its own commit (it restores SKILL.md, the six tests and the 25500 cap, and removes split.md):
 
    ```sh
+   cd F:/ymlab/fankeel/.fankeel/worktrees/75b346b5
+   SPLIT=$(git log -1 --format=%h --invert-grep --grep="^Revert" -- skills/fankeel-plan/split.md)
    git revert --no-edit "$SPLIT" && git log -1 --format=%h
    ```
 
 5. Write the `plan:` line and the table:
 
    ```sh
+   cd F:/ymlab/fankeel/.fankeel/worktrees/75b346b5 && S=../../build/task-20261129T142248/scratch/b-eval
+   SPLIT=$(git log -1 --format=%h --invert-grep --grep="^Revert" -- skills/fankeel-plan/split.md)
    R=$(git log -1 --format=%h --grep="^Revert" -- skills/fankeel-plan/split.md)
    node - "$S/after.json" "$S/plan.json" "$SPLIT" "$R" docs/90-agent/reports/design-split-eval.md <<'EOF'
    const fs = require('fs');

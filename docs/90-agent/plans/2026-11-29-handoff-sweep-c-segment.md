@@ -31,6 +31,7 @@ task: task-20261129T142248
 - survey 的 own 部分 1664 位元組，新模板行加約 60、規則少 6，估 1718，離 `STAGE_CAP` 1750 只剩 32 — Task 1 — 先跑 tests/inject-caps.test.js 看 diagnostic 的 survey own 數字，超過就縮新模板行的括號內字（不能動上限）。
 - `mockup: none` 的任務永遠不會有 mockup-review.md，會一直停在畫圖段 — Task 2 — 畫圖段因此帶齊收尾要的規則（proves done、map、plan 路線、Output），只比審查段多 mockup 那條，不會漏掉收尾規則。
 - `blockSizes(profile, root)`（lib/render.js:927）用 root 量各站，scripts/input-check.js:189 與 scripts/task.js:1746 印出的 design 數字會變成情境段（沒有 design.md）的大小，比今天小 — Task 3 — 只是報表數字變小，不碰上限；report 裡照實寫。
+- `skills/fankeel-survey/SKILL.md` 現在 27079 位元組，`tests/skill-size.test.js:21` 的 cap 是 27100；Task 2 加的模板行 58 位元組，變 27137，超過 37 — Task 2 — cap 檔是 B 組的，C 不改它也不砍別的句子；cap 由 plan 站記在 `.fankeel/build/task-20261129T142248/plan-fixes.md`，build 收尾、verify 前調到 27200。Task 2 第 7 步的 skill-size 在那之前會紅：只有 fankeel-survey 一列紅就算預期，照實回報，不改 cap。
 - 有 root 的 design 站測試（tests/brief.test.js:949、tests/gate.test.js 的 design seed）現在拿到情境段 — Task 3 — DESIGN_TO_BUILD 與 skill 指標每段都帶，:949 照過；Task 3 第 4 步跑 tests/brief.test.js、tests/render.test.js、tests/gate.test.js 確認。
 
 ## Task 1: survey 的 `doc differs:` 規則與模板行
@@ -140,14 +141,18 @@ feat: survey fills a doc differs: slot
 **Components:** none
 **Files:**
 - Modify: `lib/stages.js` — 在 `rulesFor`（:631）前加 `DESIGN_SEGMENTS`、`DESIGN_SEGMENT_RULES`、`designSegment`；`rulesFor` 讀 `subs.designSegment`；`module.exports`（:968）加三個名字
+- Modify: `skills/fankeel-survey/SKILL.md` — `## Output` 模板（:471）在 `planned, not built:` 後加 Task 1 的 `doc differs:` 行；放這裡因為 Task 1 已有 3 個 Modify（FILE_CAP）
+- Modify: `skills/registry.json` — 改了 SKILL.md 後 `node scripts/stage-registry.js` 重跑；有變才進 commit
 - Test: `tests/inject-segment.test.js`
+- Test: `tests/stage-registry.test.js`
+- Test: `tests/skill-size.test.js` — `'fankeel-survey': 27100`（:21）
 - Read: `lib/situation.js` — `situationProblem(text)`（:38）與 `entryLines(text)`（:73）判斷 `confirmed:`、`mockup:`、`direction:`
 - Read: `lib/render.js` — `render`、`blockParts`、`STAGE_CAP`，測試量 own 部分
 - Read: `lib/profile.js` — `mockupClause(values)`，量測時代入的 subs
 - Read: `tests/inject-caps.test.js` — 照它的 `PROFILES` 與樣本 entry 量最壞情形
 
 **Interfaces:**
-- Consumes: `lib/situation.js` 的 `situationProblem(designText) → string | null`、`entryLines(designText) → { mockup: { kind: 'none'|'one'|'sketches', … } | null, direction: string | null }`
+- Consumes: Task 1 的 survey 模板行 `doc differs: <doc path:line vs code path:line, or "none">`；`lib/situation.js` 的 `situationProblem(designText) → string | null`、`entryLines(designText) → { mockup: { kind: 'none'|'one'|'sketches', … } | null, direction: string | null }`
 - Produces: `designSegment(designText: string|null, reviewExists: boolean) → 'situation'|'direction'|'drawing'|'review'`；`DESIGN_SEGMENTS: string[]`；`DESIGN_SEGMENT_RULES: { [segment]: { rules: string[] /* rule-opening prefixes */, mockup: boolean } }`；`rulesFor(stage, subs, values)` 在 `stage` 為 design 且 `subs.designSegment` 是四段之一時只回該段規則，其餘一律照舊
 
 **Dispatch:** implementer, sonnet — 計畫附了全部的碼，抄寫加跑測試。
@@ -350,13 +355,38 @@ node --test tests/inject-segment.test.js tests/stages.test.js tests/stages-branc
 
    The four `design <segment>` diagnostics print own bytes and how many fewer than today; put them in your report. `skills/registry.json` does not change: the registry renders with no root, so no segment is passed.
 
-7. Commit `lib/stages.js`, `tests/inject-segment.test.js`:
+7. `skills/fankeel-survey/SKILL.md` carries its own copy of the survey Output template; bring it in line with Task 1's `templateFor('survey')`. In `skills/fankeel-survey/SKILL.md`, in `## Output`, the fence lines 471-472 read today:
+
+```
+planned, not built: <pages or "none">
+not found: <unmatched terms>
+```
+
+   Replace them with:
+
+```
+planned, not built: <pages or "none">
+doc differs: <doc path:line vs code path:line, or "none">
+not found: <unmatched terms>
+```
+
+   Then regenerate the registry and run the skill tests:
+
+```
+node scripts/stage-registry.js
+node --test tests/stage-registry.test.js tests/skill-size.test.js
+```
+
+   `stage-registry` passes. `skill-size` fails with `fankeel-survey is 27137 bytes, cap 27100` until B raises that cap (Risks); do not raise it here and do not cut another sentence — report the line. Run `git status --short skills/registry.json`: the registry reads only the `**Done when**` sentence from SKILL.md, so it should not change; if it does, it goes in the commit.
+
+8. Commit `lib/stages.js`, `tests/inject-segment.test.js`, `skills/fankeel-survey/SKILL.md`, and `skills/registry.json` if step 7 changed it:
 
 ```
 feat: design rules split into four segments
 
 - designSegment reads design.md's markers; rulesFor keeps one segment — lib/stages.js
 - test pins each segment's rules and the bytes it saves — tests/inject-segment.test.js
+- survey Output template gains the doc differs: line — skills/fankeel-survey/SKILL.md
 ```
 
 ## Task 3: 每輪注入傳段落——`subsFor` 讀 design.md
@@ -484,4 +514,4 @@ feat: each turn injects design.md's segment
 | R | promise | task |
 |---|---|---|
 | R4 | design 站每輪注入只給 design.md 目前所在段落的規則。段落以 design.md 已出現的標記判斷 | Task 2, Task 3 |
-| R5 | survey 規則改成 `Read the docs for this area; fill \`doc differs:\`.`，survey 輸出模板在 `planned, not built:` 後加 `doc differs:` | Task 1 |
+| R5 | survey 規則改成 `Read the docs for this area; fill \`doc differs:\`.`，survey 輸出模板在 `planned, not built:` 後加 `doc differs:` | Task 1, Task 2 |

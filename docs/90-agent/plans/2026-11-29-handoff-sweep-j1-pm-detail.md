@@ -26,8 +26,7 @@ task: task-20261129T142248
 ## Risks
 
 - 這個 worktree 的 `station-ui/node_modules` 不在（2026-11-29 跑 vitest 得 `ERR_MODULE_NOT_FOUND`） — Task 1、2、3 — 先跑 `npm --prefix station-ui ci`，再跑測試。
-- 條目驗收寫的是 repo 根目錄的 `npx vitest run station-ui/src/v3/pm/<f>.test.tsx`，根目錄沒有 vitest 設定 — Task 1、2 — 驗收輸出用 `cd station-ui && npx vitest run src/v3/pm/<f>.test.tsx` 跑，存檔第一行寫實際指令。
-- station-ui-31 要改的 `station-ui/src/v3/render-fixes2.test.tsx`、`station-ui/src/components/GatePage.test.tsx` 與新檔 `tests/v3-dead-pages.test.js` 不在本組 owns — Task 3 — 開工前看 index 的 J1 owns 有沒有補上這三條（見 notes 檔）；沒補上就停，不刪檔，否則這兩個測試檔 import 已刪的模組會紅。
+- 條目驗收寫的是 repo 根目錄的 `npx vitest run station-ui/src/v3/pm/<f>.test.tsx`，根目錄沒有 vitest 設定 — Task 1、2 — 驗收輸出用 `( cd station-ui && npx vitest run src/v3/pm/<f>.test.tsx )` 跑，存檔第一行寫實際指令。
 - TaskList 的 `.hm-eic`、`.hm-dot` 樣式若只在 `home.css`，刪 Home 後就不載 — Task 3 — 已查：兩者都在 `station-ui/src/v3/home/base.css:5-8`，由 `bits.tsx:3` 載入，TaskList 經 bits 拿到；home.css 留著不刪（`render-fixes.test.tsx`、`render-fixes2.test.tsx` 還讀它）。
 
 ## Task 1: station-122 與 station-ui-29 — 頭行與跳轉的守門
@@ -83,15 +82,15 @@ describe('the shell is locked to the viewport and the detail pane scrolls itself
 4. 跑，看它過（實作已在 HEAD，這案是守門，不會先紅；若紅，代表殼或窗格的 CSS 被改過，停下回報，不改 CSS）：
 
 ```sh
-cd station-ui && npx vitest run src/v3/pm/jump.test.tsx src/v3/pm/Detail-head.test.tsx
+( cd station-ui && npx vitest run src/v3/pm/jump.test.tsx src/v3/pm/Detail-head.test.tsx )
 ```
 
 5. 存驗收輸出給 land：
 
 ```sh
 mkdir -p F:/ymlab/fankeel/.fankeel/build/task-20261129T142248/ran
-cd station-ui && { echo "run: cd station-ui && npx vitest run src/v3/pm/Detail-head.test.tsx"; npx vitest run src/v3/pm/Detail-head.test.tsx 2>&1; } > F:/ymlab/fankeel/.fankeel/build/task-20261129T142248/ran/station-122.txt
-cd station-ui && { echo "run: cd station-ui && npx vitest run src/v3/pm/jump.test.tsx"; npx vitest run src/v3/pm/jump.test.tsx 2>&1; } > F:/ymlab/fankeel/.fankeel/build/task-20261129T142248/ran/station-ui-29.txt
+( cd station-ui && { echo "run: cd station-ui && npx vitest run src/v3/pm/Detail-head.test.tsx"; npx vitest run src/v3/pm/Detail-head.test.tsx 2>&1; } > F:/ymlab/fankeel/.fankeel/build/task-20261129T142248/ran/station-122.txt )
+( cd station-ui && { echo "run: cd station-ui && npx vitest run src/v3/pm/jump.test.tsx"; npx vitest run src/v3/pm/jump.test.tsx 2>&1; } > F:/ymlab/fankeel/.fankeel/build/task-20261129T142248/ran/station-ui-29.txt )
 ```
 
 6. Commit：
@@ -153,14 +152,14 @@ describe('the report renderer does not live in GatePage', () => {
 4. 跑，看它過（若紅，代表 Detail.tsx 改去依賴 GatePage，停下回報）：
 
 ```sh
-cd station-ui && npx vitest run src/v3/pm/report-table.test.tsx
+( cd station-ui && npx vitest run src/v3/pm/report-table.test.tsx )
 ```
 
 5. 存驗收輸出（條目另一行 `node --test tests/pm-gate-render-rows.test.js` 是 K 組的，不在這裡跑）：
 
 ```sh
 mkdir -p F:/ymlab/fankeel/.fankeel/build/task-20261129T142248/ran
-cd station-ui && { echo "run: cd station-ui && npx vitest run src/v3/pm/report-table.test.tsx"; npx vitest run src/v3/pm/report-table.test.tsx 2>&1; } > F:/ymlab/fankeel/.fankeel/build/task-20261129T142248/ran/station-ui-32-ui.txt
+( cd station-ui && { echo "run: cd station-ui && npx vitest run src/v3/pm/report-table.test.tsx"; npx vitest run src/v3/pm/report-table.test.tsx 2>&1; } > F:/ymlab/fankeel/.fankeel/build/task-20261129T142248/ran/station-ui-32-ui.txt )
 ```
 
 6. Commit：
@@ -190,9 +189,9 @@ git commit -m "test: PM detail's report renderer does not depend on the v3 GateP
 - Read: `station-ui/src/v3/route.ts` — `pmOf`（:51-57），不改
 - Read: `station-ui/src/v3/main.tsx` — `V3App`（:24-33）：pm-tasks 有登記時 #/、#/gate/<id> 不會走到 `pageOf('home'|'gate')`
 - Read: `station-ui/src/v3/home/base.css` — `.hm-eic`、`.hm-dot` 在 :5-8，TaskList 經 `bits.tsx:3` 載入
-- Test: `station-ui/src/v3/render-fixes2.test.tsx` — :9、:46-51 用 `HomeBody`；改法在 notes 檔
-- Test: `station-ui/src/components/GatePage.test.tsx` — :15 import `V3GatePage`，:797、:814-837、:883-923 用它與 gp3- 規則；改法在 notes 檔
-- Test: `tests/v3-dead-pages.test.js` — 條目要的新檔，全文在 notes 檔
+- Test: `station-ui/src/v3/render-fixes2.test.tsx` — 拿掉 :9 的 `HomeBody` import、:46-51 那案，與只有那案用的 mock、`now`、`render`/`screen`/`cleanup`；其餘五案照留（步驟 7）
+- Test: `station-ui/src/components/GatePage.test.tsx` — 拿掉 :15-16 的 `V3GatePage`、`GATE_FX` import，:34-37 的 v3 mock，:797 的 `v3`，:814-837 三案 gp3- 規則，:883-923 整組 v3 關卡頁；v2 的測試照留（步驟 8）
+- Test: `tests/v3-dead-pages.test.js` — 條目驗收的新檔：五個檔不在、src 裡沒人 import 它們、`bits.tsx` 與 `TaskList.tsx` 還在（步驟 9）
 - Read: `tests/blocks.test.js` — :213-234 的 covers 與 v3-home 斷言
 
 **Interfaces:**
@@ -201,8 +200,6 @@ git commit -m "test: PM detail's report renderer does not depend on the v3 GateP
 
 **Dispatch:** implementer, sonnet — the plan carries the code; transcription plus tests.
 **Blocked:** delete — role fankeel-mover
-
-**開工前：** 看 index 的 J1 owns 是否已含 `station-ui/src/v3/render-fixes2.test.tsx`、`station-ui/src/components/GatePage.test.tsx`、`tests/v3-dead-pages.test.js`，且本任務 Files 已把它們從 `Read:` 改成 `Test:`。沒有就停下回報，不刪任何檔。
 
 1. 裝相依（前面做過就跳過）：
 
@@ -286,22 +283,134 @@ export { GateAnswer } from './GateAnswer';
 
    刪完後 `pages`（第 11-12 行的 `vi.mock('../pages', …)`）沒人讀：連同那兩行一起刪；`QUESTION_FX` 若只剩 GatePage 組用到，也從第 15 行的 import 拿掉（`grep -n QUESTION_FX station-ui/src/v3/task/GateAnswer.test.tsx` 確認）。
 
-7. 照 notes 檔改 `station-ui/src/v3/render-fixes2.test.tsx`、`station-ui/src/components/GatePage.test.tsx`，並寫 `tests/v3-dead-pages.test.js`（開工前那條確認過 owns 才做）。
+7. 把 `station-ui/src/v3/render-fixes2.test.tsx` 整個換成（原 :1 說明改寫；拿掉 :4 的 `render`/`screen`/`cleanup`、:5 的 `afterEach`/`vi`、:6-8 只給 HomeBody 用的三個 mock、:9 `HomeBody`、:12 `NowPayload`、:14 `afterEach(cleanup)`、:18-19 `now`、:46-51 那案；`askable` 那案與四個 CSS 案照抄。`./gates` 只 import `./types`，`./task/fixtures` 只 import `../types`，都不需要 mock）：
 
-8. 跑，看它們過：
+```tsx
+// station-ui/src/v3/render-fixes2.test.tsx — render 審查第二輪：右欄可捲、改的檔欄對齊、沒有題的 waiting 關卡不算。CSS 只讀規則文字，版面由 render.js 的 shot 證明。舊首頁 HomeBody 已刪（station-ui-31），它那案一起拿掉。
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { askable } from './gates';
+import { GATE_FX } from './task/fixtures';
+
+const here = import.meta.url;
+const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, here)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const body = (css: string, sel: string) => { const r = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1].trim().split(/\s*,\s*/).includes(sel)); expect(r, sel).toBeTruthy(); return r![2]; };
+const empty = { ...GATE_FX, question: '', options: [] };
+
+describe('render round 2', () => {
+  it('the home rail scrolls inside itself, so the stopped block\'s clear button stays reachable', () => {
+    expect(body(read('./home/home.css'), '.hm-rail')).toMatch(/overflow-y: auto/);
+  });
+  it('files-tab rows put the path and the numbers on one baseline', () => {
+    expect(body(read('./task/tabs.css'), '.tc-files td')).toMatch(/vertical-align: baseline/);
+    expect(body(read('./task/tabs.css'), '.tc-files th')).toMatch(/vertical-align: baseline/);
+    expect(read('./task/Tabs.tsx')).toMatch(/className="tc-trail tc-files"/);
+  });
+  it('list rows put the name and the numbers on one baseline, and the state icon sits inline on it', () => {
+    const list = read('./home/list.css');
+    expect(body(list, '.tl-t td')).toMatch(/vertical-align: baseline/);
+    expect(body(list, '.tl-t th')).toMatch(/vertical-align: baseline/);
+    expect(body(list, '.tl-t td:first-child .hm-eic')).toMatch(/display: inline-block/);
+  });
+  it('the pager starts 30px or more below the list box: a half-clipped row link reaches 22px past it and needs 8px from the next-page button', () => {
+    const list = read('./home/list.css');
+    const px = (b: string, prop: string) => Number(b.match(new RegExp('(?:^|[;\\s])' + prop + ': (\\d+)px'))?.[1] ?? 0);
+    expect(px(body(list, '.tl'), 'gap') + px(body(list, '.tl-page'), 'padding-block-start')).toBeGreaterThanOrEqual(22 + 8);
+  });
+  it('askable drops a waiting gate with no question and no options, and keeps one with either', () => {
+    expect(askable([empty, GATE_FX, { ...empty, question: '問題' }, { ...empty, options: GATE_FX.options }])).toHaveLength(3);
+    expect(askable([empty])).toEqual([]);
+  });
+});
+```
+
+8. 改 `station-ui/src/components/GatePage.test.tsx`：用下面這段從 repo 根目錄跑，五處各按原文切掉，找不到任何一處就丟錯、不寫檔（檔是 LF）。切掉的是 :15-16 兩行 v3 import、:34-37 的 v3 mock（`v3api` 只有 :883-923 那組用）、:797 的 `const v3`、:814-837 三案 gp3- 規則、:883-923 整組 `describe('v3 關卡頁的報告本文…')`。`HTML`（:321）還給 :323 的 `HTML_REPORT` 用，留著；`afterEach`、`render`、`resolve` 其他 v2 案還在用，import 不動。
 
 ```sh
-cd station-ui && npx vitest run src/v3/task/GateAnswer.test.tsx src/v3/render-fixes.test.tsx src/v3/render-fixes2.test.tsx src/components/GatePage.test.tsx src/v3/home/TaskList.test.tsx src/v3/shell.test.tsx src/v3/pm/report-table.test.tsx
+node - <<'EOF'
+const fs = require('node:fs');
+const f = 'station-ui/src/components/GatePage.test.tsx';
+let s = fs.readFileSync(f, 'utf8');
+const drop = (text) => { if (!s.includes(text)) throw new Error('not found: ' + text.slice(0, 60)); s = s.replace(text, ''); };
+const cut = (from, to) => {
+  const a = s.indexOf(from);
+  const b = to === null ? s.length : s.indexOf(to, a);
+  if (a < 0 || b < 0) throw new Error('not found: ' + from.slice(0, 60));
+  s = s.slice(0, a) + s.slice(b);
+};
+drop("import { GatePage as V3GatePage } from '../v3/task/GatePage';\nimport { GATE_FX } from '../v3/task/fixtures';\n");
+cut('// v3 關卡頁（design §3 最後一條）', '\nconst NOW = ');
+drop("  const v3 = strip('../v3/task/gate.css');\n");
+cut("  it('v3 .gp3-md: 44px path:line links", "});\n\ndescribe('station-ui-26 點擊區 44x44'");
+cut("\ndescribe('v3 關卡頁的報告本文（gate-report design §3）'", null);
+for (const left of ['V3GatePage', 'GATE_FX', 'v3api', 'gp3', "'../v3/"]) if (s.includes(left)) throw new Error('still there: ' + left);
+fs.writeFileSync(f, s);
+EOF
+```
+
+9. 寫新檔 `tests/v3-dead-pages.test.js`（條目驗收 `run: node --test tests/v3-dead-pages.test.js`；條目 `## 要做的` 末行：五個檔不在、`bits.tsx` 與 `TaskList.tsx` 還在；另加一案證明 src 裡沒有任何 import、動態 import 或 `vi.mock` 還指著它們，`@/` 照 `vite.config.ts:31` 的 alias 解到 `station-ui/src`），然後 `git add`（`CONTRIBUTING.md:24`）：
+
+```js
+'use strict';
+// tests/v3-dead-pages.test.js — station-ui-31：PM 外框（route.ts pmOf）接下 #/ 與 #/gate/<id> 後，v3 舊首頁、舊側欄與舊關卡頁刪掉。
+// 證明三件事：五個檔不在磁碟上；station-ui/src 裡沒有 import、動態 import 或 vi.mock 還指著它們；#/list 的 TaskList 與它靠的 bits 還在。
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const SRC = path.join(__dirname, '..', 'station-ui', 'src');
+const DEAD = ['v3/home/Home.tsx', 'v3/home/Home.test.tsx', 'v3/home/Rail.tsx', 'v3/home/Rail.test.tsx', 'v3/task/GatePage.tsx'];
+const KEPT = ['v3/home/bits.tsx', 'v3/home/TaskList.tsx'];
+const CODE = /\.(tsx?|jsx?)$/;
+const noExt = (p) => p.replace(CODE, '');
+const deadKeys = new Set(DEAD.map((f) => noExt(path.join(SRC, f))));
+
+test('the five dead v3 page files are not on disk', () => {
+  for (const f of DEAD) assert.equal(fs.existsSync(path.join(SRC, f)), false, f);
+});
+
+test('TaskList.tsx and the bits.tsx it uses are still there', () => {
+  for (const f of KEPT) assert.equal(fs.existsSync(path.join(SRC, f)), true, f);
+});
+
+test('nothing under station-ui/src imports or mocks a deleted page', () => {
+  const hits = [];
+  for (const rel of fs.readdirSync(SRC, { recursive: true })) {
+    if (!CODE.test(rel)) continue;
+    const file = path.join(SRC, rel);
+    const src = fs.readFileSync(file, 'utf8');
+    for (const m of src.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\bvi\.mock\(\s*)['"]([^'"]+)['"]/g)) {
+      const spec = m[1];
+      const abs = spec.startsWith('@/') ? path.join(SRC, spec.slice(2))
+        : spec.startsWith('.') ? path.resolve(path.dirname(file), spec)
+          : null;
+      if (abs && deadKeys.has(noExt(abs))) hits.push(`${rel.split(path.sep).join('/')}: ${spec}`);
+    }
+  }
+  assert.deepEqual(hits, []);
+});
+```
+
+```sh
+git add tests/v3-dead-pages.test.js
+```
+
+10. 跑，看它們過：
+
+```sh
+( cd station-ui && npx vitest run src/v3/task/GateAnswer.test.tsx src/v3/render-fixes.test.tsx src/v3/render-fixes2.test.tsx src/components/GatePage.test.tsx src/v3/home/TaskList.test.tsx src/v3/shell.test.tsx src/v3/pm/report-table.test.tsx )
 node --test tests/v3-dead-pages.test.js tests/blocks.test.js
 ```
 
-9. 確認沒有殘留引用（應無輸出）：
+11. 確認沒有殘留引用（應無輸出）：
 
 ```sh
 grep -rn "home/Home'\|from './Home'\|from './Rail'\|task/GatePage'\|from './GatePage'\|gp3-" station-ui/src --include=*.ts --include=*.tsx --include=*.css
 ```
 
-10. Commit：
+12. Commit：
 
 ```sh
 git add -u station-ui/src

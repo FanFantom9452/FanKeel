@@ -24,12 +24,12 @@ last_verified: 2026-11-29
 
 ## Risks
 
-- 答案檔不再是整檔 JSON，直接讀檔者會讀成 null：tests/station-remote.test.js:170 與 tests/resume.test.js:414 的 `JSON.parse(fs.readFileSync(<answer>))` 在 Task 1 一起改成 `readAnswer`；lib/station-v3-card.js:262 `lastAnswerOf` 在 Task 3 改；lib/gatepage.js:200 `recordAnswer` 歸 I 組（I 依賴 N） — Task 1、Task 3 — Task 1 步驟 4 grep `answer.md`／`answerPath(`，lib、scripts、hooks 裡除上述與 lib/handoff.js 外若有第五處，寫進 notes 檔。
+- 答案檔不再是整檔 JSON，直接讀檔者會讀成 null 或對不上：tests/station-remote.test.js:170 與 tests/resume.test.js:414 的 `JSON.parse(fs.readFileSync(<answer>))` 在 Task 1 一起改成 `readAnswer`；tests/resume-board-changes.test.js:96-97、:106-107 讀 survey-answer.md 斷言整檔以白板改動結尾，新格式整檔以 `~~~` 收尾、白板改動在原文區塊裡，Task 1 改成取最後一個原文區塊再斷言；lib/station-v3-card.js:262 `lastAnswerOf` 在 Task 3 改；lib/gatepage.js:200 `recordAnswer` 歸 I 組（I 依賴 N） — Task 1、Task 3 — Task 1 步驟 4 grep `answer.md`／`answerPath(`，lib、scripts、hooks、tests 裡除上述與 lib/handoff.js 外若有別處，在該任務的 handback 回報（沒有 notes 檔）。
 - station 收下網頁的答案時寫一次 `{ answers }`（scripts/station.js:1715），hooks/resume.js 接著把工具回應 `{ questions, answers }` 再寫一次，一題會變兩段 — Task 1 — 上一次寫入沒有 `questions`、這次有、且 `answers` 相同時，這次取代上一次；同一題真的被答兩次（各有 `questions`）照樣是兩段，測試兩案都斷言。
-- hooks/resume.js 在 JSON 後面接白板改動（`\n\n` + boardNote，hooks/resume.js:196/217），改版前這種檔 `readObject` 讀不出、answeredOf 丟掉它；`objectOf` 改成整段 parse 不成再取第一個空行前那塊，這種答案從此讀得出 — Task 1 — 這是行為改變，測試有一案斷言它讀得出；全套若有測試靠「讀不出」，parent 在 suite 會看到。
+- hooks/resume.js 在 JSON 後面接白板改動（`\n\n` + boardNote，hooks/resume.js:196/217），改版前這種檔 `readObject` 讀不出、answeredOf 丟掉它；`objectOf` 改成整段 parse 不成再取第一個空行前那塊，這種答案從此讀得出；白板改動留在原文區塊尾，不再是整檔結尾 — Task 1 — 這是行為改變，tests/gate-history.test.js 有一案斷言它讀得出，tests/resume-board-changes.test.js 的兩案改讀原文區塊；全套若還有測試靠「讀不出」或「整檔結尾」，parent 在 suite 會看到。
 - `by` 從旁邊的 `-answer.by.json` 來（hooks/gate.js:335-358 `markAnswered`，在 PreToolUse 寫、比 resume 早），沒有那一題的條目就是 `user` — Task 1 — 測試有一案放 `answeredBy: 'handover'` 的 by.json。
 - GatePage 的 `detail.history` 要 lib/station.js 送：gather 的列帶 `history`、`serializeDetail` 只在它是陣列時放進 detail、focusOf 的 detail 帶它且 memo 命中時重讀（答案檔不在 focusKey 的 stat 裡）— Task 3 — 新測試斷言 focusOf 的 detail 有 `history`、答完一題後 memo 命中仍讀到新的一列、serializeDetail 沒有 history 時不加鍵（舊的 detail 斷言不受影響）。`history` 不是陣列時 GatePage 整節不畫。
-- scripts/station.js:1157（沒有 transcript 的 session 走 focusOf 退路）用 `detail: {}` 加逐鍵挑欄位呼叫 `serializeDetail`，不轉 `history`，這條路上的 gate 頁不畫過去的關卡；scripts/station.js 本組不擁有 — Task 3 — 寫在 notes 檔；這條路多在第一關前，過去的關卡本來就空。
+- scripts/station.js:1157（沒有 transcript 的 session 走 focusOf 退路）呼叫 `serializeDetail` 時要帶 `history`；這行歸 G2 Task 1（`history: d.history`），本組不改 scripts/station.js — Task 3 — 不另做；G2 沒落地前這條路上的 gate 頁不畫過去的關卡。
 - `mainRed(root)` 在 G2 的 lib/mainred.js，G2 還沒落地時模組不存在 — Task 3 — `mainRedOf` 把 require 與呼叫包在 try 裡，沒模組或丟錯都回 `null`；測試用注入的 loader，不靠 G2 的檔。station-data.js 的 `projects[]` 每列多一個 `mainRed` 鍵；tests 裡沒有對 `projects[i]` 整列 deepEqual 的斷言（grep 過）。
 - gather 的列多讀一次路線上的答案檔 — Task 3 — 只在 `got`（被要 detail 的那一列）有值時讀，量級是幾個小檔。
 - 報告連結用 `#/files?path=<相對路徑>&mode=content`（GatePage.test.tsx:321 md-ref 的同一種），檔案頁能不能開 `.fankeel/build/` 底下的檔沒驗過 — Task 2 — 元件測試只斷言 href；能不能打開留給 verify 在真站點一次。
@@ -44,6 +44,7 @@ last_verified: 2026-11-29
 - Modify: `lib/handoff.js:200-1520` — `writeAnswer` 對 `-answer.md` 改追加；新增 `objectOf`、`byOf`、`sectionsOf`、`blockText`、`answerBlocks`、`readAnswer`、`answerEntries`、`gateHistory`；`answersSince`、`answeredOf`、`handedOffSince` 改用 `readAnswer`；exports 加三個名字
 - Modify: `tests/station-remote.test.js:170` — 改讀 `readAnswer`（就地 require，不動 import 行，讓這檔的讀取量只有一行）
 - Modify: `tests/resume.test.js:414` — 改讀 `readAnswer`（同上）
+- Test: `tests/resume-board-changes.test.js:96-97, 106-107` — 白板改動的斷言改看最後一個原文區塊
 - Read: `lib/json.js` — `readObject`、`readText`（:13、:32），不改
 - Read: `lib/plain.js` — `stripPlain`（:283），不改
 - Read: `hooks/gate.js` — `markAnswered` 寫的 `-answer.by.json` 形狀（:335-358），不改
@@ -409,21 +410,29 @@ In `tests/resume.test.js`, replace line 414 with:
   const filed = require('../lib/handoff.js').readAnswer(path.join(SURVEY_DIR(root), 'survey-answer.md'));
 ```
 
+In `tests/resume-board-changes.test.js`, replace lines 96-97 and, the same way, lines 106-107 (both read survey-answer.md; hooks/resume.js's board note now sits at the end of the last `~~~json answer` block, and the file ends with the `~~~` close line) with:
+
+```js
+    const written = fs.readFileSync(path.join(dir, 'survey-answer.md'), 'utf8');
+    const raw = written.slice(written.lastIndexOf('~~~json answer\n') + '~~~json answer\n'.length, written.lastIndexOf('\n~~~'));
+    assert.ok(raw.trimEnd().endsWith('- arch: 標記 a：拆成兩個？'), written);
+```
+
 4. Run it and watch it pass:
 
 ```sh
-node --test tests/gate-history.test.js tests/station-remote.test.js tests/resume.test.js
+node --test tests/gate-history.test.js tests/station-remote.test.js tests/resume.test.js tests/resume-board-changes.test.js
 ```
 
-Then check no fifth direct reader was missed (Risks, first line); a hit outside lib/handoff.js, lib/station-v3-card.js and lib/gatepage.js goes in the notes file:
+Then check no other direct reader was missed (Risks, first line); a hit outside lib/handoff.js, lib/station-v3-card.js, lib/gatepage.js and the three test files above is reported in the task's handback (no notes file exists):
 
 ```sh
-grep -rn "answer\.md\|answerPath(" lib scripts hooks | grep -v "lib/handoff.js"
+grep -rn "answer\.md\|answerPath(" lib scripts hooks tests | grep -v "lib/handoff.js"
 ```
 
-5. Commit `lib/handoff.js`, `tests/gate-history.test.js`, `tests/station-remote.test.js` and `tests/resume.test.js`.
+5. Commit `lib/handoff.js`, `tests/gate-history.test.js`, `tests/station-remote.test.js`, `tests/resume.test.js` and `tests/resume-board-changes.test.js`.
 
-**Dispatch:** implementer, sonnet — the plan carries the code; transcription plus its own test file and two one-line test fixes.
+**Dispatch:** implementer, sonnet — the plan carries the code; transcription plus its own test file, two one-line test fixes and two board-note assertions.
 
 ## Task 2: gate 頁列出過去的關卡
 

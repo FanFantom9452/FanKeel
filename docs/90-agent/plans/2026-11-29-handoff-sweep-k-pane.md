@@ -497,7 +497,7 @@ node --test tests/pane-todo-press.test.js tests/pm-gate-render-rows.test.js
 
 Expected: the pane-todo test fails on `pane-todo has an exempt with a why`; the reviewer test fails on its first `**Exempt.**` match; the shape test fails on `pane-todo carries an exempt`. Every other test in both files passes.
 
-3. Write the render.json half. In `.fankeel/render.json`, on line 35 (`"name": "pane-todo"`) and on line 36 (`"name": "pane-todo-412"`), insert right after `"ready": "[data-block=\"pane-todo\"] svg",` the key below. Line 35 gets it exactly as written; line 36 gets it with `"overflow page"` appended as a fourth item of `findings`:
+3. Write the render.json half. In `.fankeel/render.json`, on line 35 (`"name": "pane-todo"`) and on line 36 (`"name": "pane-todo-412"`), insert right after `"ready": "[data-block=\"pane-todo\"] svg",` the key below. Line 35 gets it exactly as written; line 36 gets it with `"overflow page"` appended as a fourth item of `findings`. Line 36 has no comma after its `ready` value (it ends `svg" },`), so there add `, ` after `svg"` and drop the trailing comma of the key below:
 
 ```json
 "exempt": { "why": "328 寬的 terminal-pane SVG 是終端畫面、固定寬：Pane 在 Claude Code 裡畫成 328 寬的 SVG，open-todo 是 16px 高的終端列，不是網頁版面；reflow 305、tap-target 328x16、stress overflow 三項不算（docs/90-agent/reports/2026-11-26-patrol-shots.md:22-25，pane-33 使用者選豁免）", "findings": ["reflow page: scrolls sideways at width 305", "tap-target button 328x16", "overflow pane-todo x"] },

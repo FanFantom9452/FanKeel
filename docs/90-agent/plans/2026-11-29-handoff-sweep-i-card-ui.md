@@ -880,6 +880,7 @@ git commit -F F:/ymlab/fankeel/.fankeel/build/task-20261129T142248/scratch/commi
 - Test: `tests/fixtures/station-card/station.js` — 新檔：只起一個 session 的 station，records 目錄放 Task 1 的樣本卡
 - Modify: `assets/station-v2/app.js` — `npm --prefix station-ui run build` 重建（TaskCard、CardTab 在主 bundle）
 - Modify: `assets/station-v2/app.css` — 同一次 build（Work.css 的 `.ca-*`）；v3 的 app.js、app.css 由 J2 Task 3 重建提交，這裡不 commit
+- Read: `assets/station-v3/app.js` — 同一次 build 會改寫它，步驟 4 用 `git checkout -- assets/station-v3` 還原，不改不 commit
 - Read: `tests/fixtures/station-card/card.md` — Task 1 的樣本卡
 - Read: `tests/fixtures/focus-station.js` — fixture station 的寫法（`seed`、`serve` 參數、`tailscaleRun`，:150-175、:372-410）
 - Read: `.fankeel/render.json` — K 加的 `work-card` 頁與 28901 origin

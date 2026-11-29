@@ -7,7 +7,7 @@ task: task-20261129T142248
 # 沒走到 land 的任務清單 Implementation Plan
 
 **Goal:** 新增 `scripts/stalled.js`，把 2026-11-10 以後 `.fankeel/build` 有目錄、沒有 `land.md` 的任務逐個對 session 紀錄與分支分成「補卡／有未併 commit／判不出」，寫成 `stalled.md`，並對「補卡」那幾個用 `record.js fileClosing` 補任務卡，不 clear 任何 session。
-**Architecture:** 一支只讀 registry 與 git 的腳本：`unlanded` 列目錄、`bySlug` 用 `handoff.dirFor` 把 session 對回目錄、`kindOf` 用 `git cherry <into> <branch>` 數沒併的 commit；`--apply` 才呼叫 F1 的 `fileClosing` 寫卡。它從不寫 `.fankeel/sessions/`。
+**Architecture:** 一支只讀 registry 與 git 的腳本：`unlanded` 列目錄、`bySlug` 用 `handoff.dirFor` 把 session 對回目錄、`kindOf` 用 `git cherry <into> <branch>` 數沒併的 commit，分支已不在時由 `mergedInto` 在 `<into>` 的 merge commit 找這個任務的 `Fankeel-Task`／`Fankeel-Session` trailer，分出「併完被 `land.js clean` 刪掉」與「從沒併過」；`--apply` 才呼叫 F1 的 `fileClosing` 寫卡。它從不寫 `.fankeel/sessions/`。
 **Tech Stack:** Node ≥22.13 內建模組（`node:fs`、`node:path`、`node:util` parseArgs、`node:child_process`），git ≥2.28（測試用 `git init -b main`；本機 2.56.0），`node --test`。
 **Spec:** [2026-11-29-handoff-sweep-design.md](2026-11-29-handoff-sweep-design.md)
 **Planned at:** 8c5cc0390
@@ -38,16 +38,19 @@ task: task-20261129T142248
 **Covers:** R8
 **Components:** none
 **Files:**
-- Modify: `scripts/stalled.js` — 新檔：`unlanded`、`bySlug`、`kindOf`、`scan`、`rowsText`、`summary`、`main`
+- Modify: `scripts/stalled.js` — 新檔：`unlanded`、`bySlug`、`mergedInto`、`kindOf`、`scan`、`rowsText`、`summary`、`main`
 - Read: `lib/registry.js` — `readAll(projectRoot, { shelf: true })`（:234）、`resolveRoot(value)`（:135）
 - Read: `lib/handoff.js` — `dirFor(root, data)`（:85）把 session 對到 `task-<stamp>[-<ms>]`
 - Read: `scripts/residue.js` — `git()` 的寫法（:41-52）
+- Read: `scripts/land.js` — merge 寫 `-m 'merge: <task>' -m <trailers>`（:259-267），`clean` 併完用 `-d` 刪分支（:390）
+- Read: `scripts/commit.js` — `taskTrailers(data, sessionId)`（:334）產生 `Fankeel-Task: task-<stamp>` 與 `Fankeel-Session: <id>`
+- Read: `lib/taskcard.js` — `mergeOf`（:24）用同樣兩個 trailer 找 merge commit
 - Read: `tests/tmp.js` — `tmp(prefix)`
 - Test: `tests/stalled.test.js`
 
 **Interfaces:**
 - Consumes: `registry.readAll(root, { shelf: true }) → { entries: [{ sessionId, data }], unreadable }`、`registry.resolveRoot(value) → string`、`handoff.dirFor(root, data) → string | null`
-- Produces: `scan(root, { since, into, skip }) → [{ slug: string, entry: { sessionId, data } | null, kind: string }]`（`since` 是 `YYYYMMDD`，預設 `'20261110'`；`into` 預設 `'main'`；`skip` 是 session id，它的目錄不列）、`rowsText(rows) → string`（每列 `- <slug>｜<kind>\n`），CLI `node scripts/stalled.js --out <file> [--root <dir>] [--since YYYY-MM-DD] [--into <branch>] [--session <id>]`，stdout 結尾 `stalled: <n> — 補卡 <a>、有未併 commit <b>、判不出 <c>`
+- Produces: `scan(root, { since, into, skip }) → [{ slug: string, entry: { sessionId, data } | null, kind: string }]`（`since` 是 `YYYYMMDD`，預設 `'20261110'`；`into` 預設 `'main'`；`skip` 是 session id，它的目錄不列）、`rowsText(rows) → string`（每列 `- <slug>｜<kind>\n`），CLI `node scripts/stalled.js --out <file> [--root <dir>] [--project <dir>] [--since YYYY-MM-DD] [--into <branch>] [--session <id>] [--apply]`（`--project`／`--apply` 在本 task 只解析，Task 2 才接上 `apply`），stdout 結尾 `stalled: <n> — 補卡 <a>、有未併 commit <b>、判不出 <c>`
 
 **Dispatch:** implementer, sonnet — the plan carries the code; transcription plus tests.
 
@@ -75,6 +78,7 @@ const AHEAD = 'bbbbbbbb-2222-4222-8222-222222222222';
 const GONE = 'cccccccc-3333-4333-8333-333333333333';
 const MERGED = 'dddddddd-4444-4444-8444-444444444444';
 const LANDED = 'eeeeeeee-5555-4555-8555-555555555555';
+const DELETED = 'ffffffff-6666-4666-8666-666666666666';
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const slugOf = (started) => 'task-' + started.replace(/[-:]/g, '').slice(0, 15);
 
@@ -102,18 +106,30 @@ function repo() {
     git(dir, 'add', 'README.md', '.gitignore');
     git(dir, 'commit', '-q', '-m', 'init');
     fs.mkdirSync(path.join(dir, '.fankeel', 'sessions'), { recursive: true });
-    // fk/bbbbbbbb holds one commit main lacks; fk/dddddddd is main's own tip; fk/cccccccc does not exist.
+    // fk/bbbbbbbb holds one commit main lacks; fk/dddddddd is main's own tip; fk/cccccccc never existed
+    // and no merge names it; fk/ffffffff was merged into main the way land.js merge does, then deleted
+    // the way land.js clean does.
     const wt = path.join(tmp('fankeel-stalled-wt-'), 'b');
     git(dir, 'worktree', 'add', '-q', '-b', 'fk/bbbbbbbb', wt);
     fs.writeFileSync(path.join(wt, 'work.txt'), 'not merged\n');
     git(wt, 'add', 'work.txt');
     git(wt, 'commit', '-q', '-m', 'work');
     git(dir, 'branch', 'fk/dddddddd');
+    const wf = path.join(tmp('fankeel-stalled-wt-'), 'f');
+    git(dir, 'worktree', 'add', '-q', '-b', 'fk/ffffffff', wf);
+    fs.writeFileSync(path.join(wf, 'done.txt'), 'merged then deleted\n');
+    git(wf, 'add', 'done.txt');
+    git(wf, 'commit', '-q', '-m', 'done');
+    git(dir, 'merge', '-q', '--no-ff', '-m', 'merge: stalled ffffffff',
+        '-m', 'Fankeel-Task: task-20261118T010000\nFankeel-Session: ' + DELETED, 'fk/ffffffff');
+    git(dir, 'worktree', 'remove', wf);
+    git(dir, 'branch', '-d', 'fk/ffffffff');
     session(dir, DIRECT, '2026-11-12T01:00:00.000Z', {});
     session(dir, AHEAD, '2026-11-13T01:00:00.000Z', { worktree: { path: '.fankeel/worktrees/bbbbbbbb', branch: 'fk/bbbbbbbb' } });
     session(dir, GONE, '2026-11-14T01:00:00.000Z', { worktree: { path: '.fankeel/worktrees/cccccccc', branch: 'fk/cccccccc' } });
     session(dir, MERGED, '2026-11-15T01:00:00.000Z', { worktree: { path: '.fankeel/worktrees/dddddddd', branch: 'fk/dddddddd' } });
     session(dir, LANDED, '2026-11-16T01:00:00.000Z', { stage: 'land' });
+    session(dir, DELETED, '2026-11-18T01:00:00.000Z', { worktree: { path: '.fankeel/worktrees/ffffffff', branch: 'fk/ffffffff' } });
     buildDir(dir, 'task-20261116T010000', ['land.md']);
     buildDir(dir, 'task-20261117T010000', ['survey.md']);
     buildDir(dir, 'task-20261101T010000', []);
@@ -126,6 +142,7 @@ const EXPECTED = [
     '- task-20261114T010000｜判不出',
     '- task-20261115T010000｜補卡',
     '- task-20261117T010000｜判不出',
+    '- task-20261118T010000｜補卡',
 ].join('\n') + '\n';
 
 const run = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8',
@@ -138,14 +155,22 @@ test('scan: no land.md since 11-10 is a row; land.md or an earlier date is not',
     assert.equal(stalled.rowsText(stalled.scan(dir, { since: '20261110', into: 'main' })), EXPECTED);
 });
 
+test('a branch deleted after its merge is 補卡; a branch never merged and gone is 判不出', () => {
+    const dir = repo();
+    assert.equal(git(dir, 'branch', '--list', 'fk/ffffffff'), '');
+    const kinds = Object.fromEntries(stalled.scan(dir, { since: '20261110', into: 'main' }).map((r) => [r.slug, r.kind]));
+    assert.equal(kinds['task-20261118T010000'], '補卡');
+    assert.equal(kinds['task-20261114T010000'], '判不出');
+});
+
 test('the CLI writes --out, prints the count line, and leaves every session active', () => {
     const dir = repo();
     const out = path.join(dir, '.fankeel', 'build', 'task-20261129T142248', 'stalled.md');
     const r = run(['--root', dir, '--out', out]);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(fs.readFileSync(out, 'utf8'), EXPECTED);
-    assert.match(r.stdout, /^stalled: 5 — 補卡 2、有未併 commit 1、判不出 2$/m);
-    assert.deepEqual(actives(dir), [true, true, true, true, true]);
+    assert.match(r.stdout, /^stalled: 6 — 補卡 3、有未併 commit 1、判不出 2$/m);
+    assert.deepEqual(actives(dir), [true, true, true, true, true, true]);
 });
 
 test('--session leaves that session own task out', () => {
@@ -181,9 +206,10 @@ Expected: every test fails with `Cannot find module '../scripts/stalled.js'`.
 // never reached land — a .fankeel/build/task-<stamp>/ dated --since or later
 // with no land.md — each matched to its session record and its branch, one
 // row per task in --out:
-//   - task-<stamp>｜補卡                          no worktree, or every commit of its branch already in --into
+//   - task-<stamp>｜補卡                          no worktree, or every commit of its branch already in --into,
+//                                                or its branch deleted after a merge into --into that names the task
 //   - task-<stamp>｜有未併 commit <n> 個 <branch>  `git cherry <into> <branch>` has n `+` lines
-//   - task-<stamp>｜判不出                         no session record, or its branch is gone
+//   - task-<stamp>｜判不出                         no session record, or its branch is gone and no merge names it
 // Nothing is cleared, stood down or deleted here: the rows other than 補卡 go
 // to the user at land.
 
@@ -235,12 +261,25 @@ function bySlug(root) {
     return out;
 }
 
+// land.js clean deletes the task branch once it is merged (`git branch -d`), so
+// a branch that is gone is told apart by the merge itself: land.js merge gives
+// it the trailers of scripts/commit.js taskTrailers, `Fankeel-Task:
+// task-<stamp>` and `Fankeel-Session: <id>`, the two lib/taskcard.js mergeOf
+// looks a merge up by. Only merges count; ordinary commits carry them too.
+function mergedInto(root, entry, into) {
+    const stamp = String(entry.data.started || '').replace(/[-:]/g, '').slice(0, 15);
+    const keys = (/^\d{8}T\d{6}$/.test(stamp) ? ['--grep=Fankeel-Task: task-' + stamp] : []).concat('--grep=Fankeel-Session: ' + entry.sessionId);
+    const hit = git(root, ['log', '-1', '--merges', '--format=%H', '--fixed-strings', ...keys, into]);
+    return Boolean(hit && hit.length);
+}
+
 function kindOf(root, entry, into) {
     if (!entry) return '判不出';
     const wt = entry.data.worktree;
     if (!wt) return '補卡';
     const branch = typeof wt.branch === 'string' ? wt.branch.trim() : '';
-    if (!branch || !git(root, ['rev-parse', '--verify', '--quiet', 'refs/heads/' + branch])) return '判不出';
+    if (!branch) return '判不出';
+    if (!git(root, ['rev-parse', '--verify', '--quiet', 'refs/heads/' + branch])) return mergedInto(root, entry, into) ? '補卡' : '判不出';
     const cherry = git(root, ['cherry', into, branch]);
     if (cherry === null) return '判不出';
     const ahead = cherry.filter((l) => l.startsWith('+')).length;
@@ -300,7 +339,7 @@ module.exports = { scan, rowsText };
 node --test tests/stalled.test.js
 ```
 
-Expected: `# pass 4`、`# fail 0`.
+Expected: `# pass 5`、`# fail 0`.
 
 5. Commit:
 
@@ -314,7 +353,7 @@ git commit -m "feat: stalled.js lists the tasks that never reached land" -m "Fan
 **Covers:** R8
 **Components:** none
 **Files:**
-- Modify: `scripts/stalled.js` — 加 `apply(root, rows, project)`、`--apply` 與 `--project`
+- Modify: `scripts/stalled.js` — 新增 `apply(root, rows, project)`、`main` 末行改成依 `values.apply`／`values.project` 呼叫它、`require('../lib/docs.js')`、`module.exports` 加 `apply`（`--apply`／`--project` 兩個選項 Task 1 的 `OPTIONS` 已宣告）
 - Read: `scripts/record.js` — F1 的 `fileClosing({ root, projectRoot, sessionId, data })`（:767），只呼叫不改
 - Read: `lib/docs.js` — `projectRootsFor(registryRoot, paths, onWarn)`（:314）、`warnOnce`（:284）
 - Read: `lib/taskcard.js` — F2 寫的卡頭 `狀態：` 行，斷言依它
@@ -333,7 +372,7 @@ test('--apply files the card of each 補卡 row and of no other, and clears noth
     const dir = repo();
     const r = run(['--root', dir, '--out', path.join(dir, 'stalled.md'), '--apply']);
     assert.equal(r.status, 0, r.stderr);
-    for (const slug of ['task-20261112T010000', 'task-20261115T010000']) {
+    for (const slug of ['task-20261112T010000', 'task-20261115T010000', 'task-20261118T010000']) {
         const filed = path.join(dir, 'docs', 'records', slug, 'card.md');
         assert.ok(fs.existsSync(filed), slug + ' has its card');
         assert.match(fs.readFileSync(filed, 'utf8'), /^狀態：/m);
@@ -343,7 +382,7 @@ test('--apply files the card of each 補卡 row and of no other, and clears noth
         assert.ok(!fs.existsSync(path.join(dir, 'docs', 'records', slug)), slug + ' gets no card');
     }
     assert.match(git(dir, 'log', '--format=%s'), /^docs: task-20261112T010000 task card$/m);
-    assert.deepEqual(actives(dir), [true, true, true, true, true]);
+    assert.deepEqual(actives(dir), [true, true, true, true, true, true]);
 });
 
 test('--project files the cards in that repository instead', () => {
@@ -375,7 +414,7 @@ test('apply skips every row that is not 補卡', () => {
 node --test tests/stalled.test.js
 ```
 
-Expected: the three new tests fail (`stalled.apply is not a function`, no card on disk); the four from Task 1 still pass.
+Expected: the three new tests fail (`stalled.apply is not a function`, no card on disk); the five from Task 1 still pass.
 
 3. Write the minimal implementation. In `scripts/stalled.js`, under `const handoff = require('../lib/handoff.js');`, add:
 
@@ -422,7 +461,7 @@ module.exports = { scan, rowsText, apply };
 node --test tests/stalled.test.js
 ```
 
-Expected: `# pass 7`、`# fail 0`.
+Expected: `# pass 8`、`# fail 0`.
 
 5. Commit:
 
