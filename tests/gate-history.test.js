@@ -118,3 +118,47 @@ test('agentTranscript is unchanged', () => {
     assert.equal(agentTranscript('/c/s.jsonl', 'ab'), path.join('/c/s', 'subagents', 'agent-ab.jsonl'));
     assert.equal(agentTranscript('/c/s.txt', 'ab'), null);
 });
+
+const registry = require('../lib/registry.js');
+const station = require('../lib/station.js');
+
+const SID = 'cdcdcdcd-3434-4434-8434-343434343434';
+const focusFixture = () => {
+    const root = tmp('fankeel-gate-history-focus-');
+    registry.ensureLayout(root);
+    const data = { active: true, task: 'history fixture', stage: 'plan', route: ['survey', 'design', 'plan'],
+        started: '2026-09-19T09:30:12.345Z', claims: [], configDir: path.join(root, 'no-config') };
+    registry.writeSession(root, SID, data);
+    return { root, data };
+};
+
+test('the gate detail carries history, and a held focus re-reads it after a new answer', () => {
+    const { root, data } = focusFixture();
+    const memo = new Map();
+    assert.deepEqual(station.focusOf(root, SID, { memo }).detail.history, []);
+    writeAnswer(answerPath(root, data, 'survey'), json({ questions: QS, answers: { [Q]: 'Stay in Design' } }));
+    const got = station.focusOf(root, SID, { memo }).detail.history;
+    assert.deepEqual(got.map((r) => [r.stage, r.picked, r.by]), [['survey', 'Stay in Design', 'user']]);
+});
+
+test('the served detail script carries history when the row has it, and no key when it does not', () => {
+    const rows = [{ at: '2026-11-29T01:00:00.000Z', stage: 'survey', header: 'Survey -> Design', question: 'q', picked: 'a', by: 'user', report: null }];
+    const read = (s) => {
+        const win = {};
+        new Function('window', station.serializeDetail(s))(win);
+        return win.STATION_DETAIL[SID];
+    };
+    assert.deepEqual(read({ sessionId: SID, detail: {}, history: rows }).history, rows);
+    assert.equal('history' in read({ sessionId: SID, detail: {} }), false);
+});
+
+test('mainRedOf hands back what lib/mainred.js says, and null when it is missing or throws', () => {
+    const root = tmp('fankeel-gate-history-mainred-');
+    const red = { red: true, tests: ['tests/a.test.js'], at: '2026-11-29T01:00:00.000Z' };
+    const seen = [];
+    assert.deepEqual(station.mainRedOf(root, () => ({ mainRed: (r) => { seen.push(r); return red; } })), red);
+    assert.deepEqual(seen, [root]);
+    assert.equal(station.mainRedOf(root, () => { throw new Error('Cannot find module'); }), null);
+    assert.equal(station.mainRedOf(root, () => ({ mainRed: () => { throw new Error('boom'); } })), null);
+    assert.equal(station.mainRedOf(root, () => ({ mainRed: () => undefined })), null);
+});
