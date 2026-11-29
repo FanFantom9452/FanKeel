@@ -592,6 +592,9 @@ names the task the defeated row cites, and is left off for a row no task owns;
 the station's gate tab counts each task's fix rounds from it. `--range` is
 required on `fix`.
 
+A fix round with no plan — verify sent a row back and no ledger holds it — still sends step 5's reviewer on its pinned range, and the render reviewer beside it when the row changed a page; that round's brief lists the checks verify added this round, so the same miss is not sent back twice
+(build-23, task-20261126T160536).
+
 **The close runs three things at once.** When the last task is done, send them
 in one response: the fast suite in the background —
 `node <plugin>/scripts/suite.js --session <id> --fast` with `run_in_background`,

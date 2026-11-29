@@ -32,3 +32,14 @@ test('the build review names the stress probe that lists cut text with no title,
   assert.match(read(BUILD), /`cutNoTitle` \(`lib\/probes\/stress\.js`\)/);
   assert.match(fs.readFileSync(path.join(ROOT, 'lib', 'probes', 'stress.js'), 'utf8'), /function cutNoTitle\(/);
 });
+
+// TODO build-23 (docs/90-agent/records/2026-11-28-build-verify-loops.md): a
+// fix round verify sent back with no plan ledger dispatched no reviewer and no
+// render reviewer (task-20261126T160536, build round 2). The sentence says both.
+test('build-23: a fix round with no plan still sends the step 5 reviewer and, on a page, the render reviewer', () => {
+  const m = /A fix round with no plan[^.]*\./.exec(read(BUILD));
+  assert.ok(m, BUILD + ' has no sentence opening "A fix round with no plan"');
+  assert.match(m[0], /step 5's reviewer/, 'the sentence lost the reviewer half');
+  assert.match(m[0], /the render reviewer/, 'the sentence lost the render reviewer half');
+  assert.match(m[0], /the checks verify added this round/, 'the sentence lost the brief half');
+});
