@@ -552,11 +552,11 @@ test('profile set prompt.* prints what the line costs a turn and each stage\'s r
     const at = (values) => render({ mine, others: [], now: Date.now(), profile: { values, sources: {}, unreadable: [] } });
     const grew = estimateTokens(at({ 'prompt.all': sentence })) - estimateTokens(at({}));
     assert.ok(grew === n || grew === n - 1, 'the block grew by ' + grew + ' tok against ' + n + ' printed');
-    const roomLine = /^room under 2640: (.*)$/m.exec(out)[1];
-    assert.match(out, /^room under 2640: survey -?\d+ · design -?\d+ · plan -?\d+ · build -?\d+ · verify -?\d+ · audit -?\d+ · land -?\d+$/m);
+    const roomLine = /^room under 2990: (.*)$/m.exec(out)[1];
+    assert.match(out, /^room under 2990: survey -?\d+ · design -?\d+ · plan -?\d+ · build -?\d+ · verify -?\d+ · audit -?\d+ · land -?\d+$/m);
     const room = Object.fromEntries(roomLine.split(' · ').map((p) => p.split(' ')).map(([s, r]) => [s, Number(r)]));
     for (const s of ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land']) {
-        // survey floor -90: raised by the considerations row (11-06 patrol), then the scale: template line (11-24, -80 measured; user-approved); BLOCK_CAP in scripts/task.js is 2640
+        // survey floor -90: raised by the considerations row (11-06 patrol), then the scale: template line (11-24, -80 measured; user-approved) dates from the 2640-character cap; BLOCK_CAP in lib/render.js is 2990 bytes now, the sum of the three parts
         assert.ok(room[s] > (s === 'survey' ? -90 : 0), s + ' stays under the cap: ' + roomLine);
     }
     assert.equal(run('profile', 'set', 'guard', 'deny').trim().split('\n').length, 1, 'a key that is not a prompt prints the one line it always did');
@@ -568,7 +568,7 @@ test('profile set prompt.all names every stage it pushes over the cap, and still
     const TASK = path.join(__dirname, '..', 'scripts', 'task.js');
     const out = execFileSync(process.execPath, [TASK, 'profile', 'set', 'prompt.all', 'x'.repeat(200), '--root', d, '--claude-dir', cfg],
         { encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg }) });
-    const room = /^room under 2640: (.*)$/m.exec(out)[1].split(' · ').map((p) => p.split(' '));
+    const room = /^room under 2990: (.*)$/m.exec(out)[1].split(' · ').map((p) => p.split(' '));
     const over = room.filter(([, r]) => Number(r) <= 0).map(([s]) => s);
     assert.ok(over.length > 0, 'a 200-character sentence on blocks within a few hundred characters of the cap: ' + out);
     assert.match(out, new RegExp('^over the cap: ' + over.join(', ') + ' — set anyway', 'm'));

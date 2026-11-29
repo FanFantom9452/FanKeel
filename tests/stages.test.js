@@ -67,42 +67,6 @@ test('the survey shape has a slot for what is not known', () => {
   assert.match(templateFor('survey'), /^unknown: <needs confirming, or "none">$/m);
 });
 
-test('a full injection of rules stays under a few hundred characters', () => {
-  // 1250. It went 900 to 1000 when the always-on block took on naming the tool
-  // and the three options a stage ends with, back to 950 once every stage's last
-  // rule became a format with a number in it, then up again for the fourth
-  // always-on rule and for line formats replacing word counts.
-  //
-  // The templates are deliberately not counted here — they are a separate block
-  // and a separate trade. This number is about the prose the model has to read
-  // before it reaches the shape it is being asked to fill in.
-  //
-  // 2000. It went 1600 — 1800 when the seventh stage arrived, and 1800 — 2000
-  // when `build` gained the ledger. Both moves were made before the rules that
-  // needed them, not after, because a cap raised to fit a rule already written
-  // is a cap that decides nothing.
-  //
-  // The ALWAYS block is 686 of whatever the number is, plus the newline joining
-  // it to the rest, so a stage's own rules get 1313. `build` and `plan` bind
-  // here, at 1122 each — `build` because it is the only stage that runs a loop
-  // without stopping, and so carries both the discipline and the means of
-  // recovering its place after a compaction; `plan` because every task it writes
-  // has to carry a dispatch decision as well as its files, interfaces and steps.
-  // 191 characters left against this cap, and a tie means either of them can be
-  // the one that fails it.
-  //
-  // That headroom is not the real constraint any more. `tests/render.test.js`
-  // caps the whole injection at 2400 measured against a reference plugin root,
-  // and every stage sits within twenty characters of it — measured 2026-09-05,
-  // when design had 13 spare and build 2. Read the diagnostics that test prints
-  // rather than this sentence before deciding a stage has room: a rule added
-  // here displaces one there first. That is the point.
-  for (const name of NAMES) {
-    const size = rulesFor(name).join('\n').length;
-    assert.ok(size < 2000, name + ' rules are ' + size + ' chars');
-  }
-});
-
 // Two rules taken from Karpathy's guidelines after checking them against these
 // line by line. Most of that list was already here in one form or another, and
 // over-engineering is the one subject left out on purpose: audit's code half
@@ -1247,18 +1211,21 @@ test('land sends a plan that chose nothing to a report, not a decision record', 
 });
 
 // 2026-10-10 workflow-gaps: verify ran the tests by hand and left no record, so
-// land ran the whole suite a second time to get one.
-test('verify runs the suite through suite.js, land asks --check first, and all seven stages stay inside their budgets', () => {
+// land ran the whole suite a second time to get one. 2026-11-29 patrol §3: every
+// stage answers to the three caps, not to a hand-written budget.
+test('verify runs the suite through suite.js, land asks --check first, and every stage fits the three parts of the cap', () => {
   const { buildRegistry } = require('../lib/stage-registry.js');
+  const { HEADER_CAP, ALWAYS_CAP, STAGE_CAP, BLOCK_CAP } = require('../lib/render.js');
   assert.match(byName('verify').rules[0], /^Run `node \{\{SUITE\}\} --session <id> --fast`/);
   const land = byName('land').rules;
   assert.match(land[land.length - 1], /^Output: `node \{\{SUITE\}\} --session <id> --check` first/);
-  for (const name of NAMES) {
-    const stage = byName(name);
-    assert.ok(Buffer.byteLength(stage.rules.join('\n'), 'utf8') <= stage.budget, name + ' rules alone are over ' + stage.budget + ' bytes');
-  }
   for (const s of buildRegistry(require('node:path').join(__dirname, '..')).stages) {
-    assert.ok(s.prompt_bytes <= s.prompt_byte_budget, s.name + ' spends ' + s.prompt_bytes + ' of ' + s.prompt_byte_budget + ' bytes');
+    const p = s.prompt_parts;
+    assert.ok(p.header <= HEADER_CAP, s.name + ' header is ' + p.header + ' of ' + HEADER_CAP + ' bytes — shorten the header in lib/render.js');
+    assert.ok(p.always <= ALWAYS_CAP, s.name + ' ALWAYS is ' + p.always + ' of ' + ALWAYS_CAP + ' bytes — shorten ALWAYS in lib/stages.js');
+    assert.ok(p.own <= STAGE_CAP, s.name + ' own rules are ' + p.own + ' of ' + STAGE_CAP + ' bytes — cut a ' + s.name + ' rule in lib/stages.js');
+    assert.equal(s.prompt_byte_budget, BLOCK_CAP);
+    assert.ok(s.prompt_bytes <= BLOCK_CAP, s.name + ' spends ' + s.prompt_bytes + ' of ' + BLOCK_CAP + ' bytes');
   }
 });
 

@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { buildRegistry } = require('../lib/stage-registry.js');
-const { NAMES, byName } = require('../lib/stages.js');
+const { NAMES } = require('../lib/stages.js');
 
 const ROOT = path.join(__dirname, '..');
 const REGISTRY = path.join(ROOT, 'skills', 'registry.json');
@@ -34,20 +34,13 @@ test('every stage fits its own budget, and the set is the canonical seven', () =
   }
 });
 
-// A budget test that cannot fail is not a test. Lower build's budget below
-// what it actually measures, on the live STAGES entry lib/stage-registry.js
-// itself reads, and confirm the "fits its own budget" assertion above would
-// have caught it — restored in a `finally` so no later test in this file, or
-// in a file that shares the process, sees the tampered value.
-test('a budget lowered below the measured size actually fails the check it exists for', () => {
-  const build = byName('build');
-  const saved = build.budget;
-  build.budget = 1;
-  try {
-    const { stages } = buildRegistry(ROOT);
-    const b = stages.find((s) => s.name === 'build');
-    assert.ok(b.prompt_bytes > b.prompt_byte_budget, 'a 1-byte budget did not register as an overflow');
-  } finally {
-    build.budget = saved;
-  }
+// A cap test that cannot fail is not a test. The hand-written budget the old
+// version lowered to 1 is gone (2026-11-29 patrol §3); blockParts is what the
+// registry measures with, so an own part padded past STAGE_CAP has to read as
+// over it.
+test('a part over its cap actually fails the check it exists for', () => {
+  const { blockParts, STAGE_CAP } = require('../lib/render.js');
+  const { stages } = buildRegistry(ROOT);
+  assert.ok(stages.every((s) => s.prompt_parts.own <= STAGE_CAP));
+  assert.ok(blockParts('stage rules:\n  - Never end a stage silently or x\n  - a\n  - b\n  - c\n  - ' + 'x'.repeat(STAGE_CAP)).own > STAGE_CAP);
 });
