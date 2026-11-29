@@ -15,6 +15,10 @@ const assert = require('node:assert/strict');
 const { rulesFor, byName, designSegment, DESIGN_SEGMENTS, DESIGN_SEGMENT_RULES, FULL_ROUTE } = require('../lib/stages.js');
 const { render, blockParts, STAGE_CAP } = require('../lib/render.js');
 const profileLib = require('../lib/profile.js');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { handoffPath } = require('../lib/handoff.js');
 
 const NOW = Date.parse('2026-08-21T12:00:00.000Z');
 const PROFILES = [true, false, 'cited'].flatMap((archive) => [false, 'opus'].map((mockup) => ({
@@ -116,5 +120,47 @@ test('every segment\'s own part fits STAGE_CAP and is smaller than today\'s, by 
         assert.ok(worst[segment] <= STAGE_CAP, 'design ' + segment + ' own part is ' + worst[segment] + ' of ' + STAGE_CAP);
         assert.ok(worst[segment] < today, 'design ' + segment + ' is no smaller than the whole stage');
         assert.equal(today - worst[segment], FEWER[segment], 'design ' + segment + ' saves ' + (today - worst[segment]) + ' bytes; update FEWER only alongside the rule change that moved it');
+    }
+});
+
+// The per-turn injection: render with a root reads the task's design.md and
+// the mockup-review.md beside it, and the block carries that segment's rules.
+test('render with a root injects the segment design.md has reached', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-segment-'));
+    try {
+        const data = Object.assign({}, MINE.data, { moves: [['survey', 1], ['design', 2]] });
+        const file = handoffPath(root, data, 'design');
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        const block = () => render({ mine: { sessionId: MINE.sessionId, data }, others: [], now: NOW, root, profile: PROFILES[1] });
+        const line = (out, opening) => out.split('\n').some((l) => l.startsWith('  - ' + opening));
+
+        let out = block();
+        assert.ok(line(out, '`## Situation` confirmed'), 'no design.md: the situation rule');
+        assert.ok(!line(out, 'Output: the approach'), 'no design.md: no Output rule yet');
+
+        fs.writeFileSync(file, SITUATION);
+        out = block();
+        assert.ok(line(out, '`## Situation` confirmed'));
+        assert.ok(!line(out, 'Mockup first'));
+
+        fs.writeFileSync(file, CONFIRMED);
+        out = block();
+        assert.ok(line(out, 'Mockup first'), 'confirmed: the direction segment');
+        assert.ok(!line(out, '`## Situation` confirmed'));
+        assert.ok(!line(out, 'Output: the approach'));
+
+        fs.writeFileSync(file, NONE);
+        out = block();
+        assert.ok(line(out, 'Output: the approach'), 'mockup: none: the drawing segment carries the gate rules');
+        assert.ok(line(out, 'Mockup first'));
+
+        fs.writeFileSync(path.join(path.dirname(file), 'mockup-review.md'), 'ship\n');
+        out = block();
+        assert.ok(line(out, 'Output: the approach'), 'review file: the review segment');
+        assert.ok(line(out, 'Check the approach against'));
+        assert.ok(!line(out, 'Mockup first'));
+        assert.ok(blockParts(out).own <= STAGE_CAP);
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
     }
 });
