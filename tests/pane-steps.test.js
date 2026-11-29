@@ -33,6 +33,12 @@ test('start marks a 1-based item in_progress', async () => {
     assert.deepEqual(statuses(r), ['pending', 'in_progress']);
 });
 
+test('an out-of-range done or start index changes nothing', async () => {
+    const { stepsOf } = await load();
+    const r = stepsOf([call('update_plan', { items: items('pending', 'pending') }), call('update_plan', { done: [0, 3, -1], start: 9 })]);
+    assert.deepEqual(statuses(r), ['pending', 'pending']);
+});
+
 test('an mcp-prefixed update_plan matches', async () => {
     const { stepsOf } = await load();
     assert.equal(stepsOf([call('mcp__fankeel__update_plan', { items: items('pending') })]).length, 1);

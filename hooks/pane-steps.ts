@@ -36,13 +36,14 @@ export function stepsOf(messages: unknown): Step[] | null {
         if (Array.isArray(input.items)) list = listOf(input.items)
         if (!list) continue
         if (input.advance) {
-          const at = list.findIndex((s) => s.status === 'in_progress')
-          if (at >= 0) list[at].status = 'completed'
+          const cur = list.find((s) => s.status === 'in_progress')
+          if (cur) cur.status = 'completed'
           const next = list.find((s) => s.status === 'pending')
           if (next) next.status = 'in_progress'
         }
-        if (Array.isArray(input.done)) for (const n of input.done) if (list[n - 1]) list[n - 1].status = 'completed'
-        if (typeof input.start === 'number' && list[input.start - 1]) list[input.start - 1].status = 'in_progress'
+        if (Array.isArray(input.done)) for (const n of input.done) { const it = list[n - 1]; if (it) it.status = 'completed' }
+        const started = typeof input.start === 'number' ? list[input.start - 1] : undefined
+        if (started) started.status = 'in_progress'
       }
     }
   }
