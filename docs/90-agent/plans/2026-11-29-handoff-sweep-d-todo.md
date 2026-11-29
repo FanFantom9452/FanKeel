@@ -422,7 +422,7 @@ git commit -m "feat: todo.js done wants --ran or --user, not a sha alone" -m "Fa
 
 **Interfaces:**
 - Consumes: `attachEvidence(root, id, { at, ranFile })`, `EVIDENCE_HEADING` (Task 1, `scripts/todo.js`)
-- Produces: `node scripts/todo.js reopen <id> --why "<失敗行>" --test <tests/x.test.js|station-ui/src/x.test.tsx>`, which prints `fankeel todo: reopened <file>` or exits 1. `reopen(root, id, { why, test, at }) → { ok: true, file } | { ok: false, text }`. `node scripts/sha-only.js --root <abs> [--since YYYY-MM-DD] [--run --out <file>]`. `select(root, since) → [{ id, tests: string[] }]`. `run(root, { since, out, at }) → { lines: string[], refused: [{ id, text }] }`. `commandFor(root, file) → { cmd, args, cwd, shown }`. `failLine(output) → string`. Each line of `sha-only.md` is `- <id>｜<重跑:過|重跑:不過→reopen|重跑:不過→reopen被擋|沒有可重跑測試>｜<shown command, tests joined by " ; ", or 無>`.
+- Produces: `node scripts/todo.js reopen <id> --why "<失敗行>" --test <tests/x.test.js|station-ui/src/x.test.tsx>`, which prints `fankeel todo: reopened <file>` or exits 1. `reopen(root, id, { why, test, at }) → { ok: true, file } | { ok: false, text }`. `node scripts/sha-only.js --root <abs> [--since YYYY-MM-DD] [--run --out <file>]`. `select(root, since) → [{ id, tests: string[] }]`. `run(root, { since, out, at }) → { lines: string[], refused: [{ id, text }] }`. `commandFor(root, file) → { cmd, args, cwd, shown }`. `failLine(output) → string`. Each line of `sha-only.md` is `- <id>｜<重跑:過|重跑:不過→reopen|重跑:不過→reopen被擋|沒有可重跑測試|沒跑成>｜<shown command, tests joined by " ; ", or 無>`.
 
 **Dispatch:** implementer, sonnet — the plan carries the code; transcription plus tests.
 
@@ -834,7 +834,7 @@ In `docs/90-agent/reference/todo.md`, under `## Opening, listing and closing one
   from `station-ui/`, with the prefix stripped (`npm ci` there first). All
   green attaches the output. A red one reopens the entry. No named test is
   listed. The out file has one line each:
-  `- <id>｜<重跑:過|重跑:不過→reopen|重跑:不過→reopen被擋|沒有可重跑測試>｜<command or 無>`.
+  `- <id>｜<重跑:過|重跑:不過→reopen|重跑:不過→reopen被擋|沒有可重跑測試|沒跑成>｜<command or 無>`.
 ```
 
 6. Run it and watch it pass:
@@ -865,7 +865,7 @@ git commit -m "feat: todo.js reopen and sha-only.js re-run sha-only done entries
 
 **Interfaces:**
 - Consumes: `node scripts/sha-only.js --root <abs> --run --out <file>` (Task 2); `runCheck(item, { root }) → { ok, exit, number, argv }` (`lib/todolint.js`)
-- Produces: `.fankeel/build/task-20261129T142248/sha-only.md`, in the `## 共用介面` shape `- <id>｜<重跑:過|重跑:不過→reopen|重跑:不過→reopen被擋|沒有可重跑測試>｜<測試指令或 無>`. Land reads it.
+- Produces: `.fankeel/build/task-20261129T142248/sha-only.md`, in the `## 共用介面` shape `- <id>｜<重跑:過|重跑:不過→reopen|重跑:不過→reopen被擋|沒有可重跑測試|沒跑成>｜<測試指令或 無>`. Land reads it.
 
 **Dispatch:** implementer, sonnet — running the script and reading its output; the one conditional code change is given whole.
 

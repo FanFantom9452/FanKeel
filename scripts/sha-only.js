@@ -59,12 +59,13 @@ function commandFor(root, file) {
         shown: 'cd station-ui && npx vitest run ' + rel };
 }
 
-function rerun(root, file) {
+function rerun(root, file, timeout) {
     const c = commandFor(root, file);
     const env = Object.assign({}, process.env);
     delete env.NODE_TEST_CONTEXT;
-    const r = spawnSync(c.cmd, c.args, { cwd: c.cwd, env, encoding: 'utf8', timeout: TIMEOUT, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
-    return { ok: r.status === 0, out: String(r.stdout || '') + String(r.stderr || ''), shown: c.shown };
+    const r = spawnSync(c.cmd, c.args, { cwd: c.cwd, env, encoding: 'utf8', timeout: timeout || TIMEOUT, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+    // A timeout or spawn error leaves status null: the test gave no verdict.
+    return { ok: r.status === 0, unran: Boolean(r.error) || r.status === null, out: String(r.stdout || '') + String(r.stderr || ''), shown: c.shown };
 }
 
 // The line a reopened entry quotes: the first TAP `not ok`, a vitest FAIL or
@@ -78,7 +79,7 @@ function failLine(out) {
     return s.split('\n').map((l) => l.trim()).filter(Boolean).pop() || 'exit non-zero, no output';
 }
 
-function run(root, { since, out, at } = {}) {
+function run(root, { since, out, at, timeout } = {}) {
     const day = at || todo.isoDay(Date.now());
     const picked = select(root, since);
     if (picked.some((e) => e.tests.some((t) => t.startsWith(UI))) && !fs.existsSync(path.join(root, ...VITEST))) {
@@ -88,23 +89,30 @@ function run(root, { since, out, at } = {}) {
     fs.mkdirSync(dir, { recursive: true });
     const lines = [];
     const refused = [];
+    fs.writeFileSync(out, '');
+    // Appended as produced: a throw on a later entry keeps the earlier record.
+    const add = (l) => { lines.push(l); fs.appendFileSync(out, l + '\n'); };
     for (const e of picked) {
         if (!e.tests.length) {
-            lines.push('- ' + e.id + '｜沒有可重跑測試｜無');
+            add('- ' + e.id + '｜沒有可重跑測試｜無');
             continue;
         }
-        const runs = e.tests.map((t) => Object.assign({ file: t }, rerun(root, t)));
+        const runs = e.tests.map((t) => Object.assign({ file: t }, rerun(root, t, timeout)));
         const shown = runs.map((r) => r.shown).join(' ; ');
+        if (runs.some((r) => r.unran)) {
+            add('- ' + e.id + '｜沒跑成｜' + shown);
+            continue;
+        }
         const red = runs.find((r) => !r.ok);
         if (!red) {
             const file = path.join(dir, e.id + '.txt');
             fs.writeFileSync(file, runs.map((r) => '$ ' + r.shown + '\n' + r.out).join('\n'));
             attachEvidence(root, e.id, { at: day, ranFile: file });
-            lines.push('- ' + e.id + '｜重跑:過｜' + shown);
+            add('- ' + e.id + '｜重跑:過｜' + shown);
             continue;
         }
         const back = reopen(root, e.id, { why: failLine(red.out), test: red.file, at: day });
-        lines.push('- ' + e.id + '｜' + (back.ok ? '重跑:不過→reopen' : '重跑:不過→reopen被擋') + '｜' + shown);
+        add('- ' + e.id + '｜' + (back.ok ? '重跑:不過→reopen' : '重跑:不過→reopen被擋') + '｜' + shown);
         if (!back.ok) refused.push({ id: e.id, text: back.text });
     }
     return { lines, refused };
@@ -127,10 +135,9 @@ function main(argv) {
         const out = path.resolve(values.out);
         fs.mkdirSync(path.dirname(out), { recursive: true });
         const r = run(root, { since, out });
-        fs.writeFileSync(out, r.lines.join('\n') + (r.lines.length ? '\n' : ''));
         const count = (k) => r.lines.filter((l) => l.includes('｜' + k + '｜')).length;
         const head = 'sha-only: ' + r.lines.length + ' 條 — 過 ' + count('重跑:過') + '，重開 ' + count('重跑:不過→reopen')
-            + '，被擋 ' + count('重跑:不過→reopen被擋') + '，沒有測試 ' + count('沒有可重跑測試') + ' → ' + out;
+            + '，被擋 ' + count('重跑:不過→reopen被擋') + '，沒有測試 ' + count('沒有可重跑測試') + '，沒跑成 ' + count('沒跑成') + ' → ' + out;
         return { text: [head].concat(r.refused.map((x) => x.text)).join('\n'), ok: r.refused.length === 0 };
     } catch (e) {
         return { text: 'sha-only: ' + e.message, ok: false };

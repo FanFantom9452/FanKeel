@@ -87,6 +87,30 @@ test('run attaches a green re-run, reopens a red one on its test, and lists one 
   assert.deepEqual(select(dir, '2026-10-29').map((e) => e.id), ['none-1'], 'the evidence and the reopen take them off the list');
 });
 
+test('a run that times out is listed 沒跑成 and leaves the done entry as it was', () => {
+  const dir = tmp('fankeel-shaonly-');
+  write(dir, '.fankeel/docs.json', JSON.stringify({ buckets: [{ path: 'docs/todo', role: 'todo' }] }));
+  write(dir, 'tests/slow.test.js', 'setTimeout(() => {}, 6000);\n');
+  write(dir, 'docs/todo/slow-1.md', lib.serialize(done('2026-11-02', { body: 'tests/slow.test.js' })));
+  const out = path.join(tmp('fankeel-shaonly-out-'), 'sha-only.md');
+  const r = run(dir, { since: '2026-10-29', out, at: '2026-11-29', timeout: 1500 });
+  assert.deepEqual(r.lines, ['- slow-1｜沒跑成｜node --test tests/slow.test.js']);
+  assert.equal(entry(dir, 'slow-1').state, 'done');
+  assert.doesNotMatch(entry(dir, 'slow-1').body, /重開|驗收證據/);
+});
+
+test('run writes each line to --out as produced, so a throw on a later entry keeps the earlier record', () => {
+  const dir = tmp('fankeel-shaonly-');
+  write(dir, '.fankeel/docs.json', JSON.stringify({ buckets: [{ path: 'docs/todo', role: 'todo' }] }));
+  write(dir, 'tests/good.test.js', GOOD);
+  write(dir, 'docs/todo/a-1.md', lib.serialize(done('2026-11-02', { body: '沒有測試' })));
+  write(dir, 'docs/todo/b-1.md', lib.serialize(done('2026-11-03', { body: 'tests/good.test.js' })));
+  const out = path.join(tmp('fankeel-shaonly-out-'), 'sha-only.md');
+  fs.mkdirSync(path.join(path.dirname(out), 'sha-only', 'b-1.txt'), { recursive: true });
+  assert.throws(() => run(dir, { since: '2026-10-29', out, at: '2026-11-29' }));
+  assert.equal(fs.readFileSync(out, 'utf8'), '- a-1｜沒有可重跑測試｜無\n');
+});
+
 test('reopen refuses an open entry and one without --why', () => {
   const dir = project();
   const open = main(['reopen', 'open-1', '--root', dir, '--why', 'x', '--test', 'tests/bad.test.js']);
