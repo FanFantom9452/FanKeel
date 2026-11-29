@@ -1,4 +1,6 @@
 // station-ui/src/v3/pm/jump.test.tsx — 詳情的跳轉鈕（station-ui-29）：只捲 .pm-detail 自己的 scrollTop，不呼叫 scrollIntoView（它會連 overflow:hidden 的外殼一起捲，整頁上移、露出黑帶）。
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApi } from '../api';
@@ -31,5 +33,19 @@ describe('Detail jump buttons', () => {
     expect(into).not.toHaveBeenCalled();
     // 40 已捲 + (400 − 100) 目標離窗格頂的距離
     expect(top).toBe(340);
+  });
+});
+
+// 跳轉只捲窗格的前提：殼不會比視窗高、詳情自己會捲（station-ui-29）。CSS 只讀規則文字，版面由 render 的 v3-gate 頁證明。
+const css = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const rule = (src: string, sel: string) =>
+  [...src.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(',').map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
+
+describe('the shell is locked to the viewport and the detail pane scrolls itself', () => {
+  it('.pm is 100dvh with overflow hidden, and .pm-detail scrolls on y', () => {
+    const shell = rule(css('./shell.css'), '.pm');
+    expect(shell).toMatch(/height:\s*100dvh/);
+    expect(shell).toMatch(/overflow:\s*hidden/);
+    expect(rule(css('./pm.css'), '.pm-detail')).toMatch(/overflow-y:\s*auto/);
   });
 });
