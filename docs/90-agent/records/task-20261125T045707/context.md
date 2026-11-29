@@ -1,0 +1,3 @@
+- hooks/compact.ts instructionsFor: the compaction keep-list names fankeel state only (session, task, stage, plan path and build group, unreturned agentIds, handoff and commit paths, design.md and context.md paths); no line keeps user corrections, failed approaches or errors — hooks/compact.ts:48 @ f61e588bc [ask]
+- scripts/render.js shoot() takes whole-page screenshots only (--screenshot with --window-size); no clip, crop or zoom option exists in scripts/render.js or agents/fankeel-render-reviewer.md — scripts/render.js:257 @ f61e588bc [ask]
+- fankeel-retro returns evidence lines (turn n plus quoted words) that no script checks; scripts/cite-check.js handles reader path:line citations only — agents/fankeel-retro.md:97 @ f61e588bc [ask]
