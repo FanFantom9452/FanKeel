@@ -81,3 +81,40 @@ test('a block with no stage rules, or a controller\'s, has no parts', () => {
   const controlled = { values: { 'stage.agents': ['survey'] }, sources: {}, unreadable: [] };
   assert.equal(blockParts(render({ mine: mine('survey'), others: [], now: NOW, root: '/r', profile: controlled })), null);
 });
+
+// 2026-11-29 verify: the header held 360 only for a 23-character name. A
+// name is cut by bytes where the header prints it (TASK_BYTES), so an 80-letter
+// English name and a CJK one cost no more than the sample.
+const named = (stage, task) => ({ sessionId: mine(stage).sessionId, data: Object.assign({}, mine(stage).data, { task }) });
+const LONG_NAMES = ['an extremely long english task name '.repeat(3).slice(0, 80), '盤點全部待辦並逐條判定後再討論工作流相關條目'.repeat(2), '盤點'.repeat(40)];
+
+test('a long English or CJK task name keeps the header under HEADER_CAP at every stage', () => {
+  for (const task of LONG_NAMES) {
+    for (const stage of NAMES) {
+      for (const profile of PROFILES) {
+        const p = blockParts(render({ mine: named(stage, task), others: [], now: NOW, profile }));
+        assert.ok(p.header <= HEADER_CAP, stage + ' header with ' + Array.from(task).length + '-char name is ' + p.header + ' of ' + HEADER_CAP);
+      }
+    }
+  }
+});
+
+test('the longest neighbour name is cut to TASK_BYTES on its line, the same as the header\'s', () => {
+  const { TASK_BYTES } = require('../lib/render.js');
+  for (const task of LONG_NAMES) {
+    const other = { sessionId: 'bbbbbbbb-0000-4000-8000-000000000002', data: Object.assign({}, mine('build').data, { task, claims: ['other.ts'] }) };
+    const out = render({ mine: named('build', task), others: [other], now: NOW, profile: PROFILES[0] });
+    const head = /^FANKEEL ACTIVE — (.*) @ build/m.exec(out)[1];
+    const line = /^ {2}- (.*) @ build/m.exec(out.split('also in progress:')[1].trim().replace(/^/, '  '))[1];
+    for (const shown of [head, line]) {
+      assert.ok(Buffer.byteLength(shown, 'utf8') <= TASK_BYTES, shown);
+      assert.ok(shown.endsWith('…'), shown);
+    }
+  }
+});
+
+test('a name that fits TASK_BYTES is left whole', () => {
+  const { TASK_BYTES } = require('../lib/render.js');
+  const exact = '盤'.repeat(Math.floor(TASK_BYTES / 3));
+  assert.match(render({ mine: named('survey', exact), others: [], now: NOW }), new RegExp('^FANKEEL ACTIVE — ' + exact + ' @ survey', 'm'));
+});

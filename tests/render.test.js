@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { INPUT_WARN_TOKENS, endOfRoute, render, renderInit, SCRIPTS, PLUGIN_ROOT, PLUGIN_MARK, planDir } = require('../lib/render.js');
+const { BLOCK_CAP, bytesAtReference, TASK_BYTES, INPUT_WARN_TOKENS, endOfRoute, render, renderInit, SCRIPTS, PLUGIN_ROOT, PLUGIN_MARK, planDir } = require('../lib/render.js');
 const tmp = require('./tmp.js');
 const { ALWAYS, NAMES, byName, rulesFor, TOKENS, SCRIPT_TOKENS, nextStage, templateFor } = require('../lib/stages.js');
 
@@ -170,24 +170,22 @@ test('a neighbour that took part of my work says so on its line, and a third ses
 });
 
 // 2026-11-29 patrol §3: the header's user data has caps of its own. The task
-// name is cut to TASK_WIDTH; neighbours stop at NEIGHBOUR_MAX lines plus one
+// name is cut to TASK_BYTES; neighbours stop at NEIGHBOUR_MAX lines plus one
 // `+N more` line, and an overlapping neighbour is always shown, because its
 // line carries the CLASH warning (docs/90-agent/judgements/2026-11-29-inject-cap.md:206).
 const NEIGHBOUR = (i) => 'dddddddd-0000-4000-8000-00000000000' + i;
 
-test('a task name past TASK_WIDTH is cut to it, ending in an ellipsis, in the header and on a neighbour line', () => {
-  const { TASK_WIDTH } = require('../lib/render.js');
+test('a task name past TASK_BYTES is cut to it, ending in an ellipsis, in the header and on a neighbour line', () => {
   const long = '盤點'.repeat(40);
   const out = render({ mine: entry(MINE, { task: long }), others: [entry(THEIRS, { task: long, claims: ['x.ts'] })], now: NOW });
   const shown = /^FANKEEL ACTIVE — (.*) @ implement$/m.exec(out)[1];
-  assert.equal(Array.from(shown).length, TASK_WIDTH);
+  assert.ok(Buffer.byteLength(shown, 'utf8') <= TASK_BYTES && Buffer.byteLength(shown, 'utf8') > TASK_BYTES - 3, shown);
   assert.ok(shown.endsWith('…'), shown);
   assert.ok(blockAfter(out, 'also in progress:')[0].startsWith('  - ' + shown + ' @ '));
 });
 
-test('a task name of exactly TASK_WIDTH is left whole', () => {
-  const { TASK_WIDTH } = require('../lib/render.js');
-  const exact = 'a'.repeat(TASK_WIDTH);
+test('a task name of exactly TASK_BYTES bytes is left whole', () => {
+  const exact = 'a'.repeat(TASK_BYTES);
   assert.match(render({ mine: entry(MINE, { task: exact }), others: [], now: NOW }), new RegExp('^FANKEEL ACTIVE — ' + exact + ' @ implement$', 'm'));
 });
 
@@ -857,7 +855,7 @@ test('a controlled build and verify tell their controller to run commit.js on `c
   }
 });
 
-test('every controlled stage\'s block stays under the 2,400-character cap at a real plugin root, from render and from renderResume', (t) => {
+test('every controlled stage\'s block stays under BLOCK_CAP at a real plugin root, from render and from renderResume', (t) => {
   const { renderResume } = require('../lib/render.js');
   const on = { values: { 'stage.agents': NAMES.slice() }, sources: {}, unreadable: [] };
   assert.equal(NAMES.length, 7);
@@ -868,23 +866,23 @@ test('every controlled stage\'s block stays under the 2,400-character cap at a r
       const out = outs[from];
       assert.ok(out.includes('fankeel:fankeel-brain'), stage + ' ' + from + ' is not a controlled block');
       assert.equal(out.includes('{{'), false, stage + ' ' + from);
-      const size = sizeAtReference(out);
-      t.diagnostic((stage + ' ' + from).padEnd(20) + size + ' chars at a ' + REFERENCE_ROOT + '-char root');
-      assert.ok(size < 2400, 'a controlled ' + stage + ' block from ' + from + ' is ' + size + ' chars at a real plugin root');
+      const size = bytesAtReference(out);
+      t.diagnostic((stage + ' ' + from).padEnd(20) + size + ' bytes at a ' + REFERENCE_ROOT + '-char root');
+      assert.ok(size <= BLOCK_CAP, 'a controlled ' + stage + ' block from ' + from + ' is ' + size + ' of ' + BLOCK_CAP + ' bytes at a real plugin root');
     }
   }
 });
 
 // With station.link empty every stage takes REPORT_RULE, the longer rule; the
 // cap holds for it too, at every controlled stage and from both renderers.
-test('with station.link empty every controlled stage block stays under the 2,400-character cap, from render and from renderResume', () => {
+test('with station.link empty every controlled stage block stays under BLOCK_CAP, from render and from renderResume', () => {
   const { renderResume } = require('../lib/render.js');
   const on = { values: { 'stage.agents': NAMES.slice(), 'station.link': [] }, sources: {}, unreadable: [] };
   for (const stage of NAMES) {
     const mine = entry(MINE, { stage, started: '2026-09-19T09:30:12.345Z' });
     for (const [from, out] of [['render', render({ mine, others: [], now: NOW, root: '/r', profile: on })], ['renderResume', renderResume({ mine, profile: on, root: '/r' })]]) {
       assert.ok(out.includes("or `station 沒開` + report text"), stage + " " + from + " did not take the report rule");
-      assert.ok(sizeAtReference(out) < 2400, 'a controlled ' + stage + ' block from ' + from + ' with station.link empty is ' + sizeAtReference(out) + ' chars');
+      assert.ok(bytesAtReference(out) <= BLOCK_CAP, 'a controlled ' + stage + ' block from ' + from + ' with station.link empty is ' + bytesAtReference(out) + ' of ' + BLOCK_CAP + ' bytes');
     }
   }
 });
