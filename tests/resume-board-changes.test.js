@@ -94,7 +94,8 @@ test('a matched gate files the answer ending with the board note', () => {
     spawn(root, JSON.parse(JSON.stringify(GATE)));
     assert.equal(fs.existsSync(path.join(dir, 'survey-answer.miss.json')), false);
     const written = fs.readFileSync(path.join(dir, 'survey-answer.md'), 'utf8');
-    assert.ok(written.trimEnd().endsWith('- arch: 標記 a：拆成兩個？'), written);
+    const raw = written.slice(written.lastIndexOf('~~~json answer\n') + '~~~json answer\n'.length, written.lastIndexOf('\n~~~'));
+    assert.ok(raw.trimEnd().endsWith('- arch: 標記 a：拆成兩個？'), written);
 });
 
 test('an unchecked gate files the answer ending with the board note', () => {
@@ -104,5 +105,6 @@ test('an unchecked gate files the answer ending with the board note', () => {
     spawn(root, JSON.parse(JSON.stringify(GATE)));
     assert.match(JSON.parse(fs.readFileSync(path.join(dir, 'survey-answer.miss.json'), 'utf8')).reason, /no readable/);
     const written = fs.readFileSync(path.join(dir, 'survey-answer.md'), 'utf8');
-    assert.ok(written.trimEnd().endsWith('- arch: 標記 a：拆成兩個？'), written);
+    const raw = written.slice(written.lastIndexOf('~~~json answer\n') + '~~~json answer\n'.length, written.lastIndexOf('\n~~~'));
+    assert.ok(raw.trimEnd().endsWith('- arch: 標記 a：拆成兩個？'), written);
 });

@@ -167,7 +167,7 @@ test('pairing: a live code from the tailnet, once, for an HttpOnly Secure SameSi
         const jar = Object.assign({ cookie: cookie.split(';')[0] }, TAILNET);
         const ok = await request(s.url + 'answer', { headers: jar, body: form({ root: f.r1, id: SID, answers: GOOD }) });
         assert.equal(ok.status, 201, ok.text);
-        assert.deepEqual(JSON.parse(fs.readFileSync(answerPath(f.r1, f.data, 'build'), 'utf8')), { answers: { [Q[0].question]: '暫停' } });
+        assert.deepEqual(require('../lib/handoff.js').readAnswer(answerPath(f.r1, f.data, 'build')), { answers: { [Q[0].question]: '暫停' } });
         const foreign = await request(s.url + 'answer', { headers: { cookie: jar.cookie, host: NAME, origin: 'https://evil.example' }, body: form({ root: f.r1, id: SID, answers: GOOD }) });
         assert.equal(foreign.status, 403, 'a cookie does not lift the origin check');
         assert.equal((await request(s.url + 'station/station-data.js', { headers: jar })).status, 200, 'a paired phone reads');
