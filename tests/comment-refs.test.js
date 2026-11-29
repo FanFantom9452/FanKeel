@@ -95,3 +95,19 @@ test('a clean tree exits 0 and the advisory says nothing', () => {
   assert.match(r.text, /Every pointer in a comment resolves\./);
   assert.equal(refs.advisory(refs.scan(dir)), '');
 });
+
+test('a path cited from a package root above the file is read, a missing one is reported', () => {
+  const dir = tree({
+    'backend/src/real.py': lines('x = 1'),
+    'backend/src/auth/s.py': lines('# src/gone.py holds it', 'x = 1'),
+  });
+  assert.deepEqual(found(dir), ['gone backend/src/auth/s.py:1 names src/gone.py']);
+});
+
+test('a path cited from a package root above the file resolves when it exists', () => {
+  const dir = tree({
+    'backend/src/real.py': lines('x = 1'),
+    'backend/src/auth/s.py': lines('# src/real.py holds it', 'x = 1'),
+  });
+  assert.deepEqual(found(dir), []);
+});
