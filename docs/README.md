@@ -1124,6 +1124,10 @@ is corrected by the next one, not by rewriting this.
 | Pane build 進度三種擺法，實際畫出來各長怎樣、放不放得進 512px，使用者看圖再選 | [90-agent/judgements/2026-11-27-pane-build-progress-2.md](90-agent/judgements/2026-11-27-pane-build-progress-2.md) — *judged 2026-11-27, fable 5.2* |
 | 前端設計該不該改成「先收集通用版型模板，再從模板調整」？ | [90-agent/judgements/2026-11-28-template-first-design.md](90-agent/judgements/2026-11-28-template-first-design.md) — *judged 2026-11-28, fable 5.2* |
 | 隔壁任務 task-20261128T145612（session f04f976c）從開始到併回 main 跑了約 10 小時，時間花去哪、主因是什麼？ | [90-agent/judgements/2026-11-29-neighbour-task-slow.md](90-agent/judgements/2026-11-29-neighbour-task-slow.md) — *judged 2026-11-29, fable 5.2* |
+| 注入縮減之後，怎麼確認流程沒退化？ | [90-agent/judgements/2026-11-29-inject-regression-eval.md](90-agent/judgements/2026-11-29-inject-regression-eval.md) — *judged 2026-11-29, fable 5.2* |
+| 注入要先縮減，還是先做分段注入，或兩個都做？ | [90-agent/judgements/2026-11-29-inject-cut-or-segment.md](90-agent/judgements/2026-11-29-inject-cut-or-segment.md) — *judged 2026-11-29, fable 5.2* |
+| 每輪注入的上限要怎麼定？ | [90-agent/judgements/2026-11-29-inject-cap.md](90-agent/judgements/2026-11-29-inject-cap.md) — *judged 2026-11-29, fable 5.2* |
+| 每站每輪注入的規則，reader 的逐條判定站不站得住？ | [90-agent/judgements/2026-11-29-inject-verdicts.md](90-agent/judgements/2026-11-29-inject-verdicts.md) — *judged 2026-11-29, fable 5.2* |
 
 ## The five scanners
 
