@@ -1,10 +1,20 @@
 # 任務卡：加 dispatch.workflow profile 開關：打開時能一次跑完的扇出改走 Workflow，同時 agent 數沿用 dispatch.inflight
 
+狀態：已收尾
+
 總耗時：7h42m　拆出任務：3 個
 
 ## 要求
 
 加 dispatch.workflow profile 開關，打開時讀取扇出改走 Workflow，同時跑幾個沿用 dispatch.inflight
+
+## 做到了沒
+
+這個任務沒有列出承諾
+
+## 還欠
+
+沒有還欠
 
 ## 決定
 
@@ -12,30 +22,37 @@
 - plan：Plan -> Build | fankeel : dispatch.workflow，照這份三個 task 的 plan 進 build 嗎？ → Go to Build — 交棒，之後全部走 Recommended (Recommended)
 - build：Build -> Verify | fankeel : dispatch.workflow，skill-size 上限被 claim 擋住，怎麼處理？ → Go to Verify (Recommended)
 - verify：Verify -> Land | fankeel : dispatch.workflow，skill-size 上限還沒調，進 land 嗎？ → Go to Land (Recommended)
+- design：範圍 → 判官的 reader 扇出 (Recommended), survey 的 reader 扇出, verify 的 verifier 與 adversary, audit 的 reader 與 reviewer
+- design：Design→Plan → Go to Plan (Recommended)
+- land：Land→收工 → 未回
+- land：Land→收工 → Wrap up — 收工 (Recommended)
 
 ## 各站
 
 | 站 | 日期 | 耗時 | 花費 | 報告 |
 |---|---|---|---|---|
-| survey | 2026-11-16 | 7m | 6k tok | [survey-2.md](survey-2.md) |
-| design | 2026-11-16 | 4m | — | [design-2.md](design-2.md) |
-| plan | 2026-11-16 | 20m | 9k tok | [plan-2.md](plan-2.md) |
-| build | 2026-11-16 | 28m | 39k tok | [build-2.md](build-2.md) |
-| verify | 2026-11-16 | 8m | 3k tok | [verify-2.md](verify-2.md) |
-| land | 2026-11-16 | 6h35m | 51k tok | [land-2.md](land-2.md) |
+| survey | 2026-11-16 | 7m | $23.11 | [survey-2.md](survey-2.md) |
+| design | 2026-11-16 | 4m | $0.98 | [design-2.md](design-2.md) |
+| plan | 2026-11-16 | 20m | $5.88 | [plan-2.md](plan-2.md) |
+| build | 2026-11-16 | 28m | $5.18 | [build-2.md](build-2.md) |
+| verify | 2026-11-16 | 8m | $1.00 | [verify-2.md](verify-2.md) |
+| land | 2026-11-16 | 6h35m | $4.84 | [land-2.md](land-2.md) |
 
 收尾距離：領先 0、落後 0、沒推 2186
 
+設計重來：0 次（停留）
+
 ## 攔截
 
-- 共 45 次
+- 共 47 次
 - budget other：24 次
 - guard read-only-agent：8 次
+- gate preanswer：3 次
 - guard claim：3 次
-- gate preanswer：2 次
 - guard controlled-stage：2 次
 - guard one-await：2 次
 - stop idle-stage：2 次
+- gate away-unanswered：1 次
 - guard delete：1 次
 - wrap-up other：1 次
 
