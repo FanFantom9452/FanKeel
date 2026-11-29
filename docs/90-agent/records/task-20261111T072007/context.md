@@ -1,0 +1,5 @@
+- Subagent transcript api-request and assistant lines both carry top-level version (e.g. 2.1.321); assistant also carries top-level effort; api-request has params.model and params.output_config.effort — ~/.claude/projects/F--ymlab-fankeel/28adc7a9-2433-4d93-a321-dd7d04818c0b/subagents/agent-ae6183b7fa0349206.jsonl:1 @ cee57359a
+- Pane agent row is drawn as ' · ${n.model} · ${n.effort} · ...' — hooks/pane-status.ts:406 @ cee57359a
+- dispatchFor lifts an architectural task's floor to opus at effort high — lib/profile.js:441 @ cee57359a
+- title.js versionFor scans agent-*.prefix.json newest first, SCAN_CAP 50, TAIL 256KB via readTail — lib/title.js:94 @ cee57359a
+- title.js versionFor now scans agent-*.jsonl tails via ranOn (api-request params.model / assistant message.model, line version must equal session build); prefix.json no longer read — lib/title.js:94 @ b46ae715b
