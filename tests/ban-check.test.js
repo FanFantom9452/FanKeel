@@ -135,19 +135,20 @@ test('verify-11.md:22: a diff that drops a row is a config block unless the task
   assert.deepEqual(suppressionsFor(diff, { named: ['.fankeel/suite.json'] }).block, []);
 });
 
-test('完成條件 5: the real table on fankeel names no writeSession( and no allowed path, in under 5 seconds', () => {
+test('完成條件 5 and suite-13: the real table on fankeel is green in under 5 seconds, every renameSync( left in place judged with a why', () => {
   const started = Date.now();
   const got = ban.main(['--root', REPO]);
   const ms = Date.now() - started;
   assert.ok(ms < 5000, ms + ' ms');
-  const lines = got.text ? got.text.split('\n') : [];
-  assert.ok(lines.length >= 1, 'renameSync( is red from the start');
-  for (const l of lines) {
-    assert.match(l, /^[^:]+:\d+: renameSync\( — /, l);
-    assert.doesNotMatch(l, /^(?:lib\/registry\.js|tests\/)/, l);
-  }
+  assert.deepEqual(got, { text: '', code: 0 });
   const rows = ban.readTable(REPO, null).rows;
   assert.deepEqual(rows.map((x) => x.pattern), ['writeSession(', 'renameSync(']);
+  assert.deepEqual(rows[1].allow, ['lib/registry.js', 'tests/']);
+  assert.deepEqual(rows[1].caps.map((c) => c.path + ' ' + c.max).sort(), [
+    'hooks/inject.js 1', 'lib/gatereport.js 1', 'lib/phone.js 1', 'lib/suitelock.js 2', 'lib/taskcard.js 1',
+    'scripts/commit.js 1', 'scripts/compact-window.js 1', 'scripts/migrate.js 1', 'scripts/tune.js 2',
+  ]);
+  for (const c of rows[1].caps) assert.ok(c.why.length >= 40, c.path + ': a why says what the call does');
 });
 
 test('a tracked file that cannot be read is exit 2 with the cause; one deleted from the tree is skipped', () => {
