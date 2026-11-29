@@ -46,19 +46,35 @@ describe('Escape layers', () => {
     await waitFor(() => expect(location.hash).toBe(hrefPm('tasks')));
   });
 
-  it('a keydown listener added before or after the shell never sees the Escape that closed 更多 un-prevented', async () => {
-    const early = vi.fn();
-    window.addEventListener('keydown', early);
+  it('with listeners on both sides of the shell and a detail open, one Escape closes 更多 only, prevented and not bubbled', async () => {
+    const bubble = vi.fn();
+    window.addEventListener('keydown', bubble);
+    const more = await open();
+    const lateCapture: boolean[] = [];
+    const cap = (e: KeyboardEvent) => lateCapture.push(e.defaultPrevented);
+    window.addEventListener('keydown', cap, true);
     try {
-      const more = await open();
-      const late = vi.fn();
-      window.addEventListener('keydown', late);
-      try {
-        escape();
-        expect(more.open).toBe(false);
-        const seen = [...early.mock.calls, ...late.mock.calls].map(([e]) => (e as KeyboardEvent).defaultPrevented);
-        expect(seen.every(Boolean)).toBe(true);
-      } finally { window.removeEventListener('keydown', late); }
-    } finally { window.removeEventListener('keydown', early); }
+      escape();
+      expect(more.open).toBe(false);
+      expect(detail()).not.toBeNull();
+      expect(location.hash).toBe(hrefPm('tasks', 'T1'));
+      expect(lateCapture).toEqual([true]);
+      expect(bubble).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', cap, true);
+      window.removeEventListener('keydown', bubble);
+    }
+  });
+
+  it('an Escape already prevented by another layer does not close the detail', async () => {
+    const more = await open();
+    more.open = false;
+    const eat = (e: KeyboardEvent) => e.preventDefault();
+    window.addEventListener('keydown', eat, true);
+    try {
+      escape();
+      expect(detail()).not.toBeNull();
+      expect(location.hash).toBe(hrefPm('tasks', 'T1'));
+    } finally { window.removeEventListener('keydown', eat, true); }
   });
 });
