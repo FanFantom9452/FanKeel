@@ -73,10 +73,16 @@ test('R9: 已收尾 prints no reason; 收尾沒記錄 with no reason and no gate
     assert.match(unanswered, /^最後一題：build→未回$/m);
 });
 
-test('a card with the status head parses the same as an old card', () => {
+test('a card with the status head parses the old fields the same; the head adds status and a stop row', () => {
     const old = parseCardMd(cardMd(INPUT));
     const headed = parseCardMd(cardMd(Object.assign({}, INPUT, { status: STOPPED })));
-    assert.deepEqual(headed, old);
+    const { status: hs, owed: ho, ...headedRest } = headed;
+    const { status: os, owed: oo, ...oldRest } = old;
+    assert.deepEqual(headedRest, oldRest);
+    assert.equal(hs.kind, 'stopped');
+    assert.equal(os, null);
+    assert.equal(ho.length, 1);
+    assert.deepEqual(oo, []);
     assert.equal(headed.title, '卡片格式');
     assert.equal(headed.ask, '照 schema 寫');
     assert.equal(headed.split, 2);

@@ -49,4 +49,4 @@ Under the `## 各站` table, beside `收尾距離`, `設計重來：<n> 次（�
 
 ## Old cards
 
-Cards written before this page are not rewritten. `parseCardMd` (lib/gatepage.js) reads any card by its `##` headings and ignores the lines above the first one, so an old card and one with the `狀態：` head read the same, and an old card reads the two new sections as empty.
+Cards written before this page are not rewritten. `parseCardMd` (lib/gatepage.js) reads any card by its `##` headings and ignores the lines above the first one, so an old card and one with the `狀態：` head read the same in every old field; the head adds `status`, and a stopped task adds a stop row under `## 還欠`, which an old card reads as empty.
