@@ -19,7 +19,7 @@
       "session": "527b8f1d-187a-4963-9243-f8d682bf9497",
       "valid": true,
       "why": [],
-      "roleUsd": 0.012375,
+      "roleUsd": 0.010391,
       "relayUsd": 0.00432058,
       "models": [
         "claude-sonnet-5-5"
@@ -45,7 +45,7 @@
       "session": "78cb0e85-9957-46a4-9cab-759148399670",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0218305,
+      "roleUsd": 0.0211555,
       "relayUsd": 0.0041833600000000006,
       "models": [
         "claude-sonnet-5-5"
@@ -71,7 +71,7 @@
       "session": "4218fa8b-3fac-4822-a88f-a01d5d90494d",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0219884,
+      "roleUsd": 0.0213132,
       "relayUsd": 0.0043073600000000005,
       "models": [
         "claude-sonnet-5-5"
@@ -97,7 +97,7 @@
       "session": "c6741db2-3f6b-4e2d-8163-992d31c8df60",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0219938,
+      "roleUsd": 0.0213184,
       "relayUsd": 0.0042404700000000005,
       "models": [
         "claude-sonnet-5-5"
@@ -123,7 +123,7 @@
       "session": "18c3408b-7c9c-4cda-aadf-6f18ee57e385",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0095002,
+      "roleUsd": 0.0082866,
       "relayUsd": 0.0036879900000000004,
       "models": [
         "claude-sonnet-5-5"
@@ -149,7 +149,7 @@
       "session": "f7d68c4c-d540-4cd7-999f-fe5d15ecd599",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0132642,
+      "roleUsd": 0.011278100000000001,
       "relayUsd": 0.00428921,
       "models": [
         "claude-sonnet-5-5"
@@ -175,7 +175,7 @@
       "session": "d125bbdd-7f35-4ba6-b3e2-f264b7c33497",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0099059,
+      "roleUsd": 0.0086907,
       "relayUsd": 0.0043298600000000005,
       "models": [
         "claude-sonnet-5-5"
@@ -201,7 +201,7 @@
       "session": "e4e55616-0894-4416-9201-719c67068411",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0115294,
+      "roleUsd": 0.010316200000000001,
       "relayUsd": 0.00430753,
       "models": [
         "claude-sonnet-5-5"
@@ -227,7 +227,7 @@
       "session": "975ec7ae-2ed0-4f0f-8fa8-6700e51a1864",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0094199,
+      "roleUsd": 0.008205200000000001,
       "relayUsd": 0.0042986100000000005,
       "models": [
         "claude-sonnet-5-5"
@@ -253,7 +253,7 @@
       "session": "e3e8f3e5-22a7-4a98-982b-fbbee1967029",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0098324,
+      "roleUsd": 0.0086177,
       "relayUsd": 0.0043421200000000005,
       "models": [
         "claude-sonnet-5-5"
@@ -279,7 +279,7 @@
       "session": "f0e172a5-6230-4050-9032-6848985b766b",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0132157,
+      "roleUsd": 0.0112276,
       "relayUsd": 0.00430045,
       "models": [
         "claude-sonnet-5-5"
@@ -305,7 +305,7 @@
       "session": "55000331-8c9c-4727-b8dc-a2fce9b20561",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0159185,
+      "roleUsd": 0.013924,
       "relayUsd": 0.00430115,
       "models": [
         "claude-sonnet-5-5"
@@ -331,7 +331,7 @@
       "session": "76495fbc-8068-463a-b4c7-2409b6e75c12",
       "valid": true,
       "why": [],
-      "roleUsd": 0.01182,
+      "roleUsd": 0.0098385,
       "relayUsd": 0.00429238,
       "models": [
         "claude-sonnet-5-5"
@@ -357,7 +357,7 @@
       "session": "d0063d4d-907e-4a7f-90e4-033e83cd38bf",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0097019,
+      "roleUsd": 0.0084887,
       "relayUsd": 0.00427251,
       "models": [
         "claude-sonnet-5-5"
@@ -383,7 +383,7 @@
       "session": "6e6b6b41-5eea-4ff6-ac16-33a2d275ef4f",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0129952,
+      "roleUsd": 0.011011100000000001,
       "relayUsd": 0.0042841400000000005,
       "models": [
         "claude-sonnet-5-5"
@@ -409,7 +409,7 @@
       "session": "c575802d-1514-41c9-8927-2a1a89483807",
       "valid": true,
       "why": [],
-      "roleUsd": 0.009691100000000001,
+      "roleUsd": 0.0084783,
       "relayUsd": 0.004202180000000001,
       "models": [
         "claude-sonnet-5-5"
@@ -435,7 +435,7 @@
       "session": "d7c841f7-0f2a-4b20-876e-7cdf4dc0e2c8",
       "valid": true,
       "why": [],
-      "roleUsd": 0.014285899999999999,
+      "roleUsd": 0.0122702,
       "relayUsd": 0.00438203,
       "models": [
         "claude-sonnet-5-5"
@@ -461,7 +461,7 @@
       "session": "07d9f493-e499-41b7-8ca3-d29478d99364",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0141057,
+      "roleUsd": 0.0120926,
       "relayUsd": 0.00437159,
       "models": [
         "claude-sonnet-5-5"
@@ -487,7 +487,7 @@
       "session": "0980cea4-5a85-46e4-8e51-d216815eb215",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0159094,
+      "roleUsd": 0.0131427,
       "relayUsd": 0.0042848800000000005,
       "models": [
         "claude-sonnet-5-5"
@@ -513,7 +513,7 @@
       "session": "84a0af6b-0d15-46e3-bb28-0386a2adc69d",
       "valid": true,
       "why": [],
-      "roleUsd": 0.009492700000000001,
+      "roleUsd": 0.008279100000000001,
       "relayUsd": 0.0043178999999999995,
       "models": [
         "claude-sonnet-5-5"
@@ -539,7 +539,7 @@
       "session": "cea3e815-9762-4823-a89f-b3c8e8b4e78e",
       "valid": true,
       "why": [],
-      "roleUsd": 0.009510600000000001,
+      "roleUsd": 0.0082968,
       "relayUsd": 0.004200690000000001,
       "models": [
         "claude-sonnet-5-5"
@@ -565,7 +565,7 @@
       "session": "bfbcd610-bedd-4e6c-b1a9-31d84b0d8a88",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0139561,
+      "roleUsd": 0.0119653,
       "relayUsd": 0.0043573200000000005,
       "models": [
         "claude-sonnet-5-5"
@@ -591,7 +591,7 @@
       "session": "faa59a17-0e7c-4005-918a-863b687a8bef",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0162364,
+      "roleUsd": 0.013471200000000001,
       "relayUsd": 0.004292,
       "models": [
         "claude-sonnet-5-5"
@@ -617,7 +617,7 @@
       "session": "556b0677-0c6f-4163-b2dc-ffb4cb93a7ce",
       "valid": true,
       "why": [],
-      "roleUsd": 0.0139184,
+      "roleUsd": 0.011927700000000001,
       "relayUsd": 0.00433985,
       "models": [
         "claude-sonnet-5-5"
@@ -632,7 +632,7 @@
       "runs": 24,
       "valid": 24,
       "passed": 23,
-      "roleUsd": 0.3223973,
+      "roleUsd": 0.28398639999999997,
       "relayUsd": 0.10250616000000001
     }
   ],
