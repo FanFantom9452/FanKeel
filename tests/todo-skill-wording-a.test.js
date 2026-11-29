@@ -13,7 +13,7 @@ const SECTIONS = ['`## 要做的`', '`## 驗收`', '`## 不算完成`'];
 
 for (const [rel, line, needle] of [
   ['skills/fankeel/SKILL.md', 297, 'todo.js new'],
-  ['skills/fankeel-build/SKILL.md', 678, 'todo.js new'],
+  ['skills/fankeel-build/SKILL.md', 681, 'todo.js new'],
   ['skills/fankeel-audit/SKILL.md', 222, 'todo.js new'],
 ]) {
   test(rel + ':' + line + ' tells the writer to carry the three sections, not a 完成條件 line', () => {

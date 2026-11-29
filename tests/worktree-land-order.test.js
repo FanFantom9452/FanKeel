@@ -38,7 +38,7 @@ test('development guide says the same two things, and that nothing checks the me
     assert.match(t, /`No active entry for this session`/);
     assert.match(t, /Nothing checks that this merge happened: `land\.js merge` and `task\.js land` both pass a branch that never took `main`/);
     assert.match(t, /`2d445bcb3`: twelve `main` commits not on `fk\/3e073ad0`, suite record at `f45720ebc`/);
-    assert.match(read('docs/01-guide/development.md'), /^last_verified: 2026-11-14$/m);
+    assert.match(read('docs/01-guide/development.md'), /^last_verified: 2026-11-29$/m);
 });
 
 test('users.md names station v2 at /v2 and the versions station-ui/package.json pins', () => {
@@ -50,7 +50,7 @@ test('users.md names station v2 at /v2 and the versions station-ui/package.json 
     assert.ok(t.includes('Vite ' + dev.vite), 'Vite ' + dev.vite);
     assert.match(t, /`assets\/station-v2\/`/);
     assert.match(t, /roles ↔ render\.json: match/);
-    assert.match(read('docs/02-architecture/users.md'), /^last_verified: 2026-11-28$/m);
+    assert.match(read('docs/02-architecture/users.md'), /^last_verified: 2026-11-29$/m);
 });
 
 test('land skill: a red or cut-off land resumes from land.js resume, which runs nothing', () => {

@@ -5,10 +5,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
+const tmp = require('./tmp.js');
 const upstream = require('../lib/upstream.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -58,7 +58,7 @@ test('negations: todo-skill-injection drops list rows and option lines and keeps
 });
 
 test('upstream.js negations prints no MISSING for a quoted line and still prints the real rule', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fk-neg-'));
+  const dir = tmp('fk-neg-');
   const product = path.join(dir, 'product.md');
   fs.writeFileSync(product, '空的成品\n');
   const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'upstream.js'), 'negations', '--upstream', USERS_FIRST, '--product', product, '--root', ROOT], { encoding: 'utf8' });
