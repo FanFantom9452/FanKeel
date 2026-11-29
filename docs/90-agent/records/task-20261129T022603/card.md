@@ -1,6 +1,6 @@
 # 任務卡：Pane TODO 列表 hover 漂移：先量實際格高，再修
 
-總耗時：11h16m　拆出任務：無
+總耗時：11h17m　拆出任務：無
 
 ## 要求
 
@@ -24,9 +24,9 @@ Pane TODO 列表滑鼠越往下、對到的列偏越多：先在桌面版量實�
 | verify | 2026-11-29 | 2m | 42k tok | [verify.md](verify.md) |
 | build | 2026-11-29 | 12m | — | [build-2.md](build-2.md) |
 | verify | 2026-11-29 | 2m | — | [verify-2.md](verify-2.md) |
-| land | 2026-11-29 | 9h59m | — | [land.md](land.md) |
+| land | 2026-11-29 | 10h0m | — | [land.md](land.md) |
 
-收尾距離：領先 0、落後 0、沒推 3915
+收尾距離：領先 0、落後 0、沒推 3916
 
 ## 攔截
 
