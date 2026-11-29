@@ -1,0 +1,4 @@
+- fankeel design step 8: items 1-4 (placeholders, consistency, scope, ambiguity) are the author's own self-review; only item 7 sends a reader, and that one checks upstream fidelity, not requirement quality — skills/fankeel-design/SKILL.md:296 @ b96d7a891 [ask]
+- plan lint matches a design promise to the plan by its first 8 normalised words; promises carry no ids — lib/plantasks.js:650 @ b96d7a891 [ask]
+- gate-check.js refuses a verify gate that has no adversary line; the same refusal shape could hold a design gate to a requirement-quality review line — scripts/gate-check.js:39 @ b96d7a891 [ask]
+- spec-kit checklist.md: requirement-quality items, 80 percent must carry a spec reference or a Gap/Ambiguity/Conflict/Assumption marker, items starting Verify/Test/Confirm/Check are prohibited; nothing but the model enforces it — .fankeel/build/ask/src-spec-kit/repo/templates/commands/checklist.md:225 @ b96d7a891 [ask]
