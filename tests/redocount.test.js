@@ -49,6 +49,12 @@ test('gates with no design row (design ran in another session) falls back to mov
 test('a live session with no gates yet is counted from its transcript', () => {
     const dir = tmp('fankeel-redo-live-');
     const file = path.join(dir, 's.jsonl');
+    writeStayTranscript(file);
+    const data = { route: ['design', 'build'], moves: [['design', T0, 0]], transcript: file };
+    assert.deepEqual(redoCount(dir, data), { n: 1, by: 'stays' });
+});
+
+function writeStayTranscript(file) {
     const options = [{ label: 'Go to Build (Recommended)', description: 'ok' }, { label: 'Stay in Design', description: 'redraw' }];
     const lines = [
         { type: 'assistant', timestamp: '2026-11-29T00:01:00.000Z',
@@ -59,15 +65,13 @@ test('a live session with no gates yet is counted from its transcript', () => {
             toolUseResult: { answers: { 'Which way?': 'Stay in Design' } } },
     ];
     fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
-    const data = { route: ['design', 'build'], moves: [['design', T0, 0]], transcript: file };
-    assert.deepEqual(redoCount(dir, data), { n: 1, by: 'stays' });
-});
+}
 
 test('a relative transcript path resolves against root', () => {
     const dir = tmp('fankeel-redo-rel-');
-    fs.writeFileSync(path.join(dir, 's.jsonl'), '');
+    writeStayTranscript(path.join(dir, 's.jsonl'));
     const data = { route: ['design'], moves: [['design', T0, 0], ['build', T0 + 1, 0], ['design', T0 + 2, 0]], transcript: 's.jsonl' };
-    assert.deepEqual(redoCount(dir, data), { n: 1, by: 'moves' });
+    assert.deepEqual(redoCount(dir, data), { n: 1, by: 'stays' });
 });
 
 test('null and non-object data give null', () => {
