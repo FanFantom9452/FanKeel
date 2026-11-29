@@ -6,7 +6,6 @@ task: ""
 session: c75ccb31-eb14-4daf-a6af-af112952d50a
 stage: ask
 human: yes
-related: docs/90-agent/judgements/2026-11-19-design-diverge-first.md, docs/90-agent/judgements/2026-11-19-design-entry-gate.md, docs/90-agent/judgements/2026-11-25-design-skill-next-and-task-cards.md, docs/90-agent/judgements/2026-11-27-mobbin-mobile-design.md, docs/90-agent/judgements/2026-11-12-design-ux-thinking-weak.md, docs/90-agent/judgements/2026-11-19-station-desktop-ia.md, docs/90-agent/judgements/2026-11-26-station-desktop-replan.md, docs/90-agent/judgements/2026-11-26-design-extract-census.md, docs/90-agent/judgements/2026-11-04-design-skills-survey.md, docs/90-agent/judgements/2026-11-09-uxerflow-frontend.md, docs/90-agent/judgements/2026-10-23-station-skeleton-stack.md
 ---
 
 # 前端設計該不該改成「先收集通用版型模板，再從模板調整」？
