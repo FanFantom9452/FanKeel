@@ -395,6 +395,17 @@ nothing else:
   `picked` equals a `Back to …` label; a typed answer that merely begins
   `Back to` is `typed`.
 
+Two more fields come from `task.js down`, not from `hooks/leave.js`, and are
+written on every stand-down, whatever stage the task stood at:
+
+- `downAt` — the ISO time string of the stand-down. A task with no `land`
+  record ends its last stage there on the task card (`fileClosing` in
+  `scripts/record.js`), so writing the card a second time composes the same
+  bytes.
+- `downReason` — the string `task.js down --session <id> --reason "<字>"` was
+  given, verbatim; the card prints it after `停下原因：`. The key is absent
+  when `--reason` was not given, and the card then prints `沒寫原因`.
+
 # What a task measured
 
 One field, `measure`, written by `scripts/task.js` and read by nothing in
