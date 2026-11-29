@@ -1128,6 +1128,13 @@ is corrected by the next one, not by rewriting this.
 | 注入要先縮減，還是先做分段注入，或兩個都做？ | [90-agent/judgements/2026-11-29-inject-cut-or-segment.md](90-agent/judgements/2026-11-29-inject-cut-or-segment.md) — *judged 2026-11-29, fable 5.2* |
 | 每輪注入的上限要怎麼定？ | [90-agent/judgements/2026-11-29-inject-cap.md](90-agent/judgements/2026-11-29-inject-cap.md) — *judged 2026-11-29, fable 5.2* |
 | 每站每輪注入的規則，reader 的逐條判定站不站得住？ | [90-agent/judgements/2026-11-29-inject-verdicts.md](90-agent/judgements/2026-11-29-inject-verdicts.md) — *judged 2026-11-29, fable 5.2* |
+| survey 站「Get the one-line ask confirmed.」刪、改寫或留？ | [90-agent/judgements/2026-11-29-inject-vague-survey-ask-confirmed.md](90-agent/judgements/2026-11-29-inject-vague-survey-ask-confirmed.md) — *judged 2026-11-29, fable 5.2* |
+| verify 站「Check that what you claimed to change did change.」刪、改寫或留？ | [90-agent/judgements/2026-11-29-inject-vague-verify-claimed.md](90-agent/judgements/2026-11-29-inject-vague-verify-claimed.md) — *judged 2026-11-29, fable 5.2* |
+| land 站「做了什麼: one line per thing someone can now do.」刪、改寫或留？ | [90-agent/judgements/2026-11-29-inject-vague-land-done-lines.md](90-agent/judgements/2026-11-29-inject-vague-land-done-lines.md) — *judged 2026-11-29, fable 5.2* |
+| build 站「Every changed line traces to the ask. Follow local patterns; do not improve adjacent code. Remove what your o… | [90-agent/judgements/2026-11-29-inject-vague-build-traces.md](90-agent/judgements/2026-11-29-inject-vague-build-traces.md) — *judged 2026-11-29, fable 5.2* |
+| survey 站「Read whatever documents this area; say if code differs.」刪、改寫或留？ | [90-agent/judgements/2026-11-29-inject-vague-survey-read-docs.md](90-agent/judgements/2026-11-29-inject-vague-survey-read-docs.md) — *judged 2026-11-29, fable 5.2* |
+| design 站「Cut whatever the stated ask does not require. Reach for what is here before adding anything.」刪、改寫或留？ | [90-agent/judgements/2026-11-29-inject-vague-design-cut.md](90-agent/judgements/2026-11-29-inject-vague-design-cut.md) — *judged 2026-11-29, fable 5.2* |
+| ALWAYS[2] 後半句「If rule and shape clash, the constraint wins and the shape stays.」刪、改寫或留？ | [90-agent/judgements/2026-11-29-inject-vague-always2-clash.md](90-agent/judgements/2026-11-29-inject-vague-always2-clash.md) — *judged 2026-11-29, fable 5.2* |
 
 ## The five scanners
 
