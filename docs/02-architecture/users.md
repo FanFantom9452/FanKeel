@@ -33,7 +33,7 @@ nature: tool, app
   The agents tab folds each agent's own agents away at its chevron and marks one quiet past ten minutes as stalled.
   The overview's TODO block comes right after the spend block (`hooks/pane-status.ts:1223`, `indexOf(v3 ? 'spend' : 'summary')`): one row of TODO, the open count, then each state's word and count, and pressing it opens the Pane's todo tab (`hooks/pane-svg.ts:1278`, `name === 'todo' ? 'todo'`).
   The ring split by state is drawn only on the todo tab (`hooks/pane-svg.ts:1344`, `todoSvg(`).
-  A session with no task entry gets plain rows, no drawing (`hooks/pane-svg.ts:1338`, `if (!entry) {`).
+  A session with no task entry gets plain rows, no drawing (`hooks/pane-svg.ts:1408`, `if (!entry) {`).
   The foot is a status bar two rows high.
   Its first row holds 模型 with the model, 思考 with the effort as a five-step bar, and 遠端, the Remote Control chip.
   The chip is a dot when connected, a hollow ring when not, and a dashed ring where the session file cannot be read; the version follows when it fits.

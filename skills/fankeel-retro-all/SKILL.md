@@ -74,7 +74,7 @@ Pipe the report through `node <plugin>/scripts/rejected.js filter --agent retro`
 then to `node <plugin>/scripts/record.js retro --cross`; keep the `#x-<date>` anchor
 it prints. Ask with `AskUserQuestion`: approve the hunks, which go to one
 `fankeel:fankeel-fixer` per file; turn the `backlog:` lines into TODO entries
-with `todo.js new --state decision` (body ends 「完成條件：」 line; title `對象｜狀態`, description `現在：… 缺什麼：… 不補會怎樣：…`, per [reference/todo.md](../../docs/90-agent/reference/todo.md)); 匯出 ZIP 回傳; or neither. Nothing is
+with `todo.js new --state decision` (body: `## 要做的`, `## 驗收`, `## 不算完成`; title `對象｜狀態`, description `現在：… 缺什麼：… 不補會怎樣：…`, per [reference/todo.md](../../docs/90-agent/reference/todo.md)); 匯出 ZIP 回傳; or neither. Nothing is
 applied before the answer. Pipe each turned-down hunk, `---`/`+++` too, to
 `node <plugin>/scripts/rejected.js add --agent retro`.
 
@@ -83,7 +83,7 @@ no box preselected: 記錄全域 Node 套件 adds `--global-packages`;
 保留原路徑（不換 [HOME]） adds `--keep-home`; 附上專案地圖 adds `--project-card`,
 a masked `project.md` for checking architecture findings. Then run
 `node <plugin>/scripts/record.js export --cross <anchor> --bundles <id8,...>`
-with the bundles step 1 picked (one bundle: no `--cross`), and give the user its `export:` path and its
+with the bundles step 1 picked (one bundle: no `--cross`), and give the user its `export:` path and
 last line. Nothing is pushed.
 
 ## 5. 收到 ZIP
@@ -92,7 +92,7 @@ last line. Nothing is pushed.
 CRC and sha256, puts the bundles in `.fankeel/bundles/` (a name
 already there is skipped) and the report in `.fankeel/imports/`. Then step 1.
 A conversation that is not under `~/.claude/projects` on this machine — a retro
-that returned `needs: zip`, or an older one from another computer — is asked of the
-user as a ZIP. Either an export or an informal one will do: `<date>-<id8>.jsonl.gz`
+that returned `needs: zip`, or an older one from another machine — is asked of the
+user as a ZIP. An export or an informal one will do: `<date>-<id8>.jsonl.gz`
 at its top level, with or without a `retro.md`. Run `record.js import` on it,
 then step 1; `conversation.js --bundle <file.jsonl.gz>` also reads one directly.

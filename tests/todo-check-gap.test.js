@@ -11,6 +11,7 @@ const path = require('node:path');
 const check = require('../scripts/todo-check.js');
 const lib = require('../lib/todo.js');
 const tmp = require('./tmp.js');
+const { acceptHash } = require('../lib/todolint.js');
 
 const BODY = 'b'.repeat(200);
 const GOOD = '現在：測試整套跑才偶爾紅。 缺什麼：還沒找到是哪兩個測試互相干擾。 不補會怎樣：每次 land 都要重跑一次整套。';
@@ -26,7 +27,7 @@ function root() {
   return dir;
 }
 const put = (dir, id, fields) => fs.writeFileSync(path.join(dir, 'docs', 'todo', id + '.md'), lib.serialize(Object.assign(
-  { label: '', title: '測試｜偶發紅', description: GOOD, state: 'ready', link: '', group: '', timing: '', stamp: '', done: null, body: BODY },
+  { label: '', title: '測試｜偶發紅', description: GOOD, state: 'ready', link: '', group: '', timing: '', stamp: '', done: null, body: BODY, accept: acceptHash(BODY) },
   fields)));
 const gapKinds = (r) => r.problems.filter((p) => p.kind === 'no gap' || p.kind === 'no bar title')
   .map((p) => p.file + ' ' + p.kind).sort();
@@ -92,4 +93,12 @@ test('one entry with both faults reports no gap first, and the run fails', () =>
   assert.equal(run.ok, false);
   assert.ok(run.text.includes('docs/todo/both-1.md:1  no gap — ' + NO_GAP), run.text);
   assert.ok(run.text.includes('docs/todo/both-1.md:1  no bar title — ' + NO_BAR), run.text);
+});
+
+test('an open entry with the right title and description but no accept: is still a no accept error', () => {
+  const dir = root();
+  put(dir, 'old-1', { accept: '' });
+  const r = check.check(dir);
+  assert.deepEqual(r.problems.map((p) => p.file + ' ' + p.kind), ['docs/todo/old-1.md no accept']);
+  assert.equal(check.main(['--root', dir]).ok, false);
 });

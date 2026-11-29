@@ -23,12 +23,12 @@ fankeel 已有大部分做法，只有五篇在 fankeel 找得到「沒有或較
 | # | 文章 | 借的做法 | fankeel 現在 | 第一步 | TODO |
 |---|---|---|---|---|---|
 | 1 | [misc-session-memory-compaction](https://platform.claude.com/cookbook/misc-session-memory-compaction) | 濃縮時依「使用者糾正 > 錯誤 > 進行中 > 已完成」的順序保留 | `hooks/compact.ts:41-57` 的 `instructionsFor` 只保留 session、task、stage 與各種路徑，沒有使用者糾正 | 先量：匯出一個濃縮過的 session，看摘要有沒有留下使用者糾正；沒有才改保留清單 | compact-9 |
-| 2 | [managed-agents-cma-agent-security-review](https://platform.claude.com/cookbook/managed-agents-cma-agent-security-review) | 引句要用程式回原文核對 | `agents/fankeel-retro.md:97` 要求 `evidence: turn <n> —` 開頭的證據行，但 cite-check.js 只查 reader 的 path:line | cite-check.js 加一個模式，比對回顧的證據行與 conversation.js 的輸出 | retro-3 |
+| 2 | [managed-agents-cma-agent-security-review](https://platform.claude.com/cookbook/managed-agents-cma-agent-security-review) | 引句要用程式回原文核對 | `agents/fankeel-retro.md:108` 要求 `evidence: turn <n> —` 開頭的證據行，但 cite-check.js 只查 reader 的 path:line | cite-check.js 加一個模式，比對回顧的證據行與 conversation.js 的輸出 | retro-3 |
 | 3 | [multimodal-crop-tool](https://platform.claude.com/cookbook/multimodal-crop-tool) | 小字與細節先拍局部再判（文章實測：不裁切 40 次錯 36 次，裁切後全對） | `scripts/render.js:257` 的 `--screenshot=` 只拍整頁，沒有 clip 選項 | render.js 加 clip 選項；render-reviewer 對清單點名的區塊先拍局部 | render-12 |
 | 4 | [tool-evaluation-tool-evaluation](https://platform.claude.com/cookbook/tool-evaluation-tool-evaluation) | 跑完請代理人用 feedback 段說哪個指令或參數要用猜的 | lib/eval.js 第 134 到 141 行只判 pass／fail | eval 案提示尾加 feedback 段，lib/eval.js 存進紀錄，不計分 | eval-4 |
 | 5 | [claude-agent-sdk-scheduled-repository-reviewer](https://platform.claude.com/cookbook/claude-agent-sdk-scheduled-repository-reviewer-scheduled-repository-reviewer) | 每次巡檢帶上次的 finding id，報告分新增、已解決、已知；認不出的判定預設「有疑慮」 | `skills/fankeel-audit/SKILL.md:55` `--record`：audit.json 只記上次日期 | audit.json 加 findings（id、target、state），audit 報告開頭列三類 | audit-15 |
 
-第 1 名有一個沒驗到的前提：`hooks/compact.ts:143` 的 `$.session.compact({ instructions })` 交給引擎的指令 是附加在內建摘要指令後面，還是整個取代它。
+第 1 名有一個沒驗到的前提：`hooks/compact.ts:154` 的 `$.session.compact({ instructions })` 交給引擎的指令 是附加在內建摘要指令後面，還是整個取代它。
 若實測發現摘要本來就留著使用者的糾正，第 1 名降為補強，第 2 名升第一。
 
 ## 觀察、暫不開 TODO

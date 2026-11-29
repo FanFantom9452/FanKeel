@@ -159,7 +159,7 @@ with the work. `--root <dir>`, `--project <dir>` and `--config-dir <dir>` are
 available when the session is registered under another root.
 
 Close the TODO entries this work finished — whoever finishes the work closes
-the entry in the same change (folder mode: `todo.js done <id> --sha <sha> --record "<one or two sentences on this entry>. 詳見 <link to the record>" --commits <sha,sha>` — the link is the `filed:` path from `record.js write` written relative to the TODO file, with its anchor, as a markdown link whose text is 任務紀錄 and whose target is that path and anchor, and the record itself lives there, not here; the file stays and gains a `## 完成紀錄` section — written to [plain-language.md](../../docs/90-agent/reference/plain-language.md), no `path:line`, never edited after, `--commits` naming every commit of the work but not the one that writes the record; hand-written `TODO.md`: remove the line). A plan that just moved is a link that just changed
+the entry in the same change (folder mode: `todo.js done <id> --sha <sha> --session <id> --record "<one or two sentences on this entry>. 詳見 <link to the record>" --commits <sha,sha>` — the link is `[任務紀錄](<the filed: path from record.js write, relative to the TODO file>#<anchor>)` and the record lives there, not here; the file stays and gains a `## 完成紀錄` section — written to [plain-language.md](../../docs/90-agent/reference/plain-language.md), no `path:line`, never edited after, `--commits` naming every commit of the work but not the one that writes the record; a refused `done` stops land: show the user its lines; close it no other way; hand-written `TODO.md`: remove the line). A plan that just moved is a link that just changed
 address, so run this after anything moves.
 
 Update `last_verified` on every page you re-read and found true. That date is the
@@ -193,7 +193,7 @@ without them ([plain-language.md](../../docs/90-agent/reference/plain-language.m
 Either way the plan is then archived: no question when `land.archivePlan` is
 `true` or `cited`, **after asking** otherwise. A plan with a `later: Task`
 step stays unarchived, and that step's TODO gains the `archive.js` line below
-in its 完成條件. An unarchived plan gets read as current.
+in its `## 要做的`. An unarchived plan gets read as current.
 Archive with the script, the plan and its design together:
 
 node <plugin>/scripts/archive.js <plan bucket>/<plan>.md <plan bucket>/<plan>-design.md
@@ -245,7 +245,7 @@ was never a note:
 | a project convention | `CLAUDE.md` |
 | a durable fact about the user or repository | the memory directory |
 | why a change was made | the commit message |
-| work deliberately deferred | folder mode: a new entry via `todo.js new` (title ≤ 28 columns, CJK as two, written `對象｜狀態`; description one plain-language line `現在：… 缺什麼：… 不補會怎樣：…`, per [reference/todo.md](../../docs/90-agent/reference/todo.md); body: source, target, a 「完成條件：」 line); hand-written `TODO.md`: one line, under the heading for what it is short of — under `## Blocked`, beneath a `### <timing>` whose next line is `on: MM-DD`, `after: <what>` or `upstream: <what>`; under `## Watch`, one whose next line is `if: <the event>`; either line ending in a `MM-DD` stamp; step 2's `todo-check` ran before this note existed, so run it again once the notes land |
+| work deliberately deferred | folder mode: a new entry via `todo.js new` (title ≤ 28 columns, CJK as two, written `對象｜狀態`; description one plain-language line `現在：… 缺什麼：… 不補會怎樣：…`, per [reference/todo.md](../../docs/90-agent/reference/todo.md); body: source, `## 要做的`, `## 驗收`, `## 不算完成`); hand-written `TODO.md`: one line, under the heading for what it is short of — under `## Blocked`, beneath a `### <timing>` whose next line is `on: MM-DD`, `after: <what>` or `upstream: <what>`; under `## Watch`, one whose next line is `if: <the event>`; either line ending in a `MM-DD` stamp; step 2's `todo-check` ran before this note existed, so run it again once the notes land |
 
 **Before a durable fact goes to the memory directory, one of four decisions.**
 Grep the directory for the fact's subject first, then:

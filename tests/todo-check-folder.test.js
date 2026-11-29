@@ -12,6 +12,9 @@ const check = require('../scripts/todo-check.js');
 const lib = require('../lib/todo.js');
 const blame = require('../lib/blame.js');
 const tmp = require('./tmp.js');
+const { acceptHash } = require('../lib/todolint.js');
+// An open entry filed with the accept: todo.js new would give it (todo-acceptance §3).
+const add = (dir, fields) => lib.add(dir, Object.assign({ accept: acceptHash(fields.body || '') }, fields));
 const repos = require('./helpers/repo.js');
 
 const ORIENT = path.join(__dirname, '..', 'scripts', 'orient.js');
@@ -40,7 +43,7 @@ const warnings = (dir) => check.check(path.join(dir, 'TODO.md')).warnings;
 
 test('with a todo folder the folder alone is clean, and a root TODO.md is refused', () => {
   const dir = root();
-  lib.add(dir, { label: 'a', title: '條目｜一', description: GAP('first — [a.md](docs/a.md).'), state: 'ready', body: BODY });
+  add(dir, { label: 'a', title: '條目｜一', description: GAP('first — [a.md](docs/a.md).'), state: 'ready', body: BODY });
   assert.equal(fs.existsSync(path.join(dir, 'TODO.md')), false);
   assert.deepEqual(kinds(dir), []);
   assert.deepEqual(check.check(dir).problems, [], 'a directory is checked the same as its TODO.md path');
@@ -54,7 +57,7 @@ test('with a todo folder the folder alone is clean, and a root TODO.md is refuse
 
 test('--migrate on a folder root says nothing to migrate, and still checks', () => {
   const dir = root();
-  lib.add(dir, { label: 'a', title: '條目｜一', description: GAP('first — [a.md](docs/a.md).'), state: 'ready', body: BODY });
+  add(dir, { label: 'a', title: '條目｜一', description: GAP('first — [a.md](docs/a.md).'), state: 'ready', body: BODY });
   const out = check.main(['--root', dir, '--migrate']);
   assert.match(out.text, /^fankeel todo-check --migrate: nothing to migrate - .* is a folder of entries, not a TODO\.md\./);
   assert.equal(out.ok, true);
@@ -62,8 +65,8 @@ test('--migrate on a folder root says nothing to migrate, and still checks', () 
 
 test('an open entry under 200 characters is a thin body warning, never a problem; a done one raises none', () => {
   const dir = root();
-  lib.add(dir, { label: 'a', title: '條目｜thin', description: GAP('thin one'), state: 'decision', body: 'b'.repeat(199) });
-  lib.add(dir, { label: 'a', title: '條目｜full', description: GAP('full one'), state: 'decision', body: BODY });
+  add(dir, { label: 'a', title: '條目｜thin', description: GAP('thin one'), state: 'decision', body: 'b'.repeat(199) });
+  add(dir, { label: 'a', title: '條目｜full', description: GAP('full one'), state: 'decision', body: BODY });
   lib.add(dir, { label: 'a', title: '條目｜shut', description: GAP('shut one'), state: 'ready' });
   lib.close(dir, 'a-3', { sha: 'abcdef1', at: '2026-09-29' });
   assert.deepEqual(problems(dir), []);
@@ -116,8 +119,8 @@ test('a template head in the middle of a paragraph does not drop it', () => {
 
 test('an open entry with only the template is warned as no reason, not failed', () => {
   const dir = root();
-  lib.add(dir, { label: 'a', title: '條目｜只有範本', description: GAP_DESC, state: 'decision', body: TEMPLATE });
-  lib.add(dir, { label: 'a', title: '條目｜有原因', description: GAP_DESC, state: 'decision', body: TEMPLATE + '\n\n' + 'why '.repeat(60) });
+  add(dir, { label: 'a', title: '條目｜只有範本', description: GAP_DESC, state: 'decision', body: TEMPLATE });
+  add(dir, { label: 'a', title: '條目｜有原因', description: GAP_DESC, state: 'decision', body: TEMPLATE + '\n\n' + 'why '.repeat(60) });
   assert.deepEqual(problems(dir), []);
   assert.deepEqual(warnings(dir).map((p) => p.file + ' ' + p.kind), ['docs/todo/a-1.md no reason']);
   assert.match(warnings(dir)[0].detail, /^0 characters of reason/);
@@ -125,8 +128,8 @@ test('an open entry with only the template is warned as no reason, not failed', 
 
 test('the reason threshold is 200 characters: 199 is warned, 200 is clean', () => {
   const dir = root();
-  lib.add(dir, { label: 'a', title: '條目｜短', description: GAP_DESC, state: 'decision', body: TEMPLATE + '\n\n' + 'r'.repeat(199) });
-  lib.add(dir, { label: 'a', title: '條目｜夠', description: GAP_DESC, state: 'decision', body: TEMPLATE + '\n\n' + 'r'.repeat(200) });
+  add(dir, { label: 'a', title: '條目｜短', description: GAP_DESC, state: 'decision', body: TEMPLATE + '\n\n' + 'r'.repeat(199) });
+  add(dir, { label: 'a', title: '條目｜夠', description: GAP_DESC, state: 'decision', body: TEMPLATE + '\n\n' + 'r'.repeat(200) });
   assert.deepEqual(warnings(dir).map((p) => p.file + ' ' + p.kind), ['docs/todo/a-1.md no reason']);
   assert.match(warnings(dir)[0].detail, /^199 characters of reason/);
 });
@@ -141,7 +144,7 @@ test('a done entry whose body is only the template raises no finding', () => {
 test('frontmatter rules land on the entry file', () => {
   const dir = root();
   const put = (id, fields) => fs.writeFileSync(path.join(dir, 'docs', 'todo', id + '.md'), lib.serialize(Object.assign(
-    { label: '', title: 't', description: 'd', state: 'ready', link: '', group: '', timing: '', stamp: '', done: null, body: BODY },
+    { label: '', title: 't', description: 'd', accept: acceptHash(BODY), state: 'ready', link: '', group: '', timing: '', stamp: '', done: null, body: BODY },
     fields)));
   put('wide-1', { title: '這是一個超過二十八欄寬的標題文字啊啊' });
   put('odd-1', { state: 'someday' });
@@ -268,4 +271,28 @@ test('trackedIn: a deleted tracked entry is still listed and reported as a delet
   fs.rmSync(path.join(dir, 'docs', 'todo', 'a-1.md'));
   assert.deepEqual(check.trackedIn(dir, 'docs/todo'), ['docs/todo/a-1.md']);
   assert.ok(check.check(path.join(dir, 'TODO.md')).problems.some((p) => p.kind === 'deleted entry'));
+});
+// todo-acceptance §3: an open entry's three sections hash to its accept:
+// line; edited by hand they do not, and an open entry with no accept: at all
+// is the old format — both fail todo-check.
+test('an open entry with no accept: is no accept; one whose sections no longer hash to it is accept changed', () => {
+  const dir = root();
+  fs.mkdirSync(path.join(dir, 'lib'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'lib', 'a.js'), '// a\n');
+  const LOCKED = '來源：todo-check 的測試，一條三段的條目。\n\n## 要做的\n- lib/a.js 改讀對的欄位\n\n## 驗收\n'
+    + '- user: docs/a.md 「這樣可以」\n\n## 不算完成\n- touch: docs/a.md';
+  const made = require('../scripts/todo.js').main(['new', '--root', dir, '--label', 'a', '--title', '條目｜鎖住',
+    '--description', GAP('locked one'), '--state', 'decision', '--body', LOCKED]);
+  assert.equal(made.ok, true, made.text);
+  assert.deepEqual(kinds(dir), []);
+  lib.add(dir, { label: 'b', title: '條目｜舊格式', description: GAP('old one'), state: 'decision', body: BODY });
+  const old = problems(dir);
+  assert.deepEqual(old.map((p) => p.file + ' ' + p.kind), ['docs/todo/b-1.md no accept']);
+  assert.ok(old[0].detail.startsWith('b-1: open entry has no accept:'), old[0].detail);
+  fs.unlinkSync(path.join(dir, 'docs', 'todo', 'b-1.md'));
+  const f = path.join(dir, 'docs', 'todo', 'a-1.md');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('「這樣可以」', '「隨便」'));
+  assert.deepEqual(problems(dir).map((p) => p.file + ' ' + p.kind), ['docs/todo/a-1.md accept changed']);
+  assert.match(problems(dir)[0].detail, /todo\.js rewrite/);
+  assert.equal(check.main(['--root', dir]).ok, false);
 });

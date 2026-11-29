@@ -39,6 +39,7 @@ test('land stays inside its byte budget with the tail, cited included', () => {
 test('the land skill keeps a plan with a later: Task step and puts its archive.js line in that step\'s TODO', () => {
     const skill = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-land', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
     assert.ok(skill.includes('Either way the plan is then archived: no question when `land.archivePlan` is `true` or `cited`, **after asking** otherwise.'), 'the archive sentence');
-    assert.ok(skill.includes('A plan with a `later: Task` step stays unarchived, and that step\'s TODO gains the `archive.js` line below in its 完成條件.'), 'the deferred-step exception');
+    assert.ok(skill.includes('A plan with a `later: Task` step stays unarchived, and that step\'s TODO gains the `archive.js` line below in its `## 要做的`.'), 'the deferred-step exception');
+    assert.ok(!skill.includes('in its 完成條件'), 'the land skill still files the archive.js line under 完成條件');
     assert.ok(skill.includes('An unarchived plan gets read as current.'), 'the reason stays');
 });

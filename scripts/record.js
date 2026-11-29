@@ -224,11 +224,14 @@ function closeLines(projectRoot, ids, session, filed, todoScript) {
         const e = byId.get(id);
         if (e && e.state === 'done' && todoFiles.recordOf(e.body)) continue;
         out.push('  ' + (e && e.title ? id + '：' + e.title : id));
-        out.push('  node ' + todoScript + ' done ' + id + ' --sha <sha> --session ' + session + ' --root ' + projectRoot
+        out.push('  node ' + todoScript + ' done ' + id + ' --sha <sha> --session ' + (session || '<session id>') + ' --root ' + projectRoot
             + ' --record "<一兩句>. 詳見 [任務紀錄](' + link + ')" --commits <sha,sha>');
     }
     if (!out.length) return [];
-    return ['close now, each with the sha that landed it and the --record link below:'].concat(out);
+    // todo-acceptance §4: done checks the work now; a refusal is the user's
+    // to read, not a reason to close the entry some other way.
+    return ['close now, each with the sha that landed it and the --record link below:'].concat(out,
+        ['a refused done stops land here: print its lines to the user as they are, and close the entry no other way.']);
 }
 
 function write(opts) {

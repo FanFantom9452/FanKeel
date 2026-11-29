@@ -1,9 +1,10 @@
 'use strict';
 
-// handoff-upstream §4: todo.js new --from <judgement> runs the negation
-// match of lib/upstream.js over the entry it just wrote. A "不要／不採用"
-// line of the judgement the entry neither names nor cites is printed as
-// MISSING, and the file is removed, the same way checkFile refuses one.
+// handoff-upstream §4 and todo-acceptance §2: todo.js new --from <judgement>
+// runs the negation match of lib/upstream.js over the entry it just wrote,
+// and the entry lint refuses a body that says 判決 without the judgement's
+// path, or names the path with no --from for it — dropping --from no longer
+// skips the check.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,18 +13,22 @@ const path = require('node:path');
 const { main } = require('../scripts/todo.js');
 const tmp = require('./tmp.js');
 
-const NOW = new Date(2026, 10, 24, 12, 0).getTime();
-const J108 = 'docs/judgements/2026-11-23-j108.md';
-const J107 = 'docs/judgements/2026-11-23-j107.md';
+const NOW = new Date(2026, 10, 28, 12, 0).getTime();
+const J108 = 'docs/90-agent/judgements/2026-11-23-j108.md';
+const J107 = 'docs/90-agent/judgements/2026-11-23-j107.md';
+const HEAD = 'fankeel todo: not filed — the body fails the entry lint (lib/todolint.js):';
 
 function root() {
     const dir = tmp('fankeel-todo-from-');
     fs.mkdirSync(path.join(dir, '.fankeel'), { recursive: true });
     fs.mkdirSync(path.join(dir, 'docs', 'todo'), { recursive: true });
-    fs.mkdirSync(path.join(dir, 'docs', 'judgements'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'docs', '90-agent', 'judgements'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'lib'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'lib', 'a.js'), '// a\n');
+    fs.writeFileSync(path.join(dir, 'docs', 'a.md'), '# a\n');
     fs.writeFileSync(path.join(dir, '.fankeel', 'docs.json'), JSON.stringify({ buckets: [
         { path: 'docs', role: 'reference', depth: 1 }, { path: 'docs/todo', role: 'todo' },
-        { path: 'docs/judgements', role: 'report' }] }));
+        { path: 'docs/90-agent/judgements', role: 'report' }] }));
     // line 9 is the negation: its keyword is 一題多選, cut at the first 、
     fs.writeFileSync(path.join(dir, J108), [
         '---', 'judged: 2026-11-23T15:12:14.660Z', '---', '',
@@ -36,7 +41,9 @@ function root() {
     return dir;
 }
 
-const body = (what) => '來源：判決 108。\n\n要做成：' + what + '\n\n完成條件：測試綠。';
+const sections = (what) => '\n\n## 要做的\n- lib/a.js ' + what + '\n\n## 驗收\n- measure: count-lines lib/a.js >= 5'
+    + '\n\n## 不算完成\n- touch: docs/a.md';
+const body = (what) => '來源：判決 ' + J108 + '。' + sections(what);
 const args = (dir, text, froms) => ['new', '--root', dir, '--label', 'p', '--title', '截圖｜留存',
     '--description', '現在：圖會丟。 缺什麼：留存規則。 不補會怎樣：圖不見。', '--state', 'ready',
     '--body', text].concat(...froms.map((f) => ['--from', f]));
@@ -74,14 +81,26 @@ test('--from repeats, and only the judgement left out is listed', () => {
 
 test('a --from that is not there is refused before anything is written', () => {
     const dir = root();
-    const r = main(args(dir, body('每張圖一題單選。'), ['docs/judgements/nope.md']), NOW);
+    const r = main(args(dir, body('每張圖一題單選，不要一題多選。'), ['docs/90-agent/judgements/nope.md']), NOW);
     assert.equal(r.ok, false, r.text);
-    assert.match(r.text, /^fankeel todo: --from docs\/judgements\/nope\.md not found/);
+    assert.match(r.text, /^fankeel todo: --from docs\/90-agent\/judgements\/nope\.md not found/);
     assert.deepEqual(left(dir), []);
 });
 
-test('without --from the same entry is filed as before', () => {
+test('a body naming the judgement\'s path with no --from is refused, and nothing is written', () => {
     const dir = root();
-    const r = main(args(dir, body('每張圖一題單選。'), []), NOW);
-    assert.equal(r.ok, true, r.text);
+    const r = main(args(dir, body('每張圖一題單選，不要一題多選。'), []), NOW);
+    assert.equal(r.ok, false, r.text);
+    assert.equal(r.text.split('\n')[0], HEAD);
+    assert.deepEqual(left(dir), []);
+});
+
+test('a body that says 判決 with no path is refused, with or without a --from', () => {
+    const dir = root();
+    for (const froms of [[], [J108]]) {
+        const r = main(args(dir, '來源：依判決 108 的結論。' + sections('每張圖一題單選，不要一題多選。'), froms), NOW);
+        assert.equal(r.ok, false, r.text);
+        assert.equal(r.text.split('\n')[0], HEAD);
+    }
+    assert.deepEqual(left(dir), []);
 });

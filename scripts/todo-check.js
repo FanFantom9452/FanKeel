@@ -57,6 +57,7 @@ const {
     DATE, conditionAt, mmdd, linksIn, entries, timings, STATES, ID, ISO, folderOf, load, MIN_BODY_CHARS, bodyChars,
     gapOf, barTitle,
 } = require('../lib/todo.js');
+const { acceptHash } = require('../lib/todolint.js');
 
 const CONDITIONS = { Blocked: ['on', 'after', 'upstream'], Watch: ['if'] };
 
@@ -318,8 +319,8 @@ function folderProblems(base, folder, loaded, disk) {
             on(e.file, 'no bar title', 'the title is 對象｜狀態 — one full-width ｜ with text on both sides.');
         }
         if (e.state !== 'done' && bodyChars(e.body) < MIN_BODY_CHARS) {
-            warn(e.file, 'thin body', bodyChars(e.body) + ' characters, at least ' + MIN_BODY_CHARS + ' — where it came from'
-                + ' (an incident, a session or a sha), what it should become, and what counts as done.');
+            warn(e.file, 'thin body', bodyChars(e.body) + ' characters, at least ' + MIN_BODY_CHARS + ' — the body needs'
+                + ' three sections: ## 要做的, ## 驗收 (items led by run:, measure: or user:) and ## 不算完成.');
         }
         if (e.state !== 'done' && bodyChars(e.body) >= MIN_BODY_CHARS && reasonChars(e.body, e.description) < MIN_BODY_CHARS) {
             warn(e.file, 'no reason', reasonChars(e.body, e.description) + ' characters of reason once the migration template and the description are taken out, at least '
@@ -332,6 +333,18 @@ function folderProblems(base, folder, loaded, disk) {
             on(e.file, 'bad done', 'a done entry carries done: with at, sha — the commit that closed it — and disposition.');
         }
         if (e.state !== 'done') for (const p of claimProblems(base, e.body)) on(e.file, p.kind, p.detail);
+        // todo-acceptance §3: an open entry is locked by accept:. None is the
+        // old format, which close's old path would take; a different hash is
+        // a hand edit, caught here because the suite runs this.
+        if (e.state !== 'done') {
+            if (!e.accept) {
+                on(e.file, 'no accept', e.id + ': open entry has no accept: — it predates the three sections or lost the line.'
+                    + ' Write them and lock them with `todo.js rewrite <id> --body <file> --why <一句話>`; `todo.js lint <id>` says what the body lacks.');
+            } else if (e.accept !== acceptHash(e.body)) {
+                on(e.file, 'accept changed', 'the hash of ## 要做的／## 驗收／## 不算完成 is not its accept: line — they were edited by hand'
+                    + ' after todo.js filed them. Put them back, or change them with `todo.js rewrite <id> --body <file> --why <一句話>`.');
+            }
+        }
     }
     let tracked = [];
     try {

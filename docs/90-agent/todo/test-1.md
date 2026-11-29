@@ -7,17 +7,14 @@ link: tests/station-cli.test.js
 group: 整套再紅一次
 timing: if: 整套測試再出現一次重跑不見的失敗
 stamp: 2026-11-07
+accept: 7dee8df97bb5c99c774ef5a1ccf7e16cac0962b481268abc79c95e73f0ee0d68
 ---
 
 來源：fc59e8cf（2026-09-29）landing todo patrol 2 時登記；那次整套測試跑出一個失敗，重跑不再出現，原因沒查到，只留下候選：trackedIn 測試複製 80 MB 的 node 執行檔，尚未證實。
 
-要做成：不主動改程式；下次整套再出現重跑不見的失敗時，先看 trackedIn 測試（tests/todo-check-folder.test.js）是否因複製大檔而逾時或爭用磁碟，記下證據。
-
-完成條件：失敗再現並查出原因後修掉，或確認與 trackedIn 無關而改寫候選；久未再現則由人決定結案。
-
 ## 為什麼還開著
 
-候選原因還在，`tests/todo-check-folder.test.js:230` 仍是 `copyFileSync(process.execPath`，在 Windows 約複製 80 MB 的 node 執行檔到 git.exe；fc59e8cf（2026-09-29）之後該測試沒再改，也沒有證據證明它就是那次紅燈，所以不能算已修。若整套再紅而單跑這個檔全綠，且那次耗時指向它，就改成不複製（hard link 或 stub 腳本）；完成的標準是 `npm test`（package.json 的 `node --test`）連續五次全綠，五次都不再出現重跑不見的失敗。
+候選原因還在，`tests/todo-check-folder.test.js:233` 仍是 `copyFileSync(process.execPath`，在 Windows 約複製 80 MB 的 node 執行檔到 git.exe；fc59e8cf（2026-09-29）之後該測試沒再改，也沒有證據證明它就是那次紅燈，所以不能算已修。若整套再紅而單跑這個檔全綠，且那次耗時指向它，就改成不複製（hard link 或 stub 腳本）；完成的標準是 `npm test`（package.json 的 `node --test`）連續五次全綠，五次都不再出現重跑不見的失敗。
 
 2026-10-10：事件又發生一次。第二輪盤點的 land 站跑整套測試，3936 過、1 失敗，紅的是 serve 測試檔裡「pid 在跑但 health 逾時算忙碌」那一條，不是 trackedIn 測試；同一個 commit 重跑整套 3937 全過，那個檔單獨跑三次都綠，兩次之間只改了 markdown。到這次為止紅過的是三個不同的測試，使用者選擇記下證據、繼續觀察。
 
@@ -35,6 +32,23 @@ stamp: 2026-11-07
 
 2026-10-20：任務「retro 存成完整單檔」的 land 在 235138ca 上連跑三次整套：兩次 4922 過、1 失敗，紅的都是 station-cli 的「the first run scans once and records that it did」；第三次 4923 全過，但那一條跑了 13.8 秒，當時有 19 個 node、14 個 claude 行程。原因是那條斷言量整個 CLI 的耗時，除了走磁碟，還含寫 roots.json、寫頁面與行程開銷，這些不受 `AUTO_BUDGET_MS` 管，機器忙時就會超過 9 秒。已改成 `autoScan` 把走磁碟本身的毫秒數記進 `scannedAt.ms`，測試檢查它小於 7 秒。這一條不再算候選；其他紅過的測試仍照本條觀察。
 
-2026-10-20（同一天稍晚）：修掉 station-cli 那條之後，在 2242c6bf 上透過 suite.js 再跑：一次紅的仍記成 station-cli 那條，一次用 relay 保留 TAP，紅的換成 await 測試檔的「gate page: survey, design and build print the gate tab」（`tests/await.test.js:567`，survey 那一輪少了 `page:` 行），那個檔單獨跑三次都是 38 條全過；再跑一次整套 4923 全過。紅的測試又換了一條，負載仍是候選原因；完整 TAP 存在 `.fankeel/build/task-20261020T124214/flaky-run-4.txt`。
+2026-10-20（同一天稍晚）：修掉 station-cli 那條之後，在 2242c6bf 上透過 suite.js 再跑：一次紅的仍記成 station-cli 那條，一次用 relay 保留 TAP，紅的換成 await 測試檔的「gate page: survey, design and build print the gate tab」（`tests/await.test.js:579`，survey 那一輪少了 `page:` 行），那個檔單獨跑三次都是 38 條全過；再跑一次整套 4923 全過。紅的測試又換了一條，負載仍是候選原因；完整 TAP 存在 `.fankeel/build/task-20261020T124214/flaky-run-4.txt`。
 
 2026-10-21：盤點任務「TODO 全表盤點」的 land 在 603a7f5e 上跑整套，前兩輪紅的都是 station-cli 的「the first run scans once and records that it did」，這次是第二次執行的 3 秒牆鐘門檻（量到 3103ms），不是 10-20 修過的第一次執行那條。該檔單獨跑 12 過。這個門檻量的是整支 CLI 含 node 啟動的時間，機器忙就會超過；而同一條測試已經檢查第二次執行沒有宣告掃描、`scannedAt` 時間戳記沒被改寫，這兩項才是「沒有重掃」的證據。使用者決定拿掉這個 3 秒門檻、保留時間戳記檢查；變異測試把 `scripts/station.js` 的 `firstRun` 改成恆真，這條測試照樣變紅。
+
+## 要做的
+- tests/todo-check-folder.test.js — 不主動改程式；下次整套再出現重跑不見的失敗時，先看 trackedIn 測試是否因 `copyFileSync(process.execPath` 複製大檔而逾時或爭用磁碟，記下證據；證實是它就改成不複製（hard link 或 stub 腳本）。
+- tests/station-cli.test.js — 再紅時看那一次的耗時與當時並行的行程，查出原因後修掉；確認與 trackedIn 無關就改寫本條的候選原因。
+- tests/await.test.js — 「gate page: survey, design, build, verify and audit each print the gate tab」（當時叫「gate page: survey, design and build print the gate tab」）再紅時讀保留的 TAP 找原因，查出後修掉。
+
+## 驗收
+- run: node --test tests/todo-check-folder.test.js
+- run: node --test tests/station-cli.test.js
+- run: node --test tests/await.test.js
+
+## 不算完成
+- skip: tests/todo-check-folder.test.js
+- skip: tests/station-cli.test.js
+- skip: tests/await.test.js
+
+驗收改過：2026-11-29 改成三段驗收

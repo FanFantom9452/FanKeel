@@ -1182,12 +1182,13 @@ test('every controller names a TODO entry by its title, never by its id', () => 
 
 // todo-5: a TODO the user asks for mid-stage lands that turn, through a
 // reader and an implementer, rather than as a note that waits for down.
+// todo-acceptance §1: the entry is written in three sections, 要做的／驗收／不算完成.
 test('every controller is told to land an asked-for TODO that turn, never as a note', () => {
   const { controlFor } = require('../lib/stages.js');
   const all = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'];
   for (const stage of all) {
     const rules = controlFor(stage, { 'stage.agents': all }, { handoff: '/r/h.md' }).rules;
-    assert.equal(rules[1], 'TODO wanted: reader checks it is new; implementer runs `todo.js new` +「完成條件：」, returns file; you run commit.js.', stage);
+    assert.equal(rules[1], 'TODO wanted: reader checks it\'s new; implementer: `todo.js new` 要做的/驗收/不算完成, returns file; you run commit.js.', stage);
   }
   const skill = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'skills', 'fankeel', 'SKILL.md'), 'utf8');
   assert.match(skill, /A TODO the user asks for during a controlled stage lands that turn/);

@@ -232,7 +232,7 @@ test('parseTodoEntry reads the five fields and the body lib/todo.js parse reads,
         const theirs = todo.parse(text);
         for (const k of ['title', 'description', 'state', 'label', 'group']) assert.equal(ours[k], theirs[k], k);
         assert.equal(ours.body.join('\n'), theirs.body.replace(/\r\n/g, '\n'));
-        assert.equal(ours.done !== '', todo.hasDoneLine(text));
+        assert.equal(ours.done !== '', /^[ \t]*完成條件：/m.test(text));
     }
     const e = parseTodoEntry('docs-23', DOCS_23);
     assert.equal(e.id, 'docs-23');
@@ -250,6 +250,71 @@ test('an entry with no frontmatter, no title or no 完成條件 still reads: the
     const wrapped = parseTodoEntry('x-3', '---\ntitle: t\n---\n\n  完成條件：第一行\n第二行\n\n不算\n');
     assert.equal(wrapped.done, '第一行\n第二行');
     assert.equal(parseTodoEntry('x-4', '---\ntitle: t\n---\n完成條件：\n').done, '');
+});
+
+const { sections } = require('../lib/todolint.js');
+// todo-acceptance §1: docs-23 as group E rewrites an open entry — a source line, then 要做的, 驗收 and 不算完成.
+const DOCS_23_NEW = [
+    '---',
+    'label: docs',
+    'title: docs｜一次研究很多題沒有說明',
+    'description: 現在：guide 12 頁沒有一頁說要同時研究很多題時怎麼做。',
+    'state: ready',
+    '---',
+    '',
+    '來源：docs-23 的重寫。',
+    '',
+    '## 要做的',
+    '- docs/01-guide/getting-started.md 新增「一次研究很多題」一節',
+    '',
+    '## 驗收',
+    '- run: node --test tests/getting-started.test.js',
+    '- user: docs/01-guide/getting-started.md 「這節看得懂」',
+    '',
+    '## 不算完成',
+    '- touch: tests/skill-size.test.js',
+    '',
+].join('\n');
+
+test('parseTodoEntry reads the ## 驗收 items lib/todolint.js sections reads as done, and leaves that section out of the body', async () => {
+    const { parseTodoEntry } = await load();
+    for (const text of [DOCS_23_NEW, DOCS_23_NEW.replace(/\n/g, '\r\n')]) {
+        const e = parseTodoEntry('docs-23', text);
+        assert.equal(e.done, sections(text).accept.map((a) => a.raw).join('\n'));
+        assert.equal(e.done, 'run: node --test tests/getting-started.test.js\nuser: docs/01-guide/getting-started.md 「這節看得懂」');
+        assert.deepEqual(e.body, ['來源：docs-23 的重寫。', '', '## 要做的', '- docs/01-guide/getting-started.md 新增「一次研究很多題」一節', '',
+            '## 不算完成', '- touch: tests/skill-size.test.js']);
+        assert.equal(e.state, 'ready');
+    }
+});
+
+test('a ## 驗收 with no items falls back to the 完成條件 line, and a done entry with both reads the items', async () => {
+    const { parseTodoEntry } = await load();
+    const empty = parseTodoEntry('x-5', '---\ntitle: t\n---\n## 驗收\n\n完成條件：舊的一行\n');
+    assert.equal(empty.done, '舊的一行');
+    assert.deepEqual(empty.body, ['## 驗收', '', '完成條件：舊的一行']);
+    const both = parseTodoEntry('x-6', '---\ntitle: t\nstate: done\n---\n完成條件：舊的\n\n## 驗收\n- run: node scripts/a.js\n');
+    assert.equal(both.done, 'run: node scripts/a.js');
+    assert.deepEqual(both.body, ['完成條件：舊的', '']);
+});
+
+test('every ## 驗收 section adds its items, as lib/todolint.js blocks() does, and none stays in the body', async () => {
+    const { parseTodoEntry } = await load();
+    const text = ['---', 'title: t', '---', '## 驗收', '- run: a', '## 其他', '- x', '## 驗收', '- run: b', ''].join(String.fromCharCode(10));
+    const e = parseTodoEntry('x-7', text);
+    assert.equal(e.done, ['run: a', 'run: b'].join(String.fromCharCode(10)));
+    assert.equal(e.done, sections(text).accept.map((a) => a.raw).join(String.fromCharCode(10)));
+    assert.deepEqual(e.body, ['## 其他', '- x']);
+});
+
+test('a ## 驗收 holding only prose bullets is no acceptance: the old 完成條件 line stays the done text', async () => {
+    const { parseTodoEntry } = await load();
+    const nl = String.fromCharCode(10);
+    const e = parseTodoEntry('x-8', ['---', 'title: t', '---', '完成條件：舊的', '', '## 驗收', '- 測試通過', ''].join(nl));
+    assert.equal(e.done, '舊的');
+    assert.deepEqual(e.body, ['完成條件：舊的', '', '## 驗收', '- 測試通過']);
+    const mixed = parseTodoEntry('x-9', ['---', 'title: t', '---', '## 驗收', '- 測試通過', '- user: 看得懂', ''].join(nl));
+    assert.equal(mixed.done, 'user: 看得懂');
 });
 
 test('the do-now lint requires each item to open with its entry id: a title alone is refused, whatever it says', async () => {

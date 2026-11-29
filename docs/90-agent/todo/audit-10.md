@@ -7,7 +7,21 @@ link: tests/serve.test.js
 group: serve 偶發紅
 timing: if: 這段測試再紅一次
 stamp: 2026-11-12
+accept: 82619eb9753839c6e363973cd2474f4ac4f61c27f56d76b088f009c3c10c0829
 ---
 
 來源：2026-11-12 TODO 大批次的 audit（session 605f7e5a），verify 標出這段測試偶發紅。要做：再紅一次時查競態並修。
-完成條件：連跑 20 次全綠，或找出競態並修正後連跑 20 次全綠。
+
+## 要做的
+- tests/serve.test.js — 第 377 到 411 行 fingerprint 對不上就停舊重開那段，再紅時查出競態並修
+- lib/serve.js — 競態若在 serve 停舊開新的先後順序，修在這裡
+
+## 驗收
+- run: node --test tests/serve.test.js
+- user: docs/90-agent/todo/audit-10.md 「serve 重啟那段連跑 20 次全綠，或找出競態並修正後連跑 20 次全綠」
+
+## 不算完成
+- skip: tests/serve.test.js
+- skip: tests/serve-fingerprint.test.js
+
+驗收改過：2026-11-29 改成三段驗收

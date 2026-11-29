@@ -750,7 +750,7 @@ const STATE_WORD: Record<string, Word> = { ready: 'todo.ready', decision: 'todo.
 
 // design-2 §2: one TODO whole, in the list's place. The back row comes first (back-todo, and Esc on Desktop), then
 // `id · state · label · group`, the title bold and wrapped whole, why survey picked it, the description, every body
-// line wrapped, and 完成條件 last. A file that is gone says so under the back row; one not read yet is `…`.
+// line wrapped, and the done items last (the `## 驗收` items, or the 完成條件 line on an older entry). A file that is gone says so under the back row; one not read yet is `…`.
 function detailBlock(open: { id: string; entry: TodoFile | null | undefined }, why: string, inner: number, lang?: Lang): Row[] {
   const pad: Seg = { text: ' ' }
   const rows: Row[] = [row('survey', { ...title('survey', say(lang, 'survey.back')), press: 'back-todo' })]

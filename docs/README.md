@@ -781,6 +781,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 - [五項 review 檢查為什麼寫進 build skill](03-decisions/2026-10-07-review-checks-in-build.md)
 - [gate 只印 station 連結＋共用報告渲染器；Pane SVG build 進度條（11-28）：決策紀錄](03-decisions/2026-11-28-gate-report.md)
 - [PM 視角的 station：左側分頁外框，一條需求線（11-29）：決策紀錄](03-decisions/2026-11-29-pm-station.md)
+- [TODO 寫成三段：要做的、驗收、不算完成，驗收由程式跑或由對話紀錄核對（11-29）：決策紀錄](03-decisions/2026-11-29-todo-acceptance.md)
 
 ### 文件與 TODO
 

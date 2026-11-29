@@ -10,12 +10,21 @@ const registry = require('../lib/registry.js');
 const station = require('../lib/station.js');
 const lib = require('../lib/todo.js');
 const tmp = require('./tmp.js');
+const { acceptHash } = require('../lib/todolint.js');
 
 global.window = { STATION: { serve: false } };
 
 const BODY = 'From the station, 2026-10-02: a question raised in the middle of a session and parked here. '
     + 'It should become one decided change, written down where the next session can pick it up. '
     + 'Done when the change lands and this entry is closed by the sha that landed it.';
+
+// todo-acceptance §2: what 記成 TODO sends now — the three sections the entry lint
+// (lib/todolint.js) asks of a decision entry. The fixture's own entries keep BODY:
+// they are closed with a made-up sha, which an entry with ## 驗收 would refuse.
+const FILED = ['From the station, 2026-10-02: a question raised in the middle of a session and parked here.', '',
+    '## 要做的', '- docs/station.md 寫下這個問題的決定', '',
+    '## 驗收', '- user: docs/station.md 「這樣決定可以」', '',
+    '## 不算完成', '- touch: docs/todo/a-1.md'].join('\n');
 
 const SID = 'eeeeeeee-7777-4777-8777-777777777777';
 // 記成 TODO's text in the 2026-11-13 shape: group A's fromLine takes what is before 現在： as the
@@ -72,7 +81,7 @@ test('serialize carries each project\'s open and done entries, done with its sha
     assert.deepEqual(t.open.map((e) => [e.id, e.state]), [['a-1', 'ready'], ['a-2', 'decision']]);
 });
 
-test('POST /todo in folder mode writes an entry file with its body and no TODO.md; a refused one leaves no file @slow', async () => {
+test('POST /todo in folder mode writes an entry file with its body and accept: and no TODO.md; a refused one leaves no file @slow', async () => {
     const f = fixture();
     const { serve } = require('../scripts/station.js');
     const s = await serve({ configDir: f.cfg, roots: [f.r1], port: 0, idleMs: 60e3, open: false });
@@ -82,19 +91,34 @@ test('POST /todo in folder mode writes an entry file with its body and no TODO.m
         const post = (o) => request(s.url + 'todo', new URLSearchParams(Object.assign({ nonce, root: f.r1, id: SID }, o)).toString());
         const dir = path.join(f.r1, 'docs', 'todo');
         const before = fs.readdirSync(dir).sort();
-        const dead = await post({ text: FORM('死連結'), link: 'docs/nope.md', body: BODY });
+        const dead = await post({ text: FORM('死連結'), link: 'docs/nope.md', body: FILED });
         assert.deepEqual([dead.status, dead.text.startsWith('dead link — docs/nope.md')], [400, true]);
         assert.deepEqual(fs.readdirSync(dir).sort(), before, 'a refused entry leaves no file');
-        const plain = await post({ text: '〔station〕a new question', link: 'docs/station.md', body: BODY });
+        const plain = await post({ text: '〔station〕a new question', link: 'docs/station.md', body: FILED });
         assert.equal(plain.status, 400);
         assert.ok(plain.text.startsWith('no gap — the description needs 現在：'), plain.text);
         assert.deepEqual(fs.readdirSync(dir).sort(), before, 'a plain line leaves no file');
-        const ok = await post({ text: FORM('一個新問題'), link: 'docs/station.md', body: BODY });
+        const prose = await post({ text: FORM('沒有三段'), link: 'docs/station.md', body: BODY });
+        assert.equal(prose.status, 400);
+        assert.ok(prose.text.startsWith('entry lint — 缺標題 ## 要做的'), prose.text);
+        assert.deepEqual(fs.readdirSync(dir).sort(), before, 'a body without the three sections leaves no file');
+        const NOUSER = FILED.replace('- user: docs/station.md 「這樣決定可以」', '- run: node --test tests/station-todo-files.test.js');
+        const nouser = await post({ text: FORM('沒有人驗收'), link: 'docs/station.md', body: NOUSER });
+        assert.equal(nouser.status, 400, nouser.text);
+        assert.ok(nouser.text.startsWith('entry lint — ') && nouser.text.includes('decision 條目至少要一條 user:'), nouser.text);
+        assert.deepEqual(fs.readdirSync(dir).sort(), before, 'a decision body with no user: item leaves no file');
+        const JUDGED = FILED.replace('## 要做的', '依判決 docs/90-agent/judgements/x-1.md 的結論。\n\n## 要做的');
+        const judged = await post({ text: FORM('引了判決'), link: 'docs/station.md', body: JUDGED });
+        assert.equal(judged.status, 400, judged.text);
+        assert.ok(judged.text.startsWith('entry lint — ') && judged.text.includes('--from'), judged.text);
+        assert.deepEqual(fs.readdirSync(dir).sort(), before, 'a cited judgement with no --from leaves no file');
+        const ok = await post({ text: FORM('一個新問題'), link: 'docs/station.md', body: FILED });
         assert.equal(ok.status, 201, ok.text);
         assert.equal(ok.text.trim(), 'station-1');
         const made = lib.parse(fs.readFileSync(path.join(dir, 'station-1.md'), 'utf8'));
-        assert.deepEqual([made.label, made.state, made.link, made.body], ['station', 'decision', 'docs/station.md', BODY]);
+        assert.deepEqual([made.label, made.state, made.link, made.body], ['station', 'decision', 'docs/station.md', FILED]);
         assert.deepEqual([made.title, made.description], ['station｜一個新問題', GAP]);
+        assert.equal(made.accept, acceptHash(FILED), 'the entry carries the hash of its three sections, as todo.js new stamps it');
         assert.equal(fs.existsSync(path.join(f.r1, 'TODO.md')), false, 'no TODO.md is written');
     } finally {
         s.close();

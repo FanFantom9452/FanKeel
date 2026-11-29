@@ -20,5 +20,8 @@ test('init section 3 asks before migrating a TODO.md, with both options', () => 
   assert.match(s, /\*\*Move it into docs\*\*/);
   assert.match(s, /\*\*Keep the hand-written `TODO\.md`\*\*/);
   assert.match(s, /todo\.js migrate --root <project>/);
-  assert.match(s, /thin body/);
+  // todo-acceptance: a migrated entry is rewritten into the three sections, not padded past a thin body.
+  assert.match(s, /`no accept`/);
+  assert.match(s, /todo\.js rewrite/);
+  assert.match(s, /`## 要做的`, `## 驗收` and `## 不算完成`/);
 });

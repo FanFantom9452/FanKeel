@@ -8,8 +8,10 @@
 //                        a relative --root, or a file landing outside it, is refused (todo-11)
 //                        [--link <path>] [--group <title> --timing <cond> --stamp YYYY-MM-DD] [--id <id>]
 //                        [--from <judgement>]...  each judgement's 不要／不採用 lines must be named or cited
-//   node todo.js done    <id> --sha <sha> [--session <id>] [--disposition done] [--at YYYY-MM-DD]
-//   node todo.js amend   <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>]
+//   node todo.js done    <id> --sha <sha> --session <id> [--disposition done|measured-no-change|abandoned] [--reason <text>] [--record <text> --commits <sha,sha>]
+//   node todo.js amend   <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>] | amend <id> --state ready|decision
+//   node todo.js rewrite <id> --body <file> --why <一句話> [--from <judgement>]... [--state ready|decision|watch|blocked --group --timing]
+//   node todo.js lint    --all | lint <id>
 //   node todo.js migrate [--root <dir>]
 
 const { parseArgs } = require('node:util');
@@ -19,6 +21,64 @@ const path = require('node:path');
 const { checkFile, PATHISH, resolveRef } = require('./docs-check.js');
 const todo = require('../lib/todo.js');
 const { resolveRoot } = require('../lib/registry.js');
+const { lint, acceptHash } = require('../lib/todolint.js');
+
+// todo-acceptance §2: `<plugin>` in a run: line is this plugin's root, the
+// directory above scripts/.
+const PLUGIN = path.join(__dirname, '..');
+
+// A refusal with one violation a line, indented, under the head that says
+// what was not done.
+function refusal(head, lines) {
+    return ['fankeel todo: ' + head].concat(lines.map((v) => '  ' + v)).join('\n');
+}
+
+// The judgement files a body names by path, as `lint` takes them for
+// `froms` where nobody typed --from: `lint --all` and `amend --state` ask an
+// entry already filed, whose --from was never recorded.
+const JUDGEMENT_PATH = /[A-Za-z0-9_./-]*judgements\/[A-Za-z0-9_.-]+\.md/g;
+function judgementPaths(root, body) {
+    const out = [];
+    for (const m of String(body || '').matchAll(JUDGEMENT_PATH)) {
+        const rel = m[0].replace(/^\.\//, '');
+        if (!out.includes(rel) && fs.existsSync(path.join(root, rel))) out.push(rel);
+    }
+    return out;
+}
+
+// The hash of the body as the file now holds it — parse trims it, and
+// todo-check and close read it the same way.
+function hashOnDisk(file) {
+    return acceptHash(todo.parse(fs.readFileSync(file, 'utf8')).body);
+}
+
+// An open entry as rewrite and amend --state take it: the file, its text
+// before the change (to put back), and its fields; or why it cannot change.
+function openEntry(root, id) {
+    if (!todo.ID.test(String(id || ''))) return { refused: 'fankeel todo: "' + id + '" is not a lowercase kebab id' };
+    const folder = todo.folderOf(root);
+    if (!folder) return { refused: 'fankeel todo: no todo folder under ' + root };
+    const file = folder + '/' + id + '.md';
+    const full = path.join(root, file);
+    if (!fs.existsSync(full)) return { refused: 'fankeel todo: no entry ' + id + ' in ' + folder };
+    const before = fs.readFileSync(full, 'utf8');
+    const entry = todo.parse(before);
+    if (entry.state === 'done') return { refused: 'fankeel todo: ' + id + ' is already done; only an open entry changes' };
+    return { file, path: full, before, entry };
+}
+
+// Refuse a blocked or watch state with no group or no on:/after:/upstream:/if: timing.
+const TIMED_KIND = { blocked: /^(on|after|upstream):\s*\S/i, watch: /^if:\s*\S/i };
+function timingRefusal(state, group, timing) {
+    if (!TIMED_KIND[state]) return null;
+    if (group && TIMED_KIND[state].test(timing)) return null;
+    return 'fankeel todo: --state ' + state + ' needs --group <title> and --timing '
+        + (state === 'blocked' ? 'on: after: upstream:' : 'if:') + ' — what it waits for';
+}
+
+// todo-acceptance §3: an --append that reads as a heading or an item of the
+// three sections is the back door rewrite closes.
+const SECTION_TEXT = /##\s*(?:要做的|驗收|不算完成)|(?:^|\s)(?:run|measure|user|touch|limit|skip):\s|(?:^|\n)\s*- /;
 
 // Why `new` refuses a description, or null when gapOf accepts it: the marker
 // missing, repeated or out of place, so the message says which one to fix.
@@ -87,18 +147,20 @@ function insideRoot(root, file) {
 
 const USAGE = [
     'usage: todo.js list | new --label --title --description --state --body [--root <absolute dir>] [--link --group --timing --stamp --id --from <judgement>...]',
-    '       | done <id> --sha <sha> [--session <id>] [--disposition done] [--record <text> --commits <sha,sha>] | migrate    [--root <dir>]',
-    '       | amend <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>]',
+    '       | done <id> --sha <sha> --session <id> [--disposition done|measured-no-change|abandoned] [--reason <text>] [--record <text> --commits <sha,sha>] | migrate    [--root <dir>]',
+    '       | amend <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>] | amend <id> --state ready|decision',
+    '       | rewrite <id> --body <file> --why <一句話> [--from <judgement>]... [--state ready|decision|watch|blocked --group --timing] | lint --all | lint <id>',
 ].join('\n');
 
 const FLAGS = ['root', 'label', 'title', 'description', 'state', 'body', 'link', 'group', 'timing', 'stamp', 'id',
-    'sha', 'session', 'disposition', 'at', 'record', 'commits', 'append'];
+    'sha', 'session', 'disposition', 'at', 'record', 'commits', 'append', 'reason', 'why'];
 
 function main(argv, now) {
     const at = now === undefined ? Date.now() : now;
     const options = {};
     for (const f of FLAGS) options[f] = { type: 'string' };
     options.from = { type: 'string', multiple: true };
+    options.all = { type: 'boolean' };
     const { values, positionals } = parseArgs({ args: argv, strict: false, allowPositionals: true, options });
     const str = (k) => (typeof values[k] === 'string' ? values[k] : '');
     const root = resolveRoot(str('root') || undefined);
@@ -124,12 +186,28 @@ function main(argv, now) {
             const state = str('state') || 'decision';
             const body = str('body');
             if (!body.trim()) {
-                return { text: 'fankeel todo: --body <text> is required — where it came from, what it should become,'
-                    + ' and what counts as done', ok: false };
+                return { text: 'fankeel todo: --body <text> is required — three sections: ## 要做的,'
+                    + ' ## 驗收 (items led by run:, measure: or user:) and ## 不算完成', ok: false };
             }
-            if ((state === 'ready' || state === 'decision') && !todo.hasDoneLine(body)) {
-                return { text: 'fankeel todo: a ' + state + ' entry\'s --body needs a line beginning 完成條件： — what counts as done,'
-                    + ' so the entry can be closed on evidence', ok: false };
+            // todo-acceptance §2: the three sections, their items, the run:
+            // and measure: lines run once, and the judgement rule — every
+            // judgement the body names has its path and a --from. Before the
+            // description, so the body is what a writer fixes first.
+            const froms = [].concat(values.from || []).filter((f) => typeof f === 'string' && f)
+                .map((f) => f.replace(/\\/g, '/').replace(/^\.\//, ''));
+            // handoff-upstream §4: read every --from before writing, so a
+            // judgement that is not there refuses with nothing on disk.
+            const upstream = [];
+            for (const f of froms) {
+                const abs = path.resolve(root, f);
+                if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
+                    return { text: 'fankeel todo: --from ' + f + ' not found — the judgement this entry is opened from', ok: false };
+                }
+                upstream.push(judgementOf(root, abs));
+            }
+            const said = lint(body, { state, froms, root, plugin: PLUGIN });
+            if (said.length) {
+                return { text: refusal('not filed — the body fails the entry lint (lib/todolint.js):', said), ok: false };
             }
             // todo-gap §2: every state, after the body — the description is
             // 現在：… 缺什麼：… 不補會怎樣：…, the title 對象｜狀態.
@@ -147,20 +225,9 @@ function main(argv, now) {
                         + ' or put it in --link or --body.', ok: false };
                 }
             }
-            // handoff-upstream §4: read every --from before writing, so a
-            // judgement that is not there refuses with nothing on disk.
-            const froms = [].concat(values.from || []).filter((f) => typeof f === 'string' && f);
-            const upstream = [];
-            for (const f of froms) {
-                const abs = path.resolve(root, f);
-                if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
-                    return { text: 'fankeel todo: --from ' + f + ' not found — the judgement this entry is opened from', ok: false };
-                }
-                upstream.push(judgementOf(root, abs));
-            }
             const made = todo.add(root, {
                 id: str('id'), label: str('label'), title: str('title'), description: str('description'), state,
-                link: str('link'), group: str('group'), timing: str('timing'), body,
+                link: str('link'), group: str('group'), timing: str('timing'), body, accept: acceptHash(body.trim()),
                 stamp: str('stamp') || (state === 'blocked' || state === 'watch' ? todo.isoDay(at) : ''),
             });
             if (!insideRoot(root, made.path)) {
@@ -196,14 +263,52 @@ function main(argv, now) {
         }
         if (cmd === 'done') {
             if (!arg) return { text: USAGE, ok: false };
-            const shut = todo.close(root, arg, { sha: str('sha'), session: str('session'),
-                disposition: str('disposition'), at: str('at') || todo.isoDay(at),
-                record: str('record'), commits: (str('commits') || '').split(',').map((s) => s.trim()).filter(Boolean) });
+            let shut;
+            try {
+                shut = todo.close(root, arg, { sha: str('sha'), session: str('session'),
+                    disposition: str('disposition'), reason: str('reason'),
+                    transcriptOf: require('../lib/detail.js').transcriptOf, turnsOf: require('../lib/conversation.js').turnsOf,
+                    at: str('at') || todo.isoDay(at), record: str('record'),
+                    commits: (str('commits') || '').split(',').map((s) => s.trim()).filter(Boolean) });
+            } catch (e) {
+                // todo-acceptance §4: close marks the throw that carries its failed
+                // checks, one a line; every one is printed, and land stops on it.
+                // Any other throw (no entry, already done) is its own message.
+                if (!(e && e.checks)) throw e;
+                const lines = String((e && e.message) || e).split('\n').filter((l) => l.trim());
+                return { text: refusal('not closed ' + arg + ' — every check that did not pass:', lines), ok: false };
+            }
             return { text: 'fankeel todo: closed ' + shut.file, ok: true };
         }
         if (cmd === 'amend') {
             if (!arg) return { text: USAGE, ok: false };
             if (!todo.ID.test(arg)) return { text: 'fankeel todo: "' + arg + '" is not a lowercase kebab id', ok: false };
+            const toState = str('state');
+            if (toState) {
+                if (['timing', 'group', 'stamp', 'append'].some((k) => str(k))) {
+                    return { text: 'fankeel todo: --state goes alone; amend the timing, group, stamp or append in a second call', ok: false };
+                }
+                if (!['ready', 'decision'].includes(toState)) {
+                    return { text: 'fankeel todo: --state takes ready or decision — not "' + toState + '"; to wait again, todo.js rewrite'
+                        + ' <id> --body <file> --why <一句話> --state blocked|watch --group <title> --timing <cond>', ok: false };
+                }
+                const open = openEntry(root, arg);
+                if (open.refused) return { text: open.refused, ok: false };
+                if (open.entry.accept !== acceptHash(open.entry.body)) {
+                    return { text: 'fankeel todo: not amended — ' + arg + ': accept: is ' + (open.entry.accept ? 'not the hash of its three sections' : 'missing')
+                        + '; lock it first with todo.js rewrite <id> --body <file> --why <一句話> --state ' + toState, ok: false };
+                }
+                const said = lint(open.entry.body, { state: toState, froms: judgementPaths(root, open.entry.body), root, plugin: PLUGIN });
+                if (said.length) {
+                    return { text: refusal('not amended — as a ' + toState + ' entry the body fails the entry lint (lib/todolint.js):', said), ok: false };
+                }
+                fs.writeFileSync(open.path, todo.serialize(Object.assign({}, open.entry, { state: toState, group: '', timing: '', stamp: '' })));
+                return { text: 'amended: ' + open.file, ok: true };
+            }
+            if (str('append') && SECTION_TEXT.test(str('append'))) {
+                return { text: 'fankeel todo: not amended — --append "' + str('append') + '" reads as a line of ## 要做的／## 驗收／## 不算完成;'
+                    + ' those change only through todo.js rewrite <id> --body <file> --why <一句話>', ok: false };
+            }
             // The docs-check new applies, asked of what this amendment brings
             // in: a finding the entry already had is not this command's to
             // refuse, or an entry with one stale cite could never be amended.
@@ -213,6 +318,14 @@ function main(argv, now) {
             const had = rel && fs.existsSync(path.join(root, rel)) ? new Set(checkFile(root, rel, 'todo').map(key)) : new Set();
             const made = todo.amend(root, arg, { timing: str('timing'), group: str('group'), stamp: str('stamp'),
                 append: str('append'), at: todo.isoDay(at) });
+            // serialize carries accept: through; a change that moves the hash
+            // wrote into the three sections.
+            const kept = todo.parse(made.before).accept;
+            if (kept && hashOnDisk(made.path) !== kept) {
+                fs.writeFileSync(made.path, made.before);
+                return { text: 'fankeel todo: not amended — the change lands inside ## 要做的／## 驗收／## 不算完成 and accept:'
+                    + ' would no longer match; change those with todo.js rewrite', ok: false };
+            }
             const found = checkFile(root, made.file, 'todo').filter((f) => !had.has(key(f)));
             if (found.length) {
                 fs.writeFileSync(made.path, made.before);
@@ -220,6 +333,78 @@ function main(argv, now) {
                     .concat(found.map((f) => '  ' + f.tag + ': ' + f.what)).join('\n'), ok: false };
             }
             return { text: 'amended: ' + made.file, ok: true };
+        }
+        if (cmd === 'rewrite') {
+            if (!arg) return { text: USAGE, ok: false };
+            const why = str('why').replace(/\s+/g, ' ').trim();
+            if (!why) return { text: 'fankeel todo: rewrite needs --why <一句話> — the reason the acceptance changes, kept in the body', ok: false };
+            const src = str('body') ? path.resolve(str('body')) : '';
+            if (!src || !fs.existsSync(src) || !fs.statSync(src).isFile()) {
+                return { text: 'fankeel todo: rewrite needs --body <file> — the whole new body, read from that file', ok: false };
+            }
+            const open = openEntry(root, arg);
+            if (open.refused) return { text: open.refused, ok: false };
+            const state = str('state') || open.entry.state;
+            if (!['ready', 'decision', 'blocked', 'watch'].includes(state)) {
+                return { text: 'fankeel todo: --state is ready, decision, blocked or watch — not "' + state + '"', ok: false };
+            }
+            const timed = state === 'blocked' || state === 'watch';
+            const group = timed ? (str('group') || (state === open.entry.state ? open.entry.group : '')) : '';
+            const timing = timed ? (str('timing') || (state === open.entry.state ? open.entry.timing : '')).replace(/\.$/, '') : '';
+            const timingSaid = timingRefusal(state, group, timing);
+            if (timingSaid) return { text: timingSaid, ok: false };
+            const froms = [].concat(values.from || []).filter((f) => typeof f === 'string' && f)
+                .map((f) => f.replace(/\\/g, '/').replace(/^\.\//, ''));
+            const upstream = [];
+            for (const f of froms) {
+                const abs = path.resolve(root, f);
+                if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
+                    return { text: 'fankeel todo: --from ' + f + ' not found — the judgement this entry is opened from', ok: false };
+                }
+                upstream.push(judgementOf(root, abs));
+            }
+            const fresh = fs.readFileSync(src, 'utf8').trim();
+            const body = fresh + '\n\n驗收改過：' + todo.isoDay(at) + ' ' + why;
+            const said = lint(body, { state, froms, root, plugin: PLUGIN });
+            if (said.length) return { text: refusal('not rewritten — the body fails the entry lint (lib/todolint.js):', said), ok: false };
+            const stamp = timed ? (state === open.entry.state && open.entry.stamp ? open.entry.stamp : todo.isoDay(at)) : '';
+            fs.writeFileSync(open.path, todo.serialize(Object.assign({}, open.entry, { state, group, timing, stamp, body, accept: acceptHash(body) })));
+            const found = checkFile(root, open.file, 'todo');
+            if (found.length) {
+                fs.writeFileSync(open.path, open.before);
+                return { text: refusal('not rewritten — the body names what the tree does not have:', found.map((f) => f.tag + ': ' + f.what)), ok: false };
+            }
+            if (upstream.length) {
+                const { negations } = require('../lib/upstream.js');
+                const missed = negations(upstream, fs.readFileSync(open.path, 'utf8'));
+                if (missed.length) {
+                    fs.writeFileSync(open.path, open.before);
+                    return { text: ['fankeel todo: not rewritten — the entry leaves out what the judgement forbids:']
+                        .concat(missed.map((m) => 'MISSING: ' + m.file + ':' + m.line + ' 「' + m.keyword + '」')).join('\n'), ok: false };
+                }
+            }
+            return { text: 'fankeel todo: rewrote ' + open.file, ok: true };
+        }
+        if (cmd === 'lint') {
+            if (values.all !== true && !arg) return { text: USAGE, ok: false };
+            const loaded = todo.load(root, at);
+            if (!loaded || loaded.mode !== 'folder') return { text: 'fankeel todo lint: no todo folder under ' + root, ok: false };
+            // Open entries only: a done one is history and keeps the format it closed with.
+            const open = loaded.all.filter((e) => e.state !== 'done' && (values.all === true || e.id === arg));
+            if (!open.length && values.all !== true) return { text: 'fankeel todo lint: no open entry ' + arg, ok: false };
+            const lines = [];
+            let failing = 0;
+            for (const e of open) {
+                const said = lint(e.body, { state: e.state, froms: judgementPaths(root, e.body), root, plugin: PLUGIN });
+                const kept = e.accept;
+                if (!kept) said.push('no accept: line — file it with todo.js new, or todo.js rewrite <id> --body <file> --why <一句話>');
+                else if (kept !== acceptHash(e.body)) {
+                    said.push('accept: does not match ## 要做的／## 驗收／## 不算完成 — they were edited by hand; change them with todo.js rewrite');
+                }
+                if (said.length) failing++;
+                for (const v of said) lines.push(e.id + ': ' + v);
+            }
+            return { text: ['fankeel todo lint: ' + open.length + ' entries, ' + failing + ' failing'].concat(lines).join('\n'), ok: failing === 0 };
         }
         if (cmd === 'migrate') {
             const r = todo.migrate(root, at);

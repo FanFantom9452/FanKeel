@@ -42,6 +42,7 @@ function project(withBucket) {
   };
   put('TODO.md', TODO);
   put('docs/a.md', '# a\n');
+  put('lib/a.js', '// a\n');
   put(lib.COMPLETIONS_PAGE, COMPLETIONS);
   const buckets = [{ path: 'docs', role: 'reference', depth: 1 }];
   if (withBucket) buckets.push({ path: 'docs/todo', role: 'todo' });
@@ -57,11 +58,12 @@ const shape = (loaded) => ({
 
 test('an entry file round-trips through serialize and parse', () => {
   const e = { label: 'x', title: 'A title', description: 'a line with `code` — [a.md](docs/a.md).', state: 'blocked',
-    link: 'docs/a.md', group: 'Waits', timing: 'after: y', stamp: '2026-09-20',
-    done: { at: '2026-09-29', sha: 'abcdef1', disposition: 'done', session: 's-1' }, body: 'Background.\n\nTried z.' };
+    link: 'docs/a.md', group: 'Waits', timing: 'after: y', stamp: '2026-09-20', accept: 'a'.repeat(64),
+    done: { at: '2026-09-29', sha: 'abcdef1', disposition: 'measured-no-change', session: 's-1',
+      reason: 'already fast', measured: 'count-lines lib/a.js = 3' }, body: 'Background.\n\nTried z.' };
   assert.deepEqual(lib.parse(lib.serialize(e)), e);
   const bare = { label: '', title: 't', description: 'd', state: 'ready', link: '', group: '', timing: '', stamp: '',
-    done: null, body: '' };
+    accept: '', done: null, body: '' };
   assert.deepEqual(lib.parse(lib.serialize(bare)), bare);
   assert.ok(lib.ID.test('stage-agents-12') && !lib.ID.test('Stage_1'));
   assert.ok(lib.ISO.test('2026-09-29') && lib.STATES.includes('done'));
@@ -94,11 +96,11 @@ test('migrate turns TODO.md and the completions page into entry files, and load(
   assert.throws(() => lib.migrate(folder, NOW), /runs once/);
 });
 
-const BODY = 'From session 9a6a429a on 2026-10-02: the generated index was read by nobody and drifted from the files. '
-  + 'It should become one entry file per deferred thing, with a body like this one saying why it exists.\n\n'
-  + '完成條件：todo-check passes with no TODO.md at the root of the project.';
+const BODY = 'From session 9a6a429a on 2026-10-02: the generated index was read by nobody and drifted from the files.\n\n'
+  + '## 要做的\n- lib/a.js one entry file per deferred thing\n\n## 驗收\n- measure: count-lines lib/a.js >= 5\n\n'
+  + '## 不算完成\n- touch: docs/a.md';
 
-test('new and done write entry files and no TODO.md; new refuses a missing --body or one with no 完成條件 line', () => {
+test('new writes an entry file and no TODO.md, refusing a missing --body or one the entry lint refuses; done prints every check close refused', () => {
   const dir = project(true);
   lib.migrate(dir, NOW);
   assert.equal(fs.existsSync(path.join(dir, 'TODO.md')), false, 'migrate removed TODO.md');
@@ -109,18 +111,17 @@ test('new and done write entry files and no TODO.md; new refuses a missing --bod
   assert.match(bare.text, /--body <text> is required/);
   const undone = main(args.concat(['--body', 'x'.repeat(400)]), NOW);
   assert.equal(undone.ok, false);
-  assert.match(undone.text, /needs a line beginning 完成條件：/);
+  assert.match(undone.text, /fails the entry lint/);
   const made = main(args.concat(['--body', BODY]), NOW);
   assert.equal(made.ok, true, made.text);
   assert.equal(fs.existsSync(path.join(dir, 'TODO.md')), false, 'add wrote no TODO.md');
   assert.equal(lib.readFolder(dir, 'docs/todo').find((e) => e.id === 'eps-1').body, BODY);
 
+  // Not a repository, so the sha is no commit: close throws, and done says so line by line.
   const shut = main(['done', 'eps-1', '--root', dir, '--sha', 'abcdef1', '--session', 'sess-1'], NOW);
-  assert.equal(shut.ok, true, shut.text);
-  assert.equal(fs.existsSync(path.join(dir, 'TODO.md')), false, 'close wrote no TODO.md');
-  const done = lib.load(dir, NOW).done.find((d) => d.id === 'eps-1');
-  assert.deepEqual([done.sha, done.session, done.disposition, done.at], ['abcdef1', 'sess-1', 'done', '2026-09-25']);
-  assert.equal(main(['done', 'eps-1', '--root', dir, '--sha', 'abcdef1'], NOW).ok, false, 'closed once, not twice');
+  assert.equal(shut.ok, false, shut.text);
+  assert.match(shut.text, /^fankeel todo: not closed eps-1 — every check that did not pass:\n {2}\S/);
+  assert.equal(lib.readFolder(dir, 'docs/todo').find((e) => e.id === 'eps-1').state, 'ready', 'a refused close leaves it open');
   assert.equal(main(['done', 'alpha-1', '--root', dir], NOW).ok, false, 'no sha, no close');
   assert.equal(main(['index', '--root', dir], NOW).ok, false, 'index is gone');
 });
@@ -259,4 +260,67 @@ test('close with a record and no commits lists the sha alone', () => {
   const made = lib.add(dir, { label: 'x', title: 'b thing', description: 'b thing', state: 'ready', link: 'docs/a.md' });
   lib.close(dir, made.id, { sha: 'abcdef1', at: '2026-10-05', record: '做完了。' });
   assert.match(fs.readFileSync(path.join(dir, made.file), 'utf8'), /\n- commit abcdef1\n$/);
+});
+
+test('closeLines carries --session, a placeholder when none is known, and ends with the line that stops land', () => {
+  const { closeLines } = require('../scripts/record.js');
+  const dir = project(true);
+  lib.migrate(dir, NOW);
+  const filed = { file: 'docs/90-agent/records/2026-11.md', anchor: 'r-x' };
+  const lines = closeLines(dir, ['alpha-1'], 'sess-9', filed, '/x/todo.js');
+  assert.match(lines.join('\n'), /done alpha-1 --sha <sha> --session sess-9 --root /);
+  assert.equal(lines[lines.length - 1],
+    'a refused done stops land here: print its lines to the user as they are, and close the entry no other way.');
+  assert.match(closeLines(dir, ['alpha-1'], '', filed, '/x/todo.js').join('\n'), / --session <session id> --root /);
+});
+
+// A migrated project: its entries are not locked (no accept:, no 驗收, no repository).
+function migrated() {
+  const dir = project(true);
+  lib.migrate(dir, NOW);
+  return dir;
+}
+const HEAD = /every check that did not pass/;
+
+test('done records sha, session, disposition and at, and closing twice is refused with its own message', () => {
+  const dir = migrated();
+  const shut = main(['done', 'alpha-1', '--root', dir, '--sha', 'abcdef1', '--session', 'sess-7',
+    '--disposition', 'done', '--at', '2026-11-28'], NOW);
+  assert.equal(shut.ok, true, shut.text);
+  const e = lib.readFolder(dir, 'docs/todo').find((x) => x.id === 'alpha-1');
+  assert.deepEqual([e.state, e.done.sha, e.done.session, e.done.disposition, e.done.at],
+    ['done', 'abcdef1', 'sess-7', 'done', '2026-11-28']);
+  const again = main(['done', 'alpha-1', '--root', dir, '--sha', 'abcdef1'], NOW);
+  assert.equal(again.ok, false);
+  assert.match(again.text, /alpha-1 is already done/);
+  assert.doesNotMatch(again.text, HEAD);
+});
+
+test('done on an unknown id prints its own message without the failed-check head', () => {
+  const r = main(['done', 'nope-9', '--root', migrated(), '--sha', 'abcdef1'], NOW);
+  assert.equal(r.ok, false);
+  assert.match(r.text, /no entry nope-9/);
+  assert.doesNotMatch(r.text, HEAD);
+});
+
+test('done passes --reason into the entry', () => {
+  const dir = migrated();
+  const r = main(['done', 'alpha-1', '--root', dir, '--sha', 'abcdef1', '--disposition', 'measured-no-change',
+    '--reason', '量過了不用改'], NOW);
+  assert.equal(r.ok, true, r.text);
+  assert.equal(lib.readFolder(dir, 'docs/todo').find((x) => x.id === 'alpha-1').done.reason, '量過了不用改');
+});
+
+test('done takes no --transcript: a jsonl the agent names is not read, and --session is still required', () => {
+  const dir = migrated();
+  const file = path.join(dir, 'elsewhere.jsonl');
+  fs.writeFileSync(file, JSON.stringify({ type: 'user', message: { content: 'locked 那條放棄' } }) + '\n');
+  const body = '來源：測試。\n\n## 要做的\n\n- lib/a.js 改\n\n## 驗收\n\n- measure: count-lines lib/a.js >= 1\n\n## 不算完成\n\n- touch: docs/a.md';
+  lib.add(dir, { label: 'lk', title: 'locked', description: 'locked', state: 'ready', body });
+  const r = main(['done', 'lk-1', '--root', dir, '--sha', 'abcdef1', '--disposition', 'abandoned',
+    '--transcript', file], NOW);
+  assert.equal(r.ok, false);
+  assert.match(r.text, /^ {2}user: --session <id> is required/m);
+  assert.ok(!r.text.includes(file), r.text);
+  assert.match(r.text, HEAD);
 });

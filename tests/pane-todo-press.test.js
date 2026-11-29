@@ -56,6 +56,10 @@ const THREE = REPORT.replace(/^- pane-30.*$/m, [
     '- docs-41 留著看 — 理由 — keep（不急）',
 ].join('\n'));
 const T12 = ['---', 'title: 盤點｜已做完未關', 'description: 12 條 TODO 做完了卻沒關', 'state: ready', 'label: todo', '---', '', '逐條找做完它的 commit。', '完成條件：12 條都關掉'].join('\n');
+// todo-acceptance §1: todo-12 rewritten in three sections — its ## 驗收 item is drawn where 完成條件 was.
+const T12_NEW = ['---', 'title: 盤點｜已做完未關', 'description: 12 條 TODO 做完了卻沒關', 'state: ready', 'label: todo', '---', '',
+    '逐條找做完它的 commit。', '', '## 要做的', '- scripts/todo.js 關掉做完的', '', '## 驗收', '- run: node scripts/a.js', '',
+    '## 不算完成', '- touch: docs/a.md'].join('\n');
 
 test('REPORT parses as A1 reads it: three picks in do-now order, one group under its raw heading, the counts and the reads', async () => {
     const sv = await hook('pane-survey.ts');
@@ -105,6 +109,19 @@ test('a survey-2.md with three do-now rows: three titles and bounded → design;
     const again = m.statusRows(Object.assign({}, input, { todoOpen: nav.open ? { id: nav.open, entry: undefined } : null, todoCur: nav.cur }));
     assert.deepEqual(words(again, 'survey'), list);
     assert.ok(block(again, 'survey').some((r) => r.segs.some((g) => g.arg === 'todo-12' && g.bold)), 'the row opened last is drawn bold');
+});
+
+test('an opened TODO in three sections shows its ## 驗收 item under 完成條件 once, and its other sections as body', async () => {
+    const m = await hook('pane-status.ts');
+    const p = await hook('pane.ts');
+    const sv = await hook('pane-survey.ts');
+    const survey = p.surveyNext(sv.parseSurvey(REPORT), entry.route);
+    const open = base({ survey, todoOpen: { id: 'todo-12', entry: sv.parseTodoEntry('todo-12', T12_NEW) }, todoCur: 'todo-12' });
+    const detail = words(m.statusRows(open), 'survey');
+    assert.ok(detail.includes('完成條件：run: node scripts/a.js'), detail.join(' | '));
+    assert.equal(detail.filter((t) => t.includes('run: node scripts/a.js')).length, 1, detail.join(' | '));
+    assert.ok(detail.includes('## 要做的') && detail.includes('- scripts/todo.js 關掉做完的'), detail.join(' | '));
+    assert.ok(!detail.includes('## 驗收'), detail.join(' | '));
 });
 
 test('surveyNext keeps a route the report names and takes the station after survey for route: unchanged', async () => {
@@ -420,6 +437,14 @@ test('tick: an open TODO\'s file is read again each tick, so an edit to it shows
     r.mtimes[ROOT + '/docs/todo/todo-12.md'] = 7;
     await r.ticks[0]();
     assert.ok((await r.drawn()).includes('完成條件：改成這句'));
+});
+
+test('pane.ts pressed: a TODO file in three sections opens with its ## 驗收 item drawn', async () => {
+    const r = await rig(Object.assign({}, withSurvey, { [ROOT + '/docs/todo/todo-12.md']: T12_NEW }));
+    await r.open('todo-12');
+    const open = await r.drawn();
+    assert.ok(open.includes('完成條件：run: node scripts/a.js'), 'the 驗收 item is drawn where 完成條件 was');
+    assert.ok(!open.includes('## 驗收'), 'the 驗收 heading is not drawn as a body line');
 });
 
 test('a survey with three groups lists 要你決定, 等 and 保留 each with its count', async () => {

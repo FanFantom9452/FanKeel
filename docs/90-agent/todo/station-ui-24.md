@@ -6,6 +6,7 @@ state: blocked
 group: station 重啟後重拍
 timing: after: plugin update 並重啟 station 後，render reviewer 在 28888 重拍
 stamp: 2026-11-26
+accept: 4750eb75217327db4399e4df73bce17645275a299f5eac1a29c929bc2c01d196
 ---
 
 來源：TODO 全表盤點第五輪（task-20261124T130719，session 12404e2d）在 land 時留下。報告在 `docs/90-agent/reports/2026-11-25-todo-patrol-5.md`，verify 證據在 `docs/90-agent/records/task-20261124T130719/verify-3.md`。
@@ -24,8 +25,27 @@ verify 第三輪留下的缺口：
 - `station-ui/src/components/Mobile.tsx` 的 `ScopeChip` 裡的 `<b>` 在 stress 下會被切字卻沒有 title，是舊問題。
 - 正式 station（28888）的 TODO 頁一次都沒驗過。對它拍唯讀 render 被權限擋下，要使用者批准。
 
-完成條件：render reviewer 對 f-gate-survey、m-gate-sheet、m-ask、m-ask-multi、m-session 回 `disposition: ship`，上面四份 plan 的 ledger 全部記完成；「盤點 gate｜只給 md 無頁」「手機 /m 離開列｜305 寬破版」「station 新 bundle｜沒重拍」都關掉；然後在「ask 截圖｜事後查不回」「Pane｜Desktop 實機沒點過」「Pane｜遠端 chip 沒反應」「k-ready 計畫｜第三項沒做」「station｜等版面重新設計任務」也都關掉之後，跑 `node scripts/archive.js docs/90-agent/plans/2026-11-24-todo-patrol-5-*.md`，把這一輪剩下的 plan、notes、design 與 index 一起封存。
 
 2026-11-26 2026-11-26 TODO 全表盤點：還在等，條件不變。
 
 2026-11-26 TODO 全表盤點（task-20261126T144538）：這條是匯總，等 station-ui-12 與 station-ui-26 收完後的同一次重拍，從 Ready 移到 Blocked。
+
+## 要做的
+- docs/90-agent/plans/2026-11-24-todo-patrol-5-h-mobile.md — f-gate-survey、m-gate-sheet、m-ask、m-ask-multi、m-session 重拍到 render reviewer 回 disposition: ship 後，Task 3 的 ledger 記完成。
+- docs/90-agent/plans/2026-11-24-todo-patrol-5-h2-mobile-states.md — Task 1 的 ledger 記完成。
+- docs/90-agent/plans/2026-11-24-todo-patrol-5-j-gate-todos.md — Task 2、Task 3 的 ledger 記完成。
+- docs/90-agent/plans/2026-11-24-todo-patrol-5-l-bundle-shoot.md — Task 1、Task 2 的 ledger 記完成。
+- station-ui/src/components/Mobile.tsx — ScopeChip 裡在 stress 下被切字的 <b> 補 title。
+- lib/probes/a11y.js — 判 1024 寬 f-gate-survey 的 7 個 tap-spacing 該改頁面還是 probe；比對組補回 fankeel-dist 少的兩個過濾再比一次。
+- scripts/archive.js — 上面三條（survey-8「盤點 gate｜只給 md 無頁」、station-ui-10「手機 /m 離開列｜305 寬破版」、station-ui-12「station 新 bundle｜沒重拍」）與五條 TODO（ask-4「ask 截圖｜事後查不回」、pane-21「Pane｜Desktop 實機沒點過」、pane-30「Pane｜遠端 chip 沒反應」、station-ui-21「k-ready 計畫｜第三項沒做」、station-103「station｜等版面重新設計任務」）都關掉後，跑 node scripts/archive.js docs/90-agent/plans/2026-11-24-todo-patrol-5-*.md，把這一輪剩下的 plan、notes、design 與 index 一起封存。
+
+## 驗收
+- user: docs/90-agent/todo/station-ui-24.md 「盤點五頁面｜render 沒到 ship」
+
+## 不算完成
+- skip: tests/render-a11y.test.js
+- skip: tests/probe-a11y-name.test.js
+
+驗收改過：2026-11-29 改成三段驗收
+
+驗收改過：2026-11-29 封存那項寫出要先關掉的三條與五條 TODO 的 id 與標題
