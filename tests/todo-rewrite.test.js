@@ -191,3 +191,53 @@ test('rewrite refuses a --from that is not there and leaves the file as it was',
   assert.match(r.text, /^fankeel todo: --from docs\/90-agent\/judgements\/nope\.md not found/);
   assert.equal(read(dir, id), before);
 });
+
+test('rewrite --title and --description replace both in the file, keeping the rest', () => {
+  const dir = root();
+  const id = file1(dir, 'ready', RED);
+  const desc = '現在：新的現況。 缺什麼：新的缺口。 不補會怎樣：新的後果。';
+  const r = main(['rewrite', id, '--root', dir, '--body', bodyFile(RED9), '--why', '改成九行', '--title', '新對象｜新狀態', '--description', desc], NOW);
+  assert.equal(r.ok, true, r.text);
+  const text = read(dir, id);
+  assert.match(text, /^title: 新對象｜新狀態$/m);
+  assert.ok(text.includes(desc));
+  assert.ok(!text.includes('驗收｜鎖住'));
+});
+
+test('rewrite refuses a title without ｜ and writes nothing', () => {
+  const dir = root();
+  const id = file1(dir, 'ready', RED);
+  const before = read(dir, id);
+  const r = main(['rewrite', id, '--root', dir, '--body', bodyFile(RED9), '--why', '改', '--title', '沒有分隔'], NOW);
+  assert.equal(r.ok, false);
+  assert.match(r.text, /--title is 對象｜狀態/);
+  assert.equal(read(dir, id), before);
+});
+
+test('rewrite refuses a description without the three markers and writes nothing', () => {
+  const dir = root();
+  const id = file1(dir, 'ready', RED);
+  const before = read(dir, id);
+  const r = main(['rewrite', id, '--root', dir, '--body', bodyFile(RED9), '--why', '改', '--description', '隨便寫'], NOW);
+  assert.equal(r.ok, false, r.text);
+  assert.equal(read(dir, id), before);
+});
+
+test('rewrite without --title/--description keeps the old ones', () => {
+  const dir = root();
+  const id = file1(dir, 'ready', RED);
+  assert.equal(main(['rewrite', id, '--root', dir, '--body', bodyFile(RED9), '--why', '改'], NOW).ok, true);
+  const text = read(dir, id);
+  assert.match(text, /^title: 驗收｜鎖住$/m);
+  assert.ok(text.includes(DESC));
+});
+
+test('rewrite refuses a title that names a bare path and writes nothing', () => {
+  const dir = root();
+  const id = file1(dir, 'ready', RED);
+  const before = read(dir, id);
+  const r = main(['rewrite', id, '--root', dir, '--body', bodyFile(RED9), '--why', '改', '--title', 'lib/a.js｜壞了'], NOW);
+  assert.equal(r.ok, false, r.text);
+  assert.match(r.text, /--title names lib\/a\.js bare/);
+  assert.equal(read(dir, id), before);
+});

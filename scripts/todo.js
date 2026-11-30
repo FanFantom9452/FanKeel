@@ -11,7 +11,7 @@
 //   node todo.js done    <id> --sha <sha> --session <id> [--ran <output file>] [--user "<原話>"] [--disposition done|measured-no-change|abandoned] [--reason <text>] [--record <text> --commits <sha,sha>]
 //                        an entry whose ## 驗收 has run:/measure: needs --ran, one with user: needs --user (R6)
 //   node todo.js amend   <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>] | amend <id> --state ready|decision
-//   node todo.js rewrite <id> --body <file> --why <一句話> [--from <judgement>]... [--state ready|decision|watch|blocked --group --timing]
+//   node todo.js rewrite <id> --body <file> --why <一句話> [--title <對象｜狀態>] [--description <現在：… 缺什麼：… 不補會怎樣：…>] [--from <judgement>]... [--state ready|decision|watch|blocked --group --timing]
 //   node todo.js lint    --all | lint <id>
 //   node todo.js reopen  <id> --why "<失敗行>" --test <tests/x.test.js|station-ui/src/x.test.tsx>   done → ready, locked on that test (R7)
 //   node todo.js migrate [--root <dir>]
@@ -275,11 +275,32 @@ function reopen(root, id, { why, test, at } = {}) {
     return { ok: true, file };
 }
 
+// The title and description checks `new` and `rewrite` share; a flag not
+// given (rewrite keeps the old value) is not checked.
+function headRefusal(root, title, description, hasTitle, hasDescription) {
+    if (hasDescription) {
+        const gapSaid = gapRefusal(description);
+        if (gapSaid) return gapSaid;
+    }
+    if (hasTitle && !todo.barTitle(title)) {
+        return 'fankeel todo: --title is 對象｜狀態 — one full-width ｜ with text on both sides, not "' + title + '"';
+    }
+    for (const [flag, value, given] of [['title', title, hasTitle], ['description', description, hasDescription]]) {
+        const bare = given ? barePaths(root, value) : [];
+        if (bare.length) {
+            return 'fankeel todo: --' + flag + ' names ' + bare.join(', ') + ' bare — a frontmatter'
+                + ' value nothing reads, which tests/source.test.js fails the suite on. Wrap it in backticks,'
+                + ' or put it in --link or --body.';
+        }
+    }
+    return '';
+}
+
 const USAGE = [
     'usage: todo.js list | new --label --title --description --state --body [--root <absolute dir>] [--link --group --timing --stamp --id --from <judgement>...]',
     '       | done <id> --sha <sha> --session <id> [--ran <file>] [--user "<原話>"] [--disposition done|measured-no-change|abandoned] [--reason <text>] [--record <text> --commits <sha,sha>] | migrate    [--root <dir>]',
     '       | amend <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>] | amend <id> --state ready|decision',
-    '       | rewrite <id> --body <file> --why <一句話> [--from <judgement>]... [--state ready|decision|watch|blocked --group --timing] | lint --all | lint <id> | reopen <id> --why <失敗行> --test <file>',
+    '       | rewrite <id> --body <file> --why <一句話> [--title <對象｜狀態>] [--description <現在：… 缺什麼：… 不補會怎樣：…>] [--from <judgement>]... [--state ready|decision|watch|blocked --group --timing] | lint --all | lint <id> | reopen <id> --why <失敗行> --test <file>',
 ].join('\n');
 
 const FLAGS = ['root', 'label', 'title', 'description', 'state', 'body', 'link', 'group', 'timing', 'stamp', 'id',
@@ -341,20 +362,8 @@ function main(argv, now) {
             }
             // todo-gap §2: every state, after the body — the description is
             // 現在：… 缺什麼：… 不補會怎樣：…, the title 對象｜狀態.
-            const gapSaid = gapRefusal(str('description'));
-            if (gapSaid) return { text: gapSaid, ok: false };
-            if (!todo.barTitle(str('title'))) {
-                return { text: 'fankeel todo: --title is 對象｜狀態 — one full-width ｜ with text on both sides, not "'
-                    + str('title') + '"', ok: false };
-            }
-            for (const flag of ['title', 'description']) {
-                const bare = barePaths(root, str(flag));
-                if (bare.length) {
-                    return { text: 'fankeel todo: --' + flag + ' names ' + bare.join(', ') + ' bare — a frontmatter'
-                        + ' value nothing reads, which tests/source.test.js fails the suite on. Wrap it in backticks,'
-                        + ' or put it in --link or --body.', ok: false };
-                }
-            }
+            const headSaid = headRefusal(root, str('title'), str('description'), true, true);
+            if (headSaid) return { text: headSaid, ok: false };
             const made = todo.add(root, {
                 id: str('id'), label: str('label'), title: str('title'), description: str('description'), state,
                 link: str('link'), group: str('group'), timing: str('timing'), body, accept: acceptHash(body.trim()),
@@ -482,6 +491,10 @@ function main(argv, now) {
             }
             const open = openEntry(root, arg);
             if (open.refused) return { text: open.refused, ok: false };
+            const hasTitle = !!str('title');
+            const hasDescription = !!str('description');
+            const headSaid = headRefusal(root, str('title'), str('description'), hasTitle, hasDescription);
+            if (headSaid) return { text: headSaid, ok: false };
             const state = str('state') || open.entry.state;
             if (!['ready', 'decision', 'blocked', 'watch'].includes(state)) {
                 return { text: 'fankeel todo: --state is ready, decision, blocked or watch — not "' + state + '"', ok: false };
@@ -506,7 +519,10 @@ function main(argv, now) {
             const said = lint(body, { state, froms, root, plugin: PLUGIN });
             if (said.length) return { text: refusal('not rewritten — the body fails the entry lint (lib/todolint.js):', said), ok: false };
             const stamp = timed ? (state === open.entry.state && open.entry.stamp ? open.entry.stamp : todo.isoDay(at)) : '';
-            fs.writeFileSync(open.path, todo.serialize(Object.assign({}, open.entry, { state, group, timing, stamp, body, accept: acceptHash(body) })));
+            const heads = {};
+            if (hasTitle) heads.title = str('title');
+            if (hasDescription) heads.description = str('description');
+            fs.writeFileSync(open.path, todo.serialize(Object.assign({}, open.entry, heads, { state, group, timing, stamp, body, accept: acceptHash(body) })));
             const found = checkFile(root, open.file, 'todo');
             if (found.length) {
                 fs.writeFileSync(open.path, open.before);
