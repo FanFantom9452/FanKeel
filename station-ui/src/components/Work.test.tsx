@@ -315,7 +315,7 @@ describe('Work task card from card.md', () => {
   });
 
   it('還欠 lists who acts, you first, and opens the gate or the TODO it names', () => {
-    const { container } = render(<Work {...withCard(CARD)} />);
+    const { container } = render(<Work {...withCard(CARD, { gateAt: NOW - 6e5, state: 'up' })} />);
     const owed = container.querySelector('[data-block="card-owed"]')!;
     expect(owed.querySelector('h3')!.textContent).toBe('還欠 3 件：1 件等你，2 件 agent 補');
     const items = [...owed.querySelectorAll('li')];
@@ -324,13 +324,33 @@ describe('Work task card from card.md', () => {
     expect(items[0].querySelector('a')!.getAttribute('data-action')).toBe('open-owed');
     expect(items[1].querySelector('a')!.getAttribute('href')).toBe('#/work/aaaa1111?todo=inject-12');
     expect(items[2].querySelector('a')).toBeNull();
-    const s = { id: 'aaaa1111', pkey: 'fankeel', stage: 'verify' } as unknown as Parameters<typeof oweTarget>[1];
+    const s = { id: 'aaaa1111', pkey: 'fankeel', stage: 'verify', gateAt: NOW - 6e5, state: 'up' } as unknown as Parameters<typeof oweTarget>[1];
     expect(oweTarget('[看報告](#/files?path=a.md)', s)).toEqual({ href: '#/files?path=a.md', to: '看報告', title: '#/files?path=a.md' });
     expect(oweTarget('docs/90-agent/records/task-1/verify.md', s)!.href).toBe(hrefOf('files') + '?project=fankeel&path=' + encodeURIComponent('docs/90-agent/records/task-1/verify.md'));
     expect(oweTarget('verify 關卡', s)!.href).toBe('#/work/aaaa1111/gate');
     expect(oweTarget('[外面](https://x.test)', s)).toBeNull();
     expect(oweTarget('隨便 寫的', s)).toBeNull();
     expect(oweTarget('無', s)).toBeNull();
+  });
+
+  it('還欠 gate link is plain text when the session has no open gate', () => {
+    const idle = { id: 'aaaa1111', pkey: 'fankeel', stage: 'verify', gateAt: null, state: 'down' } as unknown as Parameters<typeof oweTarget>[1];
+    expect(oweTarget('gate', idle)).toBeNull();
+    expect(oweTarget('verify 關卡', idle)).toBeNull();
+    const { container } = render(<Work {...withCard(CARD)} />);
+    expect(container.querySelector('[data-block="card-owed"] li')!.querySelector('a')).toBeNull();
+  });
+
+  it('left list title equals the shown text, falling back to the id head for an empty or absent task', () => {
+    const p = props();
+    const d = p.data as unknown as { sessions: object[] };
+    p.data = { ...d, sessions: [{ ...B, id: 'cccc3333dddd', task: '' }, { ...A, id: 'eeee5555ffff', task: undefined }] } as unknown as PageProps['data'];
+    const { container } = render(<Work {...p} />);
+    for (const [id, head] of [['cccc3333dddd', 'cccc3333'], ['eeee5555ffff', 'eeee5555']]) {
+      const span = container.querySelector(`[data-row="${id}"] a > span`)!;
+      expect(span.textContent).toBe(head);
+      expect(span.getAttribute('title')).toBe(head);
+    }
   });
 
   it('laps and spend are folded, with their numbers on the fold and the old blocks inside', () => {

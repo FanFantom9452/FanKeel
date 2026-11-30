@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 'use strict';
 // One session whose records directory holds tests/fixtures/station-card/card.md (the handoff-sweep
-// 共用介面 card shape), so the work page draws the new task card. .fankeel/render.json page work-card:
+// 共用介面 card shape), so the work page draws the new task card, and an open verify gate, so the
+// card's 還欠 gate link can be walked. .fankeel/render.json page work-card:
 //   node tests/fixtures/station-card/station.js [--port 28901] [--idle 10]
 // Prints the session id and the url. Ctrl+C stops it and removes the scratch dir.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const registry = require('../../../lib/registry.js');
+const handoff = require('../../../lib/handoff.js');
 const { serve } = require('../../../scripts/station.js');
 
 const argPort = process.argv.indexOf('--port');
@@ -30,9 +32,17 @@ function seed(base) {
     fs.mkdirSync(rec, { recursive: true });
     fs.copyFileSync(path.join(__dirname, 'card.md'), path.join(rec, 'card.md'));
     fs.writeFileSync(path.join(rec, 'verify.md'), '# VERIFY 報告\n\n- 卡頭寫狀態 — held\n');
-    registry.writeSession(root, ID, { active: true, task: '畫面驗證用：任務卡方向 A', project: 'fixture-card', stage: 'verify',
+    const data = { active: true, task: '畫面驗證用：任務卡方向 A', project: 'fixture-card', stage: 'verify',
         route: ['survey', 'design', 'plan', 'build', 'verify', 'land'], claims: [], started: STARTED, updated: new Date().toISOString(),
-        moves: [['design', 1], ['verify', 1]], configDir: cfg });
+        moves: [['design', 1], ['verify', 1]], configDir: cfg };
+    registry.writeSession(root, ID, data);
+    // An open verify gate, as tests/fixtures/focus-station.js held() writes it: the card's 還欠 "gate" link opens a Gate tab only when one is open.
+    const gateAt = Date.now() - 60e3;
+    const questions = [{ header: 'Verify → Land', question: '驗證通過了，要進 land 嗎？', multiSelect: false,
+        options: [{ label: '進 land', description: '合併並收尾' }, { label: '回 build', description: '還有地方要修' }, { label: '先暫停', description: '之後再決定' }] }];
+    fs.mkdirSync(handoff.dirFor(root, data), { recursive: true });
+    fs.writeFileSync(handoff.pendingPath(root, data, 'verify'), JSON.stringify({ questions, until: Date.now() + 24 * 3600e3, at: gateAt }) + '\n');
+    registry.writeSession(root, ID, Object.assign(data, { gateAt }));
     // A live claude process for the session, as tests/fixtures/focus-station.js writes them.
     fs.writeFileSync(path.join(cfg, 'sessions', process.pid + '.json'), JSON.stringify({ pid: process.pid, sessionId: ID, cwd: root, entrypoint: 'cli', status: 'busy', startedAt: Date.now() - 10 * 60e3 }));
     return { cfg, root };

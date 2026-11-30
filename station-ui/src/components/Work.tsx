@@ -239,9 +239,12 @@ function Left({ p, all, sel }: { p: PageProps; all: Sess[]; sel: Sess | null }) 
           return <li key={x.id ?? i} data-need={t.tone || undefined}><a href={withQuery(here, q, { todo: x.id })}><span dir="auto" title={plain(x.title)}>{plain(x.title)}</span><span className="wk-tone">{t.text}</span></a></li>;
         })}</ul>
       ) : (
-        <ul ref={list} data-block="work-list" className="wk-list">{all.map((s) => (
+        <ul ref={list} data-block="work-list" className="wk-list">{all.map((s) => {
+          const label = s.task || s.id.slice(0, 8);
+          return (
           <li key={s.id} data-row={s.id} data-need={needOf(s)} aria-current={s.id === sel?.id || undefined}><a href={withQuery(hrefOf('work', s.id), q, { path: null, todo: null })}>
-            <span dir="auto" title={s.task ?? s.id}>{s.task ?? s.id.slice(0, 8)}</span><span className="wk-tone">{s.stage ?? ''} · {NEED_WORD[needOf(s)]}</span></a></li>))}</ul>
+            <span dir="auto" title={label}>{label}</span><span className="wk-tone">{s.stage ?? ''} · {NEED_WORD[needOf(s)]}</span></a></li>);
+        })}</ul>
       )}
     </>
   );
@@ -325,13 +328,13 @@ export function fileHref(s: Sess, dir: string | null, p: string): string {
   const full = p.includes('/') || !dir ? p : dir + '/' + p;
   return withQuery(hrefOf('files'), new URLSearchParams(), { project: s.pkey ?? null, path: full });
 }
-/** 還欠一列的連結，只認 index 共用介面的四種：TODO id 開左欄那一條，gate／…關卡開 Gate 分頁，[字](#/…) 照它，repo 相對路徑開檔案頁；無與其他都是 null。 */
+/** 還欠一列的連結，只認 index 共用介面的四種：TODO id 開左欄那一條，gate／…關卡在這個 session 正等著回答時開 Gate 分頁（沒有開著的關卡，Gate 分頁是空的，所以不給連結），[字](#/…) 照它，repo 相對路徑開檔案頁；無與其他都是 null。 */
 export function oweTarget(link: string | null, s: Sess): { href: string; to: string; title: string } | null {
   if (!link || link === '無') return null;
   const md = /^\[([^\]]*)\]\((#\/[^)]*)\)$/.exec(link);
   if (md) return { href: md[2], to: md[1] || '打開', title: md[2] };
   if (/^[a-z][\w-]*-\d+$/i.test(link)) return { href: withQuery(hrefOf('work', s.id), new URLSearchParams(), { todo: link }), to: 'TODO 條目', title: '在工作頁左欄打開這一條 TODO' };
-  if (/^gate$/i.test(link) || /關卡$/.test(link)) return { href: hrefOf('work', s.id, 'gate'), to: (s.stage ? s.stage + ' ' : '') + '關卡', title: '打開這個 session 的 Gate 分頁' };
+  if (/^gate$/i.test(link) || /關卡$/.test(link)) return needOf(s) !== 'wait' ? null : { href: hrefOf('work', s.id, 'gate'), to: (s.stage ? s.stage + ' ' : '') + '關卡', title: '打開這個 session 的 Gate 分頁' };
   if (/^\[.*\]\(.*\)$/.test(link) || /\s/.test(link)) return null;
   return { href: fileHref(s, null, link), to: base(link), title: link };
 }
@@ -444,6 +447,7 @@ function TaskCard({ s, p, all, files, openFiles }: { s: CardSess; p: PageProps; 
   const rec = s.taskRecord ?? null, c = rec?.card ?? null, dir = rec?.dir ?? null;
   const title = s.task ?? s.id.slice(0, 8);
   const commits = c?.commits ?? [], redo = c?.redo ?? null;
+  // card-wait is the waiting state of the status strip (回答／展開 beside a gate that is open): the card mockup draws only the stopped-state button 回 <stage> 關卡, so the strip is an added block the mockup does not draw; kept because an open gate is the state a session is usually in when the card is read.
   const wait = (
     <div data-block="card-wait" className="wk-wait" data-need={need}>
       {need === 'wait' ? <>卡在 {s.stage}，等你回答 <Button size="sm" data-action="answer" onClick={() => p.openGate(s.id)}>回答</Button> <Button variant="outline" size="sm" asChild><a href={hrefOf('work', s.id, 'gate')}>展開</a></Button></> : <>{s.stage ?? '—'} · {NEED_WORD[need]}</>}
