@@ -30,6 +30,7 @@ const replay = require('../lib/replay.js');
 const reap = require('../lib/reap.js');
 const { removeSessionTmp } = require('../lib/scratch.js');
 const { run, parse } = require('../lib/hook.js');
+const { autoPack } = require('../lib/autopack.js');
 
 // `spend[stage]` carries the parent's own `{requests, models}` — and its
 // `effort` where the transcript said one (spend-7) — and, when agents
@@ -164,6 +165,14 @@ function main(raw) {
                 }
                 if (d.active === true) d.ended.line = leftLine(d);
             });
+        } catch (e) { /* housekeeping */ }
+    }
+
+    // A session closed without `down` still leaves a bundle; ifNewer keeps an
+    // unchanged conversation from being packed again. This session only.
+    if (mine) {
+        try {
+            autoPack(root, sessionId, { ifNewer: true });
         } catch (e) { /* housekeeping */ }
     }
 
