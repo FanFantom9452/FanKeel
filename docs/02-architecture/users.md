@@ -40,7 +40,7 @@ nature: tool, app
   The foot is a status bar two rows high.
   Its first row holds 模型 with the model, 思考 with the effort as a five-step bar, and 遠端, the Remote Control chip.
   The chip is a dot when connected, a hollow ring when not, and a dashed ring where the session file cannot be read; the version follows when it fits.
-  Its second row holds the station button, 監控站, or a dashed slot saying 監控站沒開 · 輸入 /fankeel when no station runs.
+  Its second row holds the station button, 監控站, or, when no station runs, an outline button 「啟動監控站」 that starts the station in the background (showing 「啟動中…」, then the normal 監控站 button); a failed start shows 「沒啟動：<reason>」 and the button can be pressed again.
   The language button, EN, sits beside it.
   Short of width the version drops first (to row 2's left edge, or away), then the remote icon.
   Then the model name is cut in its middle before 思考 drops, and again before 模型 drops, which goes last.
