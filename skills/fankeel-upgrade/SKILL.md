@@ -37,3 +37,5 @@ pending and 0 when none is.
 
 The old `scope` field needs no step: the registry reads it where it needs to,
 and the script says so on every run.
+
+`task.js start` runs this check itself and prints `upgrade:` when a step is pending.

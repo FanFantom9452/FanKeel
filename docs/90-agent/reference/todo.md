@@ -159,6 +159,9 @@ names moves the entry to `ready` or `decision` and drops its `group`,
   writes it with a fresh `accept:` and a closing `驗收改過：<date> <why>` line,
   and prints `fankeel todo: rewrote <file>`; refused, it exits 1 with one
   violation a line and leaves the file as it was.
+  `--title` and `--description` change those two too, with the checks of
+  `todo.js new`; left out, they stay. `task.js start` finds old entries
+  that lack them through `upgrade.js`.
 - `node scripts/todo.js lint --all` (or `lint <id>`) runs the entry lint over
   every open entry and checks its `accept:`, printing
   `fankeel todo lint: <n> entries, <m> failing` and then `<id>: <violation>`
