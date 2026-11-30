@@ -64,6 +64,21 @@ test('a route with plan, a claim outside every src, and a project with no render
     assert.equal(run(bare, ['stage', 'verify', '--session', A]).code, 0);
 });
 
+// 2026-11-30-why-paused-unstable judgement: a fix round after verify sent the
+// task back runs no ledger complete, so a route with plan left build unchecked.
+test('a route with plan, back from verify, leaving build with a page change and no render verdict is refused', () => {
+    const dir = atBuild('plan,build,verify', ['site/index.html']);
+    assert.equal(run(dir, ['stage', 'verify', '--session', A]).code, 0);
+    assert.equal(run(dir, ['stage', 'build', '--session', A]).code, 0);
+    const back = run(dir, ['stage', 'verify', '--session', A]);
+    assert.equal(back.code, 1, back.out);
+    assert.match(back.out, /site\/index\.html/);
+    assert.match(back.out, /--render <file>/);
+    assert.equal(registry.readSession(dir, A).stage, 'build');
+    fs.writeFileSync(path.join(dir, 'ship.md'), 'disposition: ship\nquality: ship\n');
+    assert.equal(run(dir, ['stage', 'verify', '--render', 'ship.md', '--session', A]).code, 0);
+});
+
 test('a render.json that cannot be read or parsed refuses rather than skipping the check', () => {
     const broken = atBuild('build,verify', ['site/index.html']);
     fs.writeFileSync(path.join(broken, '.fankeel', 'render.json'), '{ not json');

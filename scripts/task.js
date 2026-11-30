@@ -963,6 +963,16 @@ function handsLines(root, data) {
 // refuses, and so does a git listing too large to read. A tree that is no
 // repository, or a log with no commits yet, leaves the claims to stand
 // alone. A given `--render` was checked before this.
+// True when the stage before this build in `moves` lies after build on the
+// route: a fix round a later stage sent back.
+function cameBack(data, route) {
+    const moves = (Array.isArray(data.moves) ? data.moves : []).filter((m) => Array.isArray(m) && typeof m[0] === 'string');
+    for (let i = moves.length - 1; i >= 0; i--) {
+        if (moves[i][0] !== data.stage) return route.indexOf(moves[i][0]) > route.indexOf(data.stage);
+    }
+    return false;
+}
+
 function renderRefusal(root, data, opts, next) {
     const wt = worktreeOf(data);
     const cwdWt = wt ? null : cwdWorktree(root);
@@ -1312,8 +1322,10 @@ function cmdStage(root, opts) {
                 + NL + 'Going back (`stage <earlier>`) and `down` are not held.';
             return false;
         }
-        // A route with plan was checked by the ledger already; not twice.
-        if (from === 'build' && name !== 'build' && !route.includes('plan')) {
+        // A route with plan was checked by the ledger already; not twice —
+        // unless this build is a fix round a later stage sent back, which
+        // runs no ledger complete (2026-11-30-why-paused-unstable judgement).
+        if (from === 'build' && name !== 'build' && (!route.includes('plan') || cameBack(d, route))) {
             const why = renderRefusal(root, d, opts, name);
             if (why) { refuse = why; return false; }
         }
