@@ -16,6 +16,13 @@ const CARD = ['# 任務卡：TODO 大批次', '總耗時：2h36m　拆出任務�
     '## 各站', '| 站 | 日期 | 耗時 | 花費 | 報告 |\n|---|---|---|---|---|\n| survey | 2026-11-11 | 53m | $19.37 | [survey.md](survey.md) |\n| design | 2026-11-12 | 1h43m | $14.68 | [design.md](design.md) |',
     '## 攔截', '23 次', '## Commit', '- `160b0ae11` docs: design for the 35-entry TODO batch\n- `59c2b9942` docs: file the plan-handover record',
     '## 檔案', [FENCE, 'lib/', '  detail.js', '  gatepage.js', 'docs/90-agent/plans/2026-11-12-todo-batch-design.md', FENCE].join('\n')].join('\n\n') + '\n';
+// handoff-sweep 共用介面：F2 寫的卡頭、做到了沒、還欠、設計重來。
+const NEW = ['# 任務卡：任務卡改版', '狀態：停在 verify', '停下原因：使用者暫停，等 Pane 實機驗收', '最後一題：Verify→Land→暫停',
+    '總耗時：3h40m　拆出任務：3 個', '## 要求', '任務卡一眼看出做完沒。',
+    '## 做到了沒', '- R1｜有實跑｜卡頭寫狀態｜docs/90-agent/records/task-20261129T142248/verify.md', '- R2｜只有 commit｜做到了沒逐列｜733c1999f',
+    '- R3｜沒做｜還欠一節｜沒有 commit', '- R4｜劃掉｜英文表頭｜縮寫要另外教', '- R5｜半套｜不認得的狀態｜x', '- R6｜有實跑｜承諾裡有｜全形線｜verify.md',
+    '## 還欠', '- 你｜到 verify 關卡決定 R3｜gate', '- agent｜補 R2 驗收｜inject-12', '- agent｜寫 audit 報告｜無', '- 別人｜不認得的人｜無',
+    '## 各站', '| 站 | 日期 | 耗時 | 花費 | 報告 |\n|---|---|---|---|---|\n| design | 2026-11-29 | 1h45m | $3.10 | [design.md](design.md) |', '設計重來：2 次（停留）'].join('\n\n') + '\n';
 
 function project(o) {
     o = o || {};
@@ -87,9 +94,91 @@ test('records live wherever docs.json puts the records bucket', () => {
     assert.equal(r.card.split, 13);
 });
 
+test('parseCardMd: the head lines say where the task stopped, why, and the last gate', () => {
+    const c = gp.parseCardMd(NEW);
+    assert.deepEqual(c.status, { kind: 'stopped', stage: 'verify', why: '使用者暫停，等 Pane 實機驗收', last: { head: 'Verify→Land', picked: '暫停' } });
+    assert.equal(c.split, 3);
+    assert.equal(c.ask, '任務卡一眼看出做完沒。');
+    assert.deepEqual(gp.parseCardMd('# 任務卡：x\n狀態：已收尾\n## 要求\ny\n').status, { kind: 'landed', stage: null, why: null, last: null });
+    assert.deepEqual(gp.parseCardMd('# 任務卡：x\n狀態：收尾沒記錄\n停下原因：沒寫原因\n').status, { kind: 'unrecorded', stage: null, why: '沒寫原因', last: null });
+    assert.equal(gp.parseCardMd('# 任務卡：x\n狀態：不知道\n').status, null);
+    assert.equal(gp.parseCardMd('# 任務卡：x\n## 要求\n狀態：停在 build\n').status, null, 'a 狀態 line inside a section is not the head');
+});
+
+test('parseCardMd: 做到了沒 is one row per known state, the promise may hold a ｜', () => {
+    assert.deepEqual(gp.parseCardMd(NEW).promises, [
+        { r: 'R1', state: 'run', text: '卡頭寫狀態', evidence: 'docs/90-agent/records/task-20261129T142248/verify.md' },
+        { r: 'R2', state: 'commit', text: '做到了沒逐列', evidence: '733c1999f' },
+        { r: 'R3', state: 'none', text: '還欠一節', evidence: '沒有 commit' },
+        { r: 'R4', state: 'cut', text: '英文表頭', evidence: '縮寫要另外教' },
+        { r: 'R6', state: 'run', text: '承諾裡有｜全形線', evidence: 'verify.md' }]);
+});
+
+test('parseCardMd: 還欠 says who acts, and 無 is no link', () => {
+    assert.deepEqual(gp.parseCardMd(NEW).owed, [
+        { who: 'you', text: '到 verify 關卡決定 R3', link: 'gate' },
+        { who: 'agent', text: '補 R2 驗收', link: 'inject-12' },
+        { who: 'agent', text: '寫 audit 報告', link: null }]);
+});
+
+test('parseCardMd: 設計重來 under 各站, and the one-line empty sections read as no rows', () => {
+    assert.deepEqual(gp.parseCardMd(NEW).redo, { n: 2, by: 'stays' });
+    assert.deepEqual(gp.parseCardMd('## 各站\n設計重來：1 次（退回）\n').redo, { n: 1, by: 'moves' });
+    const c = gp.parseCardMd('# 任務卡：x\n狀態：已收尾\n## 做到了沒\n這個任務沒有列出承諾\n## 還欠\n沒有還欠\n');
+    assert.deepEqual(c.promises, []);
+    assert.deepEqual(c.owed, []);
+    assert.equal(c.redo, null);
+});
+
+test('parseCardMd: the station-card fixture card is in the 共用介面 shape', () => {
+    const c = gp.parseCardMd(fs.readFileSync(path.join(__dirname, 'fixtures', 'station-card', 'card.md'), 'utf8'));
+    assert.equal(c.status.kind, 'stopped');
+    assert.deepEqual(c.promises.map((x) => x.state), ['run', 'commit', 'none', 'cut']);
+    assert.deepEqual(c.owed.map((x) => x.link), ['gate', 'inject-12', 'docs/90-agent/records/task-20261030T090000/verify.md', null]);
+    assert.deepEqual(c.promises.map((x) => x.evidence), ['docs/90-agent/records/task-20261030T090000/verify.md', '733c1999f (Covers)', '沒有 commit', '縮寫要另外教']);
+    assert.deepEqual(c.redo, { n: 2, by: 'stays' });
+    assert.equal(c.stops.length, 2);
+    assert.equal(c.commits.length, 1);
+});
+
+test('parseCardMd: a promise-evidence read failure keeps its message, an ordinary card has none', () => {
+    const c = gp.parseCardMd('# 任務卡：x\n狀態：已收尾\n## 做到了沒\n\n- 讀不到承諾的證據：ENOENT verify.md\n\n## 還欠\n沒有還欠\n');
+    assert.deepEqual(c.promises, []);
+    assert.equal(c.promisesError, 'ENOENT verify.md');
+    assert.equal(gp.parseCardMd(fs.readFileSync(path.join(__dirname, 'fixtures', 'station-card', 'card.md'), 'utf8')).promisesError, null);
+});
+
+test('parseCardMd: reads promises and owed out of a real lib/taskcard.js cardMd', () => {
+    const text = cardMd({ task: 't', ask: 'a', tasks: 0, decisions: [], rows: [], intercepts: { total: 0, byRule: [] }, commits: [], files: [], session: 'abcdef123456',
+        status: { state: 'stopped', stage: 'verify', reason: '暫停', last: null },
+        promises: [{ id: 'R1', state: '有實跑', text: '卡頭', proof: 'docs/90-agent/records/task-1/verify.md' }, { id: 'R2', state: '沒做', text: '還欠', proof: '無' }] });
+    const c = gp.parseCardMd(text);
+    assert.deepEqual(c.promises.map((x) => [x.r, x.state, x.evidence]), [['R1', 'run', 'docs/90-agent/records/task-1/verify.md'], ['R2', 'none', '無']]);
+    assert.equal(c.promisesError, null);
+    assert.deepEqual(c.owed.map((o) => o.who), ['you', 'you']);
+    assert.ok(c.owed.some((o) => /R2/.test(o.text)));
+});
+
+test('taskRecordOf: an answer file holding several gates reads its last one (lib/handoff.js readAnswer)', () => {
+    const root = project();
+    const entry = (at, picked) => ['## ' + at + ' Design→Plan', 'question: Plan?', 'options: Go to Plan (Recommended)｜Stay in Design', 'picked: ' + picked, 'by: user', '',
+        '~~~json answer', JSON.stringify({ questions: [{ question: 'Plan?', header: 'Design→Plan' }], answers: { 'Plan?': picked } }), '~~~', ''].join('\n');
+    fs.writeFileSync(path.join(root, DIR, 'design-answer.md'), entry('2026-11-12T01:00:00.000Z', 'Stay in Design') + '\n' + entry('2026-11-12T02:00:00.000Z', 'Go to Plan (Recommended)'));
+    assert.deepEqual(gp.taskRecordOf(root, '2026-11-11T23:22:50.000Z').answers.design, { head: 'Design→Plan', answer: 'Go to Plan (Recommended)', more: 0 });
+});
+
+test('parseCardMd: a card written before the new sections reads them as null', () => {
+    const c = gp.parseCardMd(CARD);
+    assert.equal(c.status, null);
+    assert.equal(c.promises, null);
+    assert.equal(c.owed, null);
+    assert.equal(c.redo, null);
+    assert.equal(c.stops.length, 2);
+});
+
 test('parseCardMd: a card with no sections reads as empty, never throws', () => {
     const c = gp.parseCardMd('');
-    assert.deepEqual(c, { title: '', ask: '', decide: '', split: null, intercepts: null, stops: [], commits: [], files: [] });
+    assert.deepEqual(c, { title: '', ask: '', decide: '', split: null, intercepts: null, stops: [], commits: [], files: [], status: null, promises: null, promisesError: null, owed: null, redo: null });
 });
 
 test('taskRecordOf: the files, each answer, and the card', () => {

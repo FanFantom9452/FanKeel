@@ -411,7 +411,7 @@ test('an Other answer typed in free text writes the answer file with the text', 
   surveyWithGate(root);
   const said = '這個你幫我搜尋網路上 這個真的有用嗎?';
   run({ cwd: root, session_id: MINE, tool_input: { questions: JSON.parse(JSON.stringify(GATE_QUESTIONS)) }, tool_response: { answers: { [GATE_QUESTIONS[0].question]: said } } });
-  const filed = JSON.parse(fs.readFileSync(path.join(SURVEY_DIR(root), 'survey-answer.md'), 'utf8'));
+  const filed = require('../lib/handoff.js').readAnswer(path.join(SURVEY_DIR(root), 'survey-answer.md'));
   assert.equal(filed.answers[GATE_QUESTIONS[0].question], said);
 });
 

@@ -1,0 +1,5 @@
+- docs/90-agent/reference/sources.md is the evidence ledger of fankeel's own measurement reports (tests/sources-doc.test.js enforces one row per report), not an outside-source page; the outside-source index must not be named sources.md or scripts/sources.js — docs/90-agent/reference/sources.md:9 @ e4579d5ca [survey]
+- docs.frontmatter() reads single-line key: value only and ignores '- item' lists, so a judgement's sources: key must be one line — lib/docs.js:418 @ e4579d5ca [survey]
+- judge.js has no generic brief-header parser: firstLine() skips only 'html: yes', and record() writes frontmatter as a literal 7-key array at :184-193 — scripts/judge.js:100 @ e4579d5ca [survey]
+- Of 160 judgements, 9 analysed a video or TikTok account and 5 an article; only 5 files hold a video URL (3 distinct videos plus 3 account URLs) and 6 of those 14 carry no URL at all — docs/90-agent/judgements/2026-11-08-janm-ux-design-skills.md:19 @ e4579d5ca [survey]
+- tiktok-sources.md's covered-to and what-was-read columns exist nowhere else: the corpora are gitignored and carry no upload dates — docs/90-agent/reference/tiktok-sources.md:11 @ e4579d5ca [survey]

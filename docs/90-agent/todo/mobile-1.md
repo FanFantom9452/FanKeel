@@ -14,6 +14,22 @@ done:
 要做成：把範圍面板內 .m-own 與相鄰 a.m-btn 的間距加到至少 8px。
 完成條件：412×900 下範圍面板的點擊目標相隔至少 8px，並由 station-ui/src/components/MobileCss.test.tsx 的測試守住。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（mobile-1.txt，9 行）：
+
+```text
+$ cd station-ui && npx vitest run src/components/MobileCss.test.tsx
+
+ RUN  v5.1.0 F:/ymlab/fankeel/.claude/worktrees/agent-adf40d7c4b6cc87dd/station-ui
+
+
+ Test Files  1 passed (1)
+      Tests  30 passed (30)
+   Start at  01:19:32
+   Duration  1.25s (environment 76%, setup 18%, transform 3%, tests 2%, import 1%)
+```
+
 ## 完成紀錄
 
 範圍面板點擊間距加大，CSS 測試釘住. 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-25-12404e2d)

@@ -1,0 +1,8 @@
+- A new built-in prose.style value touches three places: STYLES (lib/prose.js:17), NAMES (lib/prose.js:22), KEYS values in lib/profile.js:811; tests come on top — lib/profile.js:811 @ 419faee58 [survey]
+- prose.style custom reads .fankeel/prose.md with no code change; empty or over 1200 chars falls back to writer, 550 is the suggested size — lib/prose.js:49 @ 419faee58 [survey]
+- Judgement 2026-10-19 already rejected an ste prose.style value as a duplicate of plain (STE is the source of plain) — docs/90-agent/judgements/2026-10-19-explain-output-formats.md:100 @ 419faee58 [survey]
+- Sample passage used for the 20 rewrite demos is plain-language.md lines 9 and 11 — docs/90-agent/reference/plain-language.md:9 @ 419faee58 [survey]
+- Web research on 20+ plain-output rule sets is in scratch/research-*.md (7 files) with per-source opened/not-opened grades — .fankeel/build/task-20261115T073720/scratch/research-controlled-vocab.md:9 @ 419faee58 [survey]
+- prose.style text reaches only stage-agent briefs (non-build; report and gate strings) and fankeel-writer briefs; no application to the main session's own chat replies was found — lib/render.js:734 @ 419faee58 [survey]
+- .fankeel/prose.md already exists and is tracked (an older English custom draft kept by commit 31dc92da2 on 2026-10-28); styleFor returns before reading it unless prose.style is custom, so writing it without switching changes no output — lib/prose.js:43 @ 88759b267 [survey]
+- There is no root TODO.md: entries are one file each under docs/90-agent/todo/; todo.js new takes --label --title --description --state --body (default state decision) and removes the new entry when a backticked path in it does not exist — scripts/todo.js:92 @ 88759b267 [survey]

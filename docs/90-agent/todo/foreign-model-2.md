@@ -28,6 +28,53 @@ done:
 
 2026-11-25 冷讀第二輪補充：foreign.* 只讀機器層 profile，因為 .fankeel/profile.json 進 git，端點網址不該跟著 commit（other-model-experiment.md:145）。封閉值走 lib/profile.js 的通用分支，不用新 parser（:146）。要一般化的是傳輸層不是 security.local 這把鍵，實驗活下來再併（:151）。先做 foreign-model-1 的傳輸，再做這張開關（:195）。說明頁的表由 profileTable() 產生（other-cli-subscription.md:237）。標籤用 foreign-model，因為 foreign 已被「別專案試跑」用掉（:239）。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（foreign-model-2.txt，408 行，末 40 行）：
+
+```text
+  ...
+# Subtest: ui.lang is not written to a project file or unset from one
+ok 62 - ui.lang is not written to a project file or unset from one
+  ---
+  duration_ms: 0.3936
+  type: 'test'
+  ...
+# Subtest: foreign.*: five keys, each takes its legal values and refuses the rest
+ok 63 - foreign.*: five keys, each takes its legal values and refuses the rest
+  ---
+  duration_ms: 3.2138
+  type: 'test'
+  ...
+# Subtest: foreign.* are machine-only, builtin off and http, and at off no task goes foreign
+ok 64 - foreign.* are machine-only, builtin off and http, and at off no task goes foreign
+  ---
+  duration_ms: 4.25
+  type: 'test'
+  ...
+# Subtest: foreign.url: this machine goes straight in; a lan or third-party host needs confirm
+ok 65 - foreign.url: this machine goes straight in; a lan or third-party host needs confirm
+  ---
+  duration_ms: 3.5304
+  type: 'test'
+  ...
+# Subtest: task.js profile set takes foreign.mode shadow with --default and refuses maybe @slow
+ok 66 - task.js profile set takes foreign.mode shadow with --default and refuses maybe @slow
+  ---
+  duration_ms: 652.2312
+  type: 'test'
+  ...
+1..66
+# tests 66
+# suites 0
+# pass 66
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7637.7845
+```
+
 ## 完成紀錄
 
 foreign.* 五把 profile 鍵收合法值、拒非法值，預設 off；網址不是本機時 profile set 要帶 --confirm。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-25-efc6564f)

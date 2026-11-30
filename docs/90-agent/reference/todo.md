@@ -170,7 +170,8 @@ names moves the entry to `ready` or `decision` and drops its `group`,
   it means to close; `orient`'s `todo:` block prints the ids it offers.
 - `record.js write` prints, after `filed:`, `todo.js done <id> --sha <sha>
   --session <id> --root <dir> --record "<text>" --commits <sha,sha>` for each;
-  run it with the sha that landed the work.
+  run it with the sha that landed the work, and for an entry whose `## 驗收`
+  has `run:`, `measure:` or `user:` add `--ran <file>` or `--user "<words>"`.
   `done` checks the work (`close`, `lib/todo.js`) only for `--disposition
   done` on an entry with a lock: the sha, every `run:` green, every
   `measure:`, and every `user:` in the session's transcript; the paths changed
@@ -179,11 +180,40 @@ names moves the entry to `ready` or `decision` and drops its `group`,
   `## 驗收` and no `accept:` in its git history closes unchecked. A refusal prints
   `not closed <id> — every check that did not pass:` and one check a line;
   land stops there and shows the user those lines.
+  Before any of that, `--disposition done` on an open entry whose `## 驗收`
+  has `run:` or `measure:` needs `--ran <file>`, the output of those commands
+  this time. One with `user:` needs `--user "<原話>"`, the user's own words. A
+  sha alone exits 1 with `todo done: <id> 只有 sha，要 --ran 或 --user`, and
+  the file is not touched. Once closed, the last 40 lines of the `--ran` file
+  and the words go under a `## 驗收證據` heading after the three sections,
+  before any `## 完成紀錄`. They sit outside the sections, so `accept:` holds.
+  A `run: npx vitest run station-ui/<file>` line is run by hand as
+  `cd station-ui && npx vitest run <file>`, after `npm ci` in `station-ui/`.
+  From the repository root vitest finds no `vite.config.ts` and runs 0 tests.
   The entry turns `state: done` with a `done:` record, and the file stays.
   `--record` appends a plain-language completion section: write full
   sentences, with no jargon, ending in a link to the `filed:` record, then the
   commits.
   A commit that is not a sha is refused before anything is written.
+- `node scripts/todo.js reopen <id> --why "<失敗行>" --test <file>` turns a
+  done entry whose test fails on a re-run back to `ready`. `<file>` is a
+  `tests/*.test.js` or a `station-ui/src/**/*.test.tsx`. The command drops
+  `done:` and appends `<date> 重開：<file> 重跑不過——<why>` plus the three
+  sections built on that file (`run:` it, `skip:` it). It writes a fresh
+  `accept:` and replaces a description or title the open-entry rules refuse.
+  The entry lint and docs-check run as for `new`. A refusal, including an
+  entry that already has the three sections, exits 1 and leaves the file as
+  it was.
+- `node scripts/sha-only.js --root <abs dir> [--since YYYY-MM-DD]` lists the
+  done entries closed on a sha alone: done on or after the day (2026-10-29 by
+  default), not `abandoned`, a `## 驗收` with no `run:`, `measure:` or `user:`,
+  and no `## 驗收證據`. Each line shows the test files the body names. With
+  `--run --out <file>`, it runs each one again. A `tests/` file runs under
+  `node --test`. A `station-ui/src/` file runs under station-ui's own vitest
+  from `station-ui/`, with the prefix stripped (`npm ci` there first). All
+  green attaches the output. A red one reopens the entry. No named test is
+  listed. The out file has one line each:
+  `- <id>｜<重跑:過|重跑:不過→reopen|重跑:不過→reopen被擋|沒有可重跑測試>｜<command or 無>`.
 - `node scripts/todo.js migrate` converts a hand-written `TODO.md` and its
   completions page into entry files, once, into an empty folder: each body is
   the original line and `從 TODO.md 遷移，<date>，<sha>`, and `TODO.md` is

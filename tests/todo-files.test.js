@@ -118,7 +118,10 @@ test('new writes an entry file and no TODO.md, refusing a missing --body or one 
   assert.equal(lib.readFolder(dir, 'docs/todo').find((e) => e.id === 'eps-1').body, BODY);
 
   // Not a repository, so the sha is no commit: close throws, and done says so line by line.
-  const shut = main(['done', 'eps-1', '--root', dir, '--sha', 'abcdef1', '--session', 'sess-1'], NOW);
+  // R6: eps-1 has a measure: line, so the close brings an output file and reaches close's checks.
+  const ran = path.join(tmp('fankeel-todofiles-ran-'), 'ran.txt');
+  fs.writeFileSync(ran, '5\n');
+  const shut = main(['done', 'eps-1', '--root', dir, '--sha', 'abcdef1', '--session', 'sess-1', '--ran', ran], NOW);
   assert.equal(shut.ok, false, shut.text);
   assert.match(shut.text, /^fankeel todo: not closed eps-1 — every check that did not pass:\n {2}\S/);
   assert.equal(lib.readFolder(dir, 'docs/todo').find((e) => e.id === 'eps-1').state, 'ready', 'a refused close leaves it open');

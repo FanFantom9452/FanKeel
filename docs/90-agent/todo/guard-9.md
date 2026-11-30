@@ -20,6 +20,53 @@ done:
 
 完成條件：tests/guard-split.test.js 加上上述三種都判 delete 的測試，並釘住良性的 `git commit -m "fix rm handling"` 仍放行。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（guard-9.txt，185 行，末 40 行）：
+
+```text
+  ...
+# Subtest: task.js stuck carries a merge, a launch or a push in its quoted --run without hitting it
+ok 25 - task.js stuck carries a merge, a launch or a push in its quoted --run without hitting it
+  ---
+  duration_ms: 0.337
+  type: 'test'
+  ...
+# Subtest: a pre-answered task changing land.integration or land.push is the rules stop
+ok 26 - a pre-answered task changing land.integration or land.push is the rules stop
+  ---
+  duration_ms: 0.389
+  type: 'test'
+  ...
+# Subtest: after the handover the deny names the layer that stopped it and what lifts it
+ok 27 - after the handover the deny names the layer that stopped it and what lifts it
+  ---
+  duration_ms: 0.4247
+  type: 'test'
+  ...
+# Subtest: the away queue and the present-user ask keep their words
+ok 28 - the away queue and the present-user ask keep their words
+  ---
+  duration_ms: 0.0996
+  type: 'test'
+  ...
+# Subtest: through the hook, the handover deny reads the profile it was stopped under
+ok 29 - through the hook, the handover deny reads the profile it was stopped under
+  ---
+  duration_ms: 294.4601
+  type: 'test'
+  ...
+1..29
+# tests 29
+# suites 0
+# pass 29
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 562.1863
+```
+
 ## 完成紀錄
 
 引號內交給直譯器的 rm 也算刪除. 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-06-00d40354)

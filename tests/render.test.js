@@ -824,7 +824,7 @@ test('the station line names no url for a station starting or failed, url or not
 
 test('stage.agents true at survey: the controller\'s block replaces the stage\'s', () => {
   const { renderResume } = require('../lib/render.js');
-  const readRule = byName('survey').rules.find((r) => r.startsWith('Read whatever documents'));
+  const readRule = byName('survey').rules.find((r) => r.startsWith('Read the docs for this area'));
   const on = { values: { 'stage.agents': true }, sources: { 'stage.agents': 'project' }, unreadable: [] };
   const mine = entry(MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z' });
   for (const out of [render({ mine, others: [], now: NOW, root: '/r', profile: on }), renderResume({ mine, profile: on, root: '/r' })]) {
@@ -941,7 +941,7 @@ test('every controlled stage carries the gate page: and phone: lines from serve.
 // route ends here.
 test('stage.agents true at survey, the route ending there: option one still reads from the label, not a route-computed advance', () => {
   const { renderResume } = require('../lib/render.js');
-  const readRule = byName('survey').rules.find((r) => r.startsWith('Read whatever documents'));
+  const readRule = byName('survey').rules.find((r) => r.startsWith('Read the docs for this area'));
   const on = { values: { 'stage.agents': true }, sources: {}, unreadable: [] };
   const mine = entry(MINE, { stage: 'survey', route: ['survey'], started: '2026-09-19T09:30:12.345Z' });
   for (const out of [render({ mine, others: [], now: NOW, root: '/r', profile: on }), renderResume({ mine, profile: on, root: '/r' })]) {
@@ -963,7 +963,7 @@ test('a record carrying an in-flight mark for its stage gets the SendMessage lin
 });
 
 test('stage.agents false or absent, or a stage with no controller: the block it always was', () => {
-  const readRule = byName('survey').rules.find((r) => r.startsWith('Read whatever documents'));
+  const readRule = byName('survey').rules.find((r) => r.startsWith('Read the docs for this area'));
   const mine = entry(MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z' });
   const off = { values: { 'stage.agents': false }, sources: {}, unreadable: [] };
   const none = { values: {}, sources: {}, unreadable: [] };

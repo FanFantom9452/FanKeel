@@ -1,0 +1,3 @@
+- hooks/gate.js never refuses a plan gate that lacks the handover label: handoverGap returns null when no option carries it, so the old three-option gate goes out — hooks/gate.js:269 @ 3d3044535 [ask]
+- The handover rule (preanswer: line) is printed once by task.js openingLines, after the stage rules and the gate report, and by no per-turn injection; a pipe through head or a compaction removes it — scripts/task.js:896 @ 3d3044535 [ask]
+- preanswerRule offers the handover only at plan, or at design when the route has no plan; a route with neither (survey,build,verify,land) has no handover gate at all — lib/stages.js:720 @ 3d3044535 [ask]

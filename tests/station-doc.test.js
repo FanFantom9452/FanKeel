@@ -45,3 +45,12 @@ test('station.md describes the four-page layout and no longer the classic look',
     }
 });
 
+// suite-12 goal 3: `main-red` is a positional verb, which the flag test above
+// cannot see, so the page is held to naming it and the file that counts.
+test('station.md names the main-red verb and lib/mainred.js', () => {
+    const page = fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'station.md'), 'utf8');
+    assert.ok(page.includes('`node scripts/station.js main-red [--root <dir>]...`'), 'main-red is on no page');
+    assert.ok(page.includes('`lib/mainred.js`'), 'lib/mainred.js is on no page');
+    assert.ok(page.includes('main-red: no base run recorded under'), 'the no-run line is on no page');
+});
+

@@ -249,6 +249,13 @@ function worktreesOf(root) {
         .map((w) => Object.assign(w, { inUse: used.some((p) => path.relative(p, w.path) === '') }));
 }
 
+// R17 goal 1 (suite-12; docs/90-agent/records/2026-11-28-land-test-gaps.md class C):
+// a test file git does not list. node --test's glob runs it in whatever folder
+// holds it — 206 of them in the shared main checkout turned a land 220 red — so
+// it is a defect of its own, by file, even where `undecided` already names it or
+// its directory. Ignored files stay off it (--exclude-standard, as `undecided`).
+const TEST_FILES = ['*.test.js', '*.test.cjs', '*.test.mjs', '*.test.ts', '*.test.tsx'];
+
 function scan(root) {
     // First, and outside the repository check: this one needs a filesystem and
     // nothing else, and the trees where it finds the most are the ones nobody
@@ -257,7 +264,7 @@ function scan(root) {
     const empty = emptyDirs(root);
 
     if (!isRepo(root)) {
-        return { repo: false, branch: null, undecided: [], worktrees: [], inUse: [], dirty: [], agentSpent: [], agentUnmerged: [], weight: [], empty, orphans, scratch: rootCounts(root) };
+        return { repo: false, branch: null, undecided: [], untrackedTests: [], worktrees: [], inUse: [], dirty: [], agentSpent: [], agentUnmerged: [], weight: [], empty, orphans, scratch: rootCounts(root) };
     }
 
     const branch = ((git(root, ['rev-parse', '--abbrev-ref', 'HEAD']) || [])[0] || 'HEAD').trim();
@@ -282,6 +289,7 @@ function scan(root) {
     const collapsed = new Set(ignored);
     const undecided = (git(root, ['ls-files', '--others', '--exclude-standard', '--directory']) || [])
         .filter((rel) => !hollow.has(rel.replace(/\/$/, '')) && !collapsed.has(rel));
+    const untrackedTests = (git(root, ['ls-files', '--others', '--exclude-standard', '--', ...TEST_FILES]) || []).sort();
 
     // Merged into what you are standing on, not into a guessed default. Which
     // branch is "the" branch is a question this cannot answer without inventing
@@ -347,15 +355,15 @@ function scan(root) {
         .filter(Boolean)
         .sort((a, b) => b.bytes - a.bytes);
 
-    return { repo: true, branch, undecided, worktrees, inUse, dirty, agentSpent, agentUnmerged, weight, empty, orphans, scratch: rootCounts(root) };
+    return { repo: true, branch, undecided, untrackedTests, worktrees, inUse, dirty, agentSpent, agentUnmerged, weight, empty, orphans, scratch: rootCounts(root) };
 }
 
 
-// Only the first four lists fail the run (undecided, worktrees, agentSpent, orphans). A command that always exits non-zero
+// Only these lists fail the run (undecided, untrackedTests, worktrees, agentSpent, orphans). A command that always exits non-zero
 // has an exit code that means nothing, and the weight of a build directory is a
 // fact about the project rather than a fault in it.
 function defects(result) {
-    return result.undecided.length + result.worktrees.length + result.agentSpent.length + result.orphans.length;
+    return result.undecided.length + (result.untrackedTests || []).length + result.worktrees.length + result.agentSpent.length + result.orphans.length;
 }
 
 function report(result) {
@@ -365,6 +373,8 @@ function report(result) {
         lines.push('fankeel residue — on ' + result.branch);
         lines.push(...section(plural(result.undecided.length, 'path', 'paths')
             + ' nobody has decided about — not committed, not ignored:', result.undecided));
+        lines.push(...section(plural(result.untrackedTests.length, 'test file is', 'test files are')
+            + ' not in git — a run in this folder picks them up; land runs only what git lists:', result.untrackedTests));
         lines.push(...section(plural(result.worktrees.length, 'worktree is', 'worktrees are')
             + ' already merged into ' + result.branch + ':',
             result.worktrees.map((w) => w.path + '  (' + w.branch + ')')));
@@ -409,7 +419,7 @@ function report(result) {
             ? 'Nothing undecided and no spent worktrees, and every environment can be rebuilt.'
             : 'Every environment here can be rebuilt and run.');
     }
-    lines.push('', 'Undecided paths, merged worktrees, spent agent branches and orphaned environments are defects:');
+    lines.push('', 'Undecided paths, test files not in git, merged worktrees, spent agent branches and orphaned environments are defects:');
     lines.push('somebody has to commit, ignore, rebuild or delete each one. Weight and empty');
     lines.push('directories are context. Nothing here is deleted by this command — the audit');
     lines.push('gate offers the cleanup.');

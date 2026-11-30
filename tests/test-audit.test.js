@@ -189,5 +189,5 @@ test('the audit skill names test-audit.js in its code half, on its own line', ()
     const skill = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-audit', 'SKILL.md'), 'utf8');
     const half = /The code half of the same fortnightly pass[\s\S]*?(?=\r?\n\r?\n\*\*Where the host opens it)/.exec(skill);
     assert.ok(half, 'the code-half paragraph is not where this test looks for it');
-    assert.match(half[0], /\n`node <plugin>\/scripts\/test-audit\.js \[--root <dir>\]` lists stale and duplicate tests, deleting none\.$/);
+    assert.match(half[0], /\n`node <plugin>\/scripts\/test-audit\.js \[--root <dir>\]` lists stale and duplicate tests, deleting none\.$/m);
 });

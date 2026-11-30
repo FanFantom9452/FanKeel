@@ -1,0 +1,3 @@
+- Each rule module the mockup prompt names costs one extra fankeel-reviewer, so a new module or scene file adds a reviewer per mockup unless scene cards share one — F:/ymlab/fankeel-dist/agents/fankeel-mockup.md:220 @ f4cae9314 [ask]
+- tests/design-rules.test.js pins the ten rules/*.md names and the closed source-tag set; a new module or a new source tag such as designmotionhq must be added there — F:/ymlab/fankeel-dist/tests/design-rules.test.js:11 @ f4cae9314 [ask]
+- design-traits always loads universal, a11y and data-extremes; screen-jobs loads whole when users.md has any kind: line; no signal is keyed on a flow step today — F:/ymlab/fankeel-dist/lib/designtraits.js:10 @ f4cae9314 [ask]

@@ -9,7 +9,7 @@ const http = require('node:http');
 const vm = require('node:vm');
 const registry = require('../lib/registry.js');
 const station = require('../lib/station.js');
-const { pendingPath, answerPath } = require('../lib/handoff.js');
+const { pendingPath, answerPath, readAnswer } = require('../lib/handoff.js');
 const tmp = require('./tmp.js');
 
 const SID = 'eeeeeeee-7777-4777-8777-777777777777';
@@ -75,7 +75,7 @@ test('POST /answer writes the answer file the hook reads, and refuses what no he
         assert.equal(fs.existsSync(file), false, 'a refused answer wrote nothing');
         const ok = await post({ answers: good });
         assert.equal(ok.status, 201);
-        assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { answers: { [Q[0].question]: '暫停' } });
+        assert.deepEqual(readAnswer(file), { answers: { [Q[0].question]: '暫停' } });
         fs.unlinkSync(pendingPath(f.r1, f.data, 'build'));
         assert.equal((await post({ answers: good })).status, 409, 'no gate is held any more');
     } finally {
@@ -121,7 +121,7 @@ test('POST /answer with handoff=terminal writes the hand-off the hook stops on, 
         assert.equal(fs.existsSync(file), false);
         const ok = await post({ handoff: 'terminal' });
         assert.equal(ok.status, 201);
-        assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { handoff: 'terminal' });
+        assert.deepEqual(readAnswer(file), { handoff: 'terminal' });
         fs.unlinkSync(pendingPath(f.r1, f.data, 'build'));
         assert.equal((await post({ handoff: 'terminal' })).status, 409, 'no gate is held any more');
     } finally {

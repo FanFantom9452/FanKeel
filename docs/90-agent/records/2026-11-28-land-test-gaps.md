@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-29
+last_verified: 2026-11-30
 ---
 
 # land 測試落差盤點（suite-12）
@@ -38,10 +38,10 @@ last_verified: 2026-11-29
 
 | 目標 | 接住的類別 | 證明 | 落地了沒 |
 |---|---|---|---|
-| 1. release 在乾淨 checkout 跑或只跑 git ls-files 的測試；residue.js 把沒進 git 的測試檔列為缺陷 | C | tests/land-gaps.test.js 釘住現況：release 的 tree 是 mainCheckout（scripts/land.js:350），lib/suite.js 不讀 git ls-files | 沒有：要改 scripts/land.js 的 release 與 scripts/residue.js，不在 task-20261129T020731 J 組的檔案內，suite-12 留著開 |
-| 2. verify 跑這次改動碰到的 @slow 測試 | A | tests/suite-baseline.test.js 的 suite-11 兩條：乾淨副本與對照組現在接上 node_modules，land 的完整跑與對照組都跑得到 vitest | 一半：land 這端已補（tests/suite-baseline.test.js）；verify 依改動挑 @slow 要改 skills/fankeel-verify/SKILL.md（:88-95 只跑 --fast），不在 J 組的檔案內，suite-12 留著開 |
-| 3. verify 看到不是這條分支造成的紅時開 TODO 指名 commit，station 顯示 main 的紅數 | B | tests/land-gaps.test.js 釘住現況：skills/fankeel-verify/SKILL.md 沒有 todo.js | 沒有：要改 skills/fankeel-verify/SKILL.md（開 TODO 指名弄紅的 commit）與 scripts/station.js（main 的紅數），不在 J 組的檔案內，suite-12 留著開 |
-| 4. audit 定期跑 test-audit.js 並抽樣突變 | 不對應任何一次被擋 | tests/land-gaps.test.js 釘住 skills/fankeel-audit/SKILL.md:253 與 skills/fankeel-verify/SKILL.md:58 | 一半：test-audit.js 已在 audit 的雙週檢查（skills/fankeel-audit/SKILL.md:253）；抽樣突變只在 verify（skills/fankeel-verify/SKILL.md:58），audit 沒有，suite-12 留著開 |
+| 1. release 在乾淨 checkout 跑或只跑 git ls-files 的測試；residue.js 把沒進 git 的測試檔列為缺陷 | C | tests/land-tracked-tests.test.js（task-20261129T142248 G1 組）：release 只跑 `git ls-files` 列出的測試，residue.js 把沒進 git 的測試檔列為缺陷；tests/land-gaps.test.js 釘 `inCleanCheckout` 與 `untrackedTests` | 有：G1 組改了 scripts/land.js 與 scripts/residue.js |
+| 2. verify 跑這次改動碰到的 @slow 測試 | A | tests/main-red.test.js 釘 skills/fankeel-verify/SKILL.md 跑改動碰到的 `@slow` 測試，動到 station-ui 加跑 vitest；land 這端是 tests/suite-baseline.test.js | 有：verify 與 land 兩端都跑得到 @slow |
+| 3. verify 看到不是這條分支造成的紅時開 TODO 指名 commit，station 顯示 main 的紅數 | B | tests/main-red.test.js：verify 對 ` — red as at base` 的紅用 todo.js 開 TODO，指名 `git log -1` 找到的 commit；lib/mainred.js 的 `mainRed` 從最新的 base run 數 main 的紅，`station.js main-red` 印出；tests/station-doc.test.js 釘 station.md 上的說明 | 有：數字由 `station.js main-red` 印出，`mainRed` 也供 station 狀態 JSON 取用；畫進 station 頁面是使用者 2026-11-29 選的另開任務 |
+| 4. audit 定期跑 test-audit.js 並抽樣突變 | 不對應任何一次被擋 | tests/main-red.test.js 釘 skills/fankeel-audit/SKILL.md 雙週檢查裡 test-audit.js 之後的抽樣突變；tests/test-audit.test.js 釘 test-audit.js | 有：audit 的雙週檢查跑 test-audit.js，再抽三個測試交給 fankeel-mutator，改壞還綠的列給使用者 |
 | suite-11（對照組接上 node_modules，接不上時列 not run at base） | D | tests/suite-baseline.test.js、tests/suite-not-run-base.test.js | 有 |
 
 E（機器負載）不在 1 到 4 任何一條裡：第 2、3、4、5 次紅都有它。flaky-8 的 machine stall 行（scripts/suite.js:144-224）只在 ETIMEDOUT 過半時出現，計時與連接埠測試的紅不是 ETIMEDOUT，所以沒被標出來。
@@ -49,3 +49,7 @@ E（機器負載）不在 1 到 4 任何一條裡：第 2、3、4、5 次紅都�
 ## 2026-11-29 複查（task-20261129T020731）
 
 上表四格改成程式現在的樣子：目標 4 的 test-audit.js 一半已在 audit 裡，其餘三格的修正都在 scripts/land.js、scripts/residue.js、skills/fankeel-verify/SKILL.md、scripts/station.js，這次任務的 J 組不擁有這些檔，所以 suite-12 留著開。tests/land-gaps.test.js 讀這張表：「有」與「一半」要有測試檔作證明，「沒有」與「一半」要列出還要改的檔，表裡說的缺口也被釘住——補上其中一個的那次改動會讓它變紅，直到改寫那一列。
+
+## 2026-11-29 落地（task-20261129T142248）
+
+上表目標 1 到 4 四格改成「有」：目標 1 是 G1 組（scripts/land.js、scripts/residue.js），目標 2 到 4 是 G2 組（skills/fankeel-verify/SKILL.md、lib/mainred.js、scripts/station.js、skills/fankeel-audit/SKILL.md），證明都在 tests/main-red.test.js 與證明欄列的測試檔。tests/land-gaps.test.js 原本釘改之前的缺口，同一次改成釘修好後的樣子：第三個測試不再要求至少一列未落地，第四個測試釘 `inCleanCheckout`、`untrackedTests`、verify 的 `todo.js new --label suite`、`mainRed` 與 audit 的抽樣突變。E（機器負載）仍不在任何目標裡。

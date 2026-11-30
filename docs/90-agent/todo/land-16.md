@@ -20,6 +20,53 @@ done:
 
 2026-11-14 TODO 全表盤點：對照 task-20261113T134726（fk/3e073ad0，merge 2d445bcb3）。實際順序是 worktree 裡完整 suite（8444 通過 @ f45720ebc）→ land.js merge → main 上 chore: 0.220.0（3849cb825）→ task.js land（record 還 active，有 land 紀錄）→ land.js clean（worktree 與分支都已清掉，clean 重寫了 task card eb8e6c7fb），和文件一致。不一致的一處：main 在分叉後多了 12 個 commit，這次沒有先把 main 合進 fk/3e073ad0，land.js merge 和 task.js land 都沒擋，suite 紀錄只代表分支頂端；已在 skills/fankeel-land/SKILL.md 與 docs/01-guide/development.md 寫明沒有腳本檢查這一步，tests/worktree-land-order.test.js 鎖住。main 上的 npm test 有沒有跑，repo 裡沒有紀錄可查。完成條件已滿足，以這次文件修正的 commit 關閉。605f7e5a、48f63efa 兩個殘留目錄不屬於本條。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（land-16.txt，47 行，末 40 行）：
+
+```text
+  ...
+# Subtest: land.js merge does not check that main was merged into the branch
+ok 2 - land.js merge does not check that main was merged into the branch
+  ---
+  duration_ms: 0.2844
+  type: 'test'
+  ...
+# Subtest: land skill: main is merged into fk/<id8> before the worktree suite, and the order runs while the record is active
+ok 3 - land skill: main is merged into fk/<id8> before the worktree suite, and the order runs while the record is active
+  ---
+  duration_ms: 2.678
+  type: 'test'
+  ...
+# Subtest: development guide says the same two things, and that nothing checks the merge
+ok 4 - development guide says the same two things, and that nothing checks the merge
+  ---
+  duration_ms: 0.9472
+  type: 'test'
+  ...
+# Subtest: users.md names station v2 at /v2 and the versions station-ui/package.json pins
+ok 5 - users.md names station v2 at /v2 and the versions station-ui/package.json pins
+  ---
+  duration_ms: 0.7425
+  type: 'test'
+  ...
+# Subtest: land skill: a red or cut-off land resumes from land.js resume, which runs nothing
+ok 6 - land skill: a red or cut-off land resumes from land.js resume, which runs nothing
+  ---
+  duration_ms: 0.484
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 80.5773
+```
+
 ## 完成紀錄
 
 land skill 與開發指南的失敗段改成先跑 land.js resume，照它印的下一步續跑。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-14-27ffc78a)

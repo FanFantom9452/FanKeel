@@ -225,7 +225,7 @@ test('stage.agents at survey: the answer is written beside the handoff', () => {
   handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   run(RESUME, root, { tool_input: askOf(QUESTIONS), tool_response: { answers: { 'q?': '暫停' } } });
   const file = path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'survey-answer.md');
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { answers: { 'q?': '暫停' } });
+  assert.deepEqual(require('../lib/handoff.js').readAnswer(file), { answers: { 'q?': '暫停' } });
 });
 
 test('stage.agents at survey: a matching gate clears the in-flight mark; with no gate on disk the mark stays', () => {

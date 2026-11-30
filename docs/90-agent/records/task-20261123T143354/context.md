@@ -1,0 +1,3 @@
+- While the user is away, the gate hook answers only a call of exactly one single-choice question with exactly one (Recommended) option; a multiSelect question or several questions in one call are refused, and a judge's ask human: question is not refused — F:/ymlab/fankeel-dist/hooks/gate.js:231 @ 2ed6434d9 [ask]
+- The phone route serves only .html from a folder named judgements; an image beside a judgement record needs this one condition widened — F:/ymlab/fankeel-dist/lib/gatepage.js:58 @ 2ed6434d9 [ask]
+- Settings of /fankeel-ask live under judge.* in the profile (judge.model); a fixed-list key is one KEYS entry and guard is the precedent for an explicit ask value that is also the built-in default — F:/ymlab/fankeel-dist/lib/profile.js:43 @ 2ed6434d9 [ask]

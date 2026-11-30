@@ -1,0 +1,4 @@
+- why.js 是字面比對：多個詞要全部命中（git log --all-match 加頁面逐行 includes），沒有同義詞、沒有依檔案彙整或機器可讀模式，最新在前、上限 20 列 — F:/ymlab/fankeel-dist/scripts/why.js:169 @ eb7009bb5 [ask]
+- fankeel-ask 只在「問為什麼」時要求先跑 why.js、分析外部來源時跑 seen.js；沒有任何一行要求提問前先查同主題的舊判決，判決 frontmatter 也沒有主題或引用舊判決的欄位 — F:/ymlab/fankeel-dist/skills/fankeel-ask/SKILL.md:96 @ eb7009bb5 [ask]
+- QMD（tobi/qmd@8be0c42）關鍵字索引用 porter unicode61、中文靠逐字插空白；中文多詞查詢 #976 與分數門檻 #1110、Windows 被 Smart App Control 擋 #1062 都還開著沒人回 — .fankeel/build/ask/120-qmd-web-research.md:9 @ eb7009bb5 [ask]
+- plugin 沒有 npm 依賴也沒有 MCP server；fankeel-reader 的 tools 是 Read、Grep、Glob、Bash、LSP，外部搜尋工具只能經 Bash 當命令列叫 — F:/ymlab/fankeel-dist/agents/fankeel-reader.md:4 @ eb7009bb5 [ask]

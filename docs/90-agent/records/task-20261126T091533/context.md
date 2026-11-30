@@ -1,0 +1,7 @@
+- The gate page draws only the first .board of the task directory (s.boards[0]); with none it shows an empty pane, and nothing generates a board for a gate. — station-ui/src/components/GatePage.tsx:552 @ eb7009bb5 [ask]
+- The gate schema has no diagram field; a root-aware gate check belongs in readGate beside the patrol check, and a refused gate blocks AskUserQuestion in hooks/gate.js. — lib/handoff.js:784 @ eb7009bb5 [ask]
+- The phone gate view (PhoneView.gate) carries questions, plain and report only, no board. — station-ui/src/components/MobileSession.tsx:22 @ eb7009bb5 [ask]
+- renderBoard already stacks a frame's children in rows inside the frame: the same 10-box plan tree measured 1162px wide as plain layers and 700px with tasks inside group frames, checkBoard ok on both. — lib/chartroom/geometry/layout.js:83 @ 3fc474f25 [ask]
+- A frame node must carry w and h; the .board format has no change or highlight field, only free fill, stroke and strokeWidth. — lib/chartroom/core/validate.js:24 @ 3fc474f25 [ask]
+- A plan index is machine-readable for a gate tree: Groups table columns group, plan file, spec sections, owns, est. lines, interface it exposes, depends on, then one build order: line. — docs/90-agent/plans/2026-11-25-todo-patrol-index.md:42 @ 3fc474f25 [ask]
+- The judgement page draws every chartroom fence in a judgement, one renderBoard call per fence; a board that fails shows an inline error, record does not refuse. — lib/judgepage.js:371 @ 3fc474f25 [ask]

@@ -18,6 +18,53 @@ done:
 
 完成條件：暫存 repo 宣告一條會非零結束的 task 檢查時，ledger.js complete 對改到檔的 range 非零結束並印出該條與該跑的指令（設計成功條件 1）；沒宣告 task 層的專案，tests/suite-tiers.test.js 與 tests/ledger-render.test.js 一字不改仍綠（成功條件 6）；Trovara 一個讓 tsc -b 出錯的任務在 build 標不了完成、reviewer 沒被派（成功條件 7(a)）。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（verify-10.txt，203 行，末 40 行）：
+
+```text
+  ...
+# Subtest: a --render file that is not disposition: ship is refused even on a range touching no page
+ok 13 - a --render file that is not disposition: ship is refused even on a range touching no page
+  ---
+  duration_ms: 603.0074
+  type: 'test'
+  ...
+# Subtest: a range changing a page of a project render.json is refused, and accepted with a ship file
+ok 14 - a range changing a page of a project render.json is refused, and accepted with a ship file
+  ---
+  duration_ms: 908.7033
+  type: 'test'
+  ...
+# Subtest: a registry root below the git toplevel matches src relative to itself
+ok 15 - a registry root below the git toplevel matches src relative to itself
+  ---
+  duration_ms: 718.8755
+  type: 'test'
+  ...
+# Subtest: complete with no --range is refused when the plan sits under a project whose render.json names src
+ok 16 - complete with no --range is refused when the plan sits under a project whose render.json names src
+  ---
+  duration_ms: 468.8485
+  type: 'test'
+  ...
+# Subtest: a workspace root above the repository refuses a page range, and accepts it with a ship file
+ok 17 - a workspace root above the repository refuses a page range, and accepts it with a ship file
+  ---
+  duration_ms: 904.5619
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 15625.2443
+```
+
 ## 完成紀錄
 
 docs/90-agent/records/2026-11.md#r-2026-11-16-27982090

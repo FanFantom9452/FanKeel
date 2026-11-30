@@ -409,6 +409,15 @@ test('an answer written after the report clears the card\'s gate; gateOf still r
     assert.equal(card.gateOf(f.root, SID, {}).lastAnswer.text, 'Go to Plan (Recommended)');
 });
 
+test('a gate asked again on the same lap: lastAnswer is the latest answer, not the first', () => {
+    const f = gated();
+    const file = handoff.answerPath(f.root, f.data, 'design', 1);
+    const q = GATE.questions[0].question;
+    handoff.writeAnswer(file, JSON.stringify({ answers: { [q]: 'Stay in Design' } }));
+    handoff.writeAnswer(file, JSON.stringify({ answers: { [q]: 'Go to Plan (Recommended)' } }));
+    assert.equal(card.gateOf(f.root, SID, {}).lastAnswer.text, 'Go to Plan (Recommended)');
+});
+
 test('a hook-held question with no gate block: gateOf returns it while held and null once answered', () => {
     const f = fixture();
     const held = handoff.pendingPath(f.root, f.data, 'design');

@@ -14,6 +14,53 @@ done:
 要做成：`hooks/pane-status.ts` 的 picksBlock 只在 survey 之後畫；surveyBlock 在 survey 之後不列 picks，改列其餘分組與一列「本輪 n 條在 Tasks 分頁」；總覽的 TODO 區塊在有 survey 時按下開 TODO 分頁；`hooks/pane-svg.ts` 的分頁計數跟著搬
 完成條件：`tests/pane-picks-tab.test.js` 綠：survey 站時 Tasks 分頁沒有本輪 TODO、TODO 分頁有；survey 之後 TODO 分頁不列 picks、Tasks 分頁列出帶 ● ○；總覽 TODO 區塊的 jump 是 todo
 
+## 驗收證據
+
+2026-11-30 實跑輸出（pane-36.txt，63 行，末 40 行）：
+
+```text
+  ...
+# Subtest: once the plan has tasks the tasks tab is the plan and the TODO tab still lists no picks
+ok 4 - once the plan has tasks the tasks tab is the plan and the TODO tab still lists no picks
+  ---
+  duration_ms: 1.1777
+  type: 'test'
+  ...
+# Subtest: with no ids to hand over, or the bucket unread, the TODO tab keeps the picks
+ok 5 - with no ids to hand over, or the bucket unread, the TODO tab keeps the picks
+  ---
+  duration_ms: 1.3554
+  type: 'test'
+  ...
+# Subtest: the terminal, with no tab, still draws the picks at survey
+ok 6 - the terminal, with no tab, still draws the picks at survey
+  ---
+  duration_ms: 0.3296
+  type: 'test'
+  ...
+# Subtest: the overview TODO block opens the TODO tab where a survey is there, and keeps its station presses where none is
+ok 7 - the overview TODO block opens the TODO tab where a survey is there, and keeps its station presses where none is
+  ---
+  duration_ms: 10.7375
+  type: 'test'
+  ...
+# Subtest: steps.none is the empty tasks tab line, in zh and en
+ok 8 - steps.none is the empty tasks tab line, in zh and en
+  ---
+  duration_ms: 0.7359
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 151.3467
+```
+
 ## 完成紀錄
 
 survey 的 picks 只在 Tasks 分頁出現，未讀時 Tasks 有標記。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-d6c0d3de)

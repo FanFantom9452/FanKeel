@@ -1,0 +1,5 @@
+- land.js merge reads main's SHA and only prints base..sha; nothing saves a pre-state, land has no resume or undo verb — scripts/land.js:89 @ ae4dd832c [survey]
+- No script checks a reader's path:line; opening cited lines is a prompt rule only — agents/fankeel-brain.md:115 @ ae4dd832c [survey]
+- Land lock stays deferred until a second version clobber (1 in 105 bumps so far) — docs/90-agent/judgements/2026-11-13-parallel-sessions-overlap.md:78 @ ae4dd832c [survey]
+- Reader went back to sonnet on 10-09 after a haiku run cited a real line that did not hold the value (judge marked fabricated) — docs/90-agent/reference/model-choice.md:106 @ ae4dd832c [survey]
+- Trust ladder steps 5-6 (auto-merge, overnight) were rejected by decision 10-19; steps 1-4 present — docs/90-agent/judgements/2026-11-02-pstack-video-summary.md:170 @ ae4dd832c [survey]

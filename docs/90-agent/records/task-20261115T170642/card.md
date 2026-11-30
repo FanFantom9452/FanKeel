@@ -1,10 +1,20 @@
 # 任務卡：修 fankeel 分支管理缺陷：land 說實話與離 main 距離、起跑看分支、未推送提醒、agent 分支清理、主題線宣告與快照 tag、profile show 讀錯根
 
+狀態：已收尾
+
 總耗時：5h33m　拆出任務：11 個
 
 ## 要求
 
 從 Trovara 的分支現況找出 fankeel skill 的分支管理缺陷，全部修好
+
+## 做到了沒
+
+這個任務沒有列出承諾
+
+## 還欠
+
+沒有還欠
 
 ## 決定
 
@@ -19,14 +29,16 @@
 
 | 站 | 日期 | 耗時 | 花費 | 報告 |
 |---|---|---|---|---|
-| survey | 2026-11-16 | 9m | 2k tok | [survey-2.md](survey-2.md) |
-| design | 2026-11-16 | 4m | — | [design-2.md](design-2.md) |
-| plan | 2026-11-16 | 36m | 8k tok | [plan-2.md](plan-2.md) |
-| build | 2026-11-16 | 2h41m | — | [build-2.md](build-2.md) |
-| verify | 2026-11-16 | 12m | 33k tok | [verify-2.md](verify-2.md) |
+| survey | 2026-11-16 | 9m | $4.23 | [survey-2.md](survey-2.md) |
+| design | 2026-11-16 | 4m | $0.85 | [design-2.md](design-2.md) |
+| plan | 2026-11-16 | 36m | $7.15 | [plan-2.md](plan-2.md) |
+| build | 2026-11-16 | 2h41m | $7.93 | [build-2.md](build-2.md) |
+| verify | 2026-11-16 | 12m | $2.28 | [verify-2.md](verify-2.md) |
 | build | 2026-11-16 | 8m | — | [build-3.md](build-3.md) |
 | verify | 2026-11-16 | 8m | — | [verify-3.md](verify-3.md) |
-| land | 2026-11-16 | 1h35m | 70k tok | [land-2.md](land-2.md) |
+| land | 2026-11-16 | 1h35m | $7.26 | [land-2.md](land-2.md) |
+
+設計重來：0 次（退回）
 
 ## 攔截
 

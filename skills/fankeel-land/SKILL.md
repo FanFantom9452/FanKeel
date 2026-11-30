@@ -23,7 +23,7 @@ what the gate asks — never something to settle first and report afterwards.
 |---|---|
 | A commit with only one short paragraph of prose | `lib/stages.js:218` caps it there (`one paragraph.`) — the bullets are the record; more prose is not owed. |
 | A `做了什麼:` list that skips files the diff touched | It is one line per new capability, not one per file — `做了什麼:` in the land template and this skill's report text below; a file with no capability of its own has nothing to add there. |
-| A landed plan still sitting on disk, not yet archived | `lib/stages.js:413` archives it only `then is archived, after asking` — a plan waiting on that answer is not forgotten, it is mid-step. |
+| A landed plan still sitting on disk, not yet archived | `lib/stages.js:414` archives it only `then is archived, after asking` — a plan waiting on that answer is not forgotten, it is mid-step. |
 
 ## 1. The full suite, on the tree you are about to integrate
 
@@ -159,7 +159,7 @@ with the work. `--root <dir>`, `--project <dir>` and `--config-dir <dir>` are
 available when the session is registered under another root.
 
 Close the TODO entries this work finished — whoever finishes the work closes
-the entry in the same change (folder mode: `todo.js done <id> --sha <sha> --session <id> --record "<one or two sentences on this entry>. 詳見 <link to the record>" --commits <sha,sha>` — the link is `[任務紀錄](<the filed: path from record.js write, relative to the TODO file>#<anchor>)` and the record lives there, not here; the file stays and gains a `## 完成紀錄` section — written to [plain-language.md](../../docs/90-agent/reference/plain-language.md), no `path:line`, never edited after, `--commits` naming every commit of the work but not the one that writes the record; a refused `done` stops land: show the user its lines; close it no other way; hand-written `TODO.md`: remove the line). A plan that just moved is a link that just changed
+the entry in the same change (folder mode: `todo.js done <id> --sha <sha> --session <id> --record "<one or two sentences on this entry>. 詳見 <link to the record>" --commits <sha,sha>`, plus `--ran <file>`/`--user "<words>"` if 驗收 has run:/measure:/user: — the link is `[任務紀錄](<the filed: path from record.js write, relative to the TODO file>#<anchor>)`; the file gains a `## 完成紀錄` section — written to [plain-language.md](../../docs/90-agent/reference/plain-language.md), no `path:line`, never edited after, `--commits` naming every commit of the work but the record's own; a refused `done` stops land: show the user its lines; close it no other way; hand-written `TODO.md`: remove the line). A plan that just moved is a link that just changed
 address, so run this after anything moves.
 
 Update `last_verified` on every page you re-read and found true. That date is the

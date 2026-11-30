@@ -1,0 +1,2 @@
+- Neighbour task task-20261119T031644 ran 28.8 h not 36 h: its id is UTC and build began 2026-11-19T11:49:48Z — C:/Users/user/.claude/projects/F--ymlab-fankeel/4496f155-b21c-4312-8c6e-6a26ca75ebf4.jsonl:671 @ 555a483d0 [ask]
+- In that build three Bash calls of background implementers sat at an approval prompt for 75, 78 and 42 min with the user away and were rejected only when the build agent ended — C:/Users/user/.claude/projects/F--ymlab-fankeel/4496f155-b21c-4312-8c6e-6a26ca75ebf4/subagents/agent-adfc0c8c1e834d69f.jsonl:25 @ 555a483d0 [ask]

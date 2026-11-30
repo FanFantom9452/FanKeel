@@ -290,8 +290,11 @@ export type Row = { block: string; segs: Seg[]; who?: string; agent?: AgentRow; 
 // A task of the plan: its number, its heading, whether it is the user's to do, and its
 // first `**Dispatch:**` line up to its ` — ` (`implementer, sonnet`), '' where it has none.
 export type PlanTask = { n: number; name: string; user: boolean; dispatch?: string }
-// A plan's build ledger: its basename, the task numbers recorded complete, the tasks it has.
-export type PlanInfo = { name: string; done: number[]; tasks: PlanTask[] }
+// A plan's build ledger: its basename, the task numbers recorded complete, the tasks it has, and — where the
+// ledger has any — each task's start and end (ledgerTimes).
+export type PlanInfo = { name: string; done: number[]; tasks: PlanTask[]; times?: Record<number, TaskTime> }
+// A task's `Time: Task <n> start|end <ISO>` lines (scripts/ledger.js timeLine) as ms; null where none was written.
+export type TaskTime = { start: number | null; end: number | null }
 export type StatusInput = {
   id: string
   entry: Entry | null
@@ -443,6 +446,35 @@ export function ledgerDoneIds(text: string, claim: string): number[] | null {
     if (m) done.add(Number(m[1]))
   }
   return [...done].sort((a, b) => a - b)
+}
+
+// scripts/ledger.js timeLine — each task's first start and newest end, or null when the ledger's first line names
+// another plan. A time that does not parse is skipped.
+export function ledgerTimes(text: string, claim: string): Record<number, TaskTime> | null {
+  const lines = text.split(/\r?\n/)
+  if (lines[0] !== LEDGER + claim) return null
+  const out: Record<number, TaskTime> = {}
+  for (const line of lines) {
+    const m = /^Time: Task (\d+) (start|end) (\S+)$/.exec(line.trim())
+    if (!m) continue
+    const at = Date.parse(m[3] as string)
+    if (!Number.isFinite(at)) continue
+    const n = Number(m[1])
+    const t = out[n] ?? (out[n] = { start: null, end: null })
+    if (m[2] === 'start') {
+      if (t.start === null) t.start = at
+    } else t.end = at
+  }
+  return out
+}
+
+// The ms task `n` took by its ledger times — start to end once complete, start to now while open; null with no
+// start, or complete with no end.
+export function taskMs(plan: PlanInfo, n: number, now: number): number | null {
+  const t = plan.times?.[n]
+  if (!t || t.start === null) return null
+  const end = plan.done.includes(n) ? t.end : now
+  return end === null ? null : Math.max(0, end - t.start)
 }
 
 // lib/plantasks.js parsePlan: the `## Task N:` headings of a plan, a fenced one
@@ -793,12 +825,15 @@ function tasksBlock(entry: Entry, plan: PlanInfo | null, agents: AgentNode[], in
   const known = !!mark && typeof mark.at === 'number' && Number.isFinite(mark.at)
   const out = mark ? mins(known ? now - (mark.at as number) : null) : ''
   const late = known && Number(out) >= LONG
-  const done = new Set(plan.done)
-  const open = plan.tasks.filter((t) => !done.has(t.n))
-  const count = plan.tasks.length - open.length
+  const info: PlanInfo = plan
+  const done = new Set(info.done)
+  const open = info.tasks.filter((t) => !done.has(t.n))
+  const count = info.tasks.length - open.length
+  // A task its ledger says went out (a start, no completion) runs while no subagent names it.
+  const started = (t: PlanTask): boolean => !done.has(t.n) && typeof info.times?.[t.n]?.start === 'number'
   const live = (t: PlanTask): boolean => {
     const a = agentOf(agents, t.n)
-    return !!a && runs(a)
+    return a ? runs(a) : started(t)
   }
   const running = mark && !open.some(live) ? open.find((t) => !t.user) : undefined
   // Numbers right-aligned to the widest one.
@@ -810,9 +845,13 @@ function tasksBlock(entry: Entry, plan: PlanInfo | null, agents: AgentNode[], in
     const agent = agentOf(agents, t.n)
     const spent = agent && agent.spend ? spendLabel(agent.spend) : agent && typeof agent.tokens === 'number' ? ` · ${tokenLabel(agent.tokens)}` : ''
     const model = dispatchModel(str(t.dispatch))
-    const by = agent ? ` · ${agent.model} · ${say(lang, 'status.min', { n: mins((agent.end ?? now) - agent.at) })}${spent}` : model ? ` · ${model}` : ''
+    // With no subagent behind it, the row's minutes are the ledger's (taskMs) — start to end, or to now while open.
+    const ms = taskMs(info, t.n, now)
+    const by = agent
+      ? ` · ${agent.model} · ${say(lang, 'status.min', { n: mins((agent.end ?? now) - agent.at) })}${spent}`
+      : [model, ms === null ? '' : say(lang, 'status.min', { n: mins(ms) })].filter(Boolean).map((s) => ` · ${s}`).join('')
     if (done.has(t.n)) return row('tasks', { text: '●', color: DONE }, dim(name(by) + by))
-    if (agent && runs(agent)) return row('tasks', { text: '◉', color: OUT }, { text: name(by), bold: true }, { text: by, color: OUT })
+    if (agent ? runs(agent) : started(t)) return row('tasks', { text: '◉', color: OUT }, { text: name(by), bold: true }, { text: by, color: OUT })
     if (t === running) {
       const after = say(lang, 'status.out', { n: out })
       return row('tasks', { text: '◉', color: OUT }, { text: name(after), bold: true }, { text: after, color: late ? GUARD : OUT })

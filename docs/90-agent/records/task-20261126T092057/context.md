@@ -1,0 +1,1 @@
+- Claude Code loads a .claude/rules file with paths frontmatter only when a matching file is read, written or edited; a plugin cannot ship such rules, but a plugin PostToolUse hook can return additionalContext next to the tool result (over 10,000 chars becomes a file path plus preview) — .fankeel/build/ask/1-openhands-compare-host-rules-research.md:17 @ eb7009bb5 [ask]

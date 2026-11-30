@@ -1,0 +1,7 @@
+- design.mockup 只收 false/auto/sonnet/opus/fable，沒有 haiku；profile 現值 opus — lib/profile.js:48 @ a5c08f851 [survey]
+- guard 對 fankeel-mockup 只查 design.md 的 Situation/entry 行，不查 dispatch 的 model；model 可逐次指定 — hooks/guard.js:384 @ a5c08f851 [survey]
+- mockup 前置：最後一個 ## Situation 要有 Q 行、volume: 行、confirmed: 行、mockup: 行；超過 200 列或 500KB 要 ## Loading — lib/situation.js:99 @ a5c08f851 [survey]
+- mockup: sketches N 且無 direction: 時，每張 prompt 第一行必須是 direction sketch: <letter> <name> — ...（靜態、不審） — lib/situation.js:122 @ a5c08f851 [survey]
+- Station 現況：Scale 表 現在 950 sessions/32 projects，首屏 11,503,049 B 每 3 秒重抓；/m 19,765 B — docs/02-architecture/users.md:107 @ a5c08f851 [survey]
+- Station 唯一角色 guest：哪個 session 等我、它問什麼；三件工作 找→讀→答 — docs/02-architecture/users.md:50 @ a5c08f851 [survey]
+- fankeel-mockup agent 檔 pin model: opus、effort: high — agents/fankeel-mockup.md:5 @ a5c08f851 [survey]
