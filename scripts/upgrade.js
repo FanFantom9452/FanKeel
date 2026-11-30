@@ -99,6 +99,20 @@ function steps(root, plugin) {
             next: () => 'for a person, it runs once: ' + run,
         });
     }
+    const loaded = todo.load(root);
+    if (loaded && loaded.mode === 'folder') {
+        const { acceptHash } = require('../lib/todolint.js');
+        const n = loaded.all.filter((e) => e.state !== 'done' && (todo.gapOf(e.description || '') === null
+            || !todo.barTitle(e.title || '') || !e.accept || acceptHash(e.body) !== e.accept)).length;
+        if (n) {
+            out.push({
+                id: 'todo-format', auto: false, run: null,
+                what: n + ' open TODO entries lack 現在／缺什麼／不補會怎樣, 對象｜狀態 title or a matching accept:',
+                next: () => 'per entry: node ' + path.join(plugin, 'scripts', 'todo.js') + ' rewrite <id> --title <對象｜狀態>'
+                    + ' --description <現在：… 缺什麼：… 不補會怎樣：…> --body <file> --why <一句話>',
+            });
+        }
+    }
     return out;
 }
 
