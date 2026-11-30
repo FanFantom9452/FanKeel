@@ -1440,6 +1440,11 @@ function cmdStage(root, opts) {
     return line;
 }
 
+// Packs the conversation in a detached child; never changes a command's output or exit.
+function packQuietly(root, id) {
+    try { require('../lib/autopack.js').autoPack(root, id); } catch (e) { /* autoPack never throws; this is the belt */ }
+}
+
 // A new task on a session that already has one. `down` then `start` was the only
 // reset and it worked by accident of `start` building a fresh object — so a task
 // renamed in place kept notes about work that finished, a `next` nobody would
@@ -1448,11 +1453,6 @@ function cmdStage(root, opts) {
 // `started` is kept. It is the collision tie-break, and the question it answers —
 // which of two sessions reached this repository first — is not re-opened by
 // renaming what that session is doing there.
-// Packs the conversation in a detached child; never changes a command's output or exit.
-function packQuietly(root, id) {
-    try { require('../lib/autopack.js').autoPack(root, id); } catch (e) { /* autoPack never throws; this is the belt */ }
-}
-
 function cmdTask(root, opts) {
     const id = requireSession(opts);
     const text = opts.positional.join(' ').replace(/\s+/g, ' ').trim();

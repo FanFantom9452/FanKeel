@@ -75,6 +75,15 @@ test('task.js down with no record packs a masked bundle that record.js lists', a
     assert.ok(out.includes(ID8), out);
 });
 
+test('autoPack logs a start line before the result line', async () => {
+    const f = fixture({ active: false });
+    assert.equal(require('../lib/autopack.js').autoPack(f.root, SID), true);
+    assert.equal(count(f.root, 'start'), 1);
+    await until(settled(f.root), 'pack to settle');
+    const log = logOf(f.root);
+    assert.ok(log.indexOf(' ' + ID8 + ' start') < log.search(/ (ok|skip|fail) /), log);
+});
+
 test('packing twice leaves one bundle and never touches records/sessions', async () => {
     const f = fixture({ task: 'x', stage: 'survey', route: ['survey'], active: false });
     fs.mkdirSync(bundles(f.root), { recursive: true });

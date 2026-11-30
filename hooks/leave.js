@@ -3,7 +3,8 @@
 
 // SessionEnd. It records that this session ended, what it spent, and
 // regenerates the station page; then it reaps leftover render browsers and
-// removes this session's `.fankeel/tmp/<id8>/` — and does nothing else.
+// removes this session's `.fankeel/tmp/<id8>/`, and starts a detached auto pack
+// of the conversation (`lib/autopack.js`) — and does nothing else.
 //
 // A session ending is not the user standing a task down. `active` is never
 // written here: an entry left `active: true` with `ended` on it is exactly what
