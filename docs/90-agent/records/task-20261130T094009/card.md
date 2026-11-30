@@ -34,7 +34,7 @@
 | design | 2026-11-30 | 17m | 3k tok | [design.md](design.md) |
 | build | 2026-11-30 | 45m | 18k tok | [build.md](build.md) |
 | verify | 2026-11-30 | 56m | — | [verify.md](verify.md) |
-| land | 2026-11-30 | 16m | — | land.md（還沒寫） |
+| land | 2026-11-30 | 16m | 33k tok | land.md（還沒寫） |
 
 收尾距離：領先 0、落後 0、沒推 10
 
@@ -42,9 +42,9 @@
 
 ## 攔截
 
-- 共 9 次
+- 共 10 次
+- guard delete：3 次
 - gate preanswer：2 次
-- guard delete：2 次
 - guard read-only-agent：2 次
 - budget other：1 次
 - guard other：1 次
