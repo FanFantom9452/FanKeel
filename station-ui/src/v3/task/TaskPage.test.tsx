@@ -20,8 +20,8 @@ const WITH_GATE: Card = { ...CARD_FX, gate: GATE_FX };
 beforeEach(() => { api.usePoll.mockReset(); route.goV3.mockReset(); });
 const poll = (card: Card | null, error: string | null = null) => api.usePoll.mockImplementation((p: string | null) => ({ data: p && p.endsWith('/card') ? card : null, error, loading: false }));
 describe('TaskPage', () => {
-  it('registers both pages, fetches only the card, shows the long name clamped, the route strip and the inline gate', () => {
-    expect(pages).toEqual(expect.arrayContaining(['task', 'gate']));
+  it('registers the task page, fetches only the card, shows the long name clamped, the route strip and the inline gate', () => {
+    expect(pages).toContain('task'); // #/gate/<id> 由 PM 外框接，舊關卡頁已刪（index.ts）
     poll(WITH_GATE);
     render(<TaskPage id={CARD_FX.row.id} query={new URLSearchParams()} />);
     expect(api.usePoll).toHaveBeenCalledWith('/station/v3/s/' + CARD_FX.row.id + '/card');
