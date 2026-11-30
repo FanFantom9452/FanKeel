@@ -1,0 +1,6 @@
+- gate-30 未修：hooks/gate.js:419 對每個沒被擋的 AskUserQuestion 都呼叫 registry.gateOpen 蓋 gateAsked，不分中途提問與階段尾 gate；hooks/resume.js:36 stageGateAsked 已能用 option 一的 label 分辨 — hooks/gate.js:419 @ 6c1d376fb [survey]
+- gateAsked 的讀者：scripts/await.js:467 already()（gateAsked.at 晚於 handoff 就不叫醒）、lib/registry.js:825 gateLeftOpen、hooks/gate.js:677 重問檢查 — scripts/await.js:467 @ 6c1d376fb [survey]
+- stage-agents-20 未修：scripts/commit.js:383-384 把 into 行切掉後 trimStart，into 後直接空行再訊息時，訊息第一行被 parseBlock(:33-36) 當成路徑；agents/fankeel-brain.md:33 只說第一行是 into — scripts/commit.js:384 @ 6c1d376fb [survey]
+- away-16：hook 已落地（plugin.json:245 註冊 PermissionRequest、hooks/away-deny.js），evals/away-deny 不存在（只有 evals/replay-guard-always-true），away-stops.md 沒有「實測：」也沒有 eval.js 字樣；:48 仍留 issue #99887 未解行 — docs/90-agent/reference/away-stops.md:48 @ 6c1d376fb [survey]
+- away-deny 實際觸發過一次：2026-11-28T20:11:57 session f04f976c 的 fankeel-brain 子 agent（verify、handover）一個 Agent 呼叫被 queued；宿主是不是 Desktop、這一輪有沒有繼續未查 — .fankeel/build/intercepts/2026-11-28.jsonl:355 @ 6c1d376fb [survey]
+- dispatch-2 已有實跑：task-20261129T142248 的 workflow-verify-1.js（render-work-card 與 adversary 兩個 agent，11-30 03:05）跑完，verify.md（03:09）帶 render 判決與 adversary 行；另有 workflow-survey-1、workflow-ask-1、workflow-verify-2..4 — .fankeel/build/task-20261129T142248/verify.md:29 @ 6c1d376fb [survey]
