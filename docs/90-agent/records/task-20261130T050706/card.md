@@ -24,16 +24,16 @@
 | verify | 2026-11-30 | 31m | 57k tok | [verify.md](verify.md) |
 | build | 2026-11-30 | 3m | — | [build-2.md](build-2.md) |
 | verify | 2026-11-30 | 46m | — | [verify-2.md](verify-2.md) |
-| land | 2026-11-30 | 50m | 10k tok | land.md（還沒寫） |
+| land | 2026-11-30 | 50m | 57k tok | land.md（還沒寫） |
 
 收尾距離：領先 0、落後 0、沒推 4091
 
 ## 攔截
 
-- 共 12 次
+- 共 13 次
 - gate preanswer：4 次
+- guard delete：3 次
 - budget other：2 次
-- guard delete：2 次
 - guard merge：2 次
 - gate handover：1 次
 - stop idle-stage：1 次
