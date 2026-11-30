@@ -2,8 +2,13 @@
 label: away
 title: 交棒判斷｜stop 與 gate 不同
 description: 現在：交棒後使用者說過話，gate 仍當交棒中擋問題，Stop hook 卻當人在、催做下一步。缺什麼：兩處共用的「人在不在」判斷。不補會怎樣：照規則暫停後還被催一次，多一輪空轉。
-state: ready
+state: done
 accept: 63fe298e7c090aa458b2b71d410c25b1c763e9abd2b1106c3dd971cd990265a6
+done:
+  at: 2026-11-30
+  sha: 1b657648a
+  disposition: done
+  session: dcde5e34-2c11-4bb3-b65e-5e4fe4395aa6
 ---
 
 來源：判決 docs/90-agent/judgements/2026-11-30-why-paused-unstable.md（task-20261129T142248，2026-11-30 03:35）。
@@ -25,3 +30,27 @@ accept: 63fe298e7c090aa458b2b71d410c25b1c763e9abd2b1106c3dd971cd990265a6
 - skip: tests/stop-handover-spoke.test.js
 
 驗收改過：2026-11-30 cold read 第 1 輪：補範圍行與漏寫處
+
+## 驗收證據
+
+2026-11-30 實跑輸出（away-18-ran.txt，10 行）：
+
+```text
+✔ handover after the user spoke: an unseen stuck written after spokeAt lets the stop go (99.2547ms)
+✔ handover after the user spoke, no stuck: the handover text, not the idle-stage text (172.8121ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 351.7804
+```
+
+## 完成紀錄
+
+docs/90-agent/records/2026-11.md#r-2026-11-30-dcde5e34-3
+
+- commit 1b657648a
+- commit 3f08ab3e2
