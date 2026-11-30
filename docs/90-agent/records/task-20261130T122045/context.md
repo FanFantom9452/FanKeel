@@ -1,0 +1,4 @@
+- away-16: PermissionRequest hook already landed (0681a232b, a697e6482); missing only eval.js -p real run and Desktop test written into away-stops.md — docs/90-agent/todo/away-16.md:17 @ 0e35fa723 [survey]
+- await-30: stalled detection landed in 067569e55; entry waits only for the user to confirm it — docs/90-agent/todo/await-30.md:15 @ 0e35fa723 [survey]
+- gate-30: mid-stage AskUserQuestion in build sets gateAsked so the stage-end gate counts as asked; deliberately left out of task-20261130T094009; unpushed commits do not touch gateAsked — docs/90-agent/todo/gate-30.md:9 @ 0e35fa723 [survey]
+- stage-agents-20: commit file format (into line then paths) unknown to brain; fix in agents/fankeel-brain.md:33 and scripts/commit.js parseBlock 33-42 — docs/90-agent/todo/stage-agents-20.md:15 @ 0e35fa723 [survey]
