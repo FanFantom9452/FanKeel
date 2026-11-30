@@ -1,14 +1,12 @@
 # 任務卡：補齊工作流缺口：中途提問與 gate、commit 檔格式、brain 卡住確認、交棒拒絕 hook 實測、Workflow 扇出實跑
 
-狀態：停在 land
-停下原因：沒寫原因
-最後一題：Verify→Land→Go to Land (Recommended)
+狀態：已收尾
 
 總耗時：1h15m　拆出任務：無
 
 ## 要求
 
-補齊工作流缺口：中途提問與 gate、commit 檔格式、brain 卡住確認、交棒拒絕 hook 實測、Workflow 扇出實跑
+盤點並補齊工作流驗證的缺口：中途提問與 gate、commit 檔格式、brain 卡住確認、交棒拒絕 hook 實測、Workflow 扇出實跑
 
 ## 做到了沒
 
@@ -25,17 +23,15 @@
 
 ## 還欠
 
-- 你｜R1 沒做，決定要做還是劃掉：hooks/gate.js 的 `emit`（:419）照樣呼叫 `regist…｜[關卡](#/work/ba97e2ca/gate)
-- 你｜R2 沒做，決定要做還是劃掉：在 tests/gate.test.js 加一例：build 中途問一題之後，`…｜[關卡](#/work/ba97e2ca/gate)
-- 你｜R3 沒做，決定要做還是劃掉：scripts/commit.js：先對還沒 trimStart 的 `body…｜[關卡](#/work/ba97e2ca/gate)
-- 你｜R4 沒做，決定要做還是劃掉：agents/fankeel-brain.md:33 那句長句之後，另起一句：「…｜[關卡](#/work/ba97e2ca/gate)
-- 你｜R5 沒做，決定要做還是劃掉：新增 tests/commit-into-nopath.test.js：comm…｜[關卡](#/work/ba97e2ca/gate)
-- 你｜R7 沒做，決定要做還是劃掉：Desktop 實測，Dispatch: user。你在一個 Desktop s…｜[關卡](#/work/ba97e2ca/gate)
-- 你｜R8 沒做，決定要做還是劃掉：把結果用「實測：」開頭，寫進 docs/90-agent/reference/a…｜[關卡](#/work/ba97e2ca/gate)
-- 你｜R9 沒做，決定要做還是劃掉：在 docs/90-agent/reference/subagents.md 列…｜[關卡](#/work/ba97e2ca/gate)
-- 你｜R10 沒做，決定要做還是劃掉：land 時，由 record.js 印出 `todo.js done` 行，主…｜[關卡](#/work/ba97e2ca/gate)
-- agent｜land.md 還沒寫｜gate-30
-- 你｜停在 land：沒寫原因｜[關卡](#/work/ba97e2ca/gate)
+- 你｜R1 沒做，決定要做還是劃掉：hooks/gate.js 的 `emit`（:419）照樣呼叫 `regist…｜gate-30
+- 你｜R2 沒做，決定要做還是劃掉：在 tests/gate.test.js 加一例：build 中途問一題之後，`…｜gate-30
+- 你｜R3 沒做，決定要做還是劃掉：scripts/commit.js：先對還沒 trimStart 的 `body…｜gate-30
+- 你｜R4 沒做，決定要做還是劃掉：agents/fankeel-brain.md:33 那句長句之後，另起一句：「…｜gate-30
+- 你｜R5 沒做，決定要做還是劃掉：新增 tests/commit-into-nopath.test.js：comm…｜gate-30
+- 你｜R7 沒做，決定要做還是劃掉：Desktop 實測，Dispatch: user。你在一個 Desktop s…｜gate-30
+- 你｜R8 沒做，決定要做還是劃掉：把結果用「實測：」開頭，寫進 docs/90-agent/reference/a…｜gate-30
+- 你｜R9 沒做，決定要做還是劃掉：在 docs/90-agent/reference/subagents.md 列…｜gate-30
+- 你｜R10 沒做，決定要做還是劃掉：land 時，由 record.js 印出 `todo.js done` 行，主…｜gate-30
 
 ## 決定
 
@@ -56,7 +52,7 @@
 | design | 2026-11-30 | 5m | 33k tok | [design.md](design.md) |
 | build | 2026-11-30 | 24m | 23k tok | [build.md](build.md) |
 | verify | 2026-11-30 | 16m | 12k tok | [verify.md](verify.md) |
-| land | 2026-11-30 | 24m | 24k tok | land.md（還沒寫） |
+| land | 2026-11-30 | 24m | 76k tok | [land.md](land.md) |
 
 收尾距離：領先 0、落後 0、沒推 22
 
@@ -64,13 +60,13 @@
 
 ## 攔截
 
-- 共 11 次
+- 共 13 次
 - guard other：4 次
-- gate preanswer：2 次
+- gate preanswer：3 次
+- guard delete：2 次
 - budget other：1 次
 - gate gate19-format：1 次
 - guard controlled-stage：1 次
-- guard delete：1 次
 - guard merge：1 次
 
 ## Commit
