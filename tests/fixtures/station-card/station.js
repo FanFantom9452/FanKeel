@@ -18,6 +18,9 @@ const IDLE_MIN = require('../idle-arg.js').idleMinutes(process.argv);
 const ID = 'ca4d0000-0000-4000-8000-000000000001';
 // lib/gatepage.js taskRecordOf reads <records>/task-<recordStamp(started)>.
 const STARTED = '2026-10-30T09:00:00.000Z';
+// Two more sessions, for render.json work-card `states`: EMPTY's card.md lists no promises and nothing owed, ERROR's card.md cannot be read.
+const EMPTY = 'ca4d0000-0000-4000-8000-000000000002';
+const ERROR = 'ca4d0000-0000-4000-8000-000000000003';
 
 function seed(base) {
     const cfg = path.join(base, 'cfg');
@@ -43,6 +46,15 @@ function seed(base) {
     fs.mkdirSync(handoff.dirFor(root, data), { recursive: true });
     fs.writeFileSync(handoff.pendingPath(root, data, 'verify'), JSON.stringify({ questions, until: Date.now() + 24 * 3600e3, at: gateAt }) + '\n');
     registry.writeSession(root, ID, Object.assign(data, { gateAt }));
+    for (const [id, started, task, bad] of [[EMPTY, '2026-10-30T09:10:00.000Z', '畫面驗證用：沒有承諾', false], [ERROR, '2026-10-30T09:20:00.000Z', '畫面驗證用：卡讀不到', true]]) {
+        const d = Object.assign({}, data, { task, started });
+        delete d.gateAt;
+        const r = path.join(root, 'docs', '90-agent', 'records', 'task-' + started.replace(/[-:]/g, '').slice(0, 15));
+        fs.mkdirSync(path.join(r, ...(bad ? ['card.md'] : [])), { recursive: true });
+        fs.writeFileSync(path.join(r, 'verify.md'), '# VERIFY 報告\n');
+        if (!bad) fs.copyFileSync(path.join(__dirname, 'card-empty.md'), path.join(r, 'card.md'));
+        registry.writeSession(root, id, d);
+    }
     // A live claude process for the session, as tests/fixtures/focus-station.js writes them.
     fs.writeFileSync(path.join(cfg, 'sessions', process.pid + '.json'), JSON.stringify({ pid: process.pid, sessionId: ID, cwd: root, entrypoint: 'cli', status: 'busy', startedAt: Date.now() - 10 * 60e3 }));
     return { cfg, root };

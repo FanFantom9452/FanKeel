@@ -468,6 +468,31 @@ describe('Work clear controls and old tabs', () => {
     expect(ruleOf(css)('.wk-split:focus-visible')).toMatch(/outline:\s*2px solid var\(--primary\)/);
   });
 
+  it('the stage and need span beside each left row carries its full text as a title', () => {
+    for (const q of ['', 'left=todo&todo=station-9']) {
+      const { container, unmount } = render(<Work {...props({ id: 'aaaa1111', q })} />);
+      const tones = [...container.querySelectorAll('.wk-list a > .wk-tone')];
+      expect(tones.length).toBeGreaterThan(0);
+      for (const t of tones) expect(t.getAttribute('title'), t.textContent ?? '').toBe(t.textContent);
+      unmount();
+    }
+  });
+
+  it('opening another tab scrolls the pane back to the top', () => {
+    const scrollTo = vi.fn();
+    const proto = HTMLElement.prototype as unknown as { scrollTo?: unknown };
+    const had = proto.scrollTo;
+    proto.scrollTo = scrollTo;
+    try {
+      const { rerender } = render(<Work {...props({ id: 'aaaa1111' })} />);
+      scrollTo.mockClear();
+      rerender(<Work {...props({ id: 'aaaa1111', tab: 'gate' })} />);
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    } finally {
+      proto.scrollTo = had;
+    }
+  });
+
   it('every ellipsised span in the left column carries its full text as a title', () => {
     for (const q of ['', 'left=todo&todo=station-9']) {
       const { container, unmount } = render(<Work {...props({ id: 'aaaa1111', q })} />);

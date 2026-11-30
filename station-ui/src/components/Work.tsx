@@ -236,14 +236,14 @@ function Left({ p, all, sel }: { p: PageProps; all: Sess[]; sel: Sess | null }) 
       {todo ? (
         <ul data-block="work-todo" className="wk-list">{todos.map((x, i) => {
           const t = todoTone(x, p.now);
-          return <li key={x.id ?? i} data-need={t.tone || undefined}><a href={withQuery(here, q, { todo: x.id })}><span dir="auto" title={plain(x.title)}>{plain(x.title)}</span><span className="wk-tone">{t.text}</span></a></li>;
+          return <li key={x.id ?? i} data-need={t.tone || undefined}><a href={withQuery(here, q, { todo: x.id })}><span dir="auto" title={plain(x.title)}>{plain(x.title)}</span><span className="wk-tone" title={t.text}>{t.text}</span></a></li>;
         })}</ul>
       ) : (
         <ul ref={list} data-block="work-list" className="wk-list">{all.map((s) => {
           const label = s.task || s.id.slice(0, 8);
           return (
           <li key={s.id} data-row={s.id} data-need={needOf(s)} aria-current={s.id === sel?.id || undefined}><a href={withQuery(hrefOf('work', s.id), q, { path: null, todo: null })}>
-            <span dir="auto" title={label}>{label}</span><span className="wk-tone">{s.stage ?? ''} · {NEED_WORD[needOf(s)]}</span></a></li>);
+            <span dir="auto" title={label}>{label}</span><span className="wk-tone" title={(s.stage ?? '') + ' · ' + NEED_WORD[needOf(s)]}>{s.stage ?? ''} · {NEED_WORD[needOf(s)]}</span></a></li>);
         })}</ul>
       )}
     </>
@@ -511,6 +511,9 @@ export function Work(p: PageProps) {
   const q = p.route.query;
   const [peek, setPeek] = useState(false);
   useEffect(() => setPeek(false), [tab]);
+  // 換分頁時內容從頭開始：從任務卡下方點「還欠」進 Gate 分頁，不能帶著任務卡捲下去的位置，把問題標題壓到分頁列底下。
+  const pane = useRef<HTMLDivElement>(null);
+  useEffect(() => { pane.current?.scrollTo?.(0, 0); }, [tab, sel?.id]);
   // Gate 與派工分頁要寬：抽屜自己收起，不寫回位置（synthesis.html ⑦⑨）。
   const tucked = (tab === 'gate' || tab === 'dispatch') && !peek;
   const slots: Record<Side, ReactNode[]> = { left: [], right: [], bottom: [] };
@@ -558,7 +561,7 @@ export function Work(p: PageProps) {
               {(tucked || drawer.side === 'hidden') && <button type="button" className="wk-ib" aria-label="打開改的檔面板" title="打開改的檔面板" onClick={openFiles}><PanelRight aria-hidden="true" /></button>}
             </nav>
           )}
-          <div className="wk-pane">{body}</div>
+          <div className="wk-pane" ref={pane}>{body}</div>
         </main>
         {slots.bottom.length > 0 && <div className="wk-slot" data-slot="bottom">{slots.bottom}</div>}
       </div>
