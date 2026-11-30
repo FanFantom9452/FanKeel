@@ -846,6 +846,23 @@ test('a gate the hook refuses leaves no gateAt and no gateAsked, so the station 
   assert.equal(readEntry(root, MINE).gateAsked, undefined, 'a refused invalid gate stamped gateAsked');
 });
 
+test('a build mid-stage question stamps gateAt but not gateAsked; the stage-end gate stamps gateAsked', () => {
+  const root = tmp('fankeel-gate-');
+  seed(root, MINE, { stage: 'build', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
+  agentsOn(root);
+  const buildGate = [{ question: 'Build -> Verify | fankeel : t，build 的結論可以進 verify 嗎？', header: '→Verify', multiSelect: false, options: [{ label: 'Go to Verify', description: 'a' }, { label: 'Stay in Build', description: 'b' }, { label: '暫停', description: 'c' }] }];
+  const file = path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'build.md');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const TICKS = '`'.repeat(3);
+  fs.writeFileSync(file, '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: buildGate, next: 'n' }) + '\n' + TICKS + '\n');
+  const own = { questions: [{ header: '選哪個', question: '用 A 還是 B？', options: [{ label: 'A', description: 'a' }, { label: 'B', description: 'b' }] }] };
+  run(GATE, root, { tool_input: own });
+  assert.equal(Number.isFinite(readEntry(root, MINE).gateAt), true, 'the mid-stage question stamped gateAt');
+  assert.equal(readEntry(root, MINE).gateAsked, undefined, 'a mid-stage question stamped gateAsked');
+  run(GATE, root, { tool_input: askOf(buildGate) });
+  assert.equal(readEntry(root, MINE).gateAsked.stage, 'build');
+});
+
 test('a botched copy of the gate is replaced by the file\'s questions and stamps gateAt', () => {
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });

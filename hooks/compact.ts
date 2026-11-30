@@ -146,16 +146,34 @@ export async function thresholdWith(io: ThresholdIo, found: { entry: Entry; root
   return MAIN_AT
 }
 
+// compact-overdue: Desktop keeps no debug log a user can find, and a session
+// sat at 511k with nothing saying whether this module ever tried. Each line
+// goes to the debug log and to .fankeel/build/compact/<session>.log under the
+// registry root, the last LOG_KEEP lines kept; a write that fails is dropped.
+export const LOG_KEEP = 40
+
+async function note($: EngineInterface, file: string | null, text: string): Promise<void> {
+  $.ui.log(text, { to: 'debug' })
+  if (!file) return
+  try {
+    const old = (await $.fs.exists(file)) ? String(await $.fs.read(file)) : ''
+    const lines = (old + new Date().toISOString() + ' ' + text + '\n').split('\n').filter(Boolean)
+    await $.fs.write(file, lines.slice(-LOG_KEEP).join('\n') + '\n')
+  } catch {
+    // the debug line above is already out
+  }
+}
+
 // Not awaited by the hook: compact rejects while a turn runs, and the turn may
 // still count as running until this hook returns. Three tries, a second apart; tests/compact.test.js pins the three.
-async function compactWithRetry($: EngineInterface, instructions: string): Promise<boolean> {
+async function compactWithRetry($: EngineInterface, instructions: string, log: string | null): Promise<boolean> {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const res = await $.session.compact({ instructions })
-      $.ui.log(`fankeel compact: attempt ${attempt} ${res && res.skip ? 'skipped by a hook' : 'done'}`, { to: 'debug' })
+      await note($, log, `fankeel compact: attempt ${attempt} ${res && res.skip ? 'skipped by a hook' : 'done'}`)
       return true
     } catch (err) {
-      $.ui.log(`fankeel compact: attempt ${attempt} rejected: ${String(err)}`, { to: 'debug' })
+      await note($, log, `fankeel compact: attempt ${attempt} rejected: ${String(err)}`)
       await $.clock.sleep(1000)
     }
   }
@@ -192,8 +210,9 @@ export const register: Register = (on) => {
       if (typeof context.tokens !== 'number' || (context.tokens < at && !away)) return out
       const entry = found.entry
       pending = true
-      $.ui.log(away ? `fankeel compact: user is away, ${context.tokens} tokens, compacting` : `fankeel compact: ${context.tokens} tokens >= ${at}, compacting`, { to: 'debug' })
-      void compactWithRetry($, instructionsFor(id, entry, $.plugin.root)).then((ok) => {
+      const log = `${found.root}/.fankeel/build/compact/${id}.log`
+      await note($, log, away ? `fankeel compact: user is away, ${context.tokens} tokens, compacting` : `fankeel compact: ${context.tokens} tokens >= ${at}, compacting`)
+      void compactWithRetry($, instructionsFor(id, entry, $.plugin.root), log).then((ok) => {
         // A failed compaction leaves awayDone alone: the next turn.complete retries this awayAt.
         if (ok && away) awayDone = awayAt
       }).finally(() => {

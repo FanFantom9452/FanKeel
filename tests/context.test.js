@@ -220,6 +220,28 @@ test('a tier the profile set stands in for the window; off and no tier do not', 
   }
 });
 
+// compact-overdue: a Desktop session (2026-11-30, other machine) grew to 511k
+// with compact.at 350000 and autoCompactEnabled false; hooks/compact.ts never
+// acted, and every context: line said only "nothing dropped yet". Past the tier
+// by OVERDUE, the line says nothing compacted at it and to run /compact.
+test('a session well past its compact.at is told nothing compacted it', () => {
+  const at = '350000';
+  const over = 350000 + ctx.OVERDUE;
+  assert.equal(ctx.contextLine({ dropped: 0, used: over - 1 }, null, {}, at), null);
+  const line = ctx.contextLine({ dropped: 0, used: over }, null, {}, at);
+  assert.match(line, /400k in play, nothing dropped yet/);
+  assert.match(line, /compact\.at is 350k and nothing compacted there: run \/compact now\.$/);
+  // under BUSY too, where the line used to say nothing at all
+  assert.match(ctx.contextLine({ dropped: 0, used: 600000 + ctx.OVERDUE }, null, {}, '450000'), /compact\.at is 450k and nothing compacted there/);
+  // after a compaction, in play counts again from the last one
+  assert.match(ctx.contextLine({ dropped: 326893, used: over }, 'abc', {}, at), /327k tokens dropped.*compact\.at is 350k and nothing compacted there/);
+  assert.doesNotMatch(ctx.contextLine({ dropped: 326893, used: 300000 }, 'abc', {}, at), /nothing compacted there/);
+  // no tier, off, or the built-in one: compact.ts is not what anyone chose
+  for (const none of ['off', undefined, null]) {
+    assert.doesNotMatch(ctx.contextLine({ dropped: 0, used: 900000 }, null, {}, none) || '', /nothing compacted there/, String(none));
+  }
+});
+
 test('both blocks pass the tier a profile file set, never the built-in one', () => {
   const { render, renderResume } = require('../lib/render.js');
   const now = Date.now();

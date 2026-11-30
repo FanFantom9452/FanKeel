@@ -265,6 +265,49 @@ test('a compaction rejected every time is tried three times, each one logged', a
     assert.deepEqual(logs.filter((l) => / rejected: /.test(l)).map((l) => l.match(/attempt (\d+)/)[1]), ['1', '2', '3']);
 });
 
+// compact-overdue: Desktop keeps no debug log a user can find, so a session
+// that sat at 511k left no trace of whether this module ever tried. Every line
+// it logs also lands in .fankeel/build/compact/<session>.log under the registry root.
+test('every compaction line is also written to the session\'s compact log', async () => {
+    const { $ } = fake({ tokens: MAIN_AT, files: entryAt('F:/proj', live) });
+    const written = {};
+    const realExists = $.fs.exists;
+    const realRead = $.fs.read;
+    $.fs.exists = async (p) => p in written || realExists(p);
+    $.fs.read = async (p) => (p in written ? written[p] : realRead(p));
+    $.fs.write = async (p, text) => { written[p] = text; };
+    $.session.compact = async () => { throw new Error('a turn is running'); };
+    await fire(handlerOf(await load()), $);
+    const log = written['F:/proj/.fankeel/build/compact/' + ID + '.log'];
+    assert.ok(log, Object.keys(written).join(', '));
+    const lines = log.trim().split('\n');
+    assert.match(lines[0], /^\d{4}-\d\d-\d\dT.* fankeel compact: 350000 tokens >= 350000, compacting$/);
+    assert.deepEqual(lines.slice(1).map((l) => l.replace(/^\S+ /, '')), [1, 2, 3].map((n) => `fankeel compact: attempt ${n} rejected: Error: a turn is running`));
+});
+
+test('the compact log keeps its last lines and a write that fails changes nothing', async () => {
+    const { $, calls } = fake({ tokens: MAIN_AT, files: entryAt('F:/proj', live) });
+    const file = 'F:/proj/.fankeel/build/compact/' + ID + '.log';
+    const old = Array.from({ length: 60 }, (_, i) => `2026-01-01T00:00:00.000Z old ${i}`).join('\n') + '\n';
+    const store = { [file]: old };
+    const realExists = $.fs.exists;
+    $.fs.exists = async (p) => p in store || realExists(p);
+    const realRead = $.fs.read;
+    $.fs.read = async (p) => (p in store ? store[p] : realRead(p));
+    $.fs.write = async (p, text) => { store[p] = text; };
+    await fire(handlerOf(await load()), $);
+    const lines = store[file].trim().split('\n');
+    assert.equal(lines.length, 40);
+    assert.match(lines[lines.length - 1], /attempt 1 done$/);
+    assert.ok(!lines.some((l) => / old [0-9]$/.test(l)));
+    // a throwing write: the compaction still runs
+    const second = fake({ tokens: MAIN_AT, files: entryAt('F:/proj', live) });
+    second.$.fs.write = async () => { throw new Error('EACCES'); };
+    await fire(handlerOf(await load()), second.$);
+    assert.equal(second.calls.length, 1);
+    assert.equal(calls.length, 1);
+});
+
 test('a second turn while one compaction is pending starts no other', async () => {
     const { $, calls } = fake({ tokens: MAIN_AT, files: entryAt('F:/proj', live) });
     $.session.compact = (input) => { calls.push(input); return new Promise(() => {}); };

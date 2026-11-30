@@ -424,6 +424,7 @@ whose row has three or more runs the same command and puts
 `workflow: <path>` in its group report, `workflowOf` in `lib/handoff.js`
 reads it, and `scripts/await.js` tells the controller to open it and message
 the result back, keeping the brain's in-flight mark meanwhile.
+On 2026-11-30 a verify report (`.fankeel/build/task-20261129T142248/verify.md`, lines 22 and 29) came back carrying both a render review result and an adversary result; that shows the verify fan-out returned both, and it does not by itself show a Workflow script run.
 
 The two thresholds meet in `build`, which is the only stage that has groups at
 all: a group of implementers whose output feeds a reviewer each is the shape
