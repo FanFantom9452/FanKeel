@@ -2,7 +2,7 @@ import type { Register, EngineInterface, UiPressArgument, RenderElement } from '
 // @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { parentOf, isActive, SESSION_ID, thresholdWith } from './compact.ts'
 // @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
-import { statusRows, ledgerDoneIds, planTasks, awaySince, picksFrom, since as stageSince } from './pane-status.ts'
+import { statusRows, ledgerDoneIds, ledgerTimes, planTasks, awaySince, picksFrom, since as stageSince } from './pane-status.ts'
 import type { Entry, Other, PlanInfo, PlanTask, Seg as StatusSeg, Row as StatusRow, StatusInput, Fold, TodoEntry, TodoPick, Tab } from './pane-status.ts'
 // @ts-ignore TS5097: the engine loads a .ts import; the validator's compiler options have no allowImportingTsExtensions (2.1.332)
 import { limitOf } from './pane-bar.ts'
@@ -350,7 +350,8 @@ export async function planOf($: EngineInterface, root: string, entry: Entry, cac
     if (typeof claim !== 'string' || !claim.endsWith('.md')) continue
     const name = claim.slice(Math.max(claim.lastIndexOf('/'), claim.lastIndexOf('\\')) + 1, -3)
     const file = `${root}/.fankeel/build/${name}/progress.md`
-    const own = (await $.fs.exists(file)) ? ledgerDoneIds(String(await $.fs.read(file)), claim) : null
+    const text = (await $.fs.exists(file)) ? String(await $.fs.read(file)) : null
+    const own = text === null ? null : ledgerDoneIds(text, claim)
     const planFile = `${root}/${claim}`
     if (own === null && !(planName(name) && (await $.fs.exists(planFile)))) continue
     let tasks: PlanTask[] = []
@@ -366,7 +367,11 @@ export async function planOf($: EngineInterface, root: string, entry: Entry, cac
     } catch (err) {
       logOnce($, logged, 'plan', `fankeel pane: plan file unreadable, ${String(err)}`)
     }
-    if (tasks.length > 0) return { name, done: own ?? [], tasks }
+    if (tasks.length > 0) {
+      // Each task's start and end from the same ledger, attached only where it holds any.
+      const times = text === null ? null : ledgerTimes(text, claim)
+      return times && Object.keys(times).length ? { name, done: own ?? [], tasks, times } : { name, done: own ?? [], tasks }
+    }
     // A plan with a ledger of its own decides, as before: no tasks read is no plan.
     if (own !== null) return null
   }

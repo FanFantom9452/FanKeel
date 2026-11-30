@@ -43,3 +43,5 @@ accept: d244231d3b54ff50dbf9200c813387469a38f80ab3a2739f06368e27dc33a0a2
 - touch: lib/designtraits.js
 
 驗收改過：2026-11-29 改成三段驗收
+
+2026-11-30 試跑做完：5 份 design.md 的 scenes 填對數與設計重來次數見 docs/90-agent/reports/design-scene-trial.md；照翻盤條件走「退回只擴充現有模組」，等使用者確認（task-20261129T142248）。

@@ -1,4 +1,5 @@
 // station-ui/src/v3/pm/report-table.test.tsx — 看這站的全文（station-ui-32）：報告的 markdown 表格畫成 table、不放進 pre；圍欄留在 pre；結尾的 json gate 圍欄不畫。
+import detailSource from './Detail.tsx?raw';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApi } from '../api';
@@ -59,5 +60,16 @@ describe('看這站的全文', () => {
     const d = await openReport({ text: null, tooBig: true });
     await waitFor(() => expect(d.querySelector('[role="status"]')?.textContent).toBe('報告超過 2 MB，這裡不顯示'));
     expect(d.querySelector('.pm-md')).toBeNull();
+  });
+});
+
+// station-ui-31 已刪 v3/task/GatePage.tsx 與它的 gp3- 規則：PM 詳情的全文 renderer 必須不經過它們。
+describe('the report renderer does not live in GatePage', () => {
+  it('Detail.tsx imports reportBlocks from @/lib/mreport and nothing from GatePage or gate.css', () => {
+    const imports = detailSource
+      .split('\n')
+      .filter((l) => l.startsWith('import '));
+    expect(imports.some((l) => /reportBlocks/.test(l) && /'@\/lib\/mreport'/.test(l))).toBe(true);
+    expect(imports.filter((l) => /GatePage|gate\.css/.test(l))).toEqual([]);
   });
 });

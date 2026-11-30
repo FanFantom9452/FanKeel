@@ -8,7 +8,7 @@ accept: 15063dfbc6bd8d4e11c12c197ee942dab189665cdf532561334504b163dbebd5
 
 來源：/fankeel-ask, docs/90-agent/judgements/2026-11-29-neighbour-task-slow.md, scripts/land.js:255-264
 
-`docs/90-agent/judgements/2026-11-29-neighbour-task-slow.md` 的根因：plan 把 TODO commit 在分支上，又把主 checkout 未追蹤的 inject-8、9、10 搬進分支；foundRefusal 只讀主 checkout，session 只好把分支的 TODO 複製過去（`queued.sh:140` 自承「為 foundRefusal 複製」，audit 換 land 時又複製了 todo-12、todo-13）；`land.js merge` 先跑 11.8 分全套測試才在 git merge 撞到這些未追蹤副本；交棒中刪檔一律 deny（`docs/90-agent/reference/enforcement.md:110`，例外只有 land 的 merge 和任務自己的 `land.js clean`）；卡住項目附的刪除指令漏了第 8 份 upstream-1，使用者刪完重跑又被擋 28 分，雖然 `build.md:31`（04:00）早已把 upstream-1 列在要刪的清單。卡住這塊和 11-16 那次同一家（交棒擋住 land 收尾），它的修法「人回到 land 開口就結束交棒」這次幫不上，因為人不在。和 11-20 那次半同型：一樣是「重工加沒人在場時卡住」，但這次重工不是最大塊，卡住的原因也不是權限詢問。
+`docs/90-agent/judgements/2026-11-29-neighbour-task-slow.md` 的根因：plan 把 TODO commit 在分支上，又把主 checkout 未追蹤的 inject-8、9、10 搬進分支；foundRefusal 只讀主 checkout，session 只好把分支的 TODO 複製過去（`queued.sh:140` 自承「為 foundRefusal 複製」，audit 換 land 時又複製了 todo-12、todo-13）；`land.js merge` 先跑 11.8 分全套測試才在 git merge 撞到這些未追蹤副本；交棒中刪檔一律 deny（`docs/90-agent/reference/enforcement.md:119`，例外只有 land 的 merge 和任務自己的 `land.js clean`）；卡住項目附的刪除指令漏了第 8 份 upstream-1，使用者刪完重跑又被擋 28 分，雖然 `build.md:31`（04:00）早已把 upstream-1 列在要刪的清單。卡住這塊和 11-16 那次同一家（交棒擋住 land 收尾），它的修法「人回到 land 開口就結束交棒」這次幫不上，因為人不在。和 11-20 那次半同型：一樣是「重工加沒人在場時卡住」，但這次重工不是最大塊，卡住的原因也不是權限詢問。
 
 估計：這次可省約 142 分，約全程 23%；只在使用者不在時才省這麼多，人在場時約省幾分鐘。`land.js merge` 本來就是交棒的例外，不需要新權限；但「自動移開主 checkout 的未追蹤檔」是政策決定，所以本條是 decision，動工前先問使用者。
 

@@ -1,4 +1,3 @@
-// station-ui/src/v3/task/index.ts — 任務組（G）的頁：main.tsx import './task' 時註冊 task 與 gate；GateAnswer 給首頁（F 組）用。
+// station-ui/src/v3/task/index.ts — 任務組（G）的頁：main.tsx import './task' 時註冊 task；#/gate/<id> 由 PM 外框接（route.ts pmOf），舊關卡頁已刪（station-ui-31）。
 import './TaskPage';
-import './GatePage';
 export { GateAnswer } from './GateAnswer';

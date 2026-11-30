@@ -2,7 +2,7 @@
 // 改的檔抽屜（預設在右，面板選單可移）。路由 #/work/<id>/<tab>?path=<檔>&left=todo&todo=<id>。分頁從 lib/worktabs.ts 來：
 // gate、派工、經過、對話由 F2 在 Session.tsx 頂層註冊（下面的副作用 import 載入它；還沒註冊時就沒有那幾個分頁），diff 在這裡註冊、排第一。
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as RKeyboardEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
+import type { CSSProperties, KeyboardEvent as RKeyboardEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
 import { ChevronDown, ChevronUp, Copy, FileDiff, FolderOpen, ListTodo, PanelRight, Trash2, X } from 'lucide-react';
 import { clockText, costByStage, detailOf, detailUrl, dollars, stageAt, took, type Detail } from '@/lib/detail';
 import { getText, postForm, type Got } from '@/lib/fetch';
@@ -236,12 +236,15 @@ function Left({ p, all, sel }: { p: PageProps; all: Sess[]; sel: Sess | null }) 
       {todo ? (
         <ul data-block="work-todo" className="wk-list">{todos.map((x, i) => {
           const t = todoTone(x, p.now);
-          return <li key={x.id ?? i} data-need={t.tone || undefined}><a href={withQuery(here, q, { todo: x.id })}><span dir="auto">{plain(x.title)}</span><span className="wk-tone">{t.text}</span></a></li>;
+          return <li key={x.id ?? i} data-need={t.tone || undefined}><a href={withQuery(here, q, { todo: x.id })}><span dir="auto" title={plain(x.title)}>{plain(x.title)}</span><span className="wk-tone" title={t.text}>{t.text}</span></a></li>;
         })}</ul>
       ) : (
-        <ul ref={list} data-block="work-list" className="wk-list">{all.map((s) => (
+        <ul ref={list} data-block="work-list" className="wk-list">{all.map((s) => {
+          const label = s.task || s.id.slice(0, 8);
+          return (
           <li key={s.id} data-row={s.id} data-need={needOf(s)} aria-current={s.id === sel?.id || undefined}><a href={withQuery(hrefOf('work', s.id), q, { path: null, todo: null })}>
-            <span dir="auto">{s.task ?? s.id.slice(0, 8)}</span><span className="wk-tone">{s.stage ?? ''} · {NEED_WORD[needOf(s)]}</span></a></li>))}</ul>
+            <span dir="auto" title={label}>{label}</span><span className="wk-tone" title={(s.stage ?? '') + ' · ' + NEED_WORD[needOf(s)]}>{s.stage ?? ''} · {NEED_WORD[needOf(s)]}</span></a></li>);
+        })}</ul>
       )}
     </>
   );
@@ -250,6 +253,7 @@ function Left({ p, all, sel }: { p: PageProps; all: Sess[]; sel: Sess | null }) 
 function Changes({ s, p, files }: { s: Sess; p: PageProps; files: Files }) {
   const cur = p.route.query.get('path');
   return (
+    // d-changes is the dock panel beside the card, not a card row, so the card mockup does not draw it; design.md Q6 asks "動了哪些 commit 和檔案" and this is where the file list lives.
     <div data-block="d-changes" className="wk-changes">
       <header className="wk-ph">
         <span className="wk-ph-t">改的檔 <span className="num">{countOf(files)}</span></span>
@@ -306,7 +310,127 @@ registerWorkTab({ key: 'diff', icon: FileDiff, label: 'diff', render: (s, p) => 
 function Bar({ pct, label, fact }: { pct: number | null; label: string; fact: string }) {
   return <span className="wk-mini" data-fact={fact}>{label} <span className="wk-mini-bar"><span style={{ width: (pct ?? 0) + '%' }} /></span> <span className="num">{pct === null ? '—' : pct + '%'}</span></span>;
 }
-function TaskCard({ s, p, all, files, openFiles }: { s: Sess; p: PageProps; all: Sess[]; files: Files; openFiles(): void }) {
+// 任務卡（handoff-sweep R15，docs/90-agent/records/task-20261129T142248/mockup.html 方向 A）：狀態 → 要求 → 做到了沒 → 還欠，繞圈與花費摺起來。
+// 資料是 session 列的 taskRecord.card（lib/gatepage.js parseCardMd）；舊卡沒有的節是 null，畫成一句說明，不壞。
+type CardStatusMd = { kind: 'landed' | 'stopped' | 'unrecorded'; stage: string | null; why: string | null; last: { head: string; picked: string } | null };
+type CardPromise = { r: string; state: 'run' | 'commit' | 'none' | 'cut'; text: string; evidence: string };
+type CardOwe = { who: 'you' | 'agent'; text: string; link: string | null };
+type CardMd = { ask: string; commits: { sha: string; subject: string }[]; files: string[];
+  status?: CardStatusMd | null; promises?: CardPromise[] | null; owed?: CardOwe[] | null; redo?: { n: number; by: 'stays' | 'moves' } | null };
+type Rec = { dir: string; files: string[]; error: string | null; card: CardMd | null };
+type CardSess = Sess & { taskRecord?: Rec | null };
+const STATE_WORD: Record<CardPromise['state'], string> = { run: '有實跑', commit: '只有 commit', none: '沒做', cut: '劃掉' };
+const STATE_ORDER = ['run', 'commit', 'none', 'cut'] as const;
+const SHA = /^[0-9a-f]{7,40}$/;
+
+/** 卡上提到的檔：只有檔名的接在這個任務的 records 目錄後面，開檔案頁。 */
+export function fileHref(s: Sess, dir: string | null, p: string): string {
+  const full = p.includes('/') || !dir ? p : dir + '/' + p;
+  return withQuery(hrefOf('files'), new URLSearchParams(), { project: s.pkey ?? null, path: full });
+}
+/** 還欠一列的連結，只認 index 共用介面的四種：TODO id 開左欄那一條，gate／…關卡在這個 session 正等著回答時開 Gate 分頁（沒有開著的關卡，Gate 分頁是空的，所以不給連結），[字](#/…) 照它，repo 相對路徑開檔案頁；無與其他都是 null。 */
+export function oweTarget(link: string | null, s: Sess): { href: string; to: string; title: string } | null {
+  if (!link || link === '無') return null;
+  const md = /^\[([^\]]*)\]\((#\/[^)]*)\)$/.exec(link);
+  if (md) return { href: md[2], to: md[1] || '打開', title: md[2] };
+  if (/^[a-z][\w-]*-\d+$/i.test(link)) return { href: withQuery(hrefOf('work', s.id), new URLSearchParams(), { todo: link }), to: 'TODO 條目', title: '在工作頁左欄打開這一條 TODO' };
+  if (/^gate$/i.test(link) || /關卡$/.test(link)) return needOf(s) !== 'wait' ? null : { href: hrefOf('work', s.id, 'gate'), to: (s.stage ? s.stage + ' ' : '') + '關卡', title: '打開這個 session 的 Gate 分頁' };
+  if (/^\[.*\]\(.*\)$/.test(link) || /\s/.test(link)) return null;
+  return { href: fileHref(s, null, link), to: base(link), title: link };
+}
+/** 狀態列的一句：先講還欠幾件、幾件等你，再講承諾有幾項還沒做到（不重複做到了沒的計數）。 */
+export function tallyLine(promises: CardPromise[] | null, owed: CardOwe[] | null): string {
+  const o = owed ?? [], you = o.filter((x) => x.who === 'you').length;
+  const head = o.length ? '還欠 ' + o.length + ' 件，' + you + ' 件等你' : '沒有還欠';
+  if (!promises) return head + '。';
+  if (!promises.length) return head + '；這個任務沒有列出承諾。';
+  const short = promises.filter((x) => x.state === 'commit' || x.state === 'none').length;
+  return head + '；' + promises.length + ' 項承諾裡' + (short ? ' ' + short + ' 項還沒做到。' : '每項都做到或劃掉了。');
+}
+const Who = ({ w }: { w: CardOwe['who'] }) => <span className="ca-who" data-who={w}>{w === 'you' ? '你' : 'agent'}</span>;
+
+function CardStatus({ s, rec, need, wait }: { s: Sess; rec: Rec | null; need: string; wait: ReactNode }) {
+  const c = rec?.card ?? null, st = c?.status ?? null;
+  if (!rec || !c || !st) {
+    const why = rec?.error ? '讀不到這個任務的紀錄：' + rec.error : c ? '這張卡是舊格式，沒有狀態行。' : '這個任務還沒有寫卡；任務停下（task.js down）時寫。';
+    return <section className="ca-status" data-block="card-status" aria-label="狀態"><div className="ca-status-main">{wait}<p className="ca-meta">{why}</p></div></section>;
+  }
+  const title = st.kind === 'stopped' ? '停在 ' + (st.stage ?? '—') : st.kind === 'landed' ? '已收尾' : '收尾沒記錄';
+  return (
+    <section className="ca-status" data-block="card-status" data-state={st.kind} aria-label={'狀態：' + title}>
+      <div className="ca-status-main">
+        <h3 className="ca-status-h">{title}</h3>
+        {st.kind !== 'landed' && <p className="ca-why" dir="auto">{st.why ?? '沒寫原因'}</p>}
+        <p className="ca-tally">{tallyLine(c.promises ?? null, c.owed ?? null)}</p>
+        <p className="ca-meta">{st.last && <>最後一題：{st.last.head} → <span dir="auto">{st.last.picked}</span> · </>}
+          {rec.files.includes('land.md') ? <a className="sd-link" href={fileHref(s, rec.dir, 'land.md')}>land.md</a> : rec.dir.split('/').pop()}</p>
+      </div>
+      {need === 'wait' ? wait
+        : st.kind === 'stopped' ? <Button size="sm" asChild><a href={hrefOf('work', s.id, 'gate')} data-action="open-gate">回 {st.stage} 關卡</a></Button>
+        : st.kind === 'unrecorded' ? <Button variant="outline" size="sm" asChild><a href={hrefOf('work', s.id, 'trail')}>看經過分頁</a></Button> : null}
+    </section>
+  );
+}
+
+function PromiseRow({ x, s, dir, owed }: { x: CardPromise; s: Sess; dir: string | null; owed: CardOwe[] }) {
+  const cut = x.state === 'cut';
+  const mine = owed.filter((o) => new RegExp('(^|[^\\w])' + x.r + '(?!\\d)').test(o.text));
+  const parts = x.evidence.split(/、\s*/).filter(Boolean);
+  const ev = parts.map((e, i) => <span key={i}>{i > 0 && '、'}{SHA.test(e) ? <code className="sd-code">{e}</code>
+    : /[/.]/.test(e) && !/\s/.test(e) ? <a className="sd-link" href={fileHref(s, dir, e)}>{base(e)}</a> : <span dir="auto">{e}</span>}</span>);
+  return (
+    <li className={cut ? 'ca-cut' : undefined}><details>
+      <summary data-action="open-evidence"><span className="ca-st" data-s={x.state}>{STATE_WORD[x.state]}</span><span className="ca-r">{x.r}</span>
+        <span className="ca-t" dir="auto">{x.text}</span><span className="ca-ev" title={x.evidence}>{SHA.test(x.evidence) ? <code className="sd-code">{x.evidence}</code> : base(x.evidence)}</span></summary>
+      <dl className="ca-more">
+        <dt>{cut ? '原因' : '證據'}</dt><dd>{cut ? <span dir="auto">{x.evidence}</span> : ev}</dd>
+        {!cut && <><dt>還欠</dt><dd>{mine.length ? mine.map((o, i) => <span key={i}><Who w={o.who} /> {o.text} </span>) : <span className="sd-muted">沒有</span>}</dd></>}
+      </dl>
+    </details></li>
+  );
+}
+
+function Promises({ list, owed, s, dir }: { list: CardPromise[] | null; owed: CardOwe[] | null; s: Sess; dir: string | null }) {
+  const solo = 'ca-box' + (owed === null || !list || !list.length ? ' ca-box-solo' : '');
+  if (!list || !list.length) {
+    return (
+      <section className={solo} data-block="card-promises" data-state="empty" aria-label="做到了沒">
+        <header className="ca-box-h"><h3>做到了沒</h3></header>
+        <div className="ca-empty">{list ? <><p><b>這個任務沒有列出承諾</b></p><p className="sd-muted">design.md 沒有 R 編號的承諾，卡上沒有項目可逐列對；要確認做完沒，對照上面的要求和「花費與改動」裡的 commit。</p></>
+          : <p className="sd-muted">這張卡是舊格式，沒有「做到了沒」一節；任務再停下一次（task.js down）會重寫這張卡。</p>}</div>
+      </section>
+    );
+  }
+  const n = { run: 0, commit: 0, none: 0, cut: 0 };
+  for (const x of list) n[x.state]++;
+  return (
+    <section className={solo} data-block="card-promises" aria-label="做到了沒">
+      <header className="ca-box-h"><h3>做到了沒</h3>
+        <p className="ca-sum">{STATE_ORDER.filter((k) => n[k]).map((k) => <span key={k}><b>{n[k]}</b> {STATE_WORD[k]}</span>)}<span>共 {list.length} 項承諾</span></p>
+        <span className="ca-strip" aria-hidden="true" style={{ '--n': list.length } as CSSProperties}>{list.map((x, i) => <i key={i} data-s={x.state} />)}</span>
+      </header>
+      <ol className="ca-rows">{list.map((x) => <PromiseRow key={x.r} x={x} s={s} dir={dir} owed={owed ?? []} />)}</ol>
+    </section>
+  );
+}
+
+function Owed({ list, s }: { list: CardOwe[]; s: Sess }) {
+  if (!list.length) return <section className="ca-owed" data-block="card-owed" data-state="empty" aria-label="還欠"><h3>沒有還欠</h3><p className="sd-muted">每項承諾都有實跑，或在關卡劃掉了。</p></section>;
+  const you = list.filter((o) => o.who === 'you').length;
+  const order = [...list].sort((a, b) => (a.who === 'you' ? 0 : 1) - (b.who === 'you' ? 0 : 1));
+  return (
+    <section className="ca-owed" data-block="card-owed" aria-label="還欠">
+      <h3>還欠 {list.length} 件：{you} 件等你，{list.length - you} 件 agent 補</h3>
+      <ul className="ca-owe">{order.map((o, i) => {
+        const t = oweTarget(o.link, s);
+        const body = <><Who w={o.who} /><span className="ca-owe-t" dir="auto">{o.text}</span>{t && <span className="ca-to">{t.to} <span className="ca-chev" aria-hidden="true">›</span></span>}</>;
+        return <li key={i}>{t ? <a className="ca-owe-a" data-action="open-owed" href={t.href} title={t.title}>{body}</a> : <div className="ca-owe-a">{body}</div>}</li>;
+      })}</ul>
+    </section>
+  );
+}
+
+function TaskCard({ s, p, all, files, openFiles }: { s: CardSess; p: PageProps; all: Sess[]; files: Files; openFiles(): void }) {
   const d = useDetail(s.id, s.updated);
   const [said, setSaid] = useState('');
   const route = s.route ?? [];
@@ -320,10 +444,22 @@ function TaskCard({ s, p, all, files, openFiles }: { s: Sess; p: PageProps; all:
     ? void navigator.clipboard.writeText(resume).then(() => setSaid('已複製：' + resume), () => setSaid('瀏覽器擋下剪貼簿，請手動複製：' + resume))
     : setSaid('這個網址不能用剪貼簿，請手動複製：' + resume);
   const rows = d && typeof d !== 'string' ? historyOf(d, p.now) : [];
+  const rec = s.taskRecord ?? null, c = rec?.card ?? null, dir = rec?.dir ?? null;
+  const title = s.task ?? s.id.slice(0, 8);
+  const commits = c?.commits ?? [], redo = c?.redo ?? null;
+  // card-wait is the waiting state of the status strip (回答／展開 beside a gate that is open): the card mockup draws only the stopped-state button 回 <stage> 關卡, so the strip is an added block the mockup does not draw; kept because an open gate is the state a session is usually in when the card is read.
+  const wait = (
+    <div data-block="card-wait" className="wk-wait" data-need={need}>
+      {need === 'wait' ? <>卡在 {s.stage}，等你回答 <Button size="sm" data-action="answer" onClick={() => p.openGate(s.id)}>回答</Button> <Button variant="outline" size="sm" asChild><a href={hrefOf('work', s.id, 'gate')}>展開</a></Button></> : <>{s.stage ?? '—'} · {NEED_WORD[need]}</>}
+    </div>
+  );
+  const laps = '退回 ' + (s.backtracks ?? 0) + ' 次' + (redo ? ' · 設計重來 ' + redo.n + ' 次（' + (redo.by === 'stays' ? '停留' : '退回') + '）' : '')
+    + ' · 關卡回答 ' + rows.filter((r) => r.answer).length + ' 次';
+  const spend = [took(p.now - startOf(s)) ?? '—', usd(costOf(s)) ?? '—', commits.length + ' commit', countOf(files) + ' 個檔'].join(' · ');
   return (
-    <article data-block="task-card" className="wk-card">
+    <article data-block="task-card" className="wk-card ca">
       <header data-block="card-head" className="wk-card-head">
-        <h2 dir="auto">{s.task ?? s.id.slice(0, 8)}</h2>
+        <h2 dir="auto">{title}</h2>
         <span className="wk-route" aria-label={'第 ' + (at + 1) + ' 站，共 ' + route.length + ' 站：' + (s.stage ?? '')}>
           {route.map((r, i) => <span key={r + i} className="wk-dot" data-at={i < at ? 'done' : i === at ? 'now' : undefined} />)}
           <span className="wk-stage">{s.stage}</span>
@@ -332,22 +468,32 @@ function TaskCard({ s, p, all, files, openFiles }: { s: Sess; p: PageProps; all:
         <ForceClear s={s} p={p} />
         <span role="status" aria-live="polite" className="wk-said">{said}</span>
       </header>
-      <div data-block="card-wait" className="wk-wait" data-need={need}>
-        {need === 'wait' ? <>卡在 {s.stage}，等你回答 <Button size="sm" data-action="answer" onClick={() => p.openGate(s.id)}>回答</Button> <Button variant="outline" size="sm" asChild><a href={hrefOf('work', s.id, 'gate')}>展開</a></Button></> : <>{s.stage ?? '—'} · {NEED_WORD[need]}</>}
-      </div>
-      <dl data-block="card-facts" className="wk-facts">
-        <div><dt>開始</dt><dd className="num">{clockText(startOf(s) || null) ?? '—'}</dd></div>
-        <div><dt>經過</dt><dd className="num">{took(p.now - startOf(s)) ?? '—'}</dd></div>
-        <div data-fact="usd"><dt>這個任務花了</dt><dd className="num">{usd(costOf(s)) ?? '—'}</dd>
-          <dd className="wk-shares"><Bar pct={shareOf(all, s, lastDays(p.now, 1))} label="今天" fact="today" /><Bar pct={shareOf(all, s, lastDays(p.now, 7))} label="本週" fact="week" /></dd></div>
-        <div data-fact="files"><dt>改的檔</dt><dd><button type="button" className="wk-link num" onClick={openFiles}>{countOf(files)}</button> <Delta add={add} del={del} /></dd></div>
-      </dl>
-      <table data-block="card-history" className="wk-hist">
-        <caption>關卡紀錄</caption>
-        <thead><tr><th>站</th><th>耗時</th><th>關卡回答</th><th>花費</th></tr></thead>
-        <tbody>{rows.length ? rows.map((r, i) => <tr key={i}><td>{r.stage}</td><td className="num">{r.took ?? '—'}</td><td dir="auto">{r.answer ?? '—'}</td><td className="num">{r.usd ?? '—'}</td></tr>)
-          : <tr><td colSpan={4} className="wk-empty">{typeof d === 'string' ? '讀不到關卡紀錄：' + d : d ? '還沒有走過任何一站。' : '讀取中…'}</td></tr>}</tbody>
-      </table>
+      <CardStatus s={s} rec={rec} need={need} wait={wait} />
+      {c && <dl className="sd-kv-col ca-ask" data-block="card-ask"><div><dt>要求</dt><dd dir="auto">{c.ask && c.ask !== title ? c.ask : <span className="sd-muted">同上方標題</span>}</dd></div></dl>}
+      {c && <Promises list={c.promises ?? null} owed={c.owed ?? null} s={s} dir={dir} />}
+      {c && c.owed && <Owed list={c.owed} s={s} />}
+      <details className="ca-fold" data-block="card-laps">
+        <summary><span className="ca-fold-h">中間繞了幾圈</span><span className="ca-fold-v">{laps}</span></summary>
+        {/* card-history is the body of card-laps: design.md Q5 "退回幾次、我在關卡選過什麼"; the mockup draws only the folded summary row. */}
+        <table data-block="card-history" className="wk-hist">
+          <caption>關卡紀錄</caption>
+          <thead><tr><th>站</th><th>耗時</th><th>關卡回答</th><th>花費</th></tr></thead>
+          <tbody>{rows.length ? rows.map((r, i) => <tr key={i}><td>{r.stage}</td><td className="num">{r.took ?? '—'}</td><td dir="auto">{r.answer ?? '—'}</td><td className="num">{r.usd ?? '—'}</td></tr>)
+            : <tr><td colSpan={4} className="wk-empty">{typeof d === 'string' ? '讀不到關卡紀錄：' + d : d ? '還沒有走過任何一站。' : '讀取中…'}</td></tr>}</tbody>
+        </table>
+      </details>
+      <details className="ca-fold" data-block="card-spend">
+        <summary><span className="ca-fold-h">花費與改動</span><span className="ca-fold-v">{spend}</span></summary>
+        {/* card-facts is the body of card-spend: design.md Q6 "花了多少時間和 token"; the mockup draws only the folded summary row. */}
+        <dl data-block="card-facts" className="wk-facts">
+          <div><dt>開始</dt><dd className="num">{clockText(startOf(s) || null) ?? '—'}</dd></div>
+          <div><dt>經過</dt><dd className="num">{took(p.now - startOf(s)) ?? '—'}</dd></div>
+          <div data-fact="usd"><dt>這個任務花了</dt><dd className="num">{usd(costOf(s)) ?? '—'}</dd>
+            <dd className="wk-shares"><Bar pct={shareOf(all, s, lastDays(p.now, 1))} label="今天" fact="today" /><Bar pct={shareOf(all, s, lastDays(p.now, 7))} label="本週" fact="week" /></dd></div>
+          <div data-fact="files"><dt>改的檔</dt><dd><button type="button" className="wk-link num" onClick={openFiles}>{countOf(files)}</button> <Delta add={add} del={del} /></dd></div>
+        </dl>
+        {commits.length > 0 && <ol className="sd-list ca-commits">{commits.map((x) => <li key={x.sha}><code className="sd-code">{x.sha.slice(0, 9)}</code> <span dir="auto">{x.subject}</span></li>)}</ol>}
+      </details>
     </article>
   );
 }
@@ -365,6 +511,9 @@ export function Work(p: PageProps) {
   const q = p.route.query;
   const [peek, setPeek] = useState(false);
   useEffect(() => setPeek(false), [tab]);
+  // 換分頁時內容從頭開始：從任務卡下方點「還欠」進 Gate 分頁，不能帶著任務卡捲下去的位置，把問題標題壓到分頁列底下。
+  const pane = useRef<HTMLDivElement>(null);
+  useEffect(() => { pane.current?.scrollTo?.(0, 0); }, [tab, sel?.id]);
   // Gate 與派工分頁要寬：抽屜自己收起，不寫回位置（synthesis.html ⑦⑨）。
   const tucked = (tab === 'gate' || tab === 'dispatch') && !peek;
   const slots: Record<Side, ReactNode[]> = { left: [], right: [], bottom: [] };
@@ -412,7 +561,7 @@ export function Work(p: PageProps) {
               {(tucked || drawer.side === 'hidden') && <button type="button" className="wk-ib" aria-label="打開改的檔面板" title="打開改的檔面板" onClick={openFiles}><PanelRight aria-hidden="true" /></button>}
             </nav>
           )}
-          <div className="wk-pane">{body}</div>
+          <div className="wk-pane" ref={pane}>{body}</div>
         </main>
         {slots.bottom.length > 0 && <div className="wk-slot" data-slot="bottom">{slots.bottom}</div>}
       </div>

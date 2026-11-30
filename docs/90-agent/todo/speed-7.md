@@ -17,6 +17,36 @@ done:
 
 2026-11-12 驗證（task-20261111T232250）：分類本身已由 563a0809c 修好；B 組補的 `tests/guard-readonly-chain.test.js` 把上面那串指令整串餵給 preanswerHit 得 null，`git merge br` 仍得 merge（commit 37ba7b6ca）。完成條件成立。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（speed-7.txt，23 行）：
+
+```text
+$ node --test tests/guard-readonly-chain.test.js
+TAP version 13
+# Subtest: the reported read-only chain hits no pre-answer stop and writes nothing
+ok 1 - the reported read-only chain hits no pre-answer stop and writes nothing
+  ---
+  duration_ms: 4.9128
+  type: 'test'
+  ...
+# Subtest: git merge still stops, alone or after the chain
+ok 2 - git merge still stops, alone or after the chain
+  ---
+  duration_ms: 0.2508
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 88.6636
+```
+
 ## 完成紀錄
 
 守門把整串唯讀 git 查詢分成唯讀，不再當成 merge。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-12-605f7e5a)

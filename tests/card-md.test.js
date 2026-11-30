@@ -65,7 +65,7 @@ test('cardMd: the sections in order, the table shape, no HH:MM, the spans add up
     const lines = text.split('\n');
     assert.equal(lines[0], '# 任務卡：任務卡測試');
     const heads = lines.filter((l) => l.startsWith('## '));
-    assert.deepEqual(heads, ['## 要求', '## 決定', '## 各站', '## 攔截', '## Commit', '## 檔案']);
+    assert.deepEqual(heads, ['## 要求', '## 做到了沒', '## 還欠', '## 決定', '## 各站', '## 攔截', '## Commit', '## 檔案']);
     assert.ok(lines.includes('| 站 | 日期 | 耗時 | 花費 | 報告 |'));
     assert.ok(lines.includes('| design | 2026-11-12 | 8m | — | [design-2.md](design-2.md) |'));
     assert.ok(lines.includes('| build | 2026-11-12 | 1h35m | — | [build.md](build.md) |'));

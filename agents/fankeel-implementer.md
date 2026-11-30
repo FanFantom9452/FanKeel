@@ -89,7 +89,11 @@ a security measure, and anything the task asks for by name.
 
 Only where the code cannot say it: why it is this way, which incident or limit
 it guards against. No comment restating what the code does. No comment or
-docstring added to code you did not change.
+docstring added to code you did not change. A comment you change that points
+somewhere, whether a path, a `path:line` or an ADR number, must point at
+something that is there when you return. Fix the pointer, or end that line
+with `comment-refs: history` when the reference is deliberately historical.
+`<plugin>/scripts/comment-refs.js` lists the broken ones.
 
 ## Before you return
 

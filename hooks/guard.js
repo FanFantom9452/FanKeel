@@ -501,9 +501,52 @@ function mockupSituationReason(root, mine, payload) {
         }
         problem = situation.entryProblem(text, (payload.tool_input || {}).prompt);
     } catch (e) { return null; }
-    if (!problem) return null;
+    if (!problem) return mockupGuideReason(payload);
     return 'fankeel: no fankeel-mockup past the entry gate in ' + where + '. '
         + problem.replace(/^fankeel: /, '');
+}
+
+// R1 (task-20261129T142248, docs/90-agent/plans/2026-11-29-handoff-sweep-design.md §1):
+// past the entry gate — so `mockup:` is `one` or `sketches`, never `none` —
+// the mockup is dispatched only after this session Read the drawing rules.
+// Both transcripts are asked: a subagent's payload carries its parent's
+// transcript_path plus its own agent_id (lib/handoff.js agentTranscript).
+// No transcript that can be read is no evidence either way, and lets it go.
+const MOCKUP_GUIDE = 'skills/fankeel-design/mockup.md';
+
+// true: a Read of MOCKUP_GUIDE is in the file; false: the file read and has
+// none; null: the file could not be read.
+function readsMockupGuide(file) {
+    let text;
+    try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return null; }
+    if (!text.includes('mockup.md')) return false;
+    for (const line of text.split('\n')) {
+        if (!line.includes('mockup.md') || !line.includes('"Read"')) continue;
+        let entry;
+        try { entry = JSON.parse(line); } catch (e) { continue; }
+        const content = entry && entry.message && Array.isArray(entry.message.content) ? entry.message.content : [];
+        for (const b of content) {
+            if (!b || b.type !== 'tool_use' || b.name !== 'Read') continue;
+            const p = String((b.input && b.input.file_path) || '').replace(/\\/g, '/');
+            if (p === MOCKUP_GUIDE || p.endsWith('/' + MOCKUP_GUIDE)) return true;
+        }
+    }
+    return false;
+}
+
+function mockupGuideReason(payload) {
+    const files = [payload.transcript_path, agentTranscript(payload.transcript_path, payload.agent_id)]
+        .filter((f) => typeof f === 'string' && f);
+    let readable = false;
+    for (const f of files) {
+        const r = readsMockupGuide(f);
+        if (r === true) return null;
+        if (r === false) readable = true;
+    }
+    if (!readable) return null;
+    return 'fankeel: no fankeel-mockup before ' + MOCKUP_GUIDE + ' is read in this session. '
+        + 'design.md\'s `mockup:` line asks for a drawing, and the rules for drawing it are in that file: '
+        + 'Read `' + MOCKUP_GUIDE + '` (the copy under the plugin root), then dispatch again.';
 }
 
 // Design §9 (task-20261127T011637), the user's 11-27 choice 分大小: an Edit or

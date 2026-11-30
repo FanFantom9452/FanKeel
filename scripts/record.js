@@ -232,7 +232,7 @@ function closeLines(projectRoot, ids, session, filed, todoScript) {
     if (!out.length) return [];
     // todo-acceptance §4: done checks the work now; a refusal is the user's
     // to read, not a reason to close the entry some other way.
-    return ['close now, each with the sha that landed it and the --record link below:'].concat(out,
+    return ['close now, each with the sha that landed it and the --record link below; an entry whose 驗收 has run:, measure: or user: also needs --ran <file> or --user "<words>":'].concat(out,
         ['a refused done stops land here: print its lines to the user as they are, and close the entry no other way.']);
 }
 
@@ -833,16 +833,25 @@ function fileStageReport({ projectRoot, report, answer, slug, stage }) {
     return lines.length ? lines.join('\n') : null;
 }
 
-// docs/99-archive/2026-11-12-todo-batch-design.md §4: at land, the card is written beside the handoffs and
-// filed with land's report, its answer and context.md, in one commit. `task.js land` runs it and `land.js clean`
-// runs it again, so a land report written after the first run still lands. Never throws.
+// docs/99-archive/2026-11-12-todo-batch-design.md §4: the card is written beside the handoffs and
+// filed with land's report, its answer and context.md, in one commit. `task.js land`, `land.js clean` and
+// (R13, docs/90-agent/plans/2026-11-29-handoff-sweep-design.md §3) every `task.js down` run it, so a land
+// report written after the first run still lands. Never throws.
 function fileClosing({ root, projectRoot, sessionId, data }) {
     try {
         const dir = handoff.dirFor(root, data);
         if (!dir) return ['record: card not written — the record has no task directory.'];
         const card = path.join(dir, 'card.md');
         fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(card, taskcard.cardMd(taskcard.cardInputs(root, projectRoot, sessionId, data)));
+        const inputs = taskcard.cardInputs(root, projectRoot, sessionId, data);
+        // R13: with no land record the last stage row would run to Date.now(), so a card written again a
+        // minute later differed and was committed again. After `task.js down` it ends at downAt instead.
+        const end = data && !data.land ? Date.parse(data.downAt) : NaN;
+        if (Number.isFinite(end)) {
+            const fixed = taskcard.stageRows(data, end);
+            inputs.rows = inputs.rows.map((r, i) => (fixed[i] ? Object.assign({}, r, { minutes: fixed[i].minutes }) : r));
+        }
+        fs.writeFileSync(card, taskcard.cardMd(inputs));
         const files = [handoff.handoffPath(root, data, 'land'), handoff.answerPath(root, data, 'land'), handoff.contextPath(root, data), card]
             .filter(Boolean).map((src) => ({ src, name: path.basename(src) }));
         const slug = path.basename(dir);

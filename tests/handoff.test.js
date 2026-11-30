@@ -156,7 +156,8 @@ test('option one may send the work back to any stage on the route, never one off
 test('the answer is written where answerPath says, directories made', () => {
   const file = answerPath(tmp('fankeel-handoff-'), DATA, 'survey');
   writeAnswer(file, 'Other: read lib/ first');
-  assert.equal(fs.readFileSync(file, 'utf8'), 'Other: read lib/ first');
+  // non-JSON text is kept verbatim as one raw block: no questions, no history section
+  assert.equal(fs.readFileSync(file, 'utf8'), '~~~json answer\nOther: read lib/ first\n~~~\n');
 });
 
 test("ledgerCommitPath mirrors the plan-stem dir lib/ledger.js's ledgerPath uses, for a stage agent that writes commits there instead", () => {

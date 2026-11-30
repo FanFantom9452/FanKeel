@@ -21,6 +21,42 @@ done:
 
 完成條件：真手機在鎖屏時收到 gate 通知，收合狀態看得到第一題的 question；送法不經第三方伺服器；tests/notify-gone-*.test.js 依新設計更新而不是刪除。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（notify-3.txt，29 行）：
+
+```text
+$ node --test tests/notify-gone-lib.test.js
+TAP version 13
+# Subtest: lib/notify.js and scripts/notify.js are gone
+ok 1 - lib/notify.js and scripts/notify.js are gone
+  ---
+  duration_ms: 0.6003
+  type: 'test'
+  ...
+# Subtest: no file under lib/, scripts/ or hooks/ names lib/notify.js or ntfy
+ok 2 - no file under lib/, scripts/ or hooks/ names lib/notify.js or ntfy
+  ---
+  duration_ms: 46.7236
+  type: 'test'
+  ...
+# Subtest: lib/webpush.js is the only push sender, and it names no server of its own
+ok 3 - lib/webpush.js is the only push sender, and it names no server of its own
+  ---
+  duration_ms: 41.0083
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 160
+```
+
 ## 完成紀錄
 
 gate 開出時 station 用 Web Push 把第一題送到訂閱的手機，預設關，notify.push 打開；加密對本機假端點來回測過，真 iPhone 鎖屏留給使用者實測。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-3d70308b)

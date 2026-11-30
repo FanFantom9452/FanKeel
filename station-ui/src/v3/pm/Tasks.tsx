@@ -20,6 +20,29 @@ const SEGS: { seg: string; label: string; on: (r: TaskRow) => boolean }[] = [
 const STATE: Record<TaskRow['state'], string> = { running: '在跑', gate: '等你批准', stopped: '停了', done: '落地' };
 const SORTS: Record<string, string> = { recent: '最近有動靜', tokens: 'token 多到少', gaps: '缺最多' };
 
+// station-123：列的 updatedAt 是 lib/station-v3-tasks.js taskRow 帶的 ms（最新一個 session 的 updated）。
+// api.ts 的 TaskRow 不歸這組，在這裡加寬，與 Shell.tsx 的 Counted 同一個做法；舊 server 沒送就不寫時間。
+type Aged = TaskRow & { updatedAt?: number };
+
+// 「N 分前」：不到 1 分是剛剛，60 分起換小時，24 小時起換天；本機鐘比 updatedAt 早（兩台機器鐘差）也算剛剛。
+export function ageOf(at: number, now: number): string {
+  const m = Math.floor((now - at) / 60e3);
+  if (m < 1) return '剛剛';
+  if (m < 60) return m + ' 分前';
+  const h = Math.floor(m / 60);
+  return h < 24 ? h + ' 小時前' : Math.floor(h / 24) + ' 天前';
+}
+
+// 每 60 秒換一次 now：輪詢回 304 時資料不變、表不重畫，「N 分前」會停在上一次。
+function useMinute(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60e3);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+}
+
 export function pick(rows: TaskRow[], q: URLSearchParams): TaskRow[] {
   const seg = SEGS.find((s) => s.seg === q.get('seg')) ?? SEGS[0];
   const project = q.get('project');
@@ -43,11 +66,12 @@ export function Steps({ r }: { r: TaskRow }) {
   );
 }
 
-function Line({ r, on, href }: { r: TaskRow; on: boolean; href: string }) {
+function Line({ r, on, href, now }: { r: Aged; on: boolean; href: string; now: number }) {
   const early = r.stage === 'survey' || r.stage === 'design';
+  const at = r.state === 'running' && typeof r.updatedAt === 'number' && Number.isFinite(r.updatedAt) ? r.updatedAt : null;
   return (
     <tr className="pm-row" data-on={on || undefined}>
-      <td><span className="pm-st" data-s={r.state}><i />{STATE[r.state]}</span></td>
+      <td><span className="pm-st" data-s={r.state}><i />{STATE[r.state]}{at !== null && <span data-age="" title={new Date(at).toLocaleString()}>{' ' + ageOf(at, now)}</span>}</span></td>
       <th scope="row"><a href={href} aria-current={on ? 'true' : undefined} data-action="open-row"><b dir="auto" className="pm-name" title={r.title}>{r.title || r.stamp}</b></a></th>
       <td><span className="pm-pj truncate" dir="auto" title={r.project}>{r.project}</span></td>
       <td><Steps r={r} /></td>
@@ -63,6 +87,7 @@ export function TasksTab({ id, query }: { id: string | null; query: URLSearchPar
   const [extra, setExtra] = useState<TasksPage | null>(null);
   const [moreErr, setMoreErr] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const now = useMinute();
   // 第一頁每 15 秒重讀：新任務把列往下推，下一頁就會有第一頁已經有的列。
   const rows = useMemo(() => {
     const have = new Set((data?.rows ?? []).map((r) => r.stamp));
@@ -153,7 +178,7 @@ export function TasksTab({ id, query }: { id: string | null; query: URLSearchPar
             <table className="pm-t">
               <caption className="sr-only">任務，依{SORTS[sort] ?? SORTS.recent}排序</caption>
               <thead><tr><th scope="col">狀態</th><th scope="col">任務</th><th scope="col">專案</th><th scope="col">站</th><th scope="col" className="num">plan n/m</th><th scope="col" className="num">token</th><th scope="col" className="num">需求線</th></tr></thead>
-              <tbody>{shown.map((r) => <Line key={r.stamp} r={r} on={sel?.stamp === r.stamp} href={hrefPm('tasks', r.stamp, query)} />)}</tbody>
+              <tbody>{shown.map((r) => <Line key={r.stamp} r={r} on={sel?.stamp === r.stamp} href={hrefPm('tasks', r.stamp, query)} now={now} />)}</tbody>
             </table>
             <div className="pm-foot">
               <span>{shown.length} 個任務 · token 合計 {tokText(shown.reduce((n, r) => n + r.tokens, 0))}</span>

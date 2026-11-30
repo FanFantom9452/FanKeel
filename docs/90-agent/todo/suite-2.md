@@ -33,6 +33,53 @@ build 之後另在主樹跑過一次全套 `scripts/suite.js --fast --coverage`�
 
 結論：暫定接，全套帶 --coverage 已跑過，還缺的只有全套的時間比值。單檔比值低於 1.5×，成本可忽略；接進 verify 前要再量一次全套帶與不帶 --coverage 的比值。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（suite-2.txt，300 行，末 40 行）：
+
+```text
+  ...
+# Subtest: coverageFlags turns files into node --test coverage flags, and nothing for none
+ok 30 - coverageFlags turns files into node --test coverage flags, and nothing for none
+  ---
+  duration_ms: 0.0543
+  type: 'test'
+  ...
+# Subtest: coverageFiles keeps the touched JavaScript outside tests/
+ok 31 - coverageFiles keeps the touched JavaScript outside tests/
+  ---
+  duration_ms: 0.0971
+  type: 'test'
+  ...
+# Subtest: runSuite with coverage files returns their line % in result.coverage; null or [] leaves the key out
+ok 32 - runSuite with coverage files returns their line % in result.coverage; null or [] leaves the key out
+  ---
+  duration_ms: 905.6916
+  type: 'test'
+  ...
+# Subtest: suite.js --coverage says coverage: none where the entry claims no .js file
+ok 33 - suite.js --coverage says coverage: none where the entry claims no .js file
+  ---
+  duration_ms: 1486.1553
+  type: 'test'
+  ...
+# Subtest: suite.js --coverage says coverage: N files in <suite.json> and records the line % of a claimed .js the run covers
+ok 34 - suite.js --coverage says coverage: N files in <suite.json> and records the line % of a claimed .js the run covers
+  ---
+  duration_ms: 1033.0027
+  type: 'test'
+  ...
+1..34
+# tests 34
+# suites 0
+# pass 34
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 21069.1133
+```
+
 ## 完成紀錄
 
 suite.js 有了 --coverage，suite.json 記每個改動檔的行覆蓋率；試跑結論是暫定接進 verify，接之前還要量全套的時間比值。詳見 [任務紀錄](../records/2026-10.md#r-2026-10-28-598148c3)

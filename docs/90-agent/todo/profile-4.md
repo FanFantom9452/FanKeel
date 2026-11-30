@@ -17,6 +17,53 @@ done:
 
 2026-11-17 S5：使用者在 survey 選關掉這條。交棒中 merge 被擋的那一處已修：lib/guard.js:987 的 landAllows 讀 land.integration，值是 merge 時放行 land 的 merge 與本 session 的 land.js clean（1777a3ce5），測試在 tests/guard-preanswer.test.js:279。「profile 鍵 → 讀它的檔:行 → 影響的規則／注入文字」對照表與每個不一致處的測試，另開 profile-5，範圍只有那張表。關閉在 land 做。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（profile-4.txt，163 行，末 40 行）：
+
+```text
+  ...
+# Subtest: the merge stays queued off land, without merge in the profile, and for any other merge
+ok 21 - the merge stays queued off land, without merge in the profile, and for any other merge
+  ---
+  duration_ms: 0.2877
+  type: 'test'
+  ...
+# Subtest: after the handover at land, this session's own land.js clean runs and no other deletion does
+ok 22 - after the handover at land, this session's own land.js clean runs and no other deletion does
+  ---
+  duration_ms: 0.4597
+  type: 'test'
+  ...
+# Subtest: through the hook, the profile lets land's merge and the own clean through after the handover
+ok 23 - through the hook, the profile lets land's merge and the own clean through after the handover
+  ---
+  duration_ms: 688.5554
+  type: 'test'
+  ...
+# Subtest: through the hook, with land.integration pr, keep or unset the merge and the clean stay queued
+ok 24 - through the hook, with land.integration pr, keep or unset the merge and the clean stay queued
+  ---
+  duration_ms: 1310.5711
+  type: 'test'
+  ...
+# Subtest: a task with no pre-answer is left to the user's own rules whatever the profile says
+ok 25 - a task with no pre-answer is left to the user's own rules whatever the profile says
+  ---
+  duration_ms: 309.3388
+  type: 'test'
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 25
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4009.7822
+```
+
 ## 完成紀錄
 
 land.integration 為 merge 時交棒中的 merge 放行；對照表另開 profile-5. 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-17-1f5af144)

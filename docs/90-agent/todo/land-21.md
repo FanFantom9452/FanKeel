@@ -41,6 +41,53 @@ done:
 
 2026-11-25 2026-11-25 結束：54096 → 50576 → chrome 34176 與 7 支子程序，由 projectworkspace-68 依范董同意用 taskkill /T 全部結束，fankeel-budget-chrome 的 chrome 剩 0 支。同一時間，build 第二輪的 stage agent（a8652a493af8216fa）才回報結束，前後跑了約 9.6 小時，那個測試很可能就是它派出去的 subagent 開的。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（land-21.txt，47 行，末 40 行）：
+
+```text
+  ...
+# Subtest: app.js, which every page but 檔案 and 回顧 loads, is at most 841,854 bytes
+ok 2 - app.js, which every page but 檔案 and 回顧 loads, is at most 841,854 bytes
+  ---
+  duration_ms: 0.1893
+  type: 'test'
+  ...
+# Subtest: no CodeMirror class name is built into app.js; editor.js carries them
+ok 3 - no CodeMirror class name is built into app.js; editor.js carries them
+  ---
+  duration_ms: 2.9738
+  type: 'test'
+  ...
+# Subtest: the 回顧 bundle ships beside app.js
+ok 4 - the 回顧 bundle ships beside app.js
+  ---
+  duration_ms: 0.1637
+  type: 'test'
+  ...
+# Subtest: opening a 5000-line file shows its content in under 300 ms, median of five @slow
+ok 5 - opening a 5000-line file shows its content in under 300 ms, median of five @slow
+  ---
+  duration_ms: 4269.6481
+  type: 'test'
+  ...
+# Subtest: scrolling that file end to end has no long task of 50 ms or more, median of five @slow
+ok 6 - scrolling that file end to end has no long task of 50 ms or more, median of five @slow
+  ---
+  duration_ms: 9176.7037
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13770.589
+```
+
 ## 完成紀錄
 
 task.js down 與沒有 worktree 的 land 也會收掉自己開的程序樹，各有測試。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-26-3d70308b)

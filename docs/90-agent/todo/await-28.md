@@ -19,6 +19,53 @@ done:
 - 和「等待通知｜主控誤當最終報告」「叫醒的 agent｜第二份報告丟失」合成一個任務，要等 B 進 main。
 完成條件：測試重現「handback 早於 mark、叫醒後又停下、沒有未完成工作」的情況，await 以 returned 類結束、不寫 failed 檔；收到 gate 答案後仍在做事的 brain 照常等待，不會被提早結束。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（await-28.txt，47 行，末 40 行）：
+
+```text
+  ...
+# Subtest: awaitState: a hand-back with nothing new written is returned; a report written after since still comes first
+ok 2 - awaitState: a hand-back with nothing new written is returned; a report written after since still comes first
+  ---
+  duration_ms: 1.4827
+  type: 'test'
+  ...
+# Subtest: awaitHandoff ends returned, well before its timeout, once the agent hands back during the wait
+ok 3 - awaitHandoff ends returned, well before its timeout, once the agent hands back during the wait
+  ---
+  duration_ms: 124.2647
+  type: 'test'
+  ...
+# Subtest: await.js prints returned for an agent that hands back mid-wait: no timeout, no failure handoff, mark cleared
+ok 4 - await.js prints returned for an agent that hands back mid-wait: no timeout, no failure handoff, mark cleared
+  ---
+  duration_ms: 1537.9397
+  type: 'test'
+  ...
+# Subtest: a waiter whose agent has handed back is no live waiter, and await.js does not say already awaiting
+ok 5 - a waiter whose agent has handed back is no live waiter, and await.js does not say already awaiting
+  ---
+  duration_ms: 338.0806
+  type: 'test'
+  ...
+# Subtest: the guard refuses a second await once while the agent works, and lets the next through after it has handed back
+ok 6 - the guard refuses a second await once while the agent works, and lets the next through after it has handed back
+  ---
+  duration_ms: 181.5869
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2301.8827
+```
+
 ## 完成紀錄
 
 等待開始前就交回、之後才停下的 agent 不再被喊逾時。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-17-857d9661)

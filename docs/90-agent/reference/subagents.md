@@ -216,7 +216,7 @@ the shape of the question: a reader is asked what a file says, a reviewer
 is asked what a diff, a table or the tree gets wrong — or, when the brief asks
 for cuts, what it could lose — and it returns only what it defeats and those
 cuts. It is one of several dispatches where nobody types a model at all —
-`fankeel-verifier` is another: `skills/fankeel-verify/SKILL.md:185`, `not typed by hand`,
+`fankeel-verifier` is another: `skills/fankeel-verify/SKILL.md:187`, `not typed by hand`,
 and it was added on the same branch as this sentence; the stage agent `fankeel-brain` and `fankeel-fixer` type none either —
 so the file's pin is the only floor — the literal `sonnet`, not `dispatch.floor`,
 which no reader or reviewer agent file and no hook reads to pin a model — only the
@@ -350,7 +350,7 @@ version the model inferred read `sonnet 5` for claude-sonnet-5-5 on
 (`.claude/agents/<name>.md` or the config dir's `agents/<name>.md` carrying `generated_by: fankeel …`,
 which `task.js profile set agent.<name>.model|effort` writes), the hook also rewrites `subagent_type`
 to the bare `<name>`, because only the bare name reaches that file, and reads the prefix from the
-override (`hooks/title.js:32`, `const next = bare ? { ...input, subagent_type: bare } : { ...input };`),
+override (`hooks/title.js:34`, `const next = bare ? { ...input, subagent_type: bare } : { ...input };`),
 and where that override pins a model of its own — one that differs from the plugin file's — it also
 replaces a `model` the dispatch named, because the Agent tool's explicit model beats the file's; an
 override set for the effort alone leaves the named model alone (`overrideModel` in `lib/title.js`);
@@ -377,7 +377,7 @@ holds the list, and it holds the join.
 The number is profile `dispatch.inflight`, a whole number from 1 to 20 (or `unlimited`) with a
 builtin of 8, held to the platform cap minus one (19; `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` moves it, and a station agent takes one slot itself; `unlimited` is that number), and `hooks/dispatch-gate.js` reads it: the call past it asks the
 user. Where the mod is loaded, `hooks/mod.ts` hands that ask to the person
-(`tool.check` with `decider: "person"`, Claude Code 2.1.304), so the auto-mode
+(`tool.check` with `decider: "person"`, Claude Code 2.1.304) — not re-measured on CLI 2.1.332 (2026-11-30): the decider path needs the mod loaded in an auto-mode session with a person to answer, which `claude -p` is not —, so the auto-mode
 classifier cannot answer it and a session with nobody to ask refuses the call
 with the gate's reason; without the mod it is a plain ask. It guards API spend, the main context's residue and collisions in a shared
 checkout, not CPU. 20 is the key's maximum, by decision. Measured 2026-10-16
@@ -637,7 +637,7 @@ empty list is refused with, in the shape every other bad profile value takes
 (`lib/profile.js:265`, `'stage.agents is one of: false, true, all, or a comma-separated list of: '`).
 `controlling()` and `controlFor()` in `lib/stages.js` read that array
 straight off the profile's `values` rather than off a fixed list only that
-file could change (`lib/stages.js:948`, `const raw = values && values['stage.agents'];`),
+file could change (`lib/stages.js:965`, `const raw = values && values['stage.agents'];`),
 so which stages are controlled is a profile answer, not a constant. Put a
 stage on that list and it is run by a stage agent instead of by the session:
 
@@ -694,6 +694,7 @@ set for the moment the agent would count as lost, which re-arms every `idleMs`
 controller turn by itself, so the line `await.js` prints on exit is the wake
 it was built to be. A foreground call that reached its timeout came back as
 `Command did not complete within its 5s timeout and was moved to the background (ID: <id>).`, and the shell went on.
+Re-measured on CLI 2.1.332 (2026-11-30) under `claude -p`: a background Bash exit started a controller turn by itself (the `<task-notification>` arrived after the turn had ended and a new assistant turn followed), but a foreground call that reached its 5s timeout came back as `Exit code 143` / `Command timed out after 5s`, the shell killed and its task `failed`, not moved to the background; the 2.1.316 wording above no longer holds.
 
 The unit tests above were all this had until the first live run: on `build`
 the brain wrote every commit file to `.fankeel/build/<plan file's basename>/`
@@ -711,7 +712,8 @@ stage agent actually writes to still wakes the controller.
 **Monitor does not replace the background Bash (await-18, decided 2026-11-02).**
 Claude Code 2.1.310 added a `Monitor` tool: a `command` whose every stdout
 line is an event, a `timeout_ms` capped at 1800000, and a notification to
-Claude when it exits or expires. `await.js` already is that until-loop and
+Claude when it exits or expires.
+Re-measured on CLI 2.1.332 (2026-11-30): `Monitor` is in `claude -p`'s tool list, and a `timeout_ms` of 1900000 was accepted (the tool answered `expires in 10m`; no refusal at 1800000 was observed). `await.js` already is that until-loop and
 prints one line, then exits, so a Monitor would carry the same single event
 with a deadline equal to `await.js`'s own thirty minutes and a re-arm step
 added; the states are decided in `awaitState` and `awaitHandoff`
@@ -722,7 +724,7 @@ observed, so the switch buys nothing. What 2.1.314 did change is that a
 hook matching `Bash` also runs on a Monitor's shell command and can only
 block or ask: `hooks/guard.js` takes `Monitor` as a shell call for its two
 refusals (a read-only agent's write, and the controller's write in a
-controlled stage) and skips its commit scan. This routing is unobserved: it comes from the changelog only, `.claude-plugin/plugin.json:161` still matches `Bash|PowerShell`, and `tests/guard-monitor.test.js` feeds a hand-made Monitor payload. Reopen this if the observation
+controlled stage) and skips its commit scan. Re-measured on CLI 2.1.332 (2026-11-30) under `claude -p`: a `PreToolUse` hook matching `Bash` ran on the Monitor call, but with `tool_name: "Bash"` and the shell command as `command`, not `tool_name: "Monitor"`, `.claude-plugin/plugin.json:161` still matches `Bash|PowerShell`, and `tests/guard-monitor.test.js` feeds a hand-made Monitor payload. Reopen this if the observation
 above finds that a background Bash exit does not start a controller turn.
 
 A stage agent's or a judge's own readers go the other way: each goes out
@@ -730,7 +732,8 @@ with `run_in_background: false` (`agents/fankeel-judge.md`'s `## Reading`,
 `agents/fankeel-brain.md`'s `## Tools`), so its result comes back as the
 dispatching agent's own tool result. Claude Code 2.1.302 made that the
 default for a subagent's own `Agent` calls in `claude -p`, the Agent SDK,
-the desktop app and VS Code, and in the same release made the desktop app and
+the desktop app and VS Code
+(re-measured on CLI 2.1.332 (2026-11-30) under `claude -p`: a subagent's own `Agent` call came back as its tool result, inner reply inline; the desktop app and VS Code halves were not re-measured, they need those hosts), and in the same release made the desktop app and
 VS Code run every subagent the main conversation dispatches in the
 background: a `run_in_background` on the controller's dispatch changes
 nothing there, the dispatch returns at once and the result arrives as a
@@ -940,30 +943,30 @@ model name or `false`. Set `prompt.all` and any of `prompt.survey`, `prompt.desi
 is appended as the rules block's last line, `  - <sentence>`, on every prompt
 that block reaches — `prompt.all` first, then `prompt.<the current stage>`,
 so a task with both set carries two extra rule lines, not one
-(`lib/render.js:140`, `function promptRules(values, stage) {`). `parsePrompt`
+(`lib/render.js:159`, `function promptRules(values, stage) {`). `parsePrompt`
 in `lib/profile.js` holds it to one line and 200 characters — trimmed but not
 lowercased, and refused if it is empty, carries a newline, or runs long
 (`lib/profile.js:402`, `key + ' is one line of 1 to ' + PROMPT_MAX + ' characters' };`).
 `promptRules` is called once, inside `rulesLines`
-(`lib/render.js:251`, `.concat(promptRules(values, data && data.stage))`),
+(`lib/render.js:278`, `.concat(promptRules(values, data && data.stage))`),
 and by `controlBlock` for a controlled stage's own block
-(`lib/render.js:157`, `return control && Object.assign({}, control, { rules: control.rules.concat(promptRules(values, stage)) });`),
+(`lib/render.js:176`, `return control && Object.assign({}, control, { rules: control.rules.concat(promptRules(values, stage)) });`),
 so `render`, `renderResume` and `renderBrainBrief` — every path that calls
 `rulesLines` — all carry it, controlled stage or not. `renderBrief`, the brief
 a reader, reviewer, fixer or implementer gets, never calls `rulesLines` and so
 never reaches `promptRules` — that return goes to the controller, not to
 whoever typed the sentence
-(`lib/render.js:138`, `never reaches this — a reader's return is`).
+(`lib/render.js:157`, `never reaches this — a reader's return is`).
 
 Setting the key prints what it costs: the estimated tokens the injected line
 adds per prompt, and each stage's remaining room under the reference-root
 2990-byte block cap (header 360, ALWAYS 880 and the stage's own rules 1750
 bytes) with the profile as it now reads — a warning, never a
 refusal, since the cap belongs to the tests and the sentence belongs to the
-user (`scripts/task.js:1653`, `set anyway; this is a warning, not a refusal`)
+user (`scripts/task.js:1770`, `set anyway; this is a warning, not a refusal`)
 — computed in `cmdProfile`'s `set` branch off `input-check.js`'s
 `estimateTokens` and `lib/render.js`'s `blockSizes`
-(`scripts/task.js:1646`, `const n = estimateTokens('\n  - ' + out.value);`).
+(`scripts/task.js:1763`, `const n = estimateTokens('\n  - ' + out.value);`).
 
 ## What a controlled `build` and `verify` were run through
 
@@ -1018,6 +1021,7 @@ section records them.
   background; `backgroundedShell` (`lib/handoff.js`) reads such a result, until
   the shell's `<task-notification>` arrives, as a call still out, so `lost`
   waits the same eleven minutes for it (await-17).
+  Re-measured on CLI 2.1.332 (2026-11-30): the timeout answer is `Exit code 143` / `Command timed out after 5s` (see "How the controller waits"), and `BACKGROUNDED` in `lib/handoff.js` does not match it: under `claude -p` the call is killed, not moved to the background.
   That wait stays. No `SubagentStop` hook clears a mark: whether it fires when a
   stage agent ends its turn with `waiting` has not been measured, and clearing
   the mark of an agent that is only waiting would let the controller send a

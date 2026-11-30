@@ -39,13 +39,26 @@ test('survey copies task.js start\'s branch: line into the report and plain.risk
     assert.ok(lines.indexOf('branch: <start\'s branch: line|none>, also plain.risk') < lines.indexOf('class: <class> — <why>'), 'the line sits above class:');
 });
 
-test('survey paid for the line inside its own rules: seven rules after the ask-confirmed cut, same openings, same prompt bytes', () => {
+// R5 (docs/90-agent/plans/2026-11-29-handoff-sweep-design.md §1): the survey
+// rule names a template slot, and the slot sits right under `planned, not built:`.
+test('survey reads the area\'s docs into a `doc differs:` slot under planned, not built', () => {
     const rules = byName('survey').rules;
     assert.equal(rules.length, 7);
-    assert.ok(rules.includes('Read whatever documents this area; say if code differs.'));
+    assert.ok(rules.includes('Read the docs for this area; fill `doc differs:`.'));
+    assert.ok(!rules.some((r) => r.startsWith('Read whatever documents')), 'the old wording is still there beside the new one');
     assert.ok(rules.some((r) => r.startsWith('Scope from the tree before the first term. Capped scan: `--all`; truncated: `--root`;')));
+    const lines = templateFor('survey').split('\n');
+    const at = lines.indexOf('doc differs: <doc path:line vs code path:line, or "none">');
+    assert.ok(at !== -1, 'the survey template has no doc differs: line');
+    assert.equal(lines[at - 1], 'planned, not built: <pages or "none">');
+});
+
+test('survey\'s committed prompt bytes are the regenerated ones, and its own part fits STAGE_CAP', () => {
     const { buildRegistry } = require('../lib/stage-registry.js');
-    const now = buildRegistry(ROOT).stages.find((s) => s.name === 'survey').prompt_bytes;
-    const was = JSON.parse(fs.readFileSync(path.join(ROOT, 'skills', 'registry.json'), 'utf8')).stages.find((s) => s.name === 'survey').prompt_bytes;
-    assert.equal(now, was, 'survey bytes moved; skills/registry.json would need regenerating');
+    const { STAGE_CAP } = require('../lib/render.js');
+    const now = buildRegistry(ROOT).stages.find((s) => s.name === 'survey');
+    const was = JSON.parse(fs.readFileSync(path.join(ROOT, 'skills', 'registry.json'), 'utf8')).stages.find((s) => s.name === 'survey');
+    assert.equal(now.prompt_bytes, was.prompt_bytes, 'survey bytes moved; run node scripts/stage-registry.js');
+    assert.deepEqual(now.prompt_parts, was.prompt_parts);
+    assert.ok(now.prompt_parts.own <= STAGE_CAP, 'survey own part is ' + now.prompt_parts.own + ' of ' + STAGE_CAP);
 });

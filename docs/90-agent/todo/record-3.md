@@ -17,6 +17,53 @@ done:
 
 2026-11-10 pack 與 unpack 已做：scripts/migrate.js pack --to／unpack --from 與 plan 的 Synology 即時同步警告，通過 tests/migrate-pack.test.js 與 tests/migrate-cli.test.js（成功標準 1、7、8、9 的一部分）。標準 2 至 6 與 10 需要 B 機，仍未驗；落檔以專案資料夾的 basename 命名，因為 B 機的 slug 不同。狀態維持 ready，條目不關。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（record-3.txt，143 行，末 40 行）：
+
+```text
+  ...
+# Subtest: pack under a synced folder lands in _fankeel-migrate/<name>/, atomically, and unpack reads it back
+ok 2 - pack under a synced folder lands in _fankeel-migrate/<name>/, atomically, and unpack reads it back
+  ---
+  duration_ms: 190.7985
+  type: 'test'
+  ...
+# Subtest: unpack of a ZIP with a changed byte exits 1 and writes nothing
+ok 3 - unpack of a ZIP with a changed byte exits 1 and writes nothing
+  ---
+  duration_ms: 185.5
+  type: 'test'
+  ...
+# Subtest: plan warns when Synology syncs .fankeel live, and stays quiet once the blacklist names it
+ok 4 - plan warns when Synology syncs .fankeel live, and stays quiet once the blacklist names it
+  ---
+  duration_ms: 180.3335
+  type: 'test'
+  ...
+# Subtest: plan notes an unreadable Synology config instead of staying silent, and still exits 0
+ok 5 - plan notes an unreadable Synology config instead of staying silent, and still exits 0
+  ---
+  duration_ms: 176.5525
+  type: 'test'
+  ...
+# Subtest: plan notes a blacklist.filter it cannot read instead of crashing
+ok 6 - plan notes a blacklist.filter it cannot read instead of crashing
+  ---
+  duration_ms: 88.9241
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1002.7002
+```
+
 ## 完成紀錄
 
 migrate.js 新增 pack、unpack 與 Synology 預檢，手冊在 migrate.md. 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-09-84f2054f)

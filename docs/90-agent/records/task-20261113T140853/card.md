@@ -1,10 +1,20 @@
 # 任務卡：背景瀏覽器紀錄器：定時記下 headless 瀏覽器數量與由哪個工具啟動，下次卡住時抓出元兇（不走 API 網路）
 
+狀態：已收尾
+
 總耗時：2h4m　拆出任務：3 個
 
 ## 要求
 
 自己寫一個背景瀏覽器紀錄器，記下 headless 瀏覽器數量和由哪個工具開的，下次卡住時抓出元兇，不走 API 或網路。
+
+## 做到了沒
+
+這個任務沒有列出承諾
+
+## 還欠
+
+沒有還欠
 
 ## 決定
 
@@ -14,27 +24,38 @@
 - build：Build -> Verify | fankeel : 背景瀏覽器紀錄器，三項回修已完成，進 Verify 嗎？ → Go to Verify (Recommended)
 - verify：Verify -> Build | fankeel : 背景瀏覽器紀錄器有兩個缺陷，source.test.js 變紅與 owners 誤報，要退回 build 嗎？ → Back to Build (Recommended)
 - verify：Verify -> Land | fankeel : 背景瀏覽器紀錄器，第二輪驗證通過，進 Land 嗎？ → Go to Land (Recommended)
+- design：→Plan → 未回
+- design：→Plan → 拉到 NAS 外面有時候會有問題 有辦法統一定義一個位置嗎?
+- design：→Plan → Stay in Design
+- design：要改哪裡 → 可以讓使用者指定 或是和 CLAUDE 安裝位置相同, 統一位置的預設值
+- design：→Plan → Go to Plan (Recommended)
+- land：Land→收工 → 未回
+- land：Land→收工 → Wrap up — 收工 (Recommended)
+- land：下一步 → 兩個都做 (Recommended)
 
 ## 各站
 
 | 站 | 日期 | 耗時 | 花費 | 報告 |
 |---|---|---|---|---|
-| survey | 2026-11-14 | 19m | 11k tok | [survey-2.md](survey-2.md) |
-| design | 2026-11-14 | 8m | — | [design-2.md](design-2.md) |
-| plan | 2026-11-14 | 14m | 5k tok | [plan-2.md](plan-2.md) |
-| build | 2026-11-14 | 48m | 66k tok | [build-2.md](build-2.md) |
-| verify | 2026-11-14 | 6m | 31k tok | [verify-2.md](verify-2.md) |
+| survey | 2026-11-14 | 19m | $17.41 | [survey-2.md](survey-2.md) |
+| design | 2026-11-14 | 8m | $1.45 | [design-2.md](design-2.md) |
+| plan | 2026-11-14 | 14m | $3.66 | [plan-2.md](plan-2.md) |
+| build | 2026-11-14 | 48m | $4.75 | [build-2.md](build-2.md) |
+| verify | 2026-11-14 | 6m | $2.71 | [verify-2.md](verify-2.md) |
 | build | 2026-11-14 | 9m | — | [build-3.md](build-3.md) |
 | verify | 2026-11-14 | 5m | — | [verify-3.md](verify-3.md) |
-| land | 2026-11-14 | 15m | 5k tok | [land-2.md](land-2.md) |
+| land | 2026-11-14 | 15m | $2.88 | [land-2.md](land-2.md) |
+
+設計重來：0 次（停留）
 
 ## 攔截
 
-- 共 32 次
+- 共 34 次
 - budget other：15 次
+- gate preanswer：5 次
 - guard one-await：5 次
-- gate preanswer：4 次
 - guard delete：2 次
+- gate no-report：1 次
 - gate plain-shape：1 次
 - guard brain-git：1 次
 - guard controlled-stage：1 次

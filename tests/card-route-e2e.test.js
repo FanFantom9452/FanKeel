@@ -116,5 +116,5 @@ test('land.js clean on a session that never landed files its card marked land no
     const out = run(LAND, dir, ['clean', '--session', A]);
     assert.match(out, /^record: land not recorded — card written without it$/m, out);
     const stamp = 'task-' + d.started.replace(/[-:]/g, '').slice(0, 15);
-    assert.match(fs.readFileSync(path.join(dir, 'docs', 'records', stamp, 'card.md'), 'utf8'), /land: not recorded/);
+    assert.match(fs.readFileSync(path.join(dir, 'docs', 'records', stamp, 'card.md'), 'utf8'), /^(land: not recorded|狀態：收尾沒記錄)$/m);
 });

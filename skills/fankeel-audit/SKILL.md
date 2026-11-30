@@ -2,7 +2,7 @@
 name: fankeel-audit
 description: Audit documentation against the code it describes — dead references, pages that stopped being true, two pages describing one thing, plans whose work has landed, orphans. Use for /fankeel-audit, "check the docs", "what is out of date", "文件審查", before a release, or when two documents disagree.
 argument-hint: "[--root <dir>] [--since <days>]"
-version: 0.273.0
+version: 0.274.0
 status: current
 last_verified: 2026-11-09
 source_of_truth: scripts/docs-check.js, scripts/docs-audit.js, scripts/residue.js, scripts/memory-check.js
@@ -251,6 +251,10 @@ needs (`delete:`, `yagni:`), what something else already does (`stdlib:`,
 directory ([subagents.md](../../docs/90-agent/reference/subagents.md) says why). Rank what comes back by its `net:` line and offer it at the
 gate beside the documentation findings; never apply a cut unasked. `node <plugin>/scripts/css-dead.js <dir>` lists unused CSS classes as `delete:` cuts.
 `node <plugin>/scripts/test-audit.js [--root <dir>]` lists stale and duplicate tests, deleting none.
+Then sample mutation: three tests it did not list, one `fankeel:fankeel-mutator`
+each (`isolation: "worktree"`) given a `path:line` the test guards, the change
+and its `node --test` command; one still green goes to the gate for the user to
+keep, fix or drop.
 
 **Where the host opens it, the chain is one workflow.** The pairs come from
 `docs-audit.js` first, run here — the Workflow tool pipelines over a list it
