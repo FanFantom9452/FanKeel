@@ -360,8 +360,7 @@ function packSession(opts, { root, mine, projectRoot }, { auto, dir, id8, log, b
     if (committed) {
         fs.writeFileSync(file, gz);
     } else {
-        fs.writeFileSync(file + '.tmp', gz);
-        fs.renameSync(file + '.tmp', file);
+        registry.writeAtomic(file, gz);
         const born = fs.statSync(file).mtimeMs;
         const mine8 = new Set(ids.map((id) => String(id).slice(0, 8)));
         for (const n of fs.readdirSync(dir)) {
