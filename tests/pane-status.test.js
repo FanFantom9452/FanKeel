@@ -154,7 +154,7 @@ test('notes are the newest three, each under the notes heading', async () => {
 
 test('foot is the session and how to close the pane; a probe is drawn above it, whole, and is never dropped', async () => {
     const m = await load();
-    const off = { text: 'station 未啟動', color: SECOND };
+    const off = { text: '啟動監控站', press: 'start' };
     const lang = { text: '換語言：中→EN', press: 'lang' };
     assert.deepEqual(body(status(m), 'foot'), [[{ text: 'f0a58f35 · /fankeel-panel 關閉', color: SECOND }], [off], [lang]]);
     const probe = 'surfaces [terminal, desktop] · surface terminal';
@@ -165,9 +165,9 @@ test('foot is the session and how to close the pane; a probe is drawn above it, 
         [lang],
     ]);
     assert.equal(status(m, { cols: 61, probe }).length, status(m, { cols: 61 }).length + 1, 'the probe is its own block, or more than a row');
-    assert.deepEqual(text(status(m, { cols: 31, probe }), 'foot'), ['▌surfaces [terminal, desktop] ·', ' surface terminal', ' f0a58f35 · /fankeel-panel 關閉', ' station 未啟動', ' 換語言：中→EN']);
-    assert.deepEqual(text(status(m, { cols: 61, room: -9, probe }), 'foot'), ['▌' + probe, ' f0a58f35 · /fankeel-panel 關閉', ' station 未啟動', ' 換語言：中→EN']);
-    for (const none of [undefined, null, '']) assert.deepEqual(text(status(m, { probe: none }), 'foot'), ['▌f0a58f35 · /fankeel-panel 關閉', ' station 未啟動', ' 換語言：中→EN']);
+    assert.deepEqual(text(status(m, { cols: 31, probe }), 'foot'), ['▌surfaces [terminal, desktop] ·', ' surface terminal', ' f0a58f35 · /fankeel-panel 關閉', ' 啟動監控站', ' 換語言：中→EN']);
+    assert.deepEqual(text(status(m, { cols: 61, room: -9, probe }), 'foot'), ['▌' + probe, ' f0a58f35 · /fankeel-panel 關閉', ' 啟動監控站', ' 換語言：中→EN']);
+    for (const none of [undefined, null, '']) assert.deepEqual(text(status(m, { probe: none }), 'foot'), ['▌f0a58f35 · /fankeel-panel 關閉', ' 啟動監控站', ' 換語言：中→EN']);
 });
 
 test('no entry draws only the empty block, with no rail', async () => {
@@ -176,7 +176,7 @@ test('no entry draws only the empty block, with no rail', async () => {
     assert.deepEqual(rows, [
         { block: 'empty', segs: [{ text: '這個 session 沒有進行中的任務' }] },
         { block: 'empty', segs: [{ text: '/fankeel 開一個', color: SECOND }] },
-        { block: 'empty', segs: [{ text: 'station 未啟動', color: SECOND }] },
+        { block: 'empty', segs: [{ text: '啟動監控站', press: 'start' }] },
         { block: 'empty', segs: [{ text: '換語言：中→EN', press: 'lang' }] },
     ]);
 });
@@ -312,10 +312,10 @@ test('under ui.lang en the empty block, the foot and the folded tasks are Englis
     assert.deepEqual(status(m, { entry: null, lang: 'en' }), [
         { block: 'empty', segs: [{ text: 'No task in progress in this session' }] },
         { block: 'empty', segs: [{ text: '/fankeel to start one', color: SECOND }] },
-        { block: 'empty', segs: [{ text: 'station not running', color: SECOND }] },
+        { block: 'empty', segs: [{ text: 'Start station', press: 'start' }] },
         { block: 'empty', segs: [{ text: 'Lang: EN→雙語', press: 'lang' }] },
     ]);
-    assert.deepEqual(text(status(m, { lang: 'en' }), 'foot'), ['▌f0a58f35 · /fankeel-panel to close', ' station not running', ' Lang: EN→雙語']);
+    assert.deepEqual(text(status(m, { lang: 'en' }), 'foot'), ['▌f0a58f35 · /fankeel-panel to close', ' Start station', ' Lang: EN→雙語']);
     assert.deepEqual(text(status(m, { entry: busy, plan: planOf(13, [1, 2, 3, 4], [13]), lang: 'en' }), 'tasks'), [
         '▌▾ plan steps 4/13',
         ' ✓ 4 done',

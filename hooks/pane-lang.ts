@@ -189,6 +189,13 @@ const ZH = {
   'foot.lang': '換語言：中→EN',
   // hooks/pane.ts: Open station pressed, the browser not open yet (at most 5 s)
   'foot.opening': '開啟中…',
+  // hooks/pane.ts pressStart: the foot button with no station up, while it starts, and why a start failed
+  'foot.start': '啟動監控站',
+  'foot.startSay': '在背景啟動監控站',
+  'foot.starting': '啟動中…',
+  'foot.startFail': '沒啟動：{why}',
+  'foot.startNoRecord': '找不到站台紀錄',
+  'foot.startTimeout': '逾時',
   // hooks/pane.ts, its toast, its command and the command's replies
   'pane.toast': 'station：開不了瀏覽器，也複製不了網址 {url}',
   'pane.command': 'fankeel 面板：任務、撞檔、計畫步驟、用量額度與筆記',
@@ -359,6 +366,12 @@ const EN: Record<Word, string> = {
     'foot.noStation': 'station not running',
     'foot.lang': 'Lang: EN→雙語',
     'foot.opening': 'Opening…',
+    'foot.start': 'Start station',
+    'foot.startSay': 'Start the station in the background',
+    'foot.starting': 'Starting…',
+    'foot.startFail': 'Not started: {why}',
+    'foot.startNoRecord': 'no station record found',
+    'foot.startTimeout': 'timed out',
     'pane.toast': 'station: could not open a browser or copy the url {url}',
     'pane.command': 'fankeel panel: task, shared files, tasks, quota and notes',
     'pane.closed': 'fankeel panel closed.',
@@ -375,6 +388,9 @@ const JOINED = /^(tab|fold|todo)\./
 const BOTH_OWN: Partial<Record<Word, string>> = {
   'foot.station': '開啟(Open) station',
   'foot.noStation': 'station 未啟動(not running)',
+  'foot.start': '啟動監控站(Start station)',
+  'foot.starting': '啟動中…(Starting…)',
+  'foot.startFail': '沒啟動(Not started)：{why}',
   'foot.lang': '換語言(Lang)：雙語→中',
   'fold.steps': '本站步驟 做完 {d}/{n} 步',
   'spend.head': '花費(Spend)',

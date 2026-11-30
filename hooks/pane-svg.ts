@@ -201,7 +201,7 @@ export const ROW_PX = 16
 
 // design-2 §2: open-todo shows a TODO whole, back-todo returns to the TODO list, open-group lists the rows of one verdict.
 // What a press on a drawn target does (hooks/pane.ts ui.message): the presses a Seg carries, and a tab.
-export type Act = { press: 'fold'; fold: Fold } | { press: 'lang' } | { press: 'station'; to: string } | { press: 'tab'; tab: Tab } | { press: 'agent'; id: string } | { press: 'spend'; cat: string | null } | { press: 'remote' } | { press: 'open-todo'; id: string } | { press: 'back-todo' } | { press: 'open-group'; group: string }
+export type Act = { press: 'fold'; fold: Fold } | { press: 'lang' } | { press: 'station'; to: string } | { press: 'tab'; tab: Tab } | { press: 'agent'; id: string } | { press: 'spend'; cat: string | null } | { press: 'remote' } | { press: 'start' } | { press: 'open-todo'; id: string } | { press: 'back-todo' } | { press: 'open-group'; group: string }
 // A target in its drawing's px, what a reader calls it, and the key that presses it where it has one.
 export type Hit = { x: number; y: number; w: number; h: number; act: Act; name: string; key?: string }
 
@@ -876,7 +876,7 @@ export function askSvg(a: AskIn, w: number, o: { lang?: Lang; mark?: Mark } = {}
 // Desktop shows the model and effort, so those are not drawn, but nothing else shows fankeel's version. Remote Control
 // is the ask row's chip. Under the pointer a button is lit and 1px higher, held down darker and 1px lower. Short of
 // room the version drops first, then EN, then the slot's 輸入.
-export function footSvg(station: Seg | null, next: Seg | null, idle: string, cols: number, lang?: Lang, mark?: Mark, opening = false, version?: string | null): { source: string; hits: Hit[] } {
+export function footSvg(station: Seg | null, next: Seg | null, idle: string, cols: number, lang?: Lang, mark?: Mark, opening = false, version?: string | null, start?: Seg | null): { source: string; hits: Hit[] } {
   const W = paneW(cols)
   const hits: Hit[] = []
   const live = !!station && station.to !== undefined
@@ -885,10 +885,15 @@ export function footSvg(station: Seg | null, next: Seg | null, idle: string, col
   const hintW = (full: boolean): number => 2 + 7 + 14 + 6 + px(say(lang, full ? 'foot.idleLong' : 'foot.idleShort')) + 8 + 2
   const langW = (en: boolean): number => (en ? 2 + 7 + 14 + 4 + px(say(lang, 'foot.langShort')) + 7 + 2 : 32)
   const ver = version === undefined ? '' : `v${version ?? '?'}`
+  // With no station, a start button (hooks/pane-status.ts stationRows): idle and failed press, starting does not. A failed
+  // one's reason is cut to the room the language button leaves, so the version, which yields first, is the one that drops.
+  const startKind = !live && start ? (start.arg === 'starting' ? 'starting' : start.arg === 'failed' ? 'failed' : 'idle') : null
+  const startWord = start && startKind ? fitPx(start.text, W - 4 - langW(true) - 37) : ''
+  const startW = 2 + 7 + 14 + 4 + px(startWord) + 8 + 2
   const verW = ver ? 10 + px(ver) + 8 : 0
   const opts = (live ? [{ en: true, full: true }, { en: false, full: true }] : [{ en: true, full: true }, { en: false, full: true }, { en: false, full: false }]).map((o) => ({ ...o, ver: false }))
   if (ver) opts.unshift({ en: true, full: true, ...opts[0], ver: true })
-  const leftW = (o: { full: boolean }): number => (live ? btnW : idle ? hintW(o.full) : 0)
+  const leftW = (o: { full: boolean }): number => (live ? btnW : startKind ? startW : idle ? hintW(o.full) : 0)
   const rightW = (o: { en: boolean }): number => (next ? langW(o.en) : 0)
   const g = opts.find((o) => (o.ver ? verW : 0) + leftW(o) + 4 + rightW(o) <= W) ?? { en: false, full: false, ver: false }
   const lw = rightW(g)
@@ -903,6 +908,19 @@ export function footSvg(station: Seg | null, next: Seg | null, idle: string, col
     b += icon('globe', sx + 9, 9 + dy, INK) + text(sx + 27, 20 + dy, stWord, { fill: INK, bold: true })
     if (opening) b += `<rect x="${r1(sx + 6)}" y="26" width="${r1((btnW - 12) * 0.4)}" height="2" fill="${INK}" opacity="0.6"/>`
     hits.push({ x: sx, y: 0, w: btnW, h: 32, act: { press: 'station', to: station.to as string }, name: `${say(lang, 'foot.stationSay')}（s）`, key: 's' })
+  } else if (startKind === 'starting') {
+    b += `<g><title>${esc(startWord)}</title><rect x="${r1(sx + 2.5)}" y="2.5" width="${r1(startW - 5)}" height="27" rx="4.5" fill="none" stroke="${DIM}" stroke-width="1"/>`
+      + icon('globe', sx + 9, 9, WHERE) + text(sx + 27, 20, startWord)
+      + `<rect x="${r1(sx + 6)}" y="25" width="${r1((startW - 12) * 0.4)}" height="2" fill="${WHERE}" opacity="0.6"/></g>`
+  } else if (startKind) {
+    const state = stateOf(mark, 'foot', hits.length)
+    const dy = lift(state)
+    const fail = startKind === 'failed'
+    const ink = fail ? GUARD : state ? LIT : WHERE
+    const edge = fail ? (state === 'down' ? LIT : GUARD) : edgeOf(state, LINE)
+    b += `<rect x="${r1(sx + 2.5)}" y="${2.5 + dy}" width="${r1(startW - 5)}" height="27" rx="4.5" fill="${WHERE}" fill-opacity="${tintOf(state, 0)}" stroke="${edge}" stroke-width="1"><title>${esc(fail ? start?.text ?? '' : say(lang, 'foot.startSay'))}</title></rect>`
+      + icon('globe', sx + 9, 9 + dy, ink) + text(sx + 27, 20 + dy, startWord, { fill: ink, bold: true })
+    hits.push({ x: sx, y: 0, w: startW, h: 32, act: { press: 'start' }, name: `${say(lang, 'foot.startSay')}（s）`, key: 's' })
   } else if (idle) {
     const t = say(lang, g.full ? 'foot.idleLong' : 'foot.idleShort')
     const at = t.indexOf('/fankeel')
@@ -1255,13 +1273,13 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     return true
   }
   const foot = (rs: Row[]): void => {
-    const at = rs.findIndex((r) => r.segs.some((s) => s.press === 'station' || s.press === 'lang'))
+    const at = rs.findIndex((r) => r.segs.some((s) => s.press === 'station' || s.press === 'start' || s.press === 'lang'))
     if (!client || at < 0) return keep(rs)
     const prev = at > 0 ? rs[at - 1] : undefined
     const before = prev ? prev.segs[prev.segs.length - 1] : undefined
     const idle = before && !before.press && before.text === say(lang, 'foot.noStation') ? before.text : ''
     const segs = rs.slice(at).flatMap((r) => r.segs)
-    const f = footSvg(segs.find((s) => s.press === 'station') ?? null, segs.find((s) => s.press === 'lang') ?? null, idle, cols, lang, more.mark, !!input.opening, input.version)
+    const f = footSvg(segs.find((s) => s.press === 'station') ?? null, segs.find((s) => s.press === 'lang') ?? null, idle, cols, lang, more.mark, !!input.opening, input.version, segs.find((s) => s.press === 'start') ?? null)
     draw(f.source, rs, { id: 'foot', cells: tall(f.source), hits: f.hits })
   }
   const cats = more.spend && SPEND_KEYS.some(([k]) => more.spend?.[k] !== null) ? more.spend : null

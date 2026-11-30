@@ -846,6 +846,7 @@ async function pressLang($: EngineInterface, state: State): Promise<void> {
 async function pressed($: EngineInterface, state: State, act: Act): Promise<void> {
   if (act.press === 'lang') return pressLang($, state)
   if (act.press === 'remote') return pressRemote($, state)
+  if (act.press === 'start') return pressStart($, state)
   if (act.press === 'station') {
     const url = state.seen.station
     if (url) await pressStation($, state, url + act.to, 'desktop')
@@ -1065,6 +1066,45 @@ function endOpening($: EngineInterface, state: State, n: number): void {
   if (state.opening !== n) return
   state.opening = 0
   $.ui.invalidate('ui.render')
+}
+
+// The start button (hooks/pane-svg.ts footSvg, Act { press: 'start' }), shown while no station is up: it starts one in the
+// background with `station.js serve --detach` and says 啟動中… until that returns or START_CAP_MS passes. A press meanwhile is
+// dropped. The child gets the config dir stationOf reads serve.json from, so the record it writes is the one read back.
+const START_CAP_MS = 12000
+async function pressStart($: EngineInterface, state: State): Promise<void> {
+  if (state.starting) return
+  state.startSeq += 1
+  const n = state.startSeq
+  state.starting = true
+  state.startFail = null
+  $.ui.invalidate('ui.render')
+  const fail = (why: string): void => {
+    if (!state.starting || state.startSeq !== n) return
+    state.starting = false
+    state.startFail = why.trim() || 'unknown'
+    $.ui.invalidate('ui.render')
+  }
+  const lang = state.seen.lang
+  try {
+    $.clock.after(START_CAP_MS, () => fail(say(lang, 'foot.startTimeout')))
+  } catch {
+    // A timer the host would not set: process.run's own timeoutMs still ends it.
+  }
+  try {
+    const dir = await machineDirOf($, state.seen.entry)
+    const done = await $.process.run(['node', $.plugin.root + '/scripts/station.js', 'serve', '--detach'], { timeoutMs: 10000, env: { CLAUDE_CONFIG_DIR: dir } })
+    if (!state.starting || state.startSeq !== n) return
+    if (done.exitCode !== 0) return fail(String(done.stderr ?? '').split(/\r?\n/).find((l) => l.trim()) ?? `exit ${done.exitCode}`)
+    const url = await stationOf($, state.seen.entry, state.logged)
+    if (!url) return fail(say(lang, 'foot.startNoRecord'))
+    // Set before the start is cleared, so the foot goes from starting to the station button without a frame of the idle one.
+    state.seen.station = url
+    state.starting = false
+    $.ui.invalidate('ui.render')
+  } catch (err) {
+    fail(err instanceof Error ? err.message : String(err))
+  }
 }
 
 // design §4 / F10: the remote chip on the overview's first row (hooks/pane-svg.ts askSvg, Act { press: 'remote' }).
@@ -1335,6 +1375,11 @@ type State = {
   remoteSeq: number
   // pane-30: the reason the last refused press shows on the chip, and that press's number; null for none. Memory only.
   remoteRefused: { n: number; why: string } | null
+  // The start button (pressStart): a start still running, the reason the last one failed (null for none), and the number
+  // of the press showing, so a late timer or reply of an earlier press leaves a later one alone. Memory only.
+  starting: boolean
+  startFail: string | null
+  startSeq: number
   // Whether a desktop drawing has carried the donuts' sweep (hooks/pane-svg.ts DN_CSS): after it, paneParts draws
   // them without (design §4). Memory only, so a new session sweeps once again.
   swept: boolean
@@ -1427,7 +1472,7 @@ export const register: Register = (on) => {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
     logged: { context: '', plan: '', groups: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', remoteRun: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', steps: '', paneFile: '', main: '', survey: '', todoFile: '' },
     folded: {}, collapsed: [], shells: [], shellAt: 0, tasksDir: '', tab: 'overview', hits: new Map(), mark: { hover: null, down: null }, pointer: null, opening: 0, openSeq: 0,
-    spendSel: null, remoteOpening: 0, remoteSeq: 0, remoteRefused: null, swept: false, todo: { open: null, cur: null, group: null },
+    spendSel: null, remoteOpening: 0, remoteSeq: 0, remoteRefused: null, starting: false, startFail: null, startSeq: 0, swept: false, todo: { open: null, cur: null, group: null },
   }
 
   // The loaded plugin's own version: $.plugin.root is the copy the engine runs, not the repo or a cache entry.
@@ -1561,6 +1606,8 @@ export const register: Register = (on) => {
       desktop: e.surface === 'desktop',
       tab: bar ? state.tab : undefined,
       opening: state.opening > 0,
+      starting: state.starting,
+      startFail: state.startFail,
       limits: overviewLimits(seen.context, seen.limits),
       remote: seen.remote,
       survey: seen.survey,
@@ -1575,6 +1622,7 @@ export const register: Register = (on) => {
     const piece = (seg: StatusSeg) => {
       const url = seen.station
       if (seg.press === 'station' && url) return h(Button, { key: 'station', label: seg.text, hotkey: 's', onPress: (press: UiPressArgument) => pressStation($, state, url + (seg.to ?? ''), press.surface) })
+      if (seg.press === 'start') return seg.arg === 'starting' ? h(Text, { color: seg.color, wrap: 'truncate-end' }, seg.text) : h(Button, { key: 'start', label: seg.text, hotkey: 's', onPress: () => pressStart($, state) })
       if (seg.press === 'lang') return h(Button, { key: 'lang', label: seg.text, hotkey: 'l', onPress: () => pressLang($, state) })
       const to = seg.to
       if (seg.press === 'todo' && to && url) return h(Button, { key: to, label: seg.text, onPress: (press: UiPressArgument) => pressStation($, state, url + to, press.surface) })

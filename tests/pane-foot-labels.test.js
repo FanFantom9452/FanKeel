@@ -29,10 +29,12 @@ test('design §4: the foot is one row, 監控站 and EN, its hits on it, the ver
     assert.ok(!f.source.includes('class="lv'));
 });
 
-test('no station is a dashed slot that says /fankeel', async () => {
+test('no station is an outlined start button with a hit on s, not a dashed slot that says /fankeel', async () => {
     const off = await foot({ station: null });
-    assert.deepEqual(off.hits.map((h) => h.key), ['l']);
-    assert.ok(words(off.source).includes('/fankeel'));
+    assert.deepEqual(off.hits.map((h) => [h.key, h.act.press]), [['s', 'start'], ['l', 'lang']]);
+    assert.ok(words(off.source).includes('啟動監控站'));
+    assert.ok(!words(off.source).includes('/fankeel'));
+    assert.ok(!off.source.includes('stroke-dasharray'));
 });
 
 test('at 232px a long model name changes nothing in the foot: EN stays and no width is negative', async () => {

@@ -31,16 +31,16 @@ nature: tool, app
   Next is the task with its route as a station timeline, then ctx / 5h / 7d, the counts and the spend.
   Every overview block but the clash carries a › and opens its tab; the gate opens the station's gate page (`#/s/<id>/gate`).
   The agents tab folds each agent's own agents away at its chevron and marks one quiet past ten minutes as stalled.
-  The overview's TODO block comes right after the summary cards (`hooks/pane-status.ts:1314`, `indexOf('summary') + 0.5`).
+  The overview's TODO block comes right after the summary cards (`hooks/pane-status.ts:1323`, `indexOf('summary') + 0.5`).
   It holds one row of TODO, the open count, then each state's word and count.
-  With a survey to show, pressing it opens the Pane's todo tab (`hooks/pane-status.ts:1319`, `todo: 'todo' as const`).
+  With a survey to show, pressing it opens the Pane's todo tab (`hooks/pane-status.ts:1328`, `todo: 'todo' as const`).
   With none, it opens the station's TODO panel.
-  On Desktop the block is drawn as the ring split by state (`hooks/pane-svg.ts:1414`, `const t = todoSvg(`).
-  A session with no task entry gets plain rows, no drawing (`hooks/pane-svg.ts:1408`, `if (!entry) {`).
+  On Desktop the block is drawn as the ring split by state (`hooks/pane-svg.ts:1432`, `const t = todoSvg(`).
+  A session with no task entry gets plain rows, no drawing (`hooks/pane-svg.ts:1426`, `if (!entry) {`).
   The foot is a status bar two rows high.
   Its first row holds 模型 with the model, 思考 with the effort as a five-step bar, and 遠端, the Remote Control chip.
   The chip is a dot when connected, a hollow ring when not, and a dashed ring where the session file cannot be read; the version follows when it fits.
-  Its second row holds the station button, 監控站, or a dashed slot saying 監控站沒開 · 輸入 /fankeel when no station runs.
+  Its second row holds the station button, 監控站, or, when no station runs, an outline button 「啟動監控站」 that starts the station in the background (showing 「啟動中…」, then the normal 監控站 button); a failed start shows 「沒啟動：<reason>」 and the button can be pressed again.
   The language button, EN, sits beside it.
   Short of width the version drops first (to row 2's left edge, or away), then the remote icon.
   Then the model name is cut in its middle before 思考 drops, and again before 模型 drops, which goes last.
