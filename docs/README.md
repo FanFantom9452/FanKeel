@@ -1140,6 +1140,7 @@ is corrected by the next one, not by rewriting this.
 | 另一台電腦上 /autocompact 350k 沒生效：環境變數 CLAUDE_CODE_AUTO_COMPACT_WINDOW 該不該拿掉、怎麼設才對？ | [90-agent/judgements/2026-11-30-compact-window-env.md](90-agent/judgements/2026-11-30-compact-window-env.md) — *judged 2026-11-30, fable 5.2* |
 | 為什麼最近工作流很容易自己不小心停掉？ | [90-agent/judgements/2026-11-30-workflow-stops-itself.md](90-agent/judgements/2026-11-30-workflow-stops-itself.md) — *judged 2026-11-30, fable 5.2* |
 | 工作流自己停掉：多數在交棒中、少數是沒接著做、極少是久等——各是哪個機制，先改哪一個？ | [90-agent/judgements/2026-11-30-handover-stops.md](90-agent/judgements/2026-11-30-handover-stops.md) — *judged 2026-11-30, fable 5.2* |
+| Does modern-web-guidance's retrieval-based loading help fankeel's design stage? | [90-agent/judgements/2026-11-30-mwg-retrieval-loading.md](90-agent/judgements/2026-11-30-mwg-retrieval-loading.md) — *judged 2026-11-30, fable 5.2* |
 
 ## The five scanners
 
