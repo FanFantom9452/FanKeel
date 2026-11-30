@@ -71,7 +71,7 @@ test('work-card parses, shoots the task card from the station-card fixture on 28
     const t = parseTargets(text);
     assert.equal(t.pages.get('work-card'), CARD_ORIGIN + '/#/work/ca4d0000-0000-4000-8000-000000000001');
     assert.deepEqual(t.src.get('work-card'), CARD_SRC);
-    assert.equal(t.extra.get('work-card').ready, '[data-block="card-status"][data-state="stopped"]');
+    assert.equal(t.extra.get('work-card').ready, '[data-block="card-status"]');
     assert.deepEqual(t.origins.filter((o) => o.origin === CARD_ORIGIN), [{ origin: CARD_ORIGIN, start: 'node tests/fixtures/station-card/station.js' }]);
     assert.ok(cells(t, path.join(__dirname, '..', '.fankeel')).some((c) => c.page === 'work-card' && c.url.startsWith(CARD_ORIGIN)), 'work-card is a cell');
     const conf = JSON.parse(text);

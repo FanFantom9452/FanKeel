@@ -489,7 +489,8 @@ describe('Work clear controls and old tabs', () => {
       rerender(<Work {...props({ id: 'aaaa1111', tab: 'gate' })} />);
       expect(scrollTo).toHaveBeenCalledWith(0, 0);
     } finally {
-      proto.scrollTo = had;
+      if (had === undefined) delete proto.scrollTo;
+      else proto.scrollTo = had;
     }
   });
 
