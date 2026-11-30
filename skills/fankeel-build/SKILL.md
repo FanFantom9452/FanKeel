@@ -1,7 +1,7 @@
 ---
 name: fankeel-build
 description: The build stage — run a plan's tasks, or a design's file table where there is no plan, in a loop that does not stop to ask, keeping its place in a ledger and reviewing each task as it lands. Use for the build stage of a fankeel task, implementing an approved plan, resuming build work after a compaction, or when a task loop needs a ledger.
-version: 0.272.0
+version: 0.272.3
 status: current
 last_verified: 2026-11-16
 source_of_truth: lib/stages.js, lib/ledger.js, lib/plantasks.js, scripts/ledger.js, scripts/review-check.js
@@ -491,8 +491,8 @@ below about the task check applies.
    first line is `disposition: ship` and which has no `stuck:` line.
    In such a project a `complete` with no `--range` is refused outright — the
    range is what lets the check run — and `--render` alone does not clear it.
-   With no plan there is no ledger, so the same check runs when the task
-   leaves build: `task.js stage <next> --session <id> --render <file>`.
+   No plan, or sent back by verify: no ledger, so it runs leaving build:
+   `task.js stage <next> --session <id> --render <file>`.
 
    **Where the task changed a page**, a tuning
    loop on the real page follows once it lands, served by the

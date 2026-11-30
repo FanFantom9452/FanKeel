@@ -1135,6 +1135,8 @@ is corrected by the next one, not by rewriting this.
 | survey 站「Read whatever documents this area; say if code differs.」刪、改寫或留？ | [90-agent/judgements/2026-11-29-inject-vague-survey-read-docs.md](90-agent/judgements/2026-11-29-inject-vague-survey-read-docs.md) — *judged 2026-11-29, fable 5.2* |
 | design 站「Cut whatever the stated ask does not require. Reach for what is here before adding anything.」刪、改寫或留？ | [90-agent/judgements/2026-11-29-inject-vague-design-cut.md](90-agent/judgements/2026-11-29-inject-vague-design-cut.md) — *judged 2026-11-29, fable 5.2* |
 | ALWAYS[2] 後半句「If rule and shape clash, the constraint wins and the shape stays.」刪、改寫或留？ | [90-agent/judgements/2026-11-29-inject-vague-always2-clash.md](90-agent/judgements/2026-11-29-inject-vague-always2-clash.md) — *judged 2026-11-29, fable 5.2* |
+| 任務卡怎麼改，才能讓使用者看懂一個任務發生了什麼 | [90-agent/judgements/2026-11-29-task-card-redesign.md](90-agent/judgements/2026-11-29-task-card-redesign.md) — *judged 2026-11-29, fable 5.2* |
+| Why did the other session pause again, and why do recent fankeel workflows feel so unstable? | [90-agent/judgements/2026-11-30-why-paused-unstable.md](90-agent/judgements/2026-11-30-why-paused-unstable.md) — *judged 2026-11-30, fable 5.2* |
 
 ## The five scanners
 

@@ -11,7 +11,7 @@ accept: bca288fc71f7d375b317a2798fb9a925fe14caab51097679514599b7393ef9f7
 與 station-ui-31 相關：GatePage 已刪，renderer 是 pm/Detail.tsx 的 reportBlocks。
 
 ## 要做的
-- station-ui/src/v3/pm/Detail.tsx — 把 `reportBlocks` 的 html renderer 抽成可共用的元件或函式，任務詳情與 PM 詳情同用一份。
+- station-ui/src/v3/task/GatePage.tsx — 把 html renderer 抽成可共用的元件或函式，GatePage 與 PM 詳情同用一份。
 - station-ui/src/v3/pm/Detail.tsx — gate 區與 看這站的全文 摺疊改用那個 renderer，報告表格顯示成 html table，不再用 pre 純文字。
 - .fankeel/render.json — 補回 f-gate-wide-v3 與 f-gate-wide-v3-412（1280 與 412 寬），網址改指 fixture session f0c05000-0000-4000-8000-000000000008 的 PM 詳情，並斷言 table 出現。
 - station-ui/src/v3/pm/report-table.test.tsx（新檔） — 詳情的報告含 markdown 表格時，全文摺疊展開後有 `table`，沒有 `pre`。
