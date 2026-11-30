@@ -172,7 +172,7 @@ test('--closed on an active task behaves like session without it', () => {
     run(s, ['write', '--session', A], GOOD);
     const r = run(s, ['session', '--session', A, '--closed']);
     assert.equal(r.code, 0, r.out);
-    assert.equal(fs.readdirSync(path.join(s.root, '.fankeel', 'bundles')).length, 1);
+    assert.equal(fs.readdirSync(path.join(s.root, '.fankeel', 'bundles')).filter((n) => n.endsWith('.jsonl.gz')).length, 1);
 });
 
 test('--closed still refuses a session the registry does not know', () => {

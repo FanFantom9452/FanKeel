@@ -1440,6 +1440,11 @@ function cmdStage(root, opts) {
     return line;
 }
 
+// Packs the conversation in a detached child; never changes a command's output or exit.
+function packQuietly(root, id) {
+    try { require('../lib/autopack.js').autoPack(root, id); } catch (e) { /* autoPack never throws; this is the belt */ }
+}
+
 // A new task on a session that already has one. `down` then `start` was the only
 // reset and it worked by accident of `start` building a fresh object — so a task
 // renamed in place kept notes about work that finished, a `next` nobody would
@@ -1527,6 +1532,7 @@ function cmdTask(root, opts) {
             + NL + '`start --task "<one line>"` begins one.');
     }
     if (!wrote) fail('Could not write the entry.');
+    packQuietly(root, id);
 
     // Holding nothing, so overlapping nothing.
     showBadge(opts, id, badge.badgeWord(data.stage, false), data, root);
@@ -1610,6 +1616,7 @@ function cmdNext(root, opts) {
     }
     if (!registry.setNext(root, id, text, handoff ? now() : undefined, sha)) fail('No entry for this session under ' + root);
     if (!text.trim()) return 'fankeel — next cleared.';
+    packQuietly(root, id);
     const saved = registry.nextOf(registry.readSession(root, id));
     let out = 'fankeel — next: ' + saved;
     // neighbour-notify §A: a pause that waits on a live neighbour (`等 <id8>`)
@@ -1887,6 +1894,7 @@ function cmdDown(root, opts) {
     if (!data) fail('No entry for this session under ' + root);
     if (already) return 'fankeel — already stood down.';
     if (!wrote) fail('Could not write the entry.');
+    packQuietly(root, id);
     hideBadge(opts, id, root);
 
     const lines = ['fankeel — stood down: ' + (data.task || 'untitled')];
@@ -2056,6 +2064,7 @@ function cmdAdopt(root, opts) {
     if (!registry.update(root, from, (d) => { d.active = false; })) {
         fail('Adopted, but could not stand the source down. Two sessions now claim these files — stand ' + from + ' down by hand.');
     }
+    packQuietly(root, from);
 
     const adoptClash = collisions(root, id, data);
     showBadge(opts, id, badge.badgeWord(data.stage, adoptClash.length > 0), Object.assign({ others: adoptClash.length }, data), root, false);
