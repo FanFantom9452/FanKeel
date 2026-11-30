@@ -381,7 +381,10 @@ function main(argv, cwd, opts = {}) {
     // A first line `into <path>` belongs to the whole file, not to one block.
     const body = raw.trimStart();
     const into = /^into[ \t]+(\S[^\r\n]*?)[ \t]*(?:\r?\n|$)/.exec(body);
-    const parsed = parse(into ? body.slice(into[0].length).trimStart() : body);
+    const after = into ? body.slice(into[0].length) : body;
+    // A blank line straight after `into` leaves no paths: the first message paragraph would be read as them.
+    if (into && /^\r?\n/.test(after)) return { text: 'commit.js: no paths after the into line', code: 1 };
+    const parsed = parse(into ? after.trimStart() : body);
     if (parsed.error) return { text: 'commit.js: ' + parsed.error, code: 1 };
 
     const run = (dir, args, input, env) => spawnSync('git', args, { windowsHide: true, cwd: dir, encoding: 'utf8', input, env: env ? Object.assign({}, process.env, env) : process.env });

@@ -229,7 +229,7 @@ test('into <path>: a plain block commits in that worktree', () => {
     const fk = taskTree(dir);
     const mainBefore = git(dir, 'rev-parse', 'HEAD');
     fs.writeFileSync(path.join(fk, 'b.txt'), 'b2\n');
-    const res = commit.main([requestFile('into ' + fk + '\n\nb.txt\n\nfeat: change b\n')], dir);
+    const res = commit.main([requestFile('into ' + fk + '\nb.txt\n\nfeat: change b\n')], dir);
     assert.ok(!res.code, res.text);
     assert.equal(git(fk, 'show', '--name-only', '--format=', 'HEAD'), 'b.txt');
     assert.equal(git(dir, 'rev-parse', 'HEAD'), mainBefore);

@@ -416,7 +416,10 @@ function emit(out, payload, root, mine, values, opts) {
         }
     } catch (e) { /* housekeeping: the question goes out as it was */ }
     try {
-        registry.gateOpen(root, payload.session_id, { stage: mine.stage, hash: hashOf(base) });
+        // A mid-stage question is not a gate: it stamps gateAt, never gateAsked
+        // (what gate-2 compares against the stage's own gate).
+        const gate = isGate(mine, base) || backGate(mine, base);
+        registry.gateOpen(root, payload.session_id, gate ? { stage: mine.stage, hash: hashOf(base) } : undefined);
     } catch (e) { /* housekeeping */ }
     let answers = pre ? pre.answers : handed ? handed.answers : null;
     if (pre) {
