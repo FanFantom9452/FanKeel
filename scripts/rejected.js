@@ -183,7 +183,7 @@ function main(argv, input, now = Date.now()) {
     const { values, positionals } = parsed;
     const verb = positionals[0];
     if (!VERBS.includes(verb) || !AGENTS.includes(values.agent)) return { text: USAGE, code: 2 };
-    const root = registry.resolveRoot(values.root || undefined);
+    const root = values.root ? registry.resolveRoot(values.root) : registry.rootFor({ cwd: process.cwd() });
     if (verb === 'list') return { text: listLines(root, values.agent).join('\n'), code: 0 };
     const text = input === undefined ? readStdin() : input;
     if (verb === 'filter') {

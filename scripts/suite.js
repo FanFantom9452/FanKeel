@@ -743,7 +743,7 @@ function main(argv) {
     if (values.docs) return declaredOnly(values, 'docs');
     if (!values.session) return { text: 'suite: --session <id> is required.', ok: false };
     if (values.tree !== undefined && typeof values.tree !== 'string') return { text: 'suite: --tree needs a directory.', ok: false };
-    const root = registry.resolveRoot(values.root || undefined);
+    const root = values.root ? registry.resolveRoot(values.root) : registry.rootFor({ cwd: process.cwd(), session: values.session });
     const data = registry.readSession(root, values.session);
     if (!data || data.active !== true) return { text: 'suite: no active entry for ' + values.session + ' under ' + root, ok: false };
     const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;

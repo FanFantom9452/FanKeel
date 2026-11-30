@@ -285,7 +285,7 @@ input and therefore the expensive half; it loops if the hook forgets to check
 `stop_hook_active`; and it blocks the legitimate case where somebody asks a
 plain question mid-task and gets a plain answer.
 
-A narrower `Stop` hook now exists (`hooks/stop.js`, `lib/stop.js`): it refuses only a turn that ends with the stage open and nothing pending to wake the session. It refuses once per turn: the second try goes through on `stop_hook_active`. Before that check it also refuses once when the session's `next` reads `等 <id8>` for a live neighbour and no `waitingFor` is set, with the `wait.js --for` line to run in the background (`neighbourWait` in `lib/stop.js`). In a handover (the user has not spoken since) it ignores `stop_hook_active`. It blocks up to three times at one stage and HEAD, then records a stuck and lets the stop through.
+A narrower `Stop` hook now exists (`hooks/stop.js`, `lib/stop.js`): it refuses only a turn that ends with the stage open and nothing pending to wake the session. It refuses once per turn: the second try goes through on `stop_hook_active`. Before that check it also refuses once when the session's `next` reads `等 <id8>` for a live neighbour and no `waitingFor` is set, with the `wait.js --for` line to run in the background (`neighbourWait` in `lib/stop.js`). In a handover (the user speaking does not lift it) it ignores `stop_hook_active`. It blocks up to three times at one stage and HEAD, then records a stuck and lets the stop through.
 The phone hold is separate. With a phone attached, the hook waits up to the profile's `phone.hold` seconds (default 1800) for a phone message. It then blocks with the message as the next instruction. That wait ignores `stop_hook_active`.
 
 # Stages, and the route through them
