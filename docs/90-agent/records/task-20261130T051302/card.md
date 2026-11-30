@@ -1,14 +1,12 @@
 # 任務卡：Pane 無站台時的按鈕可點：點了背景啟動 station，顯示啟動中，起來後可點開，失敗可重試
 
-狀態：停在 land
-停下原因：沒寫原因
-最後一題：Verify→Land→Go to Land (Recommended)
+狀態：已收尾
 
 總耗時：6h1m　拆出任務：無
 
 ## 要求
 
-Pane 無站台時的按鈕可點：點了背景啟動 station，顯示啟動中，起來後可點開，失敗可重試
+Pane 底列沒有監控站時，改成可按的按鈕：按下在背景啟動 station，期間顯示「啟動中…」不能重按，起來後可點開站台頁，失敗顯示原因並可重試。
 
 ## 做到了沒
 
@@ -22,15 +20,13 @@ Pane 無站台時的按鈕可點：點了背景啟動 station，顯示啟動中�
 
 ## 還欠
 
-- 你｜R1 沒做，決定要做還是劃掉：沒站台（seen.station 為 null）且沒在啟動、沒失敗：底列畫外框鈕…｜[關卡](#/work/d4f709ef/gate)
-- 你｜R2 沒做，決定要做還是劃掉：按下後立刻（同一 tick invalidate）鈕寫「啟動中…」（en: St…｜[關卡](#/work/d4f709ef/gate)
-- 你｜R3 沒做，決定要做還是劃掉：`station.js serve --detach` exit 0 後 pre…｜[關卡](#/work/d4f709ef/gate)
-- 你｜R4 沒做，決定要做還是劃掉：exit 非 0、逾時或 `$.process.run` 丟錯：鈕寫「沒啟動：<…｜[關卡](#/work/d4f709ef/gate)
-- 你｜R5 沒做，決定要做還是劃掉：終端 surface：同樣四狀態，用 Button（啟動監控站 / 啟動中… 純…｜[關卡](#/work/d4f709ef/gate)
-- 你｜R6 沒做，決定要做還是劃掉：有站台時的實心「監控站」鈕、開啟中…、語言鈕都不變；啟動不帶 `--open`，…｜[關卡](#/work/d4f709ef/gate)
-- 你｜R7 沒做，決定要做還是劃掉：不改 scripts/station.js、lib/serve.js、stati…｜[關卡](#/work/d4f709ef/gate)
-- agent｜land.md 還沒寫｜無
-- 你｜停在 land：沒寫原因｜[關卡](#/work/d4f709ef/gate)
+- 你｜R1 沒做，決定要做還是劃掉：沒站台（seen.station 為 null）且沒在啟動、沒失敗：底列畫外框鈕…｜無
+- 你｜R2 沒做，決定要做還是劃掉：按下後立刻（同一 tick invalidate）鈕寫「啟動中…」（en: St…｜無
+- 你｜R3 沒做，決定要做還是劃掉：`station.js serve --detach` exit 0 後 pre…｜無
+- 你｜R4 沒做，決定要做還是劃掉：exit 非 0、逾時或 `$.process.run` 丟錯：鈕寫「沒啟動：<…｜無
+- 你｜R5 沒做，決定要做還是劃掉：終端 surface：同樣四狀態，用 Button（啟動監控站 / 啟動中… 純…｜無
+- 你｜R6 沒做，決定要做還是劃掉：有站台時的實心「監控站」鈕、開啟中…、語言鈕都不變；啟動不帶 `--open`，…｜無
+- 你｜R7 沒做，決定要做還是劃掉：不改 scripts/station.js、lib/serve.js、stati…｜無
 
 ## 決定
 
@@ -52,7 +48,7 @@ Pane 無站台時的按鈕可點：點了背景啟動 station，顯示啟動中�
 | design | 2026-11-30 | 14m | 9k tok | [design.md](design.md) |
 | build | 2026-11-30 | 41m | 52k tok | [build.md](build.md) |
 | verify | 2026-11-30 | 18m | 10k tok | [verify.md](verify.md) |
-| land | 2026-11-30 | 4h41m | — | land.md（還沒寫） |
+| land | 2026-11-30 | 4h41m | — | [land.md](land.md) |
 
 收尾距離：領先 0、落後 0、沒推 4112
 
@@ -60,13 +56,13 @@ Pane 無站台時的按鈕可點：點了背景啟動 station，顯示啟動中�
 
 ## 攔截
 
-- 共 32 次
+- 共 33 次
 - guard merge：6 次
 - stop idle-stage：5 次
 - budget other：4 次
 - guard delete：4 次
+- gate preanswer：3 次
 - guard other：3 次
-- gate preanswer：2 次
 - guard launch：2 次
 - guard read-only-agent：2 次
 - gate gate19-format：1 次
