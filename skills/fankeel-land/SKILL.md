@@ -289,11 +289,11 @@ After `record.js write`, the gate carries exactly these (land-8):
 4. `暫停`.
 
 The word `retro` is nowhere the user reads, and nothing runs until the user
-picks `匯出並回顧`. Then `node <plugin>/scripts/record.js session --session <id>`
-packs this session's transcripts and those it was adopted from, masks
-`.fankeel/sensitive.txt` and key shapes as `[REDACTED:<kind>]`, writes
-`.fankeel/bundles/<day>-<id8>.jsonl.gz` and adds a `對話紀錄` line to the
-record; `--commit` files a bundle of 2 MB or less in the records bucket.
+picks `匯出並回顧`. Then use the bundle the automatic pack already wrote,
+`.fankeel/bundles/<day>-<id8>.jsonl.gz`; only when it is missing or older
+than this session's transcript, pack first with
+`node <plugin>/scripts/record.js session --session <id> --auto`; `--commit`
+files a bundle of 2 MB or less in the records bucket.
 The review follows with no second question: say one
 `subagent_type: fankeel:fankeel-retro`, opus, in the background, prompt
 naming `session <id>`, `bundle <path>` and `<plugin>` and carrying what

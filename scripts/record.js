@@ -42,6 +42,8 @@ const OPTIONS = {
     'keep-home': { type: 'boolean' },
     'project-card': { type: 'boolean' },
     closed: { type: 'boolean' },
+    auto: { type: 'boolean' },
+    'if-newer': { type: 'boolean' },
     json: { type: 'boolean' },
 };
 
@@ -281,33 +283,103 @@ function write(opts) {
     process.stdout.write(out.join('\n') + '\n');
 }
 
+const LOCK_STALE_MS = 10 * 60 * 1000;
+
+// --auto: the bundle a stopped task leaves without anyone asking (lib/autopack.js).
+// It has no record to hang under, never fails silently, and keeps one bundle
+// per session: the older ones for this id8 and its adopted-from ids go.
 function exportSession(opts) {
-    const { root, mine, projectRoot } = activeEntry(opts, opts.closed);
-    if (!mine.record) fail('No record for ' + opts.session + ' yet: run `record.js write` first, so the bundle has an entry to hang under.');
+    const auto = Boolean(opts.auto || opts.closed);
+    const { root, mine, projectRoot } = activeEntry(opts, auto);
+    const dir = path.join(projectRoot, '.fankeel', 'bundles');
+    const id8 = String(opts.session).slice(0, 8);
+    const log = (what) => {
+        if (!auto) return;
+        fs.mkdirSync(dir, { recursive: true });
+        fs.appendFileSync(path.join(dir, 'autopack.log'), new Date().toISOString() + ' ' + id8 + ' ' + what + '\n');
+    };
+    // fail() exits the process, which would skip the finally that frees the lock.
+    const bail = (msg) => { log('fail ' + msg.split('\n')[0]); throw Object.assign(new Error(msg), { bailed: true }); };
+    const skip = (why) => { log('skip ' + why); process.stdout.write('skip: ' + why + '\n'); };
+    let lock = null;
+    if (auto) {
+        fs.mkdirSync(dir, { recursive: true });
+        const lockFile = path.join(dir, id8 + '.lock');
+        try {
+            if (Date.now() - fs.statSync(lockFile).mtimeMs >= LOCK_STALE_MS) fs.unlinkSync(lockFile);
+        } catch (e) { /* no lock yet */ }
+        try {
+            lock = fs.openSync(lockFile, 'wx');
+        } catch (e) {
+            if (e.code === 'EEXIST') return skip('another pack of ' + id8 + ' is running');
+            throw e;
+        }
+        lock = { fd: lock, file: lockFile };
+    }
+    let bailed = null;
+    try {
+        packSession(opts, { root, mine, projectRoot }, { auto, dir, id8, log, bail, skip });
+    } catch (e) {
+        if (e && e.bailed) bailed = e.message;
+        else {
+            if (auto) log('fail ' + (e && e.message));
+            throw e;
+        }
+    } finally {
+        if (lock) {
+            fs.closeSync(lock.fd);
+            try { fs.unlinkSync(lock.file); } catch (e) { /* already gone */ }
+        }
+    }
+    if (bailed) fail(bailed);
+}
+
+function packSession(opts, { root, mine, projectRoot }, { auto, dir, id8, log, bail, skip }) {
+    if (!auto && !mine.record) bail('No record for ' + opts.session + ' yet: run `record.js write` first, so the bundle has an entry to hang under.');
     const list = sensitive.readList(projectRoot);
-    if (list.error) fail('Nothing written: .fankeel/sensitive.txt exists but could not be read (' + list.error + '), so nothing could be masked against it.');
+    if (list.error) bail('Nothing written: .fankeel/sensitive.txt exists but could not be read (' + list.error + '), so nothing could be masked against it.');
     const configDir = opts['config-dir'] || mine.configDir || live.liveConfigDir();
     const ids = (Array.isArray(mine.sessions) ? mine.sessions : []).concat(opts.session);
     const files = [].concat(...ids.map((id) => bundle.filesOf(configDir, id)));
-    if (!files.length) fail('Nothing written: no transcript for ' + ids.join(', ') + ' under ' + configDir + '/projects.');
+    if (!files.length) bail('Nothing written: no transcript for ' + ids.join(', ') + ' under ' + configDir + '/projects.');
+    if (opts['if-newer']) {
+        const newest = (list) => Math.max(0, ...list);
+        let held = [];
+        try { held = fs.readdirSync(dir).filter((n) => n.endsWith('-' + id8 + '.jsonl.gz')); } catch (e) { /* none yet */ }
+        const have = newest(held.map((n) => fs.statSync(path.join(dir, n)).mtimeMs));
+        if (held.length && have >= newest(files.map((f) => fs.statSync(f.file).mtimeMs))) return skip('bundle of ' + id8 + ' is newer than its transcripts');
+    }
     const counts = {};
     const gz = bundle.pack(ids, files, list.words, counts);
-    const name = new Date().toISOString().slice(0, 10) + '-' + String(opts.session).slice(0, 8) + '.jsonl.gz';
+    const name = new Date().toISOString().slice(0, 10) + '-' + id8 + '.jsonl.gz';
     const committed = Boolean(opts.commit) && gz.length <= BUNDLE_MAX;
     const rel = committed ? recordsRel(projectRoot) + '/sessions/' + name : '.fankeel/bundles/' + name;
     if (!committed) registry.ensureIgnored(projectRoot, ['bundles/']);
     const file = path.join(projectRoot, ...rel.split('/'));
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, gz);
-    const size = (gz.length / 1048576).toFixed(1) + ' MB';
-    const month = path.join(projectRoot, ...mine.record.file.split('/'));
-    const link = '- 對話紀錄：' + rel + '（';
-    if (!appendUnder(month, mine.record.anchor, link + size + '，' + (committed ? 'committed' : 'local') + '）', link)) {
-        fail('Bundle written to ' + rel + ', but ' + mine.record.file + ' has no #' + mine.record.anchor + ' to link it under.');
+    if (committed) {
+        fs.writeFileSync(file, gz);
+    } else {
+        registry.writeAtomic(file, gz);
+        const born = fs.statSync(file).mtimeMs;
+        const mine8 = new Set(ids.map((id) => String(id).slice(0, 8)));
+        for (const n of fs.readdirSync(dir)) {
+            const old = path.join(dir, n);
+            if (old !== file && n.endsWith('.jsonl.gz') && [...mine8].some((s) => n.endsWith('-' + s + '.jsonl.gz')) && fs.statSync(old).mtimeMs < born) fs.unlinkSync(old);
+        }
     }
-    registry.update(root, opts.session, (d) => {
-        d.record.bundle = { path: rel, bytes: gz.length, committed, sessions: ids, redacted: counts };
-    });
+    const size = (gz.length / 1048576).toFixed(1) + ' MB';
+    if (mine.record) {
+        const month = path.join(projectRoot, ...mine.record.file.split('/'));
+        const link = '- 對話紀錄：';
+        if (!appendUnder(month, mine.record.anchor, link + rel + '（' + size + '，' + (committed ? 'committed' : 'local') + '）', link)) {
+            bail('Bundle written to ' + rel + ', but ' + mine.record.file + ' has no #' + mine.record.anchor + ' to link it under.');
+        }
+        registry.update(root, opts.session, (d) => {
+            d.record.bundle = { path: rel, bytes: gz.length, committed, sessions: ids, redacted: counts };
+        });
+    }
+    log('ok ' + rel + ' ' + gz.length);
     const out = ['bundle: ' + rel, 'size: ' + size + '，' + files.length + ' transcripts from ' + ids.length + ' sessions',
         'masked: ' + (Object.keys(counts).map((k) => k + ' ' + counts[k]).join(', ') || 'nothing')];
     if (opts.commit && !committed) out.push('kept local: over ' + BUNDLE_MAX / 1048576 + ' MB, so it was not put where git would carry it.');
@@ -813,7 +885,7 @@ function main(argv) {
     if (verb === 'export') return exportZip(values, positionals[1]);
     if (verb === 'import') return importZip(values, positionals[1]);
     if (verb === 'show') return show(values, positionals[1]);
-    fail('record.js write|show <task|session id> [--json]|session [--closed]|retro|sessions --list|export [--cross <anchor>] --bundles <id8,...>|import <zip> --session <id> [--commit] [--transcript <jsonl>] [--cross] [--bundle <id8>] [--global-packages] [--keep-home] [--project-card] [--root <dir>] [--project <dir>] [--config-dir <dir>]');
+    fail('record.js write|show <task|session id> [--json]|session [--closed|--auto [--if-newer]]|retro|sessions --list|export [--cross <anchor>] --bundles <id8,...>|import <zip> --session <id> [--commit] [--transcript <jsonl>] [--cross] [--bundle <id8>] [--global-packages] [--keep-home] [--project-card] [--root <dir>] [--project <dir>] [--config-dir <dir>]');
 }
 
 if (require.main === module) {

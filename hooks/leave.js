@@ -3,7 +3,8 @@
 
 // SessionEnd. It records that this session ended, what it spent, and
 // regenerates the station page; then it reaps leftover render browsers and
-// removes this session's `.fankeel/tmp/<id8>/` — and does nothing else.
+// removes this session's `.fankeel/tmp/<id8>/`, and starts a detached auto pack
+// of the conversation (`lib/autopack.js`) — and does nothing else.
 //
 // A session ending is not the user standing a task down. `active` is never
 // written here: an entry left `active: true` with `ended` on it is exactly what
@@ -30,6 +31,7 @@ const replay = require('../lib/replay.js');
 const reap = require('../lib/reap.js');
 const { removeSessionTmp } = require('../lib/scratch.js');
 const { run, parse } = require('../lib/hook.js');
+const { autoPack } = require('../lib/autopack.js');
 
 // `spend[stage]` carries the parent's own `{requests, models}` — and its
 // `effort` where the transcript said one (spend-7) — and, when agents
@@ -164,6 +166,14 @@ function main(raw) {
                 }
                 if (d.active === true) d.ended.line = leftLine(d);
             });
+        } catch (e) { /* housekeeping */ }
+    }
+
+    // A session closed without `down` still leaves a bundle; ifNewer keeps an
+    // unchanged conversation from being packed again. This session only.
+    if (mine) {
+        try {
+            autoPack(root, sessionId, { ifNewer: true });
         } catch (e) { /* housekeeping */ }
     }
 
