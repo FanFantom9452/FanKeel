@@ -81,5 +81,5 @@ test('the fankeel skill tells hand off from away and asks when an Other does not
   assert.match(skill, /`task\.js next --handoff --from-gate`: a new session Adopts/);
   assert.match(skill, /Picking the handover option has the effect of `task\.js away`: this one runs on\./);
   assert.match(skill, /An Other saying 交棒, 離開, away, 自己完成 or 我要離開 but not which: one AskUserQuestion\./);
-  assert.ok(Buffer.byteLength(skill) <= 39500, 'skills/fankeel/SKILL.md is ' + Buffer.byteLength(skill) + ' bytes, cap 39500');
+  assert.ok(Buffer.byteLength(skill) <= 40100, 'skills/fankeel/SKILL.md is ' + Buffer.byteLength(skill) + ' bytes, cap 40100');
 });

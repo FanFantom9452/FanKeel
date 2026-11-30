@@ -106,7 +106,7 @@ test('an empty todo folder with entries in TODO.md is printed for a person and n
 test('a project already on entry files has nothing pending', () => {
   const dir = project(null);
   fs.mkdirSync(path.join(dir, 'docs', 'todo'), { recursive: true });
-  lib.add(dir, { label: 'a', title: 'one', description: 'first', state: 'ready' });
+  good(dir, 'a');
   assert.equal(fs.existsSync(path.join(dir, 'TODO.md')), false, 'add writes no TODO.md');
   const r = upgrade.run(dir, { plugin: plugin('1.2.3'), now: NOW });
   assert.equal(r.code, 0, r.text);
@@ -164,4 +164,41 @@ test('the CLI exits 1 while a step is pending and 0 when none is', () => {
   assert.match(pending.out, /^fankeel upgrade — /);
   const clean = cli(project('# TODO\n'), []);
   assert.equal(clean.code, 0, clean.out);
+});
+
+// Entries as 0.152.0 wrote them (no gap description, no bar title, no accept:)
+// beside ones in the current format.
+const { acceptHash } = require('../lib/todolint.js');
+const GAP = '現在：有 A。缺什麼：沒有 B。不補會怎樣：C 壞掉。';
+const BODY = '## 要做的\n\n- 做 B\n\n## 驗收\n\n- B 存在\n\n## 不算完成\n\n- 只有 A\n';
+function folderProject() {
+  const dir = project(null);
+  fs.mkdirSync(path.join(dir, 'docs', 'todo'), { recursive: true });
+  return dir;
+}
+const good = (dir, label) => lib.add(dir, { label, title: '對象｜狀態', description: GAP, state: 'ready', body: BODY, accept: acceptHash(BODY) });
+
+test('todo-format counts open entries missing the gap, the bar title or a matching accept:, and not the good one', () => {
+  const dir = folderProject();
+  lib.add(dir, { label: 'old-a', title: 'one', description: 'first', state: 'ready' });
+  lib.add(dir, { label: 'old-b', title: 'two', description: 'second', state: 'decision' });
+  lib.add(dir, { label: 'edited', title: '對象｜狀態', description: GAP, state: 'ready', body: BODY, accept: acceptHash('other') });
+  good(dir, 'fine');
+  const s = upgrade.steps(dir, plugin('1.2.3')).find((x) => x.id === 'todo-format');
+  assert.ok(s, 'todo-format listed');
+  assert.equal(s.auto, false);
+  assert.match(s.what, /^3 open TODO entries lack/);
+  assert.match(s.next(false), /todo\.js rewrite <id> --title/);
+  assert.equal(upgrade.run(dir, { plugin: plugin('1.2.3'), now: NOW }).code, 1);
+});
+
+test('a project whose open entries are all in the new format has no todo-format step', () => {
+  const dir = folderProject();
+  good(dir, 'fine');
+  assert.equal(upgrade.steps(dir, plugin('1.2.3')).some((x) => x.id === 'todo-format'), false);
+});
+
+test('a TODO.md-only project gets no todo-format step', () => {
+  const dir = project('# TODO\n\n## Ready\n\n- r\n', false);
+  assert.equal(upgrade.steps(dir, plugin('1.2.3')).some((x) => x.id === 'todo-format'), false);
 });

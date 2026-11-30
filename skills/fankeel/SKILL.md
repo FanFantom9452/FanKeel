@@ -431,6 +431,15 @@ When `task.js start` prints an `onboard:` line, run the fankeel-init skill on
 the project it names first, then survey: a survey over unfiled pages and an
 undescribed tree reads them as the present.
 
+Then, on an `upgrade:` line, ask once with AskUserQuestion: `先升級 (Recommended)`,
+`先做任務`, the pause. 先升級 runs `upgrade.js --apply`, then sends the
+`todo-format` entries, 10 per sonnet implementer, each running `todo.js rewrite
+<id> --title --description --body --why`. Acceptance derivable only from the
+entry's own text goes in as `run:`/`measure:`, otherwise `user:` — never
+invented. An entry the lint refuses is skipped, its id reported. Rerun
+`upgrade.js`, say the remaining count and skipped ids, then survey. 先做任務
+carries on and is asked again next start. Never route to fankeel-upgrade.
+
 When `task.js start` prints `ask: 切回 <base> 或疊在 <branch> 上` under its
 `branch:` line, ask once with AskUserQuestion before survey: `切回 <base>`,
 `疊在 <branch> 上` and the pause. 切回 switches only on a clean tree —

@@ -588,6 +588,20 @@ function onboardLine(projectRoot, configDir) {
     return 'onboard: ' + where + ' — ' + r.failing.join('; ') + '; Skill fankeel-init --root ' + where + ' before survey';
 }
 
+// A project whose open TODO entries predate the current format, named at
+// start so the next session does not find out by a refused close. Null when
+// nothing is pending or when the check cannot run: start never fails on it.
+function upgradeLine(projectRoot) {
+    try {
+        const found = require('./upgrade.js').steps(projectRoot, path.join(__dirname, '..'));
+        if (!found.length) return null;
+        return 'upgrade: ' + posix(projectRoot) + ' — ' + found.map((s) => s.what).join('; ')
+            + '; run node <plugin>/scripts/upgrade.js';
+    } catch (e) {
+        return null;
+    }
+}
+
 // ask-2: an entry with no task on it — the `/fankeel` prompt's init entry or
 // judge.js open's ask entry (lib/stages.js ASK) — is a placeholder that
 // `start` and `adopt` take over rather than a task to stand down.
@@ -867,6 +881,8 @@ function cmdStart(root, opts) {
     lines.push('');
     const onboard = onboardLine(projectRootFor(root, opts), claudeDir(opts));
     if (onboard) lines.push(onboard);
+    const upgrade = upgradeLine(projectRootFor(root, opts));
+    if (upgrade) lines.push(upgrade);
     // Not before the profile is read, and never a reason to refuse a start.
     const cfgForWindow = claudeDir(opts);
     // An explicit project or machine choice overwrites the window; the built-in tier only fills one in where the key is absent.
