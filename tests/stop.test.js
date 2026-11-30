@@ -94,19 +94,19 @@ const PRE = { answers: { build: 'Recommended' }, stops: ['push', 'delete', 'merg
 const HANDED = { active: true, stage: 'build', preanswer: PRE, handoverAt: '2026-11-16T01:00:00.000Z' };
 const idle = () => transcript([user('交棒'), asst({ type: 'text', text: '等人回來' })]);
 
-test('handed over and silent since: inHandover is true; spokeAt at or after the handover clears it', () => {
+test('handed over: inHandover is true, and the user speaking does not lift it', () => {
   assert.equal(inHandover(HANDED), true);
   assert.equal(inHandover({ ...HANDED, spokeAt: Date.parse(HANDED.handoverAt) - 1 }), true);
-  assert.equal(inHandover({ ...HANDED, spokeAt: Date.parse(HANDED.handoverAt) + 1 }), false);
+  assert.equal(inHandover({ ...HANDED, spokeAt: Date.parse(HANDED.handoverAt) + 1 }), true);
   assert.equal(inHandover({ active: true, stage: 'build' }), false);
   assert.equal(inHandover({ ...HANDED, active: false }), false);
 });
 
-test('spokeAt is measured against the later of handoverAt and leavingAt', () => {
+test('spokeAt after leavingAt does not lift the handover either', () => {
   const leaving = Date.parse(HANDED.handoverAt) + 60000;
   const data = { ...HANDED, leavingAt: leaving, spokeAt: leaving - 1 };
   assert.equal(inHandover(data), true);
-  assert.equal(inHandover({ ...data, spokeAt: leaving }), false);
+  assert.equal(inHandover({ ...data, spokeAt: leaving }), true);
 });
 
 test('the handover refusal names task.js stuck and the session, and drops the end-again line', () => {
@@ -128,9 +128,9 @@ test('handed over, background work or awayAt still let the stop through', () => 
   assert.equal(refusal({ ...HANDED, awayAt: Date.now() }, idle(), 'sid-1'), null);
 });
 
-test('a user who spoke since the handover gets the ordinary idle-stage text', () => {
+test('a user who spoke since the handover still gets the handover text', () => {
   const r = refusal({ ...HANDED, spokeAt: Date.parse(HANDED.handoverAt) + 1 }, idle(), 'sid-1');
-  assert.match(r, /build is open/);
+  assert.match(r, /交棒中，路線還沒走完/);
 });
 
 test('nudgeStep: same stage and HEAD counts up, the third releases, a change starts over', () => {
@@ -201,10 +201,10 @@ test('hook: a nudge left at another stage or HEAD starts over at one', () => {
   assert.equal(record(p).nudge.stage, 'build');
 });
 
-test('hook: spokeAt after handoverAt lets a stop_hook_active stop through', () => {
+test('hook: spokeAt after handoverAt still blocks a stop_hook_active stop', () => {
   const p = handedProject({ spokeAt: Date.parse(HANDED.handoverAt) + 1000 });
-  assert.equal(fireStop(p, true), '');
-  assert.equal(record(p).nudge, undefined);
+  assert.equal(JSON.parse(fireStop(p, true)).decision, 'block');
+  assert.ok(record(p).nudge);
 });
 
 test('hook: not handed over, stop_hook_active true still goes through (idle-stage unchanged)', () => {

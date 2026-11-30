@@ -412,8 +412,8 @@ function main(raw) {
     } catch (e) { /* housekeeping */ }
 
     // Output first: spokeAt and the seen marks are side effects of a prompt
-    // already answered. lib/stop.js reads spokeAt against handoverAt and
-    // leavingAt to tell a user who came back from one still away.
+    // already answered. lib/stop.js no longer reads spokeAt; the gate still
+    // does, for spokeSinceHandover.
     if (spoke) {
         try {
             registry.update(root, sessionId, (d) => { d.spokeAt = Date.now(); });
