@@ -31,16 +31,16 @@ nature: tool, app
   Next is the task with its route as a station timeline, then ctx / 5h / 7d, the counts and the spend.
   Every overview block but the clash carries a › and opens its tab; the gate opens the station's gate page (`#/s/<id>/gate`).
   The agents tab folds each agent's own agents away at its chevron and marks one quiet past ten minutes as stalled.
-  The overview's TODO block comes right after the summary cards (`hooks/pane-status.ts:1275`, `indexOf('summary') + 0.5`).
+  The overview's TODO block comes right after the summary cards (`hooks/pane-status.ts:1323`, `indexOf('summary') + 0.5`).
   It holds one row of TODO, the open count, then each state's word and count.
-  With a survey to show, pressing it opens the Pane's todo tab (`hooks/pane-status.ts:1280`, `todo: 'todo' as const`).
+  With a survey to show, pressing it opens the Pane's todo tab (`hooks/pane-status.ts:1328`, `todo: 'todo' as const`).
   With none, it opens the station's TODO panel.
-  On Desktop the block is drawn as the ring split by state (`hooks/pane-svg.ts:1414`, `const t = todoSvg(`).
-  A session with no task entry gets plain rows, no drawing (`hooks/pane-svg.ts:1408`, `if (!entry) {`).
+  On Desktop the block is drawn as the ring split by state (`hooks/pane-svg.ts:1432`, `const t = todoSvg(`).
+  A session with no task entry gets plain rows, no drawing (`hooks/pane-svg.ts:1426`, `if (!entry) {`).
   The foot is a status bar two rows high.
   Its first row holds 模型 with the model, 思考 with the effort as a five-step bar, and 遠端, the Remote Control chip.
   The chip is a dot when connected, a hollow ring when not, and a dashed ring where the session file cannot be read; the version follows when it fits.
-  Its second row holds the station button, 監控站, or a dashed slot saying 監控站沒開 · 輸入 /fankeel when no station runs.
+  Its second row holds the station button, 監控站, or, when no station runs, an outline button 「啟動監控站」 that starts the station in the background (showing 「啟動中…」, then the normal 監控站 button); a failed start shows 「沒啟動：<reason>」 and the button can be pressed again.
   The language button, EN, sits beside it.
   Short of width the version drops first (to row 2's left edge, or away), then the remote icon.
   Then the model name is cut in its middle before 思考 drops, and again before 模型 drops, which goes last.
@@ -71,6 +71,10 @@ In this order, every time:
 2. Read what the gate rests on — the report, the plan or the mockup the link opens — enough to pick.
 3. Answer — pick an option or type my own, and see that it was sent.
 
+Once a task has ended, a fourth, not every time:
+
+- Confirm — open the task's card and see, on its first screen, whether it landed or where it stopped and why, each promise as 有實跑, 只有 commit, 沒做 or 劃掉, and what is still owed and by whom (`docs/90-agent/reference/task-card.md`).
+
 ## Not shown
 
 - The same session list drawn in full on more than one page: each set of data has one page that holds its full version (11-18 decision).
@@ -87,6 +91,7 @@ Targets, from the 11-18 decision's 30-second glance between tasks:
 | 1 find | the waiting session and its question are on the first screen 2 s after the page opens, with 0 scrolls at 1440×900 and at 390 wide |
 | 2 read | from the chat link, the gate page shows the question and the report's first section 2 s after the click: 1 click |
 | 3 answer | 1 click on the gate float or 1 tap on the `/m` row; 3 clicks at most from any other page (the `## Roles` row) |
+| 4 confirm | the card's first screen holds 狀態, every `R` promise with its state and the 還欠 list, at 0 scrolls at 1440×900 for a task of up to 6 promises; a task with no `R` says 這個任務沒有列出承諾 |
 
 Today the first screen loads the whole 11,503,049 B pack of `## Scale`, far more than a 2 s first screen needs; the load times were not measured on this run, so whether job 1 and job 2 meet their 2 s is not known; a screen task over the design stage's threshold (200 rows or 500 KB) carries a `## Loading` section and a budget test.
 

@@ -207,6 +207,8 @@ const STRING_FLAGS = {
     run: 'run',
     // `land merge --from <branch>`: the branch land.js merge --branch merged.
     from: 'from',
+    // `down --reason "<words>"`: why the task stopped, kept on the entry as downReason (group F2 shows it on the card).
+    reason: 'reason',
 };
 
 // `strict: false` keeps an unknown flag silent. A declared flag given no value
@@ -1049,6 +1051,19 @@ function mainTreeFile(base, file) {
     return file;
 }
 
+// R16 (docs/90-agent/plans/2026-11-29-handoff-sweep-design.md §4): where a task's TODO entries can be.
+// The project root, and — while the task's worktree is on disk — the same project inside that checkout,
+// where todo.js wrote the entries it filed mid-stage. The worktree path is relative to the registry root.
+function todoRoots(root, data, projectRoot) {
+    const wt = worktreeOf(data);
+    if (!wt) return [projectRoot];
+    const tree = path.resolve(root, wt.path);
+    if (!fs.existsSync(tree)) return [projectRoot];
+    const rel = path.relative(root, projectRoot);
+    const inside = rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? path.join(tree, rel) : tree;
+    return [projectRoot, inside];
+}
+
 // todo-10: the stage being left may end its report with a `found:` block —
 // problems seen on the way. Each item names the TODO entry it was filed as
 // before the stage changes, so nothing seen mid-stage lives only in a report
@@ -1063,13 +1078,16 @@ function foundRefusal(root, data, next) {
         throw e;
     }
     const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
-    const known = require('../lib/plain.js').todoIds(projectRoot);
+    const { todoIds } = require('../lib/plain.js');
+    const reads = todoRoots(root, data, projectRoot).map((r) => todoIds(r));
+    const read = reads.filter((k) => !k.warning);
     // With no readable ids every item would read as unfiled: skip the check, say so.
-    if (known.warning) {
-        console.error('fankeel — found: items not checked: ' + known.warning);
+    if (!read.length) {
+        console.error('fankeel — found: items not checked: ' + reads[0].warning);
         return null;
     }
-    const loose = require('./record.js').foundGaps(text, known.ids);
+    const known = [...new Set(read.flatMap((k) => k.ids))];
+    const loose = require('./record.js').foundGaps(text, known);
     if (!loose.length) return null;
     return ['fankeel — ' + data.stage + ' not left: ' + loose.length + ' found: item' + (loose.length === 1 ? ' names' : 's name') + ' no TODO entry']
         .concat(loose.map((item) => '  - ' + item))
@@ -1881,12 +1899,18 @@ function cmdDown(root, opts) {
     // needs an active entry). Said once, never refused.
     const unlanded = Boolean(before) && before.active === true && before.stage === 'land'
         && (normaliseRoute(before.route) || FULL_ROUTE).includes('land') && !before.land;
+    // R9 (docs/90-agent/plans/2026-11-29-handoff-sweep-design.md §3): the words given to --reason are kept,
+    // trimmed; an empty or missing one writes no key, and group F2 shows the card's no-reason line.
+    const reason = typeof opts.reason === 'string' ? opts.reason.trim() : '';
     let data = null;
     let already = false;
     const wrote = registry.update(root, id, (d) => {
         data = d;
         if (d.active !== true) { already = true; return false; }
         d.active = false;
+        if (reason) d.downReason = reason;
+        // R13: the card's last stage row runs to here, not to whenever the card is written again.
+        d.downAt = new Date().toISOString();
         delete d.preanswer;
         delete d.stopped; delete d.leavingAt; delete d.awayAt; delete d.handoverAt; delete d.gateAnswered;
         return true;
@@ -1901,12 +1925,13 @@ function cmdDown(root, opts) {
     if (unlanded) {
         lines.push('land: not recorded — task.js land never ran, so nothing says the branch was merged or pushed;'
             + ' check git status and git log before you leave');
-        // land-23: the card is written anyway, marked `land: not recorded` (lib/taskcard.js cardMd). Said, never blocking.
-        try {
-            const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
-            for (const l of require('./record.js').fileClosing({ root, projectRoot, sessionId: id, data })) lines.push(l);
-        } catch (e) { lines.push('record: card not written — ' + e.message); }
     }
+    // R13: every stand-down writes the card, wherever the task stopped, and files the land.md there is now
+    // beside it (record.js fileClosing). land-23's `狀態：收尾沒記錄` mark stays (lib/taskcard.js cardMd). Said, never blocking.
+    try {
+        const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
+        for (const l of require('./record.js').fileClosing({ root, projectRoot, sessionId: id, data })) lines.push(l);
+    } catch (e) { lines.push('record: card not written — ' + e.message); }
     // land-21: the processes this session started go with the task (land.js reapLines). Said, never blocking.
     try {
         const { reapLines } = require('./land.js');

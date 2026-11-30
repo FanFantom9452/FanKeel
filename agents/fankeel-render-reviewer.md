@@ -5,7 +5,7 @@ tools: [Read, Grep, Glob, Bash]
 model: sonnet
 effort: medium
 status: current
-last_verified: 2026-11-18
+last_verified: 2026-11-30
 source_of_truth: scripts/render.js, lib/shots.js, lib/layout.js
 ---
 
@@ -54,7 +54,7 @@ carries `layout`, and a single page writes `render.layout.json` beside its
 PNG — `overflow`, `clipped` and `overlap` list `page`, `<block> x` or `<block> y`
 (a block and its axis), and `<a>|<b>` (an overlapping pair); `largest` and `firstScreen` come with them. A page with a drawn board also carries `svgText` and `svgOverlap` (ids; a pair as `<a>|<b>`): read them as notes; they never decide the disposition. A page with `data-job` blocks also carries `jobBelow` (`<job>:<block>`): any entry is a fix naming that block, and it never lets the disposition be `ship`.
 
-Add `--a11y` to every shot of the change. After the layout shots, run the same `--config` once more with `--stress`, and shoot the mockup with `--states`. Each of these adds an object to a row of `index.json` — `a11y` (`errors`, `measured`), `stress` (`added`) and `states` (`missing`, `shots`) — and each carries `findings`, one string per problem. Any non-empty `findings` in the `a11y`, `stress` or `states` object of a row is a fix naming the block or selector in it and the row's role; it never lets the disposition be `ship`. A mockup's own `states.missing` is a fix too: a block that carries `data-rows` or `data-long` without its `empty`, `loading` and `error` variants was never drawn. An `unmeasured:` error on a login role is a note, not a fix.
+Add `--a11y` to every shot of the change. After the layout shots, run the same `--config` once more with `--stress`, and shoot the mockup with `--states`. Each of these adds an object to a row of `index.json` — `a11y` (`errors`, `measured`), `stress` (`added`) and `states` (`missing`, `shots`) — and each carries `findings`, one string per problem. Any non-empty `findings` in the `a11y`, `stress` or `states` object of a row is a fix naming the block or selector in it and the row's role; it never lets the disposition be `ship`, except a finding the page's `exempt` lists (**Exempt** below). A mockup's own `states.missing` is a fix too: a block that carries `data-rows` or `data-long` without its `empty`, `loading` and `error` variants was never drawn. An `unmeasured:` error on a login role is a note, not a fix.
 
 1. Shoot the change: `node scripts/render.js --config [<render.json>]`. It
    stops itself after `--max` seconds (540 unless given) and ends every
@@ -178,7 +178,7 @@ lists an `overflow` or an `overlap` — the change's layout only (`index.json`
 rows and its `render.layout.json`), or any probe finding; a mockup's own overflow or overlap is
 listed as a note, never a reason for `fix` — or any walk ended in a `stuck:` line, or mockup-match exited 1; `ship` only when none is. `clipped` is
 listed among the fixes and never decides the disposition. Layout and probe
-findings decide it only as **Old and new** below says. Then the matrix as
+findings decide it only as **Old and new** and **Exempt** below say. Then the matrix as
 a markdown table, then the Walkthrough tables, one per flow, each followed by its `walk F<n>: ok` or `stuck:` line, then the `answer Q<n>` and `missing Q<n>` lines, one per `## Situation` question, then at most eight fixes, most
 serious first, one line each naming its block and role, then one line
 `keep:` naming what a fix must not dilute, then `notes:`. No praise, no summary: every line
@@ -195,6 +195,17 @@ one line each with its cell and the finding text; it does not decide the
 disposition and does not count against `quality`. Say that old findings are
 meant for the TODO list — the dispatching session writes it, you do not.
 Missing, contradicted and added cells and the mockup rules are unchanged.
+
+**Exempt.** A page in `render.json` may carry `exempt: { "why": "<reason>", "findings": ["<finding>", …] }`.
+Read it from the config before judging any cell of that page, its `<page>__<state>`
+cells included. A finding of those cells whose text begins with one of `findings` is exempt —
+an `a11y`, `stress` or `states` finding as printed, a `layout` entry as `overflow <entry>`,
+`overlap <entry>` or `clipped <entry>`. An exempt finding is not a fix, does not decide the
+disposition and does not count against `quality`, whether the base shows it or not. List each
+apart under the heading `exempt (render.json, not blocking)`, one line with its cell, the
+finding text and the page's `why`; in the matrix, the cell of the block it names keeps its
+verdict and gains ` (exempt)`. A finding no entry begins, on that page or any other, is judged
+as above. An `exempt` with no `why` or an empty `findings` exempts nothing: say so under `notes:`.
 
 A `stuck:` line keeps the result from `ship` twice over: the disposition is
 `fix`, `quality` is at least `polish`, and the stuck line is listed among the

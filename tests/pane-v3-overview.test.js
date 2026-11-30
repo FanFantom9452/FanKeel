@@ -360,4 +360,15 @@ test('writes the pane-overview pages render.json names: the 41×32 overview at 3
     const empty = await overviewPage(OVERVIEW_EMPTY, 'pane-overview empty', { spend: null });
     fs.writeFileSync(path.resolve(path.join(root, '.fankeel'), first.states.empty), empty);
     assert.ok(empty.includes('<svg') && empty.includes('不需要你'), 'the empty state draws a clear overview');
+
+    // task-20261130T051302 design F1/F2: with no station up the foot is the start button, then 啟動中…, or the reason it did not start.
+    const none = { station: null, remote: false };
+    const starts = { idle: [none, '啟動監控站'], starting: [Object.assign({}, none, { starting: true }), '啟動中…'], failed: [Object.assign({}, none, { startFail: 'port 28888 被占用' }), '沒啟動：port 28888'] };
+    for (const [state, [over, mark]] of Object.entries(starts)) {
+        const html = await overviewPage(Object.assign({}, FRAMES.clear, over), 'pane-overview ' + state);
+        const page = conf.pages.find((x) => x.name === 'pane-overview-start-' + state);
+        assert.ok(page && page.url === 'build/pane-overview/start-' + state + '.html' && page.viewport === '328,512', 'render.json has pane-overview-start-' + state);
+        fs.writeFileSync(path.resolve(path.join(root, '.fankeel'), page.url), html);
+        assert.ok(html.includes('<svg') && html.includes(mark), state + ' draws ' + mark);
+    }
 });

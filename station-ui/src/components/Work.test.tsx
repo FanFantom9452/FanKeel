@@ -10,10 +10,10 @@ import { blankDetail } from '@/lib/detail';
 import { resetLayoutForTest } from '@/lib/layout';
 import { registerWorkTab } from '@/lib/worktabs';
 import type { PageProps } from '@/lib/route';
-import { Work, historyOf, lastDays, shareOf, staleByRoot } from './Work';
+import { Work, historyOf, lastDays, oweTarget, shareOf, staleByRoot } from './Work';
 import { postForm } from '@/lib/fetch';
 import { HOLD_MS } from '@/lib/answer.js';
-import { parseRoute } from '@/lib/route';
+import { hrefOf, parseRoute } from '@/lib/route';
 
 vi.mock('@/lib/pages', () => ({ registerPage: vi.fn() }));
 vi.mock('@/lib/files', () => ({ fetchTree: vi.fn(), fetchDiff: vi.fn() }));
@@ -263,6 +263,134 @@ describe('pure parts', () => {
 });
 
 // 工作頁的兩顆清掉鈕（todo station-ui-20）與舊網址的分頁（todo station-ui-18）。
+// handoff-sweep R15：任務卡照 records/task-20261129T142248/mockup.html 方向 A，資料是 session 列的 taskRecord.card（lib/gatepage.js parseCardMd）。
+describe('Work task card from card.md', () => {
+  const DIR = 'docs/90-agent/records/task-20261119T123800';
+  const CARD = {
+    title: 'Pane 遠端 chip 被拒時顯示原因', ask: 'Pane 遠端 chip 被拒時顯示原因', decide: '', split: null, intercepts: null, stops: [], files: ['hooks/pane.ts'],
+    commits: [{ sha: '733c1999fabc', subject: 'fix: chip reason' }],
+    status: { kind: 'stopped' as const, stage: 'verify', why: '使用者暫停，等 Pane 實機驗收', last: { head: 'Verify→Land', picked: '暫停' } },
+    promises: [
+      { r: 'R1', state: 'run' as const, text: '被拒時顯示原因', evidence: 'verify.md' },
+      { r: 'R2', state: 'commit' as const, text: '原因附連結', evidence: '733c1999f' },
+      { r: 'R3', state: 'none' as const, text: '手機也看得到', evidence: '沒有 commit' },
+      { r: 'R4', state: 'cut' as const, text: '英文表頭', evidence: '縮寫要另外教' }],
+    owed: [{ who: 'agent' as const, text: '補 R2 驗收', link: 'inject-12' }, { who: 'you' as const, text: '到 verify 關卡決定 R3', link: 'gate' }, { who: 'agent' as const, text: '寫 audit 報告', link: null }],
+    redo: { n: 2, by: 'stays' as const },
+  };
+  function withCard(card: object | null, extra: object = {}): PageProps {
+    const p = props({ id: 'aaaa1111' });
+    const d = p.data as unknown as { sessions: { id: string }[] };
+    const rec = { dir: DIR, files: ['card.md', 'verify.md'], error: null, answers: {}, card };
+    p.data = { ...d, sessions: d.sessions.map((s) => (s.id === 'aaaa1111' ? { ...s, gateAt: null, state: 'down', taskRecord: rec, ...extra } : s)) } as unknown as PageProps['data'];
+    return p;
+  }
+
+  it('status answers first: where it stopped, why, what is owed, and the way back to the gate', () => {
+    const { container } = render(<Work {...withCard(CARD)} />);
+    const st = container.querySelector('[data-block="card-status"]')!;
+    expect(st.querySelector('h3')!.textContent).toBe('停在 verify');
+    expect(st.textContent).toContain('使用者暫停，等 Pane 實機驗收');
+    expect(st.querySelector('.ca-tally')!.textContent).toBe('還欠 3 件，1 件等你；4 項承諾裡 2 項還沒做到。');
+    expect(st.textContent).toContain('最後一題：Verify→Land → 暫停');
+    expect(st.querySelector('a[data-action="open-gate"]')!.getAttribute('href')).toBe('#/work/aaaa1111/gate');
+    expect(container.querySelector('[data-block="card-ask"]')!.textContent).toContain('同上方標題');
+    expect(container.querySelector('[data-block="mock-bar"]')).toBeNull();
+    expect(container.querySelector('.ca-sample')).toBeNull();
+  });
+
+  it('one row per promise, its state word first, folded until opened, evidence linked', () => {
+    const { container } = render(<Work {...withCard(CARD)} />);
+    const box = container.querySelector('[data-block="card-promises"]')!;
+    expect(box.querySelector('.ca-sum')!.textContent).toBe('1 有實跑1 只有 commit1 沒做1 劃掉共 4 項承諾');
+    const rows = [...box.querySelectorAll('.ca-rows > li')];
+    expect(rows.map((r) => r.querySelector('.ca-st')!.textContent)).toEqual(['有實跑', '只有 commit', '沒做', '劃掉']);
+    expect(rows.every((r) => (r.querySelector('details') as HTMLDetailsElement).open === false)).toBe(true);
+    expect(rows[0].querySelector('summary')!.getAttribute('data-action')).toBe('open-evidence');
+    expect(rows[0].querySelector('.ca-more a')!.getAttribute('href')).toBe(hrefOf('files') + '?project=fankeel&path=' + encodeURIComponent(DIR + '/verify.md'));
+    expect(rows[1].querySelector('.ca-ev code')!.textContent).toBe('733c1999f');
+    expect(rows[1].querySelector('.ca-more')!.textContent).toContain('補 R2 驗收');
+    expect(rows[3].className).toBe('ca-cut');
+    expect(rows[3].querySelector('dt')!.textContent).toBe('原因');
+  });
+
+  it('還欠 lists who acts, you first, and opens the gate or the TODO it names', () => {
+    const { container } = render(<Work {...withCard(CARD, { gateAt: NOW - 6e5, state: 'up' })} />);
+    const owed = container.querySelector('[data-block="card-owed"]')!;
+    expect(owed.querySelector('h3')!.textContent).toBe('還欠 3 件：1 件等你，2 件 agent 補');
+    const items = [...owed.querySelectorAll('li')];
+    expect(items.map((li) => li.querySelector('.ca-who')!.textContent)).toEqual(['你', 'agent', 'agent']);
+    expect(items[0].querySelector('a')!.getAttribute('href')).toBe('#/work/aaaa1111/gate');
+    expect(items[0].querySelector('a')!.getAttribute('data-action')).toBe('open-owed');
+    expect(items[1].querySelector('a')!.getAttribute('href')).toBe('#/work/aaaa1111?todo=inject-12');
+    expect(items[2].querySelector('a')).toBeNull();
+    const s = { id: 'aaaa1111', pkey: 'fankeel', stage: 'verify', gateAt: NOW - 6e5, state: 'up' } as unknown as Parameters<typeof oweTarget>[1];
+    expect(oweTarget('[看報告](#/files?path=a.md)', s)).toEqual({ href: '#/files?path=a.md', to: '看報告', title: '#/files?path=a.md' });
+    expect(oweTarget('docs/90-agent/records/task-1/verify.md', s)!.href).toBe(hrefOf('files') + '?project=fankeel&path=' + encodeURIComponent('docs/90-agent/records/task-1/verify.md'));
+    expect(oweTarget('verify 關卡', s)!.href).toBe('#/work/aaaa1111/gate');
+    expect(oweTarget('[外面](https://x.test)', s)).toBeNull();
+    expect(oweTarget('隨便 寫的', s)).toBeNull();
+    expect(oweTarget('無', s)).toBeNull();
+  });
+
+  it('還欠 gate link is plain text when the session has no open gate', () => {
+    const idle = { id: 'aaaa1111', pkey: 'fankeel', stage: 'verify', gateAt: null, state: 'down' } as unknown as Parameters<typeof oweTarget>[1];
+    expect(oweTarget('gate', idle)).toBeNull();
+    expect(oweTarget('verify 關卡', idle)).toBeNull();
+    const { container } = render(<Work {...withCard(CARD)} />);
+    expect(container.querySelector('[data-block="card-owed"] li')!.querySelector('a')).toBeNull();
+  });
+
+  it('left list title equals the shown text, falling back to the id head for an empty or absent task', () => {
+    const p = props();
+    const d = p.data as unknown as { sessions: object[] };
+    p.data = { ...d, sessions: [{ ...B, id: 'cccc3333dddd', task: '' }, { ...A, id: 'eeee5555ffff', task: undefined }] } as unknown as PageProps['data'];
+    const { container } = render(<Work {...p} />);
+    for (const [id, head] of [['cccc3333dddd', 'cccc3333'], ['eeee5555ffff', 'eeee5555']]) {
+      const span = container.querySelector(`[data-row="${id}"] a > span`)!;
+      expect(span.textContent).toBe(head);
+      expect(span.getAttribute('title')).toBe(head);
+    }
+  });
+
+  it('laps and spend are folded, with their numbers on the fold and the old blocks inside', () => {
+    const { container } = render(<Work {...withCard(CARD, { backtracks: 1 })} />);
+    const laps = container.querySelector('details[data-block="card-laps"]') as HTMLDetailsElement;
+    expect(laps.open).toBe(false);
+    expect(laps.querySelector('summary')!.textContent).toBe('中間繞了幾圈退回 1 次 · 設計重來 2 次（停留） · 關卡回答 0 次');
+    expect(laps.querySelector('[data-block="card-history"]')).not.toBeNull();
+    const spend = container.querySelector('details[data-block="card-spend"]') as HTMLDetailsElement;
+    expect(spend.open).toBe(false);
+    expect(spend.querySelector('[data-fact="usd"]')).not.toBeNull();
+    expect(spend.querySelector('.ca-commits')!.textContent).toBe('733c1999f fix: chip reason');
+  });
+
+  it('an old card, a card with no promises, and no card all draw without the new sections breaking', () => {
+    const old = { ...CARD, status: undefined, promises: undefined, owed: undefined, redo: undefined };
+    const a = render(<Work {...withCard(old)} />);
+    expect(a.container.querySelector('[data-block="card-status"]')!.textContent).toContain('這張卡是舊格式，沒有狀態行。');
+    expect(a.container.querySelector('[data-block="card-promises"]')!.textContent).toContain('沒有「做到了沒」一節');
+    expect(a.container.querySelector('[data-block="card-owed"]')).toBeNull();
+    a.unmount();
+    const none = render(<Work {...withCard({ ...CARD, promises: [], owed: [] })} />);
+    expect(none.container.querySelector('[data-block="card-promises"]')!.textContent).toContain('這個任務沒有列出承諾');
+    expect(none.container.querySelector('[data-block="card-owed"] h3')!.textContent).toBe('沒有還欠');
+    expect(none.container.querySelector('.ca-tally')!.textContent).toBe('沒有還欠；這個任務沒有列出承諾。');
+    none.unmount();
+    const bare = render(<Work {...withCard(null)} />);
+    expect(bare.container.querySelector('[data-block="card-status"]')!.textContent).toContain('這個任務還沒有寫卡');
+    expect(bare.container.querySelector('[data-block="card-promises"]')).toBeNull();
+  });
+
+  it('owed links and promise rows keep the 44px hit area, and focus is ringed in the primary colour', () => {
+    const r = ruleOf(css);
+    expect(r('.ca-owe-a')).toMatch(has('min-block-size', '44px'));
+    expect(r('.ca-rows summary')).toMatch(has('min-block-size', '44px'));
+    expect(r('.ca summary:focus-visible')).toMatch(/outline:\s*2px solid var\(--primary\)/);
+    expect(r('.ca-who[data-who="you"]')).toMatch(/var\(--primary\)/);
+  });
+});
+
 describe('Work clear controls and old tabs', () => {
   const STALE = { id: 'cccc3333', root: 'F:/ws', pkey: 'fankeel', task: '舊任務', stage: 'build', route: A.route, updated: NOW - 30 * 3600e3, state: 'stale' };
   const FRESH = { ...STALE, id: 'dddd4444', task: '剛停的', updated: NOW - 3600e3 };
@@ -334,5 +462,45 @@ describe('Work clear controls and old tabs', () => {
     const { container } = render(<Work {...props({ id: r.id, tab: r.tab })} />);
     expect(container.textContent).not.toContain('這個分頁還沒有做好。');
     expect(container.querySelector('[data-block="task-card"]')).not.toBeNull();
+  });
+
+  it('the split handle is ringed on keyboard focus like the card controls', () => {
+    expect(ruleOf(css)('.wk-split:focus-visible')).toMatch(/outline:\s*2px solid var\(--primary\)/);
+  });
+
+  it('the stage and need span beside each left row carries its full text as a title', () => {
+    for (const q of ['', 'left=todo&todo=station-9']) {
+      const { container, unmount } = render(<Work {...props({ id: 'aaaa1111', q })} />);
+      const tones = [...container.querySelectorAll('.wk-list a > .wk-tone')];
+      expect(tones.length).toBeGreaterThan(0);
+      for (const t of tones) expect(t.getAttribute('title'), t.textContent ?? '').toBe(t.textContent);
+      unmount();
+    }
+  });
+
+  it('opening another tab scrolls the pane back to the top', () => {
+    const scrollTo = vi.fn();
+    const proto = HTMLElement.prototype as unknown as { scrollTo?: unknown };
+    const had = proto.scrollTo;
+    proto.scrollTo = scrollTo;
+    try {
+      const { rerender } = render(<Work {...props({ id: 'aaaa1111' })} />);
+      scrollTo.mockClear();
+      rerender(<Work {...props({ id: 'aaaa1111', tab: 'gate' })} />);
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    } finally {
+      if (had === undefined) delete proto.scrollTo;
+      else proto.scrollTo = had;
+    }
+  });
+
+  it('every ellipsised span in the left column carries its full text as a title', () => {
+    for (const q of ['', 'left=todo&todo=station-9']) {
+      const { container, unmount } = render(<Work {...props({ id: 'aaaa1111', q })} />);
+      const spans = [...container.querySelectorAll('.wk-list a > span:not(.wk-tone)')];
+      expect(spans.length).toBeGreaterThan(0);
+      for (const sp of spans) expect(sp.getAttribute('title'), sp.textContent ?? '').toBe(sp.textContent);
+      unmount();
+    }
   });
 });

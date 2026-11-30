@@ -25,3 +25,5 @@ accept: eeba8580f08f3dd679a8dba688a01bd5c534d31ae57a2aa8db983fc4a79c4abc
 驗收改過：2026-11-29 寫不出現在紅的驗收（eval 要付費手動跑），改 decision 讓使用者驗
 
 驗收改過：2026-11-29 量測結果寫回本條，不另開報告檔；mockup.md 只留在 touch:
+
+2026-11-30 2026-11-29 量了（handoff-sweep B）：before: 554655875 pass 12 fail 0；after: e8431b92b pass 12 fail 0；verdict: split-ok。after 通過數不少於 before＝split-ok，可以往下拆；少於＝stop，停在 design。逐案與花費在 docs/90-agent/reports/design-split-eval.md。

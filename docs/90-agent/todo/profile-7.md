@@ -15,6 +15,48 @@ done:
 要做成：skills/fankeel-design/SKILL.md 約 144 行 the injected mockup rule names them all 改成 read design.skill from task.js profile show and load every entry。
 完成條件：那句不再說 injected、改說從 task.js profile show 讀；profile-keys.md 的 design.skill 列判決改成一致，tests/hook-reads-profile.test.js 仍綠。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（profile-7.txt，35 行）：
+
+```text
+$ node --test tests/hook-reads-profile.test.js
+TAP version 13
+# Subtest: every key in lib/profile.js KEYS has one row, and every row is a key
+ok 1 - every key in lib/profile.js KEYS has one row, and every row is a key
+  ---
+  duration_ms: 1.105
+  type: 'test'
+  ...
+# Subtest: every file a row cites still names its key, and the cited line is inside the file
+ok 2 - every file a row cites still names its key, and the cited line is inside the file
+  ---
+  duration_ms: 20.9544
+  type: 'test'
+  ...
+# Subtest: a ruling that is not 一致 links a TODO entry that is on disk
+ok 3 - a ruling that is not 一致 links a TODO entry that is on disk
+  ---
+  duration_ms: 0.7178
+  type: 'test'
+  ...
+# Subtest: the stage.agents section names the value it set and the measurement it rests on
+ok 4 - the stage.agents section names the value it set and the measurement it rests on
+  ---
+  duration_ms: 0.2057
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 104.3013
+```
+
 ## 完成紀錄
 
 design skill 改寫成 design.skill 由 profile show 讀出，不再說是注入的。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-18-5642cb2d)

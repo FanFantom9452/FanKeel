@@ -30,7 +30,8 @@ const SUITE = path.join(__dirname, '..', 'scripts', 'suite.js').replace(/\\/g, '
 // out two 30-minute timeouts. A brain that has written neither its handoff nor
 // a commit file since its dispatch mark, and has a background shell of its own
 // still running, is refused the stop once (stop_hook_active lets the next one
-// through) and told which shell to block on.
+// through: re-measured on CLI 2.1.332 (2026-11-30), the SubagentStop after a
+// block arrived with stop_hook_active true) and told which shell to block on.
 function ownTranscript(payload) {
     if (typeof payload.agent_transcript_path === 'string' && payload.agent_transcript_path) return payload.agent_transcript_path;
     const dir = sessionDirOf(payload.transcript_path);

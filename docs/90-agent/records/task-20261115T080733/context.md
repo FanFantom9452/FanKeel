@@ -1,0 +1,8 @@
+- plan 切組門檻自 2026-11-12 起是超過 TASK_CAP 3 個 task 或 LINE_CAP 800 行就切；之前是同一檔案群超過 8 個 task — skills/fankeel-plan/SKILL.md:46 @ 565059f13 [survey]
+- dispatch.inflight 專案值是 unlimited；平行化三個切點為 11a986198（2026-10-18T23:37+08:00）、bfb7f9ec5（2026-11-02T01:24+08:00）、61c2256db（2026-11-12T09:52+08:00） — .fankeel/profile.json:22 @ 565059f13 [survey]
+- transcript 只剩 166 份（2026-10-11 起，11-02 之後 13 份）；每任務成本要從 .fankeel/sessions/*.json 的 spend 欄位用 lib/prices.js 計價（590 份、410 份有 spend） — lib/prices.js:91 @ 565059f13 [survey]
+- build 拆解量測可重跑：node .fankeel/build/task-20261115T080733/scratch/r5b-measure2.js（165 個 session，表 B1–B7） — .fankeel/build/task-20261115T080733/scratch/r5b-measure2.js:1 @ 565059f13 [survey]
+- profile.json 設 agent.fankeel-implementer.model=haiku，但 11-02 後 implementer 多數跑 opus 5.5（20dc4607 13 opus/5 sonnet、38b2fdf8 13/2），因為 plan 的 Dispatch 行指名模型 — .fankeel/profile.json:19 @ 89a01a413 [survey]
+- 成本拆解可重跑：node .fankeel/build/task-20261115T080733/scratch/s1-cost.js <since> [<until>]（依 session、stage、agent 種類、模型、token 種類；全域去重 message id） — .fankeel/build/task-20261115T080733/scratch/s1-cost.js:1 @ 89a01a413 [survey]
+- judge.model 預設 fable、dispatch.floor 預設 sonnet、dispatch.inflight 預設 8 — lib/profile.js:26 @ 89a01a413 [survey]
+- 更正：11-02 後 opus implementer 54 個中 41 個來自 architectural 任務（cd7716d6 7、20dc4607 13、c4ec5cd5 21），dispatchFor 對 architectural 自動把 floor 抬到 opus；bounded 的 38b2fdf8 也有 13 個 opus，原因未查；TODO 盤點（無 class）全跑 sonnet，profile 的 haiku 從未生效 — lib/profile.js:458 @ 89a01a413 [survey]

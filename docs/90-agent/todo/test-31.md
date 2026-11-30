@@ -14,6 +14,53 @@ done:
 要做成：用 jsdom 或抽出的函式，在 fixture 資料列上執行 client 篩選，並讓測試 1、2 改用 page() 的輸出。
 完成條件：分別拿掉 ["source","layer","state"].every(...) 子句、搜尋 q 分支、選項排序，測試各自轉紅；還原後轉綠。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（test-31.txt，119 行，末 40 行）：
+
+```text
+  ...
+# Subtest: each of source, layer and state narrows the rows, and two of them combine
+ok 14 - each of source, layer and state narrows the rows, and two of them combine
+  ---
+  duration_ms: 1.0727
+  type: 'test'
+  ...
+# Subtest: the search box matches any column, ignoring case
+ok 15 - the search box matches any column, ignoring case
+  ---
+  duration_ms: 0.7276
+  type: 'test'
+  ...
+# Subtest: each filter offers its values sorted, not in the order the rows first use them
+ok 16 - each filter offers its values sorted, not in the order the rows first use them
+  ---
+  duration_ms: 0.2219
+  type: 'test'
+  ...
+# Subtest: text from a corpus cannot close the data block
+ok 17 - text from a corpus cannot close the data block
+  ---
+  duration_ms: 0.1097
+  type: 'test'
+  ...
+# Subtest: design-sources.md links the page
+ok 18 - design-sources.md links the page
+  ---
+  duration_ms: 0.2446
+  type: 'test'
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 106.2924
+```
+
 ## 完成紀錄
 
 設計來源測試拿掉篩選會變紅. 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-29-bcdd05f8)

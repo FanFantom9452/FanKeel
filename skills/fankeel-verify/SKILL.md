@@ -1,7 +1,7 @@
 ---
 name: fankeel-verify
 description: The verify stage — evidence before claims, requirements checked line by line, and the documents this change just made false. Use for the verify stage of a fankeel task, before claiming work is complete or passing, before a commit or PR, or when checking whether a change broke the documentation describing it.
-version: 0.273.0
+version: 0.275.0
 status: current
 last_verified: 2026-11-09
 source_of_truth: lib/stages.js, scripts/docs-check.js
@@ -23,9 +23,9 @@ around this one.
 
 | Looks like a finding | Why it is not |
 |---|---|
-| A defeated row sent to `build` instead of fixed here | `lib/stages.js:338` requires it (`Half-built or needing a test`) — only a page false in docs/ or README is fixed here. |
-| An adversary returning only the rows it defeated | Its charter is that scope alone — `lib/stages.js:341` (`keep only what it defeats`) — a clean pass elsewhere is not it skipping anything. |
-| A coverage line reading `9 of 21`, not every page | `lib/stages.js:340` requires the denominator stated, not every page read (`nine of twenty-one pages`) — that is the complete claim, not a shortfall. |
+| A defeated row sent to `build` instead of fixed here | `lib/stages.js:339` requires it (`Half-built or needing a test`) — only a page false in docs/ or README is fixed here. |
+| An adversary returning only the rows it defeated | Its charter is that scope alone — `lib/stages.js:342` (`keep only what it defeats`) — a clean pass elsewhere is not it skipping anything. |
+| A coverage line reading `9 of 21`, not every page | `lib/stages.js:341` requires the denominator stated, not every page read (`nine of twenty-one pages`) — that is the complete claim, not a shortfall. |
 
 ## The iron law
 
@@ -60,11 +60,6 @@ Skipping any step is not verifying.
 | Requirements met | line by line against the judgements and user's words `upstream.js sources --session <id>` prints; the plan and TODO only as reference | tests passing, the plan alone |
 | A cost, token or count figure | one command's raw, unpiped, untruncated output, pasted verbatim | a model's estimate, a retyped command, a number carried over from an earlier run |
 
-A figure here has broken three ways on this repository alone: a report's own
-number cut to ten by a piped `head`, a regex that miscounted twice, and a
-number retyped from memory. The row above stops all three: the evidence cell
-is the command's own output.
-
 **The upstream table.** Where `sources` prints a `judgement` line, the report
 carries a table headed `| 上游 path:行 | 證據 |`: one row per rule in each
 judgement and per sentence of the user's words, the evidence beside it.
@@ -94,6 +89,19 @@ not land's: land's `suite.js --check` refuses it by name, and land runs the
 whole suite. Where there was no `test:fast`, the record is a whole run and
 stands.
 
+Then the `@slow` tests this change reaches, which `--fast` skipped: each
+`tests/*.test.js` with `@slow` in a test name that `git diff --name-only <base>..HEAD`
+lists, or whose `require(` names a listed file, run as `node --test <files>`; a
+listed path under `station-ui/` adds `npm --prefix station-ui test`. One row
+each, or one line: `@slow: none reached`.
+
+A red the run marks ` — red as at base <sha8>` is main's, not this branch's.
+Per test, `git log -1 --format=%h <base> -- <its file>` names the commit that
+made it red; unless `todo.js list` has it, file it with
+`node <plugin>/scripts/todo.js new --label suite`, title `<test>｜main 紅`, the
+body naming that commit. `node <plugin>/scripts/station.js main-red` prints
+how many main has.
+
 ## Red flags — stop
 
 "should", "probably", "seems to". Any expression of satisfaction before the
@@ -101,8 +109,7 @@ command has run — "Great", "Perfect", "Done". Committing or opening a PR witho
 verifying. Trusting an agent's success report. "Just this once." Being tired and
 wanting the work over.
 
-Rewording does not exempt you. Any phrasing that implies success without a run is
-the same violation.
+Rewording does not exempt you.
 
 ## Documentation verification
 
@@ -132,9 +139,6 @@ been half verified.
 
 **A coverage claim states its denominator.** Nine pages read of the twenty-one
 whose role says they must match the code is nine of twenty-one, not "the pages".
-`survey` is already honest this way — it prints what the scanner skipped and why
-— and this stage had no counterpart, which is how a documentation pass that read
-nine of them reported as though it had read them all.
 
 **This stage is where both halves of the delegation rule are visible at once.**
 
@@ -144,10 +148,8 @@ would read all of it in a context that gets thrown away and charge a system
 prompt for the privilege.
 
 The question above it is the case *for*. "Which page does this change make false"
-is judgement over pages nothing can grep — wide reading, narrow answer. What it
-buys is a smaller context rather than a cheaper or a quicker one, and less of
-that than it looks: the pages here have already been named.
-Dispatch it anyway, as `fankeel-reader`: one reader per page the change
+is judgement over pages nothing can grep — wide reading, narrow answer.
+Dispatch it as `fankeel-reader`: one reader per page the change
 plausibly touched, several in one response so they run at once — the count is profile `dispatch.inflight`, eight by
 default, and the fankeel skill's *Dispatch by default, never the filtering*
 says why — each given the **path** to a diff file

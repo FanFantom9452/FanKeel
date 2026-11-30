@@ -1,0 +1,4 @@
+- usage-compare prints mean and median usd per session over one pool per range: no size groups, no quartiles, no minimum-n line, no caution line in its output — lib/compare.js:119 @ f537ba8e8 [ask]
+- sessionOf returns requests and agents but no count of files edited: a size group by files edited needs a new field here — lib/compare.js:80 @ f537ba8e8 [ask]
+- usage-compare --verdict refuses two ranges whose subagent share differs by more than 10 points, which a before/after-install pair trips by design — lib/spend-verdict.js:20 @ f537ba8e8 [ask]
+- chartroom line format has kinds view, node, edge, stroke only: it cannot draw a box or dot plot of a cost spread — lib/chartroom/core/fields.js:4 @ f537ba8e8 [ask]

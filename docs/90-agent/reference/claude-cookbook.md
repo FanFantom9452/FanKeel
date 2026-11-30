@@ -48,7 +48,7 @@ fankeel 已有大部分做法，只有五篇在 fankeel 找得到「沒有或較
 | patterns-agents-basic-workflows | `subagents.md:412` 依數量決定分派方式 |
 | claude-agent-sdk-08-dynamic-workflows | 論點與 `subagents.md:370` 相同；確認後再派懷疑者在 build `SKILL.md:513` 與 verify `SKILL.md:318` |
 | claude-agent-sdk-06-the-vulnerability-detection-agent | `agents/fankeel-reviewer.md` 的 Security lens |
-| managed-agents-cma-plan-big-execute-small | Dispatch 行（`lib/stages.js:295`）與 `dispatch.floor`；「切更細反而更貴」與 2026-11-15 判決一致 |
+| managed-agents-cma-plan-big-execute-small | Dispatch 行（`lib/stages.js:296`）與 `dispatch.floor`；「切更細反而更貴」與 2026-11-15 判決一致 |
 | managed-agents-cma-coordinate-specialist-team | 各 agent 檔的 tools 清單與固定回報形狀 |
 | managed-agents-cma-iterate-fix-failing-tests | verifier 不信自報、獨立重跑 |
 | managed-agents-cma-prompt-versioning-and-rollback | `lib/eval.js:164` 的 `MAX_DROP` 與三跑基準 |

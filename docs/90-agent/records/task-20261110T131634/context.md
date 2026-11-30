@@ -1,0 +1,6 @@
+- No code times Bash calls: the only tool_result minus tool_use subtraction is gateWaitsOf, for AskUserQuestion only — lib/detail.js:689-705 @ ac722854a
+- Away state is three fields (leavingAt, awayAt, stopped) with separate setters and one clearAway; no single derive function — lib/registry.js:779-802 @ ac722854a
+- cmdStage refuses only a stage off the route; it never compares from with name, so stage order is not enforced — scripts/task.js:950-956 @ ac722854a
+- isGate takes a question as the stage's gate only when option one names nextStage; a verify gate whose option one is Back to Build (Recommended) fails it, preanswerFor returns null at gate.js:195-196, and the user is asked — hooks/gate.js:289-301 @ ac722854a
+- awayAnswers pre-answers route.slice(indexOf(stage)) only: leaving at verify writes no answer for build, so the gate of a build re-entry is held or asked — lib/registry.js:857-861 @ ac722854a
+- Pre-answer tests put Back to Build (Recommended) only second, after Go to Land; none puts it first, which is the order the verify red gate uses (skills/fankeel-verify/SKILL.md:81) — tests/gate-preanswer.test.js:77-82 @ ac722854a

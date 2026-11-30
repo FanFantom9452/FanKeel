@@ -24,6 +24,53 @@ done:
 
 完成條件：測試涵蓋超過 200 筆結束紀錄和過期 end-null 兩種情況；這兩種 agent 都不算 running，Pane 的 running 數和真正活著的 agent 一致。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（pane-26.txt，613 行，末 40 行）：
+
+```text
+  ...
+# Subtest: an agent with no stop whose transcript went quiet STALL_MS ago is stalled; one still writing under it keeps it running
+ok 20 - an agent with no stop whose transcript went quiet STALL_MS ago is stalled; one still writing under it keeps it running
+  ---
+  duration_ms: 0.2258
+  type: 'test'
+  ...
+# Subtest: a stopped agent is never stalled, and a quiet parent whose every child stopped is, however recently they stopped
+ok 21 - a stopped agent is never stalled, and a quiet parent whose every child stopped is, however recently they stopped
+  ---
+  duration_ms: 0.1731
+  type: 'test'
+  ...
+# Subtest: workflowNode is stalled while it runs and every open agent under it is stalled
+ok 22 - workflowNode is stalled while it runs and every open agent under it is stalled
+  ---
+  duration_ms: 0.2969
+  type: 'test'
+  ...
+# Subtest: agentUnsent: a final text after a refused SubagentHandback, none through, is unsent
+ok 23 - agentUnsent: a final text after a refused SubagentHandback, none through, is unsent
+  ---
+  duration_ms: 0.507
+  type: 'test'
+  ...
+# Subtest: agentTree: an unsent agent is open and, quiet STALL_MS, stalled, even with a stop recorded
+ok 24 - agentTree: an unsent agent is open and, quiet STALL_MS, stalled, even with a stop recorded
+  ---
+  duration_ms: 0.1802
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 129.2356
+```
+
 ## 完成紀錄
 
 停住的 agent 不再算成在跑，結束紀錄改依時間淘汰。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-17-857d9661)

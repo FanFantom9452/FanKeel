@@ -120,7 +120,7 @@ export type Other = { id: string; entry: Entry }
 // `backgroundColor` and `gap` are the band's (awaySegs): a badge's ground, and the cells of space before a segment.
 // design-2 §2: 'open-todo' shows the TODO `arg` names whole, 'back-todo' returns to the list, 'open-group' lists the
 // rows whose verdict is `arg` ('ask' | 'wait' | 'keep' | 'other').
-export type Seg = { text: string; color?: string; backgroundColor?: string; bold?: boolean; gap?: number; press?: 'station' | 'fold' | 'todo' | 'lang' | 'open-todo' | 'back-todo' | 'open-group'; fold?: Fold; to?: string; arg?: string; title?: string }
+export type Seg = { text: string; color?: string; backgroundColor?: string; bold?: boolean; gap?: number; press?: 'station' | 'start' | 'fold' | 'todo' | 'lang' | 'open-todo' | 'back-todo' | 'open-group'; fold?: Fold; to?: string; arg?: string; title?: string }
 // design §1: six tabs, each answering one question. Away went into tasks; the TODO into the overview. design-2 §2: the
 // notes tab is the TODO tab, and the notes went to the bottom of tasks.
 export const TABS = ['overview', 'agents', 'shell', 'tasks', 'todo', 'spend'] as const
@@ -290,8 +290,11 @@ export type Row = { block: string; segs: Seg[]; who?: string; agent?: AgentRow; 
 // A task of the plan: its number, its heading, whether it is the user's to do, and its
 // first `**Dispatch:**` line up to its ` — ` (`implementer, sonnet`), '' where it has none.
 export type PlanTask = { n: number; name: string; user: boolean; dispatch?: string }
-// A plan's build ledger: its basename, the task numbers recorded complete, the tasks it has.
-export type PlanInfo = { name: string; done: number[]; tasks: PlanTask[] }
+// A plan's build ledger: its basename, the task numbers recorded complete, the tasks it has, and — where the
+// ledger has any — each task's start and end (ledgerTimes).
+export type PlanInfo = { name: string; done: number[]; tasks: PlanTask[]; times?: Record<number, TaskTime> }
+// A task's `Time: Task <n> start|end <ISO>` lines (scripts/ledger.js timeLine) as ms; null where none was written.
+export type TaskTime = { start: number | null; end: number | null }
 export type StatusInput = {
   id: string
   entry: Entry | null
@@ -342,6 +345,10 @@ export type StatusInput = {
   // Open station was pressed and the browser has not opened yet (hooks/pane.ts, at most 5 s): the station's button
   // reads foot.opening, on the terminal's Button and the Desktop foot alike. Absent or false is foot.station.
   opening?: boolean
+  // hooks/pane.ts pressStart: with no station up, the start button's states. `starting` is a start still running; `startFail` the
+  // reason the last one failed (a non-empty string), which the button carries. Absent draws the idle start button.
+  starting?: boolean
+  startFail?: string | null
   // F12: the context window, the five-hour and the seven-day window, each an integer percent used, 0 to 100
   // (ctx: the context window; five, seven: percentUsed), null where
   // the engine gave no reading (hooks/pane.ts does not pass it yet; group P2 will fill it); absent draws no limits block.
@@ -443,6 +450,35 @@ export function ledgerDoneIds(text: string, claim: string): number[] | null {
     if (m) done.add(Number(m[1]))
   }
   return [...done].sort((a, b) => a - b)
+}
+
+// scripts/ledger.js timeLine — each task's first start and newest end, or null when the ledger's first line names
+// another plan. A time that does not parse is skipped.
+export function ledgerTimes(text: string, claim: string): Record<number, TaskTime> | null {
+  const lines = text.split(/\r?\n/)
+  if (lines[0] !== LEDGER + claim) return null
+  const out: Record<number, TaskTime> = {}
+  for (const line of lines) {
+    const m = /^Time: Task (\d+) (start|end) (\S+)$/.exec(line.trim())
+    if (!m) continue
+    const at = Date.parse(m[3] as string)
+    if (!Number.isFinite(at)) continue
+    const n = Number(m[1])
+    const t = out[n] ?? (out[n] = { start: null, end: null })
+    if (m[2] === 'start') {
+      if (t.start === null) t.start = at
+    } else t.end = at
+  }
+  return out
+}
+
+// The ms task `n` took by its ledger times — start to end once complete, start to now while open; null with no
+// start, or complete with no end.
+export function taskMs(plan: PlanInfo, n: number, now: number): number | null {
+  const t = plan.times?.[n]
+  if (!t || t.start === null) return null
+  const end = plan.done.includes(n) ? t.end : now
+  return end === null ? null : Math.max(0, end - t.start)
 }
 
 // lib/plantasks.js parsePlan: the `## Task N:` headings of a plan, a fenced one
@@ -793,12 +829,15 @@ function tasksBlock(entry: Entry, plan: PlanInfo | null, agents: AgentNode[], in
   const known = !!mark && typeof mark.at === 'number' && Number.isFinite(mark.at)
   const out = mark ? mins(known ? now - (mark.at as number) : null) : ''
   const late = known && Number(out) >= LONG
-  const done = new Set(plan.done)
-  const open = plan.tasks.filter((t) => !done.has(t.n))
-  const count = plan.tasks.length - open.length
+  const info: PlanInfo = plan
+  const done = new Set(info.done)
+  const open = info.tasks.filter((t) => !done.has(t.n))
+  const count = info.tasks.length - open.length
+  // A task its ledger says went out (a start, no completion) runs while no subagent names it.
+  const started = (t: PlanTask): boolean => !done.has(t.n) && typeof info.times?.[t.n]?.start === 'number'
   const live = (t: PlanTask): boolean => {
     const a = agentOf(agents, t.n)
-    return !!a && runs(a)
+    return a ? runs(a) : started(t)
   }
   const running = mark && !open.some(live) ? open.find((t) => !t.user) : undefined
   // Numbers right-aligned to the widest one.
@@ -810,9 +849,13 @@ function tasksBlock(entry: Entry, plan: PlanInfo | null, agents: AgentNode[], in
     const agent = agentOf(agents, t.n)
     const spent = agent && agent.spend ? spendLabel(agent.spend) : agent && typeof agent.tokens === 'number' ? ` · ${tokenLabel(agent.tokens)}` : ''
     const model = dispatchModel(str(t.dispatch))
-    const by = agent ? ` · ${agent.model} · ${say(lang, 'status.min', { n: mins((agent.end ?? now) - agent.at) })}${spent}` : model ? ` · ${model}` : ''
+    // With no subagent behind it, the row's minutes are the ledger's (taskMs) — start to end, or to now while open.
+    const ms = taskMs(info, t.n, now)
+    const by = agent
+      ? ` · ${agent.model} · ${say(lang, 'status.min', { n: mins((agent.end ?? now) - agent.at) })}${spent}`
+      : [model, ms === null ? '' : say(lang, 'status.min', { n: mins(ms) })].filter(Boolean).map((s) => ` · ${s}`).join('')
     if (done.has(t.n)) return row('tasks', { text: '●', color: DONE }, dim(name(by) + by))
-    if (agent && runs(agent)) return row('tasks', { text: '◉', color: OUT }, { text: name(by), bold: true }, { text: by, color: OUT })
+    if (agent ? runs(agent) : started(t)) return row('tasks', { text: '◉', color: OUT }, { text: name(by), bold: true }, { text: by, color: OUT })
     if (t === running) {
       const after = say(lang, 'status.out', { n: out })
       return row('tasks', { text: '◉', color: OUT }, { text: name(after), bold: true }, { text: after, color: late ? GUARD : OUT })
@@ -890,10 +933,15 @@ function groupsBlock(groups: PlanGroup[], total: GroupTotal, inner: number, now:
 // and one to a row when they do not; with no station up, grey words saying so
 // above the language button. No url row: a browser that will not open shows the
 // url in hooks/pane.ts's toast.
-function stationRows(url: string | null | undefined, inner: number, id: string, lang?: Lang, opening = false): Row[] {
+function stationRows(url: string | null | undefined, inner: number, id: string, lang?: Lang, opening = false, start: { starting?: boolean; fail?: string | null } = {}): Row[] {
   const station: Seg = { text: say(lang, opening ? 'foot.opening' : 'foot.station'), press: 'station', to: `#/s/${encodeURIComponent(id)}` }
   const next: Seg = { text: say(lang, 'foot.lang'), press: 'lang' }
-  if (!url) return [row('foot', dim(cut(say(lang, 'foot.noStation'), inner))), row('foot', next)]
+  if (!url) {
+    // The terminal draws a Button four cells wider than its label; the reason is cut to fit, never the verb.
+    const fail = start.fail ? say(lang, 'foot.startFail', { why: start.fail }) : ''
+    const go: Seg = start.starting ? { ...dim(say(lang, 'foot.starting')), press: 'start', arg: 'starting' } : fail ? { text: cut(fail, Math.max(4, inner - 4)), press: 'start', arg: 'failed', color: GUARD } : { text: say(lang, 'foot.start'), press: 'start' }
+    return [row('foot', go), row('foot', next)]
+  }
   // The terminal draws a Button four cells wider than its label.
   if (width(station.text) + width(next.text) + 9 <= inner) return [row('foot', station, { text: ' ' }, next)]
   return [row('foot', station), row('foot', next)]
@@ -1161,7 +1209,7 @@ export function statusRows(input: StatusInput): Row[] {
       { block: 'empty', segs: [dim(cut(say(lang, 'status.start'), cols))] },
       ...(input.version === undefined ? [] : [{ block: 'empty', segs: [dim(cut(`fankeel v${input.version ?? '?'}`, cols))] }]),
       // The station rows with their rail left off, as the two above have none.
-      ...stationRows(input.station, cols, id, lang, !!input.opening).map((r): Row => ({ block: 'empty', segs: r.segs.slice(1) })),
+      ...stationRows(input.station, cols, id, lang, !!input.opening, { starting: input.starting, fail: input.startFail }).map((r): Row => ({ block: 'empty', segs: r.segs.slice(1) })),
     ]
   }
   // 1: the cell every drawn row opens with, its block's rail or the space under it.
@@ -1264,7 +1312,7 @@ export function statusRows(input: StatusInput): Row[] {
 
   // The probe is asked for by hand (hooks/pane.ts probeOf): it is drawn whole, in the block that never drops.
   const probed = input.probe ? wrap(input.probe, inner).map((text) => row('foot', dim(text))) : []
-  blocks.push([...probed, row('foot', dim(cut(say(lang, 'status.close', { id: id.slice(0, 8) }), inner))), ...(input.version === undefined ? [] : [row('foot', dim(cut(`fankeel v${input.version ?? '?'}`, inner)))]), ...stationRows(input.station, inner, id, lang, !!input.opening)])
+  blocks.push([...probed, row('foot', dim(cut(say(lang, 'status.close', { id: id.slice(0, 8) }), inner))), ...(input.version === undefined ? [] : [row('foot', dim(cut(`fankeel v${input.version ?? '?'}`, inner)))]), ...stationRows(input.station, inner, id, lang, !!input.opening, { starting: input.starting, fail: input.startFail })])
   // F12: the overview in OVERVIEW's order — the gate, the clash and away above the task. design §2: every block
   // but the clash and the foot is a press — the gate to the station's gate page, the rest to the tab that answers it.
   if (tab === 'overview') {

@@ -70,3 +70,9 @@ test('closeLines still lists an entry closed without a record', () => {
     const lines = closeLines(root, ['a-1'], A, { file: 'docs/90-agent/records/2026-11.md', anchor: 'r-x' }, '/x/todo.js');
     assert.match(lines.join('\n'), /node \/x\/todo\.js done a-1 .*\(\.\.\/90-agent\/records\/2026-11\.md#r-x\)/);
 });
+
+test('closeLines header says a run:/measure:/user: entry also needs --ran or --user', () => {
+    const root = seed(['a-1']);
+    const lines = closeLines(root, ['a-1'], A, { file: 'docs/90-agent/records/2026-11.md', anchor: 'r-x' }, '/x/todo.js');
+    assert.match(lines[0], /run:, measure: or user:.*--ran <file>.*--user/);
+});

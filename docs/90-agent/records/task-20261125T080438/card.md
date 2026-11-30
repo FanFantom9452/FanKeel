@@ -1,10 +1,20 @@
 # 任務卡：流程表入口綁 render.json 頁名（plan lint）＋ Pane 顯示 survey 讀檔、結論、下一站 — 判決 2026-11-25-flow-entry-route-pane-survey 的兩個第一刀
 
+狀態：已收尾
+
 總耗時：3h23m　拆出任務：無
 
 ## 要求
 
 plan lint 要求流程表入口寫 render.json 頁名，並讓 Pane 顯示 survey 這次挑了哪些任務
+
+## 做到了沒
+
+這個任務沒有列出承諾
+
+## 還欠
+
+沒有還欠
 
 ## 決定
 
@@ -16,23 +26,25 @@ plan lint 要求流程表入口寫 render.json 頁名，並讓 Pane 顯示 surve
 
 | 站 | 日期 | 耗時 | 花費 | 報告 |
 |---|---|---|---|---|
-| survey | 2026-11-25 | 3m | 6k tok | [survey-2.md](survey-2.md) |
-| design | 2026-11-25 | 1h37m | 116k tok | [design-2.md](design-2.md) |
-| plan | 2026-11-25 | 33m | 43k tok | [plan-2.md](plan-2.md) |
-| build | 2026-11-25 | 48m | 65k tok | [build-2.md](build-2.md) |
-| verify | 2026-11-25 | 9m | 3k tok | [verify-2.md](verify-2.md) |
-| land | 2026-11-25 | 13m | 4k tok | [land-2.md](land-2.md) |
+| survey | 2026-11-25 | 3m | $48.69 | [survey-2.md](survey-2.md) |
+| design | 2026-11-25 | 1h37m | $19.47 | [design-2.md](design-2.md) |
+| plan | 2026-11-25 | 33m | $8.24 | [plan-2.md](plan-2.md) |
+| build | 2026-11-25 | 48m | $7.17 | [build-2.md](build-2.md) |
+| verify | 2026-11-25 | 9m | $0.92 | [verify-2.md](verify-2.md) |
+| land | 2026-11-25 | 13m | $2.33 | [land-2.md](land-2.md) |
 
 收尾距離：領先 0、落後 0、沒推 3169
 
+設計重來：0 次（退回）
+
 ## 攔截
 
-- 共 52 次
+- 共 53 次
 - budget other：27 次
 - guard read-only-agent：9 次
 - guard other：7 次
 - guard delete：4 次
-- gate preanswer：2 次
+- gate preanswer：3 次
 - guard rules：1 次
 - stop judgement-reply：1 次
 - wake-gate other：1 次

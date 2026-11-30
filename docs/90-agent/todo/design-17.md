@@ -29,6 +29,42 @@ done:
 先調上限：`tests/skill-size.test.js` 四頁剩 plan 2、build 16、verify 103、design 127 bytes。
 驗收：種一條斷流程的測試頁，審查回 `stuck:` 且 `ledger.js --render` 拒絕完成；plan 三條流程只認領兩條時 lint 印出第三條；三個有畫面的任務後，事先列得出的缺漏留言從 9／94 降到一半以下。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（design-17.txt，29 行）：
+
+```text
+$ node --test tests/skill-size.test.js
+TAP version 13
+# Subtest: input-check --skills lists every stage skill with its size
+ok 1 - input-check --skills lists every stage skill with its size
+  ---
+  duration_ms: 29.6521
+  type: 'test'
+  ...
+# Subtest: every SKILL.md has its own byte cap, and none grows past it
+ok 2 - every SKILL.md has its own byte cap, and none grows past it
+  ---
+  duration_ms: 7.6832
+  type: 'test'
+  ...
+# Subtest: design step 3 lives in mockup.md, and SKILL.md points at it once
+ok 3 - design step 3 lives in mockup.md, and SKILL.md points at it once
+  ---
+  duration_ms: 0.6477
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 147.0531
+```
+
 ## 完成紀錄
 
 四步驟做完：流程表編號、render-reviewer 逐條走查、Flows 認領、skill 上限調整；效果另開觀察條目。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-13-bcd92c3e)

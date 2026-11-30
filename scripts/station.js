@@ -1154,7 +1154,7 @@ async function serve(opts) {
                 const got = root ? station.focusOf(root, wanted[1], { memo: focusMemo }) : null;
                 if (!got) return fail(404, 'no detail for that session');
                 const d = got.detail;
-                return send(200, 'text/javascript; charset=utf-8', station.serializeDetail({ sessionId: wanted[1], detail: {}, tasks: d.tasks, states: d.states, since: d.since, gate: d.gate, shells: d.shells }), noStore);
+                return send(200, 'text/javascript; charset=utf-8', station.serializeDetail({ sessionId: wanted[1], detail: {}, tasks: d.tasks, states: d.states, since: d.since, gate: d.gate, shells: d.shells, history: d.history }), noStore);
             }
             return send(200, 'text/javascript; charset=utf-8', station.serializeDetail(hit), noStore);
         }
@@ -2002,6 +2002,8 @@ function closeOnSignals(s, proc = process, exit = (code) => process.exit(code)) 
 }
 
 function main() {
+    // suite-12 goal 3: main's red count per root, parsed and printed in lib/mainred.js.
+    if (process.argv[2] === 'main-red') return require('../lib/mainred.js').mainRedCli(process.argv.slice(3));
     const args = parseArgs(process.argv.slice(2));
     const configDir = live.liveConfigDir();
     // The rows, for a session that wants to read them rather than a page. It

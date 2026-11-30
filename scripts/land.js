@@ -26,6 +26,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const registry = require('../lib/registry.js');
@@ -232,6 +233,62 @@ function lockedLine(h, sessionId) {
         + SCRIPTS + '/wait.js --for ' + id8 + ' --session ' + sessionId + ', then run the same land.js merge again';
 }
 
+// R16 (land-24; docs/90-agent/plans/2026-11-29-handoff-sweep-design.md §4): a path
+// the branch adds that the main checkout holds untracked stops `git merge` cold
+// ("untracked working tree files would be overwritten"), and a handed-over land
+// waited 142 minutes on it (docs/90-agent/judgements/2026-11-29-neighbour-task-slow.md).
+// Each such file is moved — never deleted, never compared — to
+// .fankeel/build/<task>/moved-untracked/<its path>, and named. Ignored files are
+// left alone: git overwrites those itself. -z, so a path git would quote reads as written.
+const zlist = (r) => (r.status === 0 ? r.stdout.split('\0').filter(Boolean) : null);
+
+function clashingUntracked(main, branch) {
+    const added = zlist(run(main, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD...' + branch]));
+    if (!added || !added.length) return [];
+    const untracked = new Set(zlist(run(main, ['ls-files', '--others', '--exclude-standard', '-z'])) || []);
+    return added.filter((p) => untracked.has(p));
+}
+
+// Copied, and the original unlinked only once the copy reads back the same size:
+// .fankeel/suite.json allows no rename in this file. A name already taken under
+// moved-untracked/ gets .2, .3… so an earlier move is never overwritten.
+function moveAside(main, rel, into) {
+    const from = path.join(main, rel);
+    const want = path.join(into, rel);
+    let to = want;
+    for (let i = 2; fs.existsSync(to); i++) to = want + '.' + i;
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(from, to);
+    if (fs.statSync(to).size !== fs.statSync(from).size) throw new Error('the copy at ' + to + ' is not the size of ' + rel);
+    fs.unlinkSync(from);
+    return to;
+}
+
+const movedLines = (moved) => moved.map((m) => 'moved untracked ' + m.path + ' -> ' + m.to.replace(/\\/g, '/'));
+
+// { moved: [{ path, to }] }, or { refused } when a file could not be moved — the
+// ones already moved are named in it, and nothing is merged.
+function moveClashing(root, at) {
+    const clash = clashingUntracked(at.main, at.branch);
+    if (!clash.length) return { moved: [] };
+    const build = dirFor(root, at.data);
+    if (!build) {
+        return { refused: 'land.js: untracked in ' + at.main + ' and added by ' + at.branch + ': ' + clash.join(' ')
+            + ' — the task has no build directory to move them into; nothing merged' };
+    }
+    const into = path.join(build, 'moved-untracked');
+    const moved = [];
+    for (const rel of clash) {
+        try {
+            moved.push({ path: rel, to: moveAside(at.main, rel, into) });
+        } catch (e) {
+            const done = moved.length ? '\n' + movedLines(moved).join('\n') : '';
+            return { refused: 'land.js: could not move ' + rel + ' out of ' + at.main + ': ' + oneLine(e.message) + ' — nothing merged' + done };
+        }
+    }
+    return { moved };
+}
+
 function merge(root, sessionId) {
     const at = locate(root, sessionId);
     if (at.done) return at.done;
@@ -261,20 +318,26 @@ function merge(root, sessionId) {
     if (miss) return { text: 'land.js: ' + miss, code: 1 };
     const cls = at.data.class || classForRoute(at.data.route || []) || 'unknown';
     const trailers = taskTrailers(at.data, sessionId) + '\nFankeel-Class: ' + cls;
+    // R16: after every refusal above, so a refused merge has moved nothing; before
+    // git merge, so git never meets them — and the suite runs only after, in release.
+    const aside = moveClashing(root, at);
+    if (aside.refused) return { text: aside.refused, code: 1 };
+    const said = aside.moved.length ? '\n' + movedLines(aside.moved).join('\n') : '';
+    const moved = aside.moved.length ? { moved: aside.moved.map((m) => m.path) } : {};
     const base = run(at.main, ['rev-parse', 'HEAD']).stdout.trim();
-    landlog.begin(log, 'merge', { base });
+    landlog.begin(log, 'merge', { base, ...moved });
     // One `-m` per paragraph: git merge reads no message from stdin.
     const made = run(at.main, ['merge', '--no-ff', '--no-edit', '-m', subject, '-m', trailers, at.branch]);
     if (made.status !== 0) {
         const unmerged = run(at.main, ['diff', '--name-only', '--diff-filter=U']);
         const clashed = unmerged.status === 0 ? unmerged.stdout.split(/\r?\n/).filter(Boolean) : [];
         run(at.main, ['merge', '--abort']);
-        if (clashed.length) return { text: 'conflict ' + clashed.join(' '), code: 1 };
-        return { text: 'land.js: git merge failed: ' + oneLine(made.stderr || made.stdout), code: 1 };
+        if (clashed.length) return { text: 'conflict ' + clashed.join(' ') + said, code: 1 };
+        return { text: 'land.js: git merge failed: ' + oneLine(made.stderr || made.stdout) + said, code: 1 };
     }
     const sha = run(at.main, ['rev-parse', 'HEAD']).stdout.trim();
-    landlog.done(log, 'merge', { base, sha });
-    return { text: base + '..' + sha, code: 0 };
+    landlog.done(log, 'merge', { base, sha, ...moved });
+    return { text: base + '..' + sha + said, code: 0 };
 }
 
 // docs/99-archive/2026-11-16-branch-gap-design.md §3: a task with no
@@ -322,17 +385,53 @@ function mergeBranch(root, sessionId, branch) {
 }
 
 // The tests of the merged main: --command, else .fankeel/suite.json's daily
-// tier, else package.json's `test` — runSuite's shape, or { error }.
-function runTests(tree, command) {
+// tier, else package.json's `test` — runSuite's shape, or { error }. What to run
+// is read from `tree`; it runs in `dir`, a clean checkout of tree's HEAD unless
+// suite.json says clean: false (R17, release below).
+function runTests(tree, command, dir = tree) {
     const suite = require('../lib/suite.js');
-    if (command) return suite.runSuite(tree, command);
+    if (command) return suite.runSuite(dir, command);
     const decl = suite.declared(tree);
     if (decl && decl.error) return { error: decl.error };
-    if (decl && decl.daily.length) return suite.runDeclared(tree, 'daily', decl.daily);
+    if (decl && decl.daily.length) return suite.runDeclared(dir, 'daily', decl.daily);
     const found = suite.testCommand(tree);
     if (found && found.error) return { error: found.error };
     if (!found) return { error: 'no test command in ' + tree + ' — pass --command "<cmd>"' };
-    return suite.runSuite(tree, found);
+    return suite.runSuite(dir, found);
+}
+
+// R17 goal 1 (suite-12; docs/90-agent/records/2026-11-28-land-test-gaps.md class C):
+// fn(dir) in a detached worktree of tree at its HEAD, removed after — only what
+// git ls-files lists is in it, so a neighbour's untracked test file in the shared
+// folder cannot turn the land red. node_modules is linked in as suite.js's clean
+// run does (suite-11), and the checkout sits under the temp directory as
+// `fankeel-base-*`, the name residue.js --sweep takes when one is left behind.
+// Returns fn's value, or { error }.
+function inCleanCheckout(tree, fn) {
+    const { linkModules, unlinkModules } = require('./suite.js');
+    const head = run(tree, ['rev-parse', 'HEAD']);
+    if (head.status !== 0) return { error: 'cannot read HEAD in ' + tree + ': ' + oneLine(head.stderr) };
+    const sha = head.stdout.trim();
+    const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-base-'));
+    const dir = path.join(parent, 'tree');
+    const made = run(tree, ['worktree', 'add', '--detach', '--quiet', dir, sha]);
+    if (made.status !== 0) {
+        fs.rmSync(parent, { recursive: true, force: true });
+        return { error: 'git worktree add at ' + sha.slice(0, 8) + ' failed: ' + oneLine(made.stderr || made.stdout) };
+    }
+    let links = [];
+    try {
+        links = linkModules(tree, dir);
+        return fn(dir);
+    } finally {
+        const stuck = unlinkModules(links);
+        if (stuck.length) {
+            process.stderr.write('land.js: left the clean checkout ' + dir + ' — ' + stuck.join(', ') + ' would not come off, and removing the tree through a link would empty what it points at; remove the link by hand, then git worktree remove --force ' + dir + '\n');
+        } else {
+            run(tree, ['worktree', 'remove', '--force', dir]);
+            try { fs.rmSync(parent, { recursive: true, force: true }); } catch (e) { /* residue.js --sweep takes a fankeel-base- leftover */ }
+        }
+    }
 }
 
 // profile-priority §3: the land lock covers the land until the merged main is
@@ -348,13 +447,18 @@ function release(root, sessionId, command) {
     const wt = worktreeOf(data);
     const repo = projectRepo(root, data);
     const tree = (wt && mainCheckout(path.resolve(root, wt.path))) || mainCheckout(repo) || path.resolve(repo);
-    const r = runTests(tree, command);
+    // R17 goal 1: the merged main's own commit, not the shared folder; `tree`
+    // stays what the land-log names, since awayProof compares it with the main checkout.
+    const decl = require('../lib/suite.js').declared(tree);
+    const shared = Boolean(decl && decl.clean === false);
+    const where = shared ? ' (shared folder: suite.json clean: false)' : ' (tracked files only)';
+    const r = shared ? runTests(tree, command) : inCleanCheckout(tree, (dir) => runTests(tree, command, dir));
     if (r.error) return { text: 'land.js: ' + r.error + ' — land.lock kept', code: 1 };
-    landlog.done(log, 'test', { sha: r.sha, tree, ok: r.ok === true, pass: r.pass, fail: r.fail });
+    landlog.done(log, 'test', { sha: r.sha, tree, ok: r.ok === true, pass: r.pass, fail: r.fail, clean: !shared });
     const sha8 = String(r.sha || '').slice(0, 8);
-    if (r.ok !== true) return { text: 'land.js: suite red at ' + sha8 + ' in ' + tree + ' — land.lock kept; fix it on main, or task.js stuck', code: 1 };
+    if (r.ok !== true) return { text: 'land.js: suite red at ' + sha8 + ' in ' + tree + where + ' — land.lock kept; fix it on main, or task.js stuck', code: 1 };
     landlog.dropLock(root, sessionId);
-    return { text: 'land.js: released land.lock — suite green at ' + sha8 + ' in ' + tree, code: 0 };
+    return { text: 'land.js: released land.lock — suite green at ' + sha8 + ' in ' + tree + where, code: 0 };
 }
 
 // docs/03-decisions/2026-11-16-snapshot-tag.md: an annotated tag at the base
@@ -401,7 +505,7 @@ function scratchLine(root, data) {
 // docs/99-archive/2026-11-12-todo-batch-design.md §4: land's report and answer may be written after
 // `task.js land` filed the card, so they are filed again here, while the worktree holding them still exists.
 // Only what changed is said. land-23: a session `task.js land` never recorded still gets its card, marked
-// `land: not recorded` (lib/taskcard.js cardMd), and says so first. Never blocking.
+// `狀態：收尾沒記錄` (lib/taskcard.js cardMd), and says so first. Never blocking.
 function closingLines(root, sessionId, data) {
     if (!data) return [];
     if (!data.land) return ['record: land not recorded — card written without it'].concat(fileLines(root, sessionId, data));

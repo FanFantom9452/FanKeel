@@ -1,0 +1,613 @@
+# 任務卡：盤點分段注入、完整工作流、任務卡、stage、redesign 設計的完成度，挑出可交棒的
+
+總耗時：19h43m　拆出任務：無
+
+## 要求
+
+盤點分段注入、完整工作流、任務卡、stage 與 redesign 的完成度，把半完成的做完並交棒
+
+## 決定
+
+- survey：Survey -> Design | fankeel : 盤點分段注入、完整工作流、任務卡、stage、redesign 設計的完成度，挑出可交棒的，要接受這份盤點進 design 嗎？ → Go to Design (Recommended)
+- build：Build -> Verify | fankeel : 盤點分段注入、完整工作流、任務卡、stage、redesign 設計的完成度，挑出可交棒的，要進 verify 嗎？ → Go to Verify (Recommended)
+- build：Build -> Verify | fankeel : 盤點分段注入、完整工作流、任務卡、stage、redesign 設計的完成度，挑出可交棒的，修正已做完，要回 verify 嗎？ → Go to Verify (Recommended)
+- build：Build -> Verify | fankeel : 盤點分段注入、完整工作流、任務卡、stage、redesign 設計的完成度，挑出可交棒的，第三輪修完，進 verify 嗎？ → Go to Verify (Recommended)
+- build：Build -> Verify | fankeel : 盤點分段注入、完整工作流、任務卡、stage、redesign 設計的完成度，挑出可交棒的，第四輪修完，進 verify 嗎？ → Go to Verify (Recommended)
+- build：Build -> Verify | fankeel : 盤點分段注入與工作卡，第 5 輪修完了，要進 Verify 嗎？ → Go to Verify (Recommended)
+- verify：Verify -> Build | fankeel : 盤點分段注入、完整工作流、任務卡、stage、redesign 設計的完成度，挑出可交棒的，suite 還紅、render 回 fix，要回 build 修嗎？ → Back to Build (Recommended)
+- verify：Verify -> Build | fankeel : 盤點分段注入、完整工作流、任務卡、stage、redesign 設計的完成度，挑出可交棒的，打包檔過舊、F2 走不通，要回 build 修嗎？ → 暫停 (Recommended)
+- verify：Verify -> Build | fankeel : 盤點分段注入、完整工作流、任務卡、stage、redesign 設計的完成度，挑出可交棒的，第三輪驗證兩列被推翻，暫停還是退回 build？ → 暫停 (Recommended)
+- verify：Verify -> Audit | fankeel : 任務卡第四輪，兩個測試弱點與焦點環蓋 3px 內容，退回 build 補還是進 audit？ → 暫停 (Recommended)
+- verify：Verify -> Audit | fankeel : 盤點分段注入與任務卡，第 5 輪驗證綠燈，進 Audit 嗎？ → Go to Audit (Recommended)
+
+## 各站
+
+| 站 | 日期 | 耗時 | 花費 | 報告 |
+|---|---|---|---|---|
+| survey | 2026-11-29 | 8m | 23k tok | [survey.md](survey.md) |
+| design | 2026-11-29 | 1h4m | 109k tok | [design.md](design.md) |
+| plan | 2026-11-29 | 43m | — | [plan.md](plan.md) |
+| build | 2026-11-30 | 2h37m | — | [build.md](build.md) |
+| verify | 2026-11-30 | 15m | 81k tok | [verify.md](verify.md) |
+| build | 2026-11-30 | 11m | — | [build-2.md](build-2.md) |
+| verify | 2026-11-30 | 9h21m | — | [verify-2.md](verify-2.md) |
+| build | 2026-11-30 | 24m | — | [build-3.md](build-3.md) |
+| verify | 2026-11-30 | 26m | — | [verify-3.md](verify-3.md) |
+| build | 2026-11-30 | 14m | — | [build-4.md](build-4.md) |
+| verify | 2026-11-30 | 38m | — | [verify-4.md](verify-4.md) |
+| build | 2026-11-30 | 25m | — | [build-5.md](build-5.md) |
+| verify | 2026-11-30 | 51m | — | [verify-5.md](verify-5.md) |
+| audit | 2026-11-30 | 11m | 24k tok | [audit.md](audit.md) |
+| land | 2026-11-30 | 2h15m | 50k tok | land.md（還沒寫） |
+
+收尾距離：領先 0、落後 0、沒推 4100
+
+## 攔截
+
+- 共 149 次
+- budget other：42 次
+- guard delete：24 次
+- guard other：20 次
+- guard read-only-agent：20 次
+- gate preanswer：11 次
+- guard merge：6 次
+- stop idle-stage：5 次
+- guard launch：4 次
+- gate away-unanswered：3 次
+- gate gate19-format：2 次
+- guard controlled-stage：2 次
+- gate plain-shape：1 次
+- gate unchanged：1 次
+- guard one-await：1 次
+- guard push：1 次
+- guard stage-agents：1 次
+- relay-cap other：1 次
+- stop judgement-reply：1 次
+- wake-gate other：1 次
+- wrap-up away-wrap-up：1 次
+- wrap-up other：1 次
+
+## Commit
+
+- `8c5cc0390` docs: handoff sweep design (R1-R22)
+- `00a7b6d71` docs: handoff-sweep plan, index and 18 group plans
+- `89e1c3948` docs: task-20261129T142248 plan review — 10 groups fixed after 18 reviewers
+- `e8431b92b` feat: guard refuses a mockup dispatch before mockup.md was read
+- `eb6d192b8` feat: survey prompt gains a doc differs slot
+- `9a3f9642a` feat: todo done needs run or user evidence, not a sha
+- `ab8db1061` feat: task down writes the card at any stage with its reason
+- `3520df660` feat: redoCount counts design redo from answers or moves
+- `68ee91851` fix: land moves untracked files a branch adds out of the merge's way
+- `824229583` test: guard the pm detail pane scroll lock
+- `dab4fa51f` feat: running task rows show their age
+- `65343d60b` feat: ledger records each task's start and end time
+- `3fd0eadba` feat: gate answers append, gateHistory lists them
+- `fb1f741d6` feat: comment-refs scans source comments for dead pointers
+- `842d347cd` fix: land release runs only tracked tests, residue lists untracked ones
+- `3136f0644` fix: shift stages.js line cites after the survey template line
+- `72b723f43` fix: land's close line names --ran and --user
+- `b0a9edb38` fix: task.js comments say F2 shows the down reason
+- `36cb1f1b0` fix: redocount relative-path test reads a real transcript
+- `992d9429d` fix: land sees renamed-in files as clashes, test the refusal paths
+- `94f2a8475` fix: ledger time lines survive scan, markStart rethrows non-ENOENT
+- `d60c110de` fix: read answer files through readAnswer in three tests
+- `5a225404c` test: comment-refs ancestor walk fixtures
+- `9161ec8e2` feat: todo reopen and sha-only re-run of done entries
+- `db2968bca` fix: found refusal reads ids from the worktree too
+- `58585edd0` docs: design judgement says redo count is on the card
+- `d097f7c1d` test: pm detail renders the report table through reportBlocks
+- `a70171044` feat: design prompt splits into four segments by design.md markers
+- `0afe4829f` feat: re-run sha-only done entries, attach evidence, reopen two
+- `246df2b76` feat: task card head, promises-kept and still-owed sections
+- `747217b0a` feat: gate page lists past gates
+- `8a16aaf89` feat: station detail carries gate history and main-red
+- `44ee7af53` fix: delete dead v3 home and gate pages, keep the answer box
+- `e9f4a0007` docs: re-measured hook comments after the probe
+- `303f070bc` docs: re-measured subagents and registry statements
+- `c9ed4fd78` docs: registry names downAt and downReason
+- `1f7083093` feat: pane tasks tab shows minutes per task
+- `4a8e2d41e` feat: docs-check prints comment pointers, implementer told the marker
+- `91d22b35d` chore: rebuild station-v3 bundle for task age and deleted pages
+- `2d3de55f9` fix: lastAnswerOf reads appended answers, station.md cites follow
+- `beb2396e3` fix: sha-only lists runs that never ran, writes its list as it goes
+- `f44883328` fix: stale GatePage mentions in a test comment and station-ui-32
+- `03cbdbbc0` fix: land and task comments name the new card head
+- `e38bb0102` feat: card shows promises kept and still owed, schema page and users.md
+- `ef8676105` feat: render injects the design segment design.md has reached
+- `acf8a2891` docs: design split eval, before and after the split, split-ok
+- `d472f7d0a` feat: stalled.js lists tasks that stopped without a card or merge
+- `53f55c5ff` docs: design scene trial report with the route verdict
+- `141e87d92` feat: gate and session pages read the new card head and sections
+- `c9b80d7d9` docs: task-20261110T131634 task card
+- `7b0c32396` docs: task-20261110T135226 task card
+- `92c5a8c47` docs: task-20261110T150029 task card
+- `c9ad6b024` docs: task-20261111T044538 task card
+- `ac4b481fa` docs: task-20261111T072007 task card
+- `82cff697b` docs: task-20261113T073612 task card
+- `c3b2e40af` docs: task-20261113T080342 task card
+- `be9eeb0bc` docs: task-20261113T135505 task card
+- `716f81f84` docs: task-20261113T135851 task card
+- `7ddf9a592` docs: task-20261113T140853 task card
+- `b1f0c00aa` docs: task-20261113T143111 task card
+- `58d9e52a6` docs: task-20261113T143200 task card
+- `0f93365af` docs: task-20261115T073720 task card
+- `db4d553c9` docs: task-20261115T080733 task card
+- `fe7c5a3f9` docs: task-20261115T170642 task card
+- `618066619` docs: task-20261116T045731 task card
+- `3011f6f11` docs: task-20261117T044648 task card
+- `1cf258e6e` docs: task-20261117T045332 task card
+- `09dd79efa` docs: task-20261118T010333 task card
+- `02523c150` docs: task-20261118T013826 task card
+- `ce26a0adc` docs: task-20261119T094337 task card
+- `e4a3f192d` docs: task-20261120T080033 task card
+- `59c4e3a80` docs: task-20261123T143354 task card
+- `b4755e627` docs: task-20261123T150044 task card
+- `4b6d476d1` docs: task-20261125T045627 task card
+- `973872f8e` docs: task-20261125T045707 task card
+- `056e6f606` docs: task-20261125T050102 task card
+- `2d59de5e4` docs: task-20261125T054600 task card
+- `96d6f2627` docs: task-20261125T072902 task card
+- `f7071370c` docs: task-20261125T080416 task card
+- `802d88b06` docs: task-20261125T080438 task card
+- `5db1f3de4` docs: task-20261125T080820 task card
+- `42da527f2` docs: task-20261126T085925 task card
+- `f0175d6b9` docs: task-20261126T091316 task card
+- `24a9c6986` docs: task-20261126T091533 task card
+- `37a58d193` docs: task-20261126T091631 task card
+- `00396d963` docs: task-20261126T092057 task card
+- `5dfd0aeed` docs: task-20261126T092255 task card
+- `7d87d7061` docs: task-20261126T092344 task card
+- `ebeb0a61c` docs: task-20261126T092422 task card
+- `2ddee6e62` docs: task-20261126T093400 task card
+- `b673fd669` docs: task-20261126T144538 task card
+- `deadca74e` docs: task-20261126T155401 task card
+- `067f4da1f` docs: task-20261126T172956 task card
+- `1d13966b8` docs: task-20261126T183809 task card
+- `945736e7b` docs: task-20261127T011637 task card
+- `c5fc1abb2` docs: task-20261127T114818 task card
+- `ed4fb123d` docs: task-20261127T143827 task card
+- `1e13c62ee` docs: task-20261127T235046 task card
+- `5e5d701e1` docs: task-20261129T012552 task card
+- `d41ee7e7f` feat: plan skill split section moves to split.md
+- `e90664db1` feat: stalled.js --apply files cards of stalled tasks
+- `686b46329` docs: design scene trial, human read of each row
+- `060c468f6` feat: work page card shows head, promises kept and still owed
+- `4c5f6563e` fix: promise rows only claim a run with a filed report, old-card test follows
+- `13a6d2474` fix: session card shows why promise evidence was unreadable
+- `138b83537` fix: stalled.js needs both trailers, reports unreadable roots and sessions
+- `76e61e299` test: station-card fixture station for the work-card render
+- `e49c28463` feat: main-red reads the last whole-suite base run, station hands it over
+- `22f4aa53f` chore: rebuild station-v2 bundle for the task card
+- `acc085d2e` feat: verify runs reached @slow tests and files main-red, audit samples mutation
+- `9a74f2454` fix: survey skill cap 27200 for the template line
+- `026013f0b` feat: render.json work-card row, exempt findings for the terminal pane
+- `530597143` fix: revert the plan skill split, the eval lost two cases
+- `aa4da2ad1` docs: re-point stale cites, list the two new reports in sources.md
+- `7fe0bb588` test: real-process tests for comment-refs and sha-only, drop unused exports
+- `b863ac702` test: let the audit skill's test-audit line carry the sample-mutation tail
+- `f794d3197` fix: work-card render points, focus ring, titles, 1600x1000
+- `0db6e21b5` docs: verify split eval, reverted (pass 10 < before 12)
+- `416999f90` docs: add the verify-split-eval row to sources.md
+- `26e842fe9` fix: work-card bundle, row title, gate link, open-gate fixture
+- `9d06bff8e` fix: work-card states, tone titles, tab scroll reset
+- `75f84bffd` test: match work-card ready selector, file card polish TODO
+- `2aad32993` docs: audit fixes, class.default citation and station-ui-32 renderer path
+- `37a0911be` docs: task-20261129T142248 land record
+- `ac869f6eb` fix: three suite reds after merging main
+
+## 檔案
+
+- .fankeel/
+  - `audit.json`
+  - `render.json`
+- agents/
+  - `fankeel-implementer.md`
+  - `fankeel-render-reviewer.md`
+- assets/
+  - station-v2/
+    - `app.css`
+    - `app.js`
+  - station-v3/
+    - `app.css`
+    - `app.js`
+- docs/
+  - 02-architecture/
+    - `pipeline.md`
+    - `users.md`
+  - 90-agent/
+    - judgements/
+      - `2026-11-25-design-skill-next-and-task-cards.md`
+    - plans/
+      - `2026-11-29-handoff-sweep-a-guard.md`
+      - `2026-11-29-handoff-sweep-b-eval.md`
+      - `2026-11-29-handoff-sweep-c-segment.md`
+      - `2026-11-29-handoff-sweep-d-todo.md`
+      - `2026-11-29-handoff-sweep-design.md`
+      - `2026-11-29-handoff-sweep-e-stalled.md`
+      - `2026-11-29-handoff-sweep-f1-down.md`
+      - `2026-11-29-handoff-sweep-f2-card.md`
+      - `2026-11-29-handoff-sweep-f3-redo.md`
+      - `2026-11-29-handoff-sweep-g1-land.md`
+      - `2026-11-29-handoff-sweep-g2-verify.md`
+      - `2026-11-29-handoff-sweep-i-card-ui.md`
+      - `2026-11-29-handoff-sweep-index.md`
+      - `2026-11-29-handoff-sweep-j1-pm-detail.md`
+      - `2026-11-29-handoff-sweep-j2-pm-tasks.md`
+      - `2026-11-29-handoff-sweep-k-pane.md`
+      - `2026-11-29-handoff-sweep-l-versions.md`
+      - `2026-11-29-handoff-sweep-m-scenes.md`
+      - `2026-11-29-handoff-sweep-n-gates.md`
+      - `2026-11-29-handoff-sweep-o-comments.md`
+    - records/
+      - `2026-11-28-land-test-gaps.md`
+      - `2026-11.md`
+      - task-20261110T131634/
+        - `card.md`
+        - `context.md`
+      - task-20261110T135226/
+        - `card.md`
+        - `land-2.md`
+      - task-20261110T150029/
+        - `card.md`
+        - `context.md`
+        - `land-2.md`
+      - task-20261111T044538/
+        - `card.md`
+        - `context.md`
+      - task-20261111T072007/
+        - `card.md`
+        - `context.md`
+        - `land-2.md`
+      - task-20261113T073612/
+        - `card.md`
+        - `land-2.md`
+      - task-20261113T080342/
+        - `card.md`
+      - task-20261113T135505/
+        - `card.md`
+      - task-20261113T135851/
+        - `card.md`
+        - `context.md`
+      - task-20261113T140853/
+        - `card.md`
+        - `land-2.md`
+      - task-20261113T143111/
+        - `card.md`
+        - `context.md`
+      - task-20261113T143200/
+        - `card.md`
+        - `context.md`
+      - task-20261115T073720/
+        - `card.md`
+        - `context.md`
+      - task-20261115T080733/
+        - `card.md`
+        - `context.md`
+      - task-20261115T170642/
+        - `card.md`
+      - task-20261116T045731/
+        - `card.md`
+        - `land-2.md`
+      - task-20261117T044648/
+        - `card.md`
+        - `context.md`
+      - task-20261117T045332/
+        - `card.md`
+        - `context.md`
+      - task-20261118T010333/
+        - `card.md`
+        - `context.md`
+      - task-20261118T013826/
+        - `card.md`
+        - `context.md`
+      - task-20261119T094337/
+        - `card.md`
+      - task-20261120T080033/
+        - `card.md`
+        - `context.md`
+      - task-20261123T143354/
+        - `card.md`
+        - `context.md`
+      - task-20261123T150044/
+        - `card.md`
+        - `context.md`
+      - task-20261125T045627/
+        - `card.md`
+        - `context.md`
+      - task-20261125T045707/
+        - `card.md`
+        - `context.md`
+      - task-20261125T050102/
+        - `card.md`
+        - `context.md`
+      - task-20261125T054600/
+        - `card.md`
+      - task-20261125T072902/
+        - `card.md`
+      - task-20261125T080416/
+        - `card.md`
+        - `context.md`
+      - task-20261125T080438/
+        - `card.md`
+        - `land-2.md`
+      - task-20261125T080820/
+        - `card.md`
+        - `context.md`
+      - task-20261126T085925/
+        - `card.md`
+        - `context.md`
+      - task-20261126T091316/
+        - `card.md`
+        - `context.md`
+      - task-20261126T091533/
+        - `card.md`
+        - `context.md`
+      - task-20261126T091631/
+        - `card.md`
+        - `context.md`
+      - task-20261126T092057/
+        - `card.md`
+        - `context.md`
+      - task-20261126T092255/
+        - `card.md`
+        - `context.md`
+      - task-20261126T092344/
+        - `card.md`
+      - task-20261126T092422/
+        - `card.md`
+        - `context.md`
+      - task-20261126T093400/
+        - `card.md`
+        - `context.md`
+      - task-20261126T144538/
+        - `card.md`
+      - task-20261126T155401/
+        - `card.md`
+      - task-20261126T172956/
+        - `card.md`
+        - `context.md`
+      - task-20261126T183809/
+        - `card.md`
+        - `context.md`
+      - task-20261127T011637/
+        - `card.md`
+        - `land-2.md`
+      - task-20261127T114818/
+        - `card.md`
+        - `context.md`
+      - task-20261127T143827/
+        - `card.md`
+        - `land-2.md`
+      - task-20261127T235046/
+        - `card.md`
+        - `context.md`
+      - task-20261129T012552/
+        - `card.md`
+      - task-20261129T142248/
+        - `mockup.html`
+    - reference/
+      - `claude-cookbook.md`
+      - `documents.md`
+      - `enforcement.md`
+      - `profile-keys.md`
+      - `registry.md`
+      - `sources.md`
+      - `station.md`
+      - `subagents.md`
+      - `task-card.md`
+      - `todo.md`
+    - reports/
+      - `design-scene-trial.md`
+      - `design-split-eval.md`
+      - `verify-split-eval.md`
+    - todo/
+      - `altitude-1.md`
+      - `audit-6.md`
+      - `await-23.md`
+      - `await-28.md`
+      - `away-1.md`
+      - `away-3.md`
+      - `away-8.md`
+      - `bench-1.md`
+      - `brain-2.md`
+      - `brief-10.md`
+      - `brief-9.md`
+      - `build-22.md`
+      - `build-24.md`
+      - `commit-7.md`
+      - `design-15.md`
+      - `design-17.md`
+      - `design-19.md`
+      - `design-32.md`
+      - `design-35.md`
+      - `design-36.md`
+      - `diagram-1.md`
+      - `entry-10.md`
+      - `entry-9.md`
+      - `flaky-8.md`
+      - `flaky-9.md`
+      - `foreign-model-1.md`
+      - `foreign-model-2.md`
+      - `gate-23.md`
+      - `gate-24.md`
+      - `gate-header-1.md`
+      - `guard-19.md`
+      - `guard-21.md`
+      - `guard-8.md`
+      - `guard-9.md`
+      - `handoff-2.md`
+      - `inject-7.md`
+      - `inject-8.md`
+      - `land-16.md`
+      - `land-21.md`
+      - `land-24.md`
+      - `mobile-1.md`
+      - `notify-3.md`
+      - `pane-22.md`
+      - `pane-23.md`
+      - `pane-24.md`
+      - `pane-26.md`
+      - `pane-32.md`
+      - `pane-36.md`
+      - `plan-5.md`
+      - `preanswer-1.md`
+      - `profile-4.md`
+      - `profile-5.md`
+      - `profile-6.md`
+      - `profile-7.md`
+      - `record-3.md`
+      - `registry-2.md`
+      - `render-10.md`
+      - `render-13.md`
+      - `retro-2.md`
+      - `sessions-4.md`
+      - `skill-1.md`
+      - `skills-8.md`
+      - `speed-7.md`
+      - `start-1.md`
+      - `station-119.md`
+      - `station-96.md`
+      - `station-ui-32.md`
+      - `station-ui-34.md`
+      - `suite-10.md`
+      - `suite-2.md`
+      - `suite-8.md`
+      - `test-18.md`
+      - `test-20.md`
+      - `test-27.md`
+      - `test-28.md`
+      - `test-29.md`
+      - `test-31.md`
+      - `title-5.md`
+      - `verify-10.md`
+      - `wait-1.md`
+- hooks/
+  - `agent-end.js`
+  - `guard.js`
+  - `pane-agents.ts`
+  - `pane-status.ts`
+  - `pane.ts`
+  - `title.js`
+- lib/
+  - `gatepage.js`
+  - `handoff.js`
+  - `mainred.js`
+  - `redocount.js`
+  - `render.js`
+  - `stages.js`
+  - `station-v3-card.js`
+  - `station.js`
+  - `taskcard.js`
+  - `todolint.js`
+- scripts/
+  - `comment-refs.js`
+  - `docs-check.js`
+  - `land.js`
+  - `ledger.js`
+  - `record.js`
+  - `residue.js`
+  - `sha-only.js`
+  - `stalled.js`
+  - `station.js`
+  - `task.js`
+  - `todo.js`
+- skills/
+  - fankeel-audit/
+    - `SKILL.md`
+  - fankeel-build/
+    - `SKILL.md`
+  - fankeel-design/
+    - `SKILL.md`
+  - fankeel-land/
+    - `SKILL.md`
+  - fankeel-plan/
+    - `SKILL.md`
+    - `split.md`
+  - fankeel-survey/
+    - `SKILL.md`
+  - fankeel-verify/
+    - `SKILL.md`
+  - `registry.json`
+- station-ui/
+  - src/
+    - components/
+      - `GatePage-history.test.tsx`
+      - `GatePage.test.tsx`
+      - `GatePage.tsx`
+      - `Session.test.tsx`
+      - `Session.tsx`
+      - `Work.css`
+      - `Work.test.tsx`
+      - `Work.tsx`
+    - v3/
+      - home/
+        - `Home.test.tsx`
+        - `Home.tsx`
+        - `Rail.test.tsx`
+        - `Rail.tsx`
+        - `index.ts`
+      - pm/
+        - `Tasks-age.test.tsx`
+        - `Tasks.tsx`
+        - `jump.test.tsx`
+        - `report-table.test.tsx`
+      - `render-fixes2.test.tsx`
+      - task/
+        - `GateAnswer.test.tsx`
+        - `GatePage.tsx`
+        - `TaskPage.test.tsx`
+        - `gate.css`
+        - `index.ts`
+- tests/
+  - `brief.test.js`
+  - `card-md.test.js`
+  - `card-route-e2e.test.js`
+  - `comment-refs.test.js`
+  - `down-card.test.js`
+  - fixtures/
+    - station-card/
+      - `card-empty.md`
+      - `card.md`
+      - `station.js`
+  - `found-refusal-worktree.test.js`
+  - `gate-history.test.js`
+  - `gate.test.js`
+  - `gatepage-records.test.js`
+  - `handoff.test.js`
+  - `inject-segment.test.js`
+  - `land-gaps.test.js`
+  - `land-tracked-tests.test.js`
+  - `land-untracked-clash.test.js`
+  - `main-red.test.js`
+  - `mockup-read-guard.test.js`
+  - `pane-build-progress.test.js`
+  - `pane-todo-press.test.js`
+  - `plan-planner-notes.test.js`
+  - `plan-planner.test.js`
+  - `plan-skill-caps.test.js`
+  - `planindex-fields.test.js`
+  - `planindex.test.js`
+  - `pm-gate-render-rows.test.js`
+  - `record-todo-close.test.js`
+  - `redocount.test.js`
+  - `render.test.js`
+  - `resume-board-changes.test.js`
+  - `resume.test.js`
+  - `sha-only.test.js`
+  - `shots-origins.test.js`
+  - `skill-size.test.js`
+  - `stages-branch.test.js`
+  - `stalled.test.js`
+  - `station-answer.test.js`
+  - `station-detail-history.test.js`
+  - `station-doc.test.js`
+  - `station-remote.test.js`
+  - `station-v3-card.test.js`
+  - `task-card-promises.test.js`
+  - `task-card-schema.test.js`
+  - `test-audit.test.js`
+  - `todo-done-evidence.test.js`
+  - `todo-done-forged.test.js`
+  - `todo-done-verify.test.js`
+  - `todo-files.test.js`
+  - `v3-dead-pages.test.js`

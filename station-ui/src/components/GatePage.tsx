@@ -67,7 +67,7 @@ type ShellRow = { id: string; state: string; code?: number | null; command?: str
 /** reportHtml 切出的一段（lib/mdhtml.js，design §2）：id 是本文裡 <section id> 的值，title 是目錄上的字。 */
 export type TocItem = { id: string; title: string };
 type GateReportData = { stage?: string; path?: string; text?: string; html?: string | null; toc?: TocItem[]; error?: string; gate?: { plain?: Record<string, unknown>; next?: string } | null };
-export type GateDetail = { gate?: GateReportData | null; shells?: ShellRow[] };
+export type GateDetail = { gate?: GateReportData | null; shells?: ShellRow[]; history?: GateHistoryRow[] };
 type DetailRead = { detail: GateDetail | null; failed: string | null; loading: boolean };
 type DetailGot = DetailRead & { retry(): void };
 
@@ -236,6 +236,61 @@ function GateReport({ got }: { got: DetailGot }) {
 }
 
 const SHOWN = 5;
+/** lib/handoff.js gateHistory 的一列：station detail 的 history（R23）。by 是 user、handover、away 或 preanswer。 */
+export type GateHistoryRow = { at: string; stage: string; header: string; question: string; picked: string; by: string; report: string | null };
+
+/** detail 裡的 history：是陣列才算（station 還沒送這個鍵時是 null，整節不畫）。 */
+export function historyOf(detail: GateDetail | null | undefined): GateHistoryRow[] | null {
+  const h = detail?.history;
+  return Array.isArray(h) ? h : null;
+}
+
+/** 報告在檔案頁打開：md-ref 連結的同一種網址。 */
+export const reportHref = (p: string) => '#/files?path=' + encodeURIComponent(p) + '&mode=content';
+
+const BY_WORD: Record<string, string> = { handover: '代答', away: '代答', preanswer: '預答' };
+const whenOf = (at: string) => {
+  const t = Date.parse(at);
+  return Number.isFinite(t) ? new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+};
+
+/** 過去的關卡（design §6 R23）：本任務每一題答過的關卡，新的在上；每列站、題目、選了什麼（交棒或離開時代答的標明）、該站報告。 */
+export function GateHistory({ rows }: { rows: GateHistoryRow[] }) {
+  const list = [...rows].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  return (
+    <section data-block="gate-history" data-state={list.length ? undefined : 'empty'} aria-labelledby="gh-h" className="gp-sec">
+      <h2 id="gh-h" className="text-base font-semibold">
+        過去的關卡 <span className="text-muted-foreground tabular-nums">{list.length}</span>
+      </h2>
+      {list.length === 0 ? (
+        <p className="gp-help">這個任務還沒有答過的關卡。每答一題，站、題目和選了什麼會列在這裡，新的在上。</p>
+      ) : (
+        <ol className="gp-ch-list">
+          {list.map((r, i) => (
+            <li key={r.at + '@' + i} data-row="gate-history" data-at={r.at} data-stage={r.stage} className="flex min-w-0 flex-col gap-1">
+              <span className="text-xs text-muted-foreground">
+                {r.stage}
+                {whenOf(r.at) && <> · <time dateTime={r.at}>{whenOf(r.at)}</time></>}
+              </span>
+              <span dir="auto" className="gp-wrap text-sm">{r.question}</span>
+              <span dir="auto" className="gp-wrap text-sm font-medium">
+                選了：{r.picked}
+                {BY_WORD[r.by] && <span data-by={r.by} className="gp-many">{BY_WORD[r.by]}</span>}
+              </span>
+              {r.report ? (
+                <a href={reportHref(r.report)} data-action="history-report" className="inline-flex min-h-6 items-center self-start text-sm text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11">
+                  看 {r.stage} 報告
+                </a>
+              ) : (
+                <span className="text-xs text-muted-foreground">這一站沒有報告檔</span>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
 
 function GateShells({ got, id, now }: { got: DetailGot; id: string; now: number }) {
   if (got.loading && !got.detail) return skeleton('gate-shells', 'h-16');
@@ -552,6 +607,7 @@ function GateScreen({ s, data, now, nonce, reload, go, head }: { s: GateSession;
   const got = useDetail(s.id);
   // spec §12：只有 survey 的報告才有這輪的 TODO 清單；報告全文由 lib/gatereport.js read 帶來。
   const rep = got.detail?.gate;
+  const history = historyOf(got.detail);
   const todos = rep?.stage === 'survey' && rep.text ? gateTodosOf(rep.text) : null;
 
   useEffect(() => setFree((f) => markLine(f, changes.filter((c) => c.kind === MARK_KIND))), [changes]);
@@ -703,6 +759,7 @@ function GateScreen({ s, data, now, nonce, reload, go, head }: { s: GateSession;
           <section data-block="gate-card" data-state={sending ? 'sent' : gate ? undefined : waiting ? 'elsewhere' : 'idle'} aria-labelledby="gate-h" className="gp-card">
             {form || <NoAnswer waiting={waiting} id={s.id} />}
           </section>
+          {history && <GateHistory rows={history} />}
           <ChangeList changes={changes} sent={sending} />
           <GateShells got={got} id={s.id} now={now} />
         </aside>

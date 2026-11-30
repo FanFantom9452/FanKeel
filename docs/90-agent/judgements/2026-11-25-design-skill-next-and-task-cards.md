@@ -198,7 +198,8 @@ ask human: nothing
 **① 設計重來次數上卡（bounded）**
 - 動 F:/ymlab/fankeel/lib/taskcard.js（`cardInputs` 與 `cardMd`，由 record.js:770 呼叫）：在「各站」表下加一行設計重來次數。卡片已經有每個關卡的問答與各站重複列（F:/ymlab/fankeel/docs/90-agent/records/task-20261124T130719/card.md:9-35）；設計稿重畫次數的資料來源要在 survey 確認。
 - 用同一段程式回算 11-12 以後有畫面的任務當基準，順手把 design-18 的數字算掉。
-- 驗證：假紀錄裡有兩次「留在 Design」的回答，卡上要寫 2；沒有 design 站的任務不出現這一行。
+- 驗證：假紀錄裡有兩次「留在 Design」的回答（registry entry `gates` 裡 `stage: design`、`outcome: stay` 的列——hooks/leave.js:161-163 用 `gates.gatesFrom` 從對話紀錄寫入；session 還活著時從 `transcript` 現算），卡上要寫 2（停留）；`gates` 沒有 design 列時改數 `moves` 重新進入 design 的次數，卡上註明（退回）；沒有 design 站的任務不出現這一行。數法在 lib/redocount.js 的 `redoCount`，測試 tests/redocount.test.js。
+- 試數（2026-11-29，task-20261129T022603）：對話紀錄檔已不在磁碟，registry 存下的 `gates` 有 7 列 design、0 次留下，數得出，所以主來源用回答、`moves` 只當退路。答案檔不當來源。
 
 **② 同類產品先例（bounded，只動步驟檔，SKILL.md 只剩 55 bytes）**
 - 動 F:/ymlab/fankeel/skills/fankeel-design/direction.md：關卡 A 之後、四張草圖之前，派一個 `fankeel:fankeel-researcher` 查三個做同一件事、口碑好的產品，各自首屏以什麼為主、怎麼進出、什麼藏起來。結論寫成 design.md 的 `precedents:` 三行；四張草圖至少兩張註明借自哪一個，至少一張刻意不借。

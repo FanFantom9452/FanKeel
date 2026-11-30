@@ -15,6 +15,53 @@ done:
 
 2026-11-15 task-20261115T061851：新增 `scripts/rejected.js`（`add`／`filter`／`list --agent retro|slimmer`），被拒的 diff hunk 與 `needs approval:` 行記在 `.fankeel/rejected.json`，鍵照 `scripts/docs-audit.js` 的 `rejectKey`。派 retro 的兩條路都接上：`skills/fankeel-land/SKILL.md` 匯出後那段與 `skills/fankeel-retro-all/SKILL.md` 第 2 步，prompt 都帶 `rejected.js list --agent retro` 印的區塊；land 在 `改進建議` 前、retro-all 在彙整報告歸檔與問之前先 `filter`，被拒的 hunk 交 `add`。`skills/fankeel-init/SKILL.md` 第 7 步派 slimmer 時同樣三步；兩個 agent 檔寫明 brief 的 `rejected earlier` 區塊。`tests/rejected.test.js` 釘住被拒的同一條不再出現在下一次回傳，也釘住三個 skill 裡三步的順序。完成條件由此滿足，關條目留給 land。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（retro-2.txt，83 行，末 40 行）：
+
+```text
+  ...
+# Subtest: the slimmer's needs approval: lines are the shape rejected.js records
+ok 8 - the slimmer's needs approval: lines are the shape rejected.js records
+  ---
+  duration_ms: 0.3481
+  type: 'test'
+  ...
+# Subtest: init step 7 sends the slimmer with the list, filters before the gate and adds what was turned down
+ok 9 - init step 7 sends the slimmer with the list, filters before the gate and adds what was turned down
+  ---
+  duration_ms: 0.755
+  type: 'test'
+  ...
+# Subtest: the retro reads the rejected earlier block and names the filter and add steps
+ok 10 - the retro reads the rejected earlier block and names the filter and add steps
+  ---
+  duration_ms: 0.6116
+  type: 'test'
+  ...
+# Subtest: land sends the retro with the list, filters before 改進建議 and adds what was turned down
+ok 11 - land sends the retro with the list, filters before 改進建議 and adds what was turned down
+  ---
+  duration_ms: 0.616
+  type: 'test'
+  ...
+# Subtest: retro-all sends each retro with the list, filters the report before the gate and adds what was turned down
+ok 12 - retro-all sends each retro with the list, filters the report before the gate and adds what was turned down
+  ---
+  duration_ms: 0.6478
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 240.1604
+```
+
 ## 完成紀錄
 
 被拒的 retro hunk 與 slimmer 提議記在 .fankeel/rejected.json，land、retro-all 與 init 派出時 brief 帶著它，不再提同一條。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-15-f0fcb7d0)

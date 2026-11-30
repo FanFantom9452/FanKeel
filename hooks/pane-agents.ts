@@ -3,9 +3,9 @@
 // holds agent-<id>.meta.json (agentType, description, parentAgentId) from the
 // dispatch on, agent-<id>.jsonl (the transcript, whose api-request and
 // assistant lines name the model and effort within a second of the dispatch)
-// and agent-<id>.prefix.json (state.model, state.effortValue), which Claude
-// Code writes only when the agent stops, and 2.1.322 not at all; when one
-// stopped is in .fankeel/build/agents-<session>.json (lib/agentends.js). No
+// and agent-<id>.prefix.json (state.model, state.effortValue), which 2.1.322
+// did not write and CLI 2.1.332 (2026-11-30) writes when the agent stops; when
+// one stopped is in .fankeel/build/agents-<session>.json (lib/agentends.js). No
 // engine call here, so tests/pane-agents.test.js runs it under plain node.
 
 // at is the meta's mtime, which Claude Code rewrites when the agent stops;

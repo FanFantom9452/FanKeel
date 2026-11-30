@@ -29,3 +29,50 @@ done:
 - 新測試證明 build 站的 brief 含那幾條規則，其他站（survey、design、plan、land 等）的 brief 不含。
 
 2026-11-06：worktree 那一半已在 task 搬進 renderBrainBrief（tests/brief-build-rules.test.js）。commit 檔那一半沒搬：裸 build brief 實測 8151（含已搬三行），再加 1488 就超過 BRIEF_MAX 9500；要先縮短 brief 其他固定文字再搬。
+
+## 驗收證據
+
+2026-11-30 實跑輸出（brain-2.txt，567 行，末 40 行）：
+
+```text
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 12777.283
+
+$ node --test tests/brief-build-rules.test.js
+TAP version 13
+# Subtest: the build brain brief carries the worktree rules and the second-review rule
+ok 1 - the build brain brief carries the worktree rules and the second-review rule
+  ---
+  duration_ms: 115.1717
+  type: 'test'
+  ...
+# Subtest: no other stage brief carries them
+ok 2 - no other stage brief carries them
+  ---
+  duration_ms: 670.9693
+  type: 'test'
+  ...
+# Subtest: the agent file no longer holds the build-only worktree paragraph, and keeps the refusal
+ok 3 - the agent file no longer holds the build-only worktree paragraph, and keeps the refusal
+  ---
+  duration_ms: 0.374
+  type: 'test'
+  ...
+# Subtest: the bare build brain brief stays under 9000 at the reference root, leaving room for the task line and facts
+ok 4 - the bare build brain brief stays under 9000 at the reference root, leaving room for the task line and facts
+  ---
+  duration_ms: 113.8952
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1023.6249
+```

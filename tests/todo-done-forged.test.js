@@ -100,7 +100,13 @@ const typed = (text, sessionId) => Object.assign({ type: 'user', message: { cont
 const toolCall = (sessionId, name, input) => ({ type: 'assistant', sessionId,
   message: { id: 'm1', model: 'claude', content: [{ type: 'tool_use', id: 't1', name, input }] } });
 
-const done = (r, session) => main(['done', r.id, '--root', r.dir, '--sha', r.sha, '--session', session]);
+// R6: BODY has run: and user:, so each close brings an output file and the
+// words; what refuses a forged transcript is still close's session check.
+function done(r, session) {
+  const ran = path.join(tmp('fankeel-forged-ran-'), 'ran.txt');
+  fs.writeFileSync(ran, 'ok 1 - answer\n');
+  return main(['done', r.id, '--root', r.dir, '--sha', r.sha, '--session', session, '--ran', ran, '--user', SAID]);
+}
 const NONE = (id) => new RegExp('user: no transcript for session ' + id + ' under ');
 function refused(r, session) {
   const out = done(r, session);

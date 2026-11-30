@@ -1,0 +1,1 @@
+- fankeel-ask 現行一次一題：同一站的第二題要使用者再打一次 /fankeel-ask，不會同時跑多個判官 — skills/fankeel-ask/SKILL.md:36 @ cf88537bb [ask]

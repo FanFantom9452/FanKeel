@@ -30,6 +30,53 @@ done:
 
 完成條件：在沒有任務的新 session 跑一次 /fankeel-ask，派出判官時右側面板就展開；record 存檔成功，之後 commit 不會被 controlled-stage guard 擋下。在已有任務的 session 跑一次，面板不會重開。兩種情況都有測試鎖住。
 
+## 驗收證據
+
+2026-11-30 實跑輸出（entry-9.txt，621 行，末 40 行）：
+
+```text
+  ...
+# Subtest: route.count draws 第 k/n 站 in zh and route stage k/n in en
+ok 69 - route.count draws 第 k/n 站 in zh and route stage k/n in en
+  ---
+  duration_ms: 0.4116
+  type: 'test'
+  ...
+# Subtest: steps reach the tasks tab: the 本站步驟 head, where they come from, then ● ◉ ○ rows unnumbered
+ok 70 - steps reach the tasks tab: the 本站步驟 head, where they come from, then ● ◉ ○ rows unnumbered
+  ---
+  duration_ms: 0.5887
+  type: 'test'
+  ...
+# Subtest: more than six steps fold like the plan's: ✓ done count, the next three open, the rest as one row
+ok 71 - more than six steps fold like the plan's: ✓ done count, the next three open, the rest as one row
+  ---
+  duration_ms: 0.3799
+  type: 'test'
+  ...
+# Subtest: a plan with tasks wins over steps
+ok 72 - a plan with tasks wins over steps
+  ---
+  duration_ms: 0.2601
+  type: 'test'
+  ...
+# Subtest: steps null keeps the 還沒列步驟 sentence; unread adds the 讀不到 line, and only unread does
+ok 73 - steps null keeps the 還沒列步驟 sentence; unread adds the 讀不到 line, and only unread does
+  ---
+  duration_ms: 0.5507
+  type: 'test'
+  ...
+1..73
+# tests 73
+# suites 0
+# pass 73
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 240.0396
+```
+
 ## 完成紀錄
 
 judge.js open 在沒有任務的 session 開 ask entry，Pane 因此展開；正式任務接手它另開一條。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-17-857d9661)

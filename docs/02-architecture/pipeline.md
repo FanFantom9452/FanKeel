@@ -244,7 +244,7 @@ would be right until the next clause landed and then wrong with nothing to say
 so. That is exactly how three of the seven figures in this paragraph went
 stale at once on 2026-09-10 — nothing was there to redden. `node --test
 tests/resume.test.js` is what closes it. It prints every class, stage and
-profile combination on each run — `tests/resume.test.js:327`, `t.diagnostic(cls + '@' + stage` —
+profile combination on each run — `tests/resume.test.js:335`, `t.diagnostic(cls + '@' + stage` —
 and its own assertion holds the worst of them, `bounded@land` with a
 profile line at 2,557 (`bounded@design` with one tops out at 2,531), under 2,600
 characters at the same 59-character
@@ -259,7 +259,7 @@ asserted by `tests/render.test.js` and `tests/inject-caps.test.js`. A wider
 one, the whole worst-case block those preambles sit inside, five notes, a
 second session, a compacted transcript, none of which a resume answer ever
 carries, is capped separately under 3,100 in the same file:
-`tests/render.test.js:598`, `assert.ok(got.worst < 3500`. The
+`tests/render.test.js:596`, `assert.ok(got.worst < 3500`. The
 range is `renderResume` measured against the same reference plugin root
 `tests/reference-size.js` now defines for both files, and **each class over its
 own route** — a `bounded` task never reaches `audit`, so pairing every class

@@ -84,7 +84,7 @@ test('preflightLines: up, down with a start and its allow rule, down with none d
 test('the repo render.json declares a start for every origin its pages are served from', () => {
     const t = parseTargets(fs.readFileSync(path.join(__dirname, '..', '.fankeel', 'render.json'), 'utf8'));
     const got = originsOf(t);
-    assert.deepEqual(got.map((o) => o.origin), ['http://127.0.0.1:28888', 'http://127.0.0.1:28889', 'http://127.0.0.1:28892', 'http://127.0.0.1:28895', 'http://127.0.0.1:28896', 'http://127.0.0.1:28891', 'http://127.0.0.1:28898', 'http://127.0.0.1:28899', 'http://127.0.0.1:28900', 'http://127.0.0.1:28890', 'http://127.0.0.1:28897']);
+    assert.deepEqual(got.map((o) => o.origin), ['http://127.0.0.1:28888', 'http://127.0.0.1:28889', 'http://127.0.0.1:28892', 'http://127.0.0.1:28895', 'http://127.0.0.1:28896', 'http://127.0.0.1:28891', 'http://127.0.0.1:28898', 'http://127.0.0.1:28899', 'http://127.0.0.1:28900', 'http://127.0.0.1:28890', 'http://127.0.0.1:28901', 'http://127.0.0.1:28897']);
     for (const o of got) assert.ok(o.start, o.origin + ' has no start in render.json origins');
     assert.equal(got.find((o) => o.origin === 'http://127.0.0.1:28890').start, 'node tests/fixtures/focus-station.js');
     // Each fixture copy serves on the port its origin names, with the flag its cells shoot.

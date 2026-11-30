@@ -1,7 +1,7 @@
 ---
 name: fankeel-design
 description: The design stage — one approach with its trade-offs, a success criterion that can fail, and a check against the project map before anything is built. Use for the design stage of a fankeel task, choosing between approaches, writing a spec, or when an approach needs approving before implementation.
-version: 0.273.0
+version: 0.275.0
 status: current
 last_verified: 2026-11-18
 source_of_truth: lib/stages.js, lib/plantasks.js
@@ -21,9 +21,9 @@ unverified thing are all on screen.
 
 | Looks like a finding | Why it is not |
 |---|---|
-| Only one approach presented, no rejected alternative shown | `lib/stages.js:267` asks for `one approach`, so a second is a catalogue — trade-offs on the one chosen are the design, not a comparison table; gate A's four sketches are a question put to the user, not a second approach. |
-| The map check returning `no conflict` with nothing else said | `lib/stages.js:264` allows exactly that (`say none found`) — a stated absence is a complete answer, not a check cut short. |
-| A design with no mockup | `lib/stages.js:270` puts the step behind a condition (`when: 'design.mockup'`) — a project with no front end never reaches it; on one that does, whether this task touches a screen comes before step 2. |
+| Only one approach presented, no rejected alternative shown | `lib/stages.js:268` asks for `one approach`, so a second is a catalogue — trade-offs on the one chosen are the design, not a comparison table; gate A's four sketches are a question put to the user, not a second approach. |
+| The map check returning `no conflict` with nothing else said | `lib/stages.js:265` allows exactly that (`say none found`) — a stated absence is a complete answer, not a check cut short. |
+| A design with no mockup | `lib/stages.js:271` puts the step behind a condition (`when: 'design.mockup'`) — a project with no front end never reaches it; on one that does, whether this task touches a screen comes before step 2. |
 
 ## The gate never scales down
 

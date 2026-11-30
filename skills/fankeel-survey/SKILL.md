@@ -1,7 +1,7 @@
 ---
 name: fankeel-survey
 description: The survey stage — read the project's own map before reading its code, classify the work, and report what is already here. Use for the survey stage of a fankeel task, "what is already here", starting work in an unfamiliar repository, or when a task needs classifying as spike, bounded or architectural.
-version: 0.273.0
+version: 0.275.0
 status: current
 last_verified: 2026-11-09
 source_of_truth: lib/stages.js, lib/map.js, lib/considerations.js, scripts/map.js, scripts/survey.js, scripts/layout.js
@@ -332,7 +332,7 @@ the class step 5 arrived at, when it differs:
 node <plugin>/scripts/task.js route "survey,design,build,verify,land" --session <id>
 ```
 
-`route` takes the stages and derives the class from them (`scripts/task.js:2101`, `classForRoute(given)`);
+`route` takes the stages and derives the class from them (`scripts/task.js:2225`, `classForRoute(given)`);
 the stage the task is in has to be on the new route. Quote its output on the
 `route:` line of the report, or write `unchanged`. Up is always allowed. Down is
 allowed only from the seven-stage default nobody said — a class someone said at
@@ -469,6 +469,7 @@ entries.
 - path:line — what is there
 
 planned, not built: <pages or "none">
+doc differs: <doc path:line vs code path:line, or "none">
 not found: <unmatched terms>
 unknown: <needs confirming, or "none">
 skipped: <what, why — not N>
