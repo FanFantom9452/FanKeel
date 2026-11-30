@@ -38,27 +38,28 @@
 | build | 2026-11-30 | 25m | — | [build-5.md](build-5.md) |
 | verify | 2026-11-30 | 51m | — | [verify-5.md](verify-5.md) |
 | audit | 2026-11-30 | 11m | 24k tok | [audit.md](audit.md) |
-| land | 2026-11-30 | 2h15m | 25k tok | land.md（還沒寫） |
+| land | 2026-11-30 | 2h15m | 50k tok | land.md（還沒寫） |
 
 收尾距離：領先 0、落後 0、沒推 4100
 
 ## 攔截
 
-- 共 145 次
+- 共 149 次
 - budget other：42 次
-- guard delete：22 次
+- guard delete：24 次
 - guard other：20 次
 - guard read-only-agent：20 次
 - gate preanswer：11 次
 - guard merge：6 次
+- stop idle-stage：5 次
 - guard launch：4 次
-- stop idle-stage：4 次
 - gate away-unanswered：3 次
 - gate gate19-format：2 次
 - guard controlled-stage：2 次
 - gate plain-shape：1 次
 - gate unchanged：1 次
 - guard one-await：1 次
+- guard push：1 次
 - guard stage-agents：1 次
 - relay-cap other：1 次
 - stop judgement-reply：1 次
