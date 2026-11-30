@@ -1,8 +1,6 @@
 # 任務卡：交棒時 stop 與 gate 對人在不在的判斷一致（away-18），並修 worktree 裡 suite.js 找不到 session
 
-狀態：停在 land
-停下原因：沒寫原因
-最後一題：Verify→Land→Go to Land (Recommended)
+狀態：已收尾
 
 總耗時：2h25m　拆出任務：無
 
@@ -16,8 +14,7 @@
 
 ## 還欠
 
-- agent｜land.md 還沒寫｜無
-- 你｜停在 land：沒寫原因｜[關卡](#/work/dcde5e34/gate)
+沒有還欠
 
 ## 決定
 
@@ -34,7 +31,7 @@
 | design | 2026-11-30 | 17m | 3k tok | [design.md](design.md) |
 | build | 2026-11-30 | 45m | 18k tok | [build.md](build.md) |
 | verify | 2026-11-30 | 56m | — | [verify.md](verify.md) |
-| land | 2026-11-30 | 16m | 33k tok | land.md（還沒寫） |
+| land | 2026-11-30 | 16m | 33k tok | [land.md](land.md) |
 
 收尾距離：領先 0、落後 0、沒推 10
 
@@ -42,9 +39,9 @@
 
 ## 攔截
 
-- 共 10 次
+- 共 11 次
+- gate preanswer：3 次
 - guard delete：3 次
-- gate preanswer：2 次
 - guard read-only-agent：2 次
 - budget other：1 次
 - guard other：1 次
