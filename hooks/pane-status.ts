@@ -120,7 +120,7 @@ export type Other = { id: string; entry: Entry }
 // `backgroundColor` and `gap` are the band's (awaySegs): a badge's ground, and the cells of space before a segment.
 // design-2 §2: 'open-todo' shows the TODO `arg` names whole, 'back-todo' returns to the list, 'open-group' lists the
 // rows whose verdict is `arg` ('ask' | 'wait' | 'keep' | 'other').
-export type Seg = { text: string; color?: string; backgroundColor?: string; bold?: boolean; gap?: number; press?: 'station' | 'fold' | 'todo' | 'lang' | 'open-todo' | 'back-todo' | 'open-group'; fold?: Fold; to?: string; arg?: string; title?: string }
+export type Seg = { text: string; color?: string; backgroundColor?: string; bold?: boolean; gap?: number; press?: 'station' | 'start' | 'fold' | 'todo' | 'lang' | 'open-todo' | 'back-todo' | 'open-group'; fold?: Fold; to?: string; arg?: string; title?: string }
 // design §1: six tabs, each answering one question. Away went into tasks; the TODO into the overview. design-2 §2: the
 // notes tab is the TODO tab, and the notes went to the bottom of tasks.
 export const TABS = ['overview', 'agents', 'shell', 'tasks', 'todo', 'spend'] as const
@@ -342,6 +342,10 @@ export type StatusInput = {
   // Open station was pressed and the browser has not opened yet (hooks/pane.ts, at most 5 s): the station's button
   // reads foot.opening, on the terminal's Button and the Desktop foot alike. Absent or false is foot.station.
   opening?: boolean
+  // hooks/pane.ts pressStart: with no station up, the start button's states. `starting` is a start still running; `startFail` the
+  // reason the last one failed (a non-empty string), which the button carries. Absent draws the idle start button.
+  starting?: boolean
+  startFail?: string | null
   // F12: the context window, the five-hour and the seven-day window, each an integer percent used, 0 to 100
   // (ctx: the context window; five, seven: percentUsed), null where
   // the engine gave no reading (hooks/pane.ts does not pass it yet; group P2 will fill it); absent draws no limits block.
@@ -890,10 +894,15 @@ function groupsBlock(groups: PlanGroup[], total: GroupTotal, inner: number, now:
 // and one to a row when they do not; with no station up, grey words saying so
 // above the language button. No url row: a browser that will not open shows the
 // url in hooks/pane.ts's toast.
-function stationRows(url: string | null | undefined, inner: number, id: string, lang?: Lang, opening = false): Row[] {
+function stationRows(url: string | null | undefined, inner: number, id: string, lang?: Lang, opening = false, start: { starting?: boolean; fail?: string | null } = {}): Row[] {
   const station: Seg = { text: say(lang, opening ? 'foot.opening' : 'foot.station'), press: 'station', to: `#/s/${encodeURIComponent(id)}` }
   const next: Seg = { text: say(lang, 'foot.lang'), press: 'lang' }
-  if (!url) return [row('foot', dim(cut(say(lang, 'foot.noStation'), inner))), row('foot', next)]
+  if (!url) {
+    // The terminal draws a Button four cells wider than its label; the reason is cut to fit, never the verb.
+    const fail = start.fail ? say(lang, 'foot.startFail', { why: start.fail }) : ''
+    const go: Seg = start.starting ? { ...dim(say(lang, 'foot.starting')), press: 'start', arg: 'starting' } : fail ? { text: cut(fail, Math.max(4, inner - 4)), press: 'start', arg: 'failed', color: GUARD } : { text: say(lang, 'foot.start'), press: 'start' }
+    return [row('foot', go), row('foot', next)]
+  }
   // The terminal draws a Button four cells wider than its label.
   if (width(station.text) + width(next.text) + 9 <= inner) return [row('foot', station, { text: ' ' }, next)]
   return [row('foot', station), row('foot', next)]
@@ -1161,7 +1170,7 @@ export function statusRows(input: StatusInput): Row[] {
       { block: 'empty', segs: [dim(cut(say(lang, 'status.start'), cols))] },
       ...(input.version === undefined ? [] : [{ block: 'empty', segs: [dim(cut(`fankeel v${input.version ?? '?'}`, cols))] }]),
       // The station rows with their rail left off, as the two above have none.
-      ...stationRows(input.station, cols, id, lang, !!input.opening).map((r): Row => ({ block: 'empty', segs: r.segs.slice(1) })),
+      ...stationRows(input.station, cols, id, lang, !!input.opening, { starting: input.starting, fail: input.startFail }).map((r): Row => ({ block: 'empty', segs: r.segs.slice(1) })),
     ]
   }
   // 1: the cell every drawn row opens with, its block's rail or the space under it.
@@ -1264,7 +1273,7 @@ export function statusRows(input: StatusInput): Row[] {
 
   // The probe is asked for by hand (hooks/pane.ts probeOf): it is drawn whole, in the block that never drops.
   const probed = input.probe ? wrap(input.probe, inner).map((text) => row('foot', dim(text))) : []
-  blocks.push([...probed, row('foot', dim(cut(say(lang, 'status.close', { id: id.slice(0, 8) }), inner))), ...(input.version === undefined ? [] : [row('foot', dim(cut(`fankeel v${input.version ?? '?'}`, inner)))]), ...stationRows(input.station, inner, id, lang, !!input.opening)])
+  blocks.push([...probed, row('foot', dim(cut(say(lang, 'status.close', { id: id.slice(0, 8) }), inner))), ...(input.version === undefined ? [] : [row('foot', dim(cut(`fankeel v${input.version ?? '?'}`, inner)))]), ...stationRows(input.station, inner, id, lang, !!input.opening, { starting: input.starting, fail: input.startFail })])
   // F12: the overview in OVERVIEW's order — the gate, the clash and away above the task. design §2: every block
   // but the clash and the foot is a press — the gate to the station's gate page, the rest to the tab that answers it.
   if (tab === 'overview') {
